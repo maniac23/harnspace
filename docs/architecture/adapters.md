@@ -1,0 +1,279 @@
+# Agent adapters
+
+The contract every adapter implements: where one agent keeps each kind of Resource, how those files are read, and on which kinds Agent Hub may act. Five first-party adapters are the only implementations — there is no plugin API and no third-party surface.
+
+Vocabulary is in [`GLOSSARY.md`](../../GLOSSARY.md). The paths and formats behind every row of the matrix, with their sources, are in [`docs/research/agent-resource-formats.md`](../research/agent-resource-formats.md); that document is evidence, this one is normative.
+
+## Scope
+
+Owned here: the descriptor shape, the source model, the codec interface, per-resource outcomes and how they map to Installation status, the error taxonomy, the capability vocabulary, the registry, module layout, and the five-agent matrix.
+
+Owned elsewhere, and not restated:
+
+| Concern | Owner |
+| --- | --- |
+| Precedence, duplicate-name resolution, neutral-directory attribution, drift detection, scan progress and cancellation | #4 |
+| Preview, backup, atomic write, verify, restore | #5 |
+| IPC envelope and process boundaries | #6 |
+| Persistence of agents, installations, backups | #7 |
+| MCP unified view and the copy-as-JSON surface | #11 |
+| Logging of codec problems | #12 |
+
+Three consequences follow from decisions already made on the [map](https://github.com/maniac23/agent-hub/issues/1) and are not revisited here: adapters are first-party only; there is exactly one registry; an adapter is a descriptor plus codecs, never a class per agent.
+
+## Terms
+
+- **Adapter descriptor** — the data half: sources, detection roots, capabilities. Portable, inert, inspected by everyone.
+- **Adapter codec** — the code half: reads a source into Resources, and for a writable agent validates and installs a skill. Runs only in the main process.
+- **Source** — one location an agent reads one kind from, and whether it is the agent's own or a compatibility location.
+- **Capability** — whether Agent Hub may read, or read and write, one kind for one agent.
+- **Writable agent** — an agent whose adapter supports skill install and remove.
+
+## The descriptor
+
+```ts
+type AgentId = 'claude-code' | 'codex' | 'opencode' | 'cursor' | 'copilot-vscode'
+type ResourceKind = 'skill' | 'plugin' | 'mcp'
+type HomePath = `~/${string}`
+
+type AdapterDescriptor = {
+  agentId: AgentId
+  displayName: string
+  rootPath: readonly HomePath[]
+  capabilities: Capabilities
+  sources: readonly SourceDescriptor[]
+}
+
+type SourceDescriptor = {
+  id: string
+  kind: ResourceKind
+  path: HomePath
+  role: 'native' | 'compat'
+  shape: 'dir' | 'file'
+  format: 'skill-md' | 'json' | 'jsonc' | 'toml'
+  layout?: 'skill-dir' | 'flat-or-nested'          // skill, shape dir
+  pluginRoot?: { depth: number; manifest: string } // plugin, shape dir
+  slice?: string                                   // mcp, shape file
+}
+```
+
+Eight rules make this shape load-bearing:
+
+1. **Data only.** No functions, dates or class instances; the descriptor survives `structuredClone` and a round trip over IPC unchanged.
+2. **Home-relative always.** No absolute path appears in a descriptor. The main process resolves `~` against the home root of the scan, which tests override, so no test can reach a real agent directory.
+3. **Availability is `rootPath`.** An agent is available when any entry in `rootPath` exists. This is separate from sources on purpose: Codex's own root is `~/.codex` while its skills live in `~/.agents/skills`, and Copilot is reachable with a VS Code profile but no CLI. A missing root is not an error and produces no problem.
+4. **Ascending precedence.** Sources are ordered from lowest to highest precedence; later wins. OpenCode's documented order (`.claude` → `.agents` → native, research line 55) is the general convention, and it puts the agent's own directory last.
+5. **One native skill source per writable agent.** That source is the install target — there is no `installTarget` flag to fall out of sync with `role`. Asserted by the schema.
+6. **Stable, agent-local source ids** — `<kind>-<role>[-<qualifier>]`, e.g. `skills-native`, `skills-compat-claude`, `plugins-root`, `mcp-user`. #4 and #5 refer to a source by id rather than re-deriving it from a path.
+7. **No schema version.** Descriptors ship inside the app; there is no third party to negotiate with. A consumer that needs a version is a sign that third-party adapters have arrived, which is out of scope.
+8. **Absence is silent.** A source that does not exist produces neither an Installation nor a problem. An inferred path that turns out to be wrong costs one line of data, not an error state.
+
+The descriptor is validated with Zod when the registry module is imported, invariants included. A malformed descriptor is a programming error, so it fails loudly rather than degrading at runtime.
+
+## Sources by kind
+
+| Kind | `shape` | `format` | `path` points at | Kind-specific field |
+| --- | --- | --- | --- | --- |
+| Skill | `dir` | `skill-md` | the directory holding skill directories (or flat `.md` files) | `layout`: `skill-dir` = one directory per skill containing `SKILL.md`; `flat-or-nested` = OpenCode, flat `<id>.md` at the root or `<dir>/SKILL.md` nested up to six levels |
+| Plugin | `dir` | `json` | the directory whose subtree holds plugin directories | `pluginRoot`: `depth` = levels from `path` to a plugin directory; `manifest` = manifest path relative to the plugin directory |
+| MCP | `file` | `json`, `jsonc`, `toml` | one configuration file | `slice`: key path to the server map inside the file, e.g. `mcpServers`, `mcp.servers`, `mcp_servers` |
+
+`slice` is data because the extraction is mechanical: one shared extractor walks the key path for every JSON, JSONC and TOML file, and the only per-agent code is entry normalisation. `layout` and `pluginRoot` are data for the same reason — they describe shape, not meaning.
+
+Each kind-specific field is legal on its own kind and nowhere else: `layout` requires `kind: 'skill'` and `shape: 'dir'`; `pluginRoot` requires `kind: 'plugin'` and `shape: 'dir'`, with `depth ≥ 1`; `slice` requires `kind: 'mcp'` and `shape: 'file'`. The schema rejects an unused field rather than ignoring it, so a source cannot look like it says more than it does.
+
+**One directory can serve four agents.** `~/.claude/skills` is Claude Code's native source and a compatibility source for OpenCode, Cursor and Copilot; `~/.agents/skills` is Codex's native source and a compatibility source for OpenCode, Cursor and Copilot. Installing into either therefore yields several Installations over one set of files, and removing the Managed one deletes files other agents were reading. Which agent owns which Installation, and how a shared directory counts each reader, is #4's attribution rule; the source list is what makes that rule expressible, and the removal preview naming every path and every other reader is what makes it safe. Why compatibility locations are sources at all: [ADR-0001](../adr/0001-compatibility-sources-count.md).
+
+## Codecs
+
+```ts
+type AdapterHooks = {
+  readSource(source: SourceDescriptor, env: CodecEnvironment): Promise<SourceReadResult>
+  normaliseMcpEntry?(raw: unknown): McpServerEntry
+  validateSkill?(candidate: SkillCandidate): SkillValidation
+  installSkill?(input: InstallInput): Promise<InstallResult>
+}
+```
+
+`readSource` is required for every source the descriptor declares. `normaliseMcpEntry` is required when any source has `kind: 'mcp'`, because transport vocabularies differ (`local`/`remote`, `type`, `url` versus `command`). `validateSkill` and `installSkill` are required exactly when `capabilities.skill === 'read+write'`. The registry asserts both directions, so a descriptor cannot claim a capability its code does not implement.
+
+**There is no `serialize`, and that is deliberate.** No kind is writable except skills, and installing a skill copies a directory — it does not compose a manifest. Adding a serializer now would specify a contract no code implements. When a plugin or MCP kind becomes writable, `serialize` is added without touching the descriptor: every write target is already a source.
+
+```ts
+type SourceReadResult = {
+  sourceId: string
+  status: 'read' | 'absent' | 'unreadable'
+  resources: readonly ParsedResource[]
+  problems: readonly Problem[]
+}
+
+type ParsedResource = {
+  agentId: AgentId
+  kind: ResourceKind
+  sourceId: string
+  id: string                       // per agent, may be path-derived, never persisted
+  name: string                     // display identity, from frontmatter or manifest
+  path: HomePath
+  files?: readonly HomePath[]      // skills: every file, so previews can count
+  manifest?: PluginManifest        // plugins: { name, version?, description? }
+  mcp?: McpServerEntry             // mcp
+}
+```
+
+Three rules on outcomes:
+
+- **A codec never throws for a problem on disk.** Per-resource failures are returned as `problems`; a throw is a bug, so assert instead. One malformed `SKILL.md` never fails a source or an agent.
+- **A source read is complete or absent.** `status: 'absent'` yields no resources and no problems. `status: 'unreadable'` yields a `kind-unavailable` problem and no resources, and must not be confused with an empty source.
+- **A resource Broken is still a resource.** It appears in `problems` with its path and reason and remains visible in the UI, because a Broken Installation the user cannot see is one they cannot remove.
+
+**Skill identity.** The adapter reports both `id` and `name`. `id` exists because OpenCode derives ids from paths, case-sensitively, and treats frontmatter `name` as a label only (research line 56); it is never persisted and never used as a key. `name` is the identity consumers group by, and grouping rules — duplicate names across sources, precedence between them — belong to #4. The glossary's rule that a skill is normally a directory containing `SKILL.md`, and occasionally a single Markdown file, is by design: **installs always write a directory containing `SKILL.md`**, which every writable agent accepts, so the flat form is something Agent Hub reads and removes but never creates.
+
+`files` exists so that a preview can report a file count before a write, and so that removing a flat-file skill deletes a file rather than a directory. It is not a recursive listing of the source.
+
+**Normalised MCP entry.**
+
+```ts
+type McpServerEntry = {
+  name: string
+  transport: 'stdio' | 'http' | 'sse' | 'unknown'
+  command?: string
+  args?: readonly string[]
+  env?: Readonly<Record<string, string>>
+  url?: string
+  headers?: Readonly<Record<string, string>>
+  disabled?: boolean
+  extra: Readonly<Record<string, unknown>>
+}
+```
+
+`extra` carries every property the normaliser did not recognise, so a read-only view drops nothing. Interpolation — `${VAR}`, `${env:NAME}`, `{env:VAR}`, `${input:…}` — is preserved verbatim and never resolved: this is a viewing surface, and secrets handling is out of scope.
+
+## Outcomes and Installation status
+
+| Codec outcome | Installation status or surface | Owner of the mapping |
+| --- | --- | --- |
+| resource returned in `resources` | `Detected` until #4 attributes an origin; `Managed` when the index records it | #4 |
+| `problems` entry with severity `resource-broken` | `Broken`, listed with its reason | this document |
+| `problems` entry with severity `kind-unavailable` | that agent and kind show an error state with Reveal in Finder; other kinds of the same agent are unaffected | this document |
+| `status: 'absent'` | the kind is empty, or the agent unavailable if no `rootPath` matched | this document |
+
+Errors are scoped to **(agent, kind)**, never to an agent as a whole: a clobbered `~/.claude.json` must not make Claude Code's skills look unreadable.
+
+## Error taxonomy
+
+Closed. A new code is a deliberate change to this table, not a local decision in a codec.
+
+| Code | Severity | Raised when |
+| --- | --- | --- |
+| `source-absent` | `absent` | the source path does not exist. Recorded for diagnostics only; produces no UI state |
+| `source-unreadable` | `kind-unavailable` | `EACCES`, `EPERM` or any other read failure on the source itself |
+| `parse-error` | `kind-unavailable` or `resource-broken` | a file fails to parse. `kind-unavailable` when the file holds many resources (a config file); `resource-broken` when the file *is* the resource (a `SKILL.md`) |
+| `missing-manifest` | `resource-broken` | a skill directory without `SKILL.md`, or a plugin directory without its manifest |
+| `missing-required-field` | `resource-broken` | `name` or `description` absent where the agent requires it — Codex, Cursor, Copilot and the Agent Skills standard all require both |
+| `name-mismatch` | `resource-broken` | frontmatter `name` disagrees with the directory name where the agent requires agreement — Cursor and Copilot; Copilot additionally requires lowercase and ≤ 64 characters |
+| `encoding-invalid` | `resource-broken` | the file is not valid UTF-8 |
+| `escaping-symlink` | `resource-broken` | a symlink resolves outside the source directory. The codec refuses to follow it |
+| `too-large` | `resource-broken` | a single file exceeds 1 MiB and is not read for parsing. Starting value, not a product promise |
+| `unclassified` | `resource-broken` | the only catch-all. Carries the raw message |
+
+`Problem` is `{ code, severity, path, message }`. `message` is the raw detail, for logs (#12); the renderer shows the code's own copy, never the raw message.
+
+Semantic validation is limited to the required fields each agent documents. Deeper checks — frontmatter it does not parse, `name` uniqueness inside a source, nested `.git`, executable bits — are not the codec's business.
+
+## Capability vocabulary
+
+```ts
+type Capabilities = {
+  skill: 'none' | 'read' | 'read+write'
+  plugin: 'none' | 'read'
+  mcp: 'none' | 'read'
+  pluginDetail: 'full' | 'summary'
+  mcpView: 'snippet' | 'none'
+}
+```
+
+A closed vocabulary, and the only source of affordances. No screen may test an agent id, a path, or a file's existence to decide what to offer. `pluginDetail` is meaningless when `plugin` is `none`, and `mcpView` when `mcp` is `none`; the schema refuses the combination rather than leaving it to the reader.
+
+| Action | Requires |
+| --- | --- |
+| Install skill, Remove skill | `capabilities.skill === 'read+write'` |
+| Reveal in Finder | runtime: the path exists. Never a capability, so it cannot contradict the matrix |
+| Plugin detail | `plugin === 'read'`; `pluginDetail` selects manifest name, version and description (`full`) or name and location only (`summary`) |
+| MCP snippet, Copy as JSON | `mcpView === 'snippet'` |
+
+Because removal requires `read+write`, Cursor and Copilot installations are Reveal-only. Their files still disappear when a Managed Installation in a shared compatibility source is removed — the removal preview names every path and every other reader, which is the safety story, and no exception to this rule is needed.
+
+Disabled-state copy is one generic template plus an optional per-adapter note; the exact wording is part of the still-open empty-and-error-states decision, not of this contract.
+
+## Registry and module layout
+
+```ts
+type Adapter = { descriptor: AdapterDescriptor; hooks: AdapterHooks }
+
+export const adapters: readonly Adapter[] = [claudeCode, codex, opencode, cursor, copilotVscode]
+```
+
+One frozen array in the main process. Its order is display order. Importing it runs the Zod validation and the capability/hooks assertions described above.
+
+Paths are illustrative and may be renamed by #6; the unit is not:
+
+```
+src/shared/adapters/types.ts        // descriptor, outcome, capability types; no code
+src/shared/adapters/schema.ts       // Zod schema and invariants
+src/shared/adapters/admits.ts       // capability → action, the single affordance function
+src/main/adapters/registry.ts       // the frozen array
+src/main/adapters/<agentId>/descriptor.ts
+src/main/adapters/<agentId>/codecs.ts
+```
+
+The descriptor and the capability types live in the shared layer; the codecs and the registry never do. The renderer receives descriptors over IPC (#6) and imports types only.
+
+## Capability matrix
+
+Read from the descriptor; the sources are what the codecs actually open.
+
+| Agent (`rootPath`) | Skills | Plugins | MCP servers |
+| --- | --- | --- | --- |
+| `claude-code` (`~/.claude`) | **read+write** · native `~/.claude/skills` (`skill-dir`) | read / **full** · `~/.claude/plugins`, depth 1, `.claude-plugin/plugin.json` ¹ | read / snippet · `~/.claude.json` → `mcpServers` ⁶ |
+| `codex` (`~/.codex`) | **read+write** · native `~/.agents/skills` (`skill-dir`) | read / **full** · `~/.codex/plugins/cache`, depth 3, `plugin.json` (legacy `.codex-plugin/plugin.json`) ³ | read / snippet · `~/.codex/config.toml` → `mcp_servers` |
+| `opencode` (`~/.config/opencode`) | **read+write** · native `~/.config/opencode/skills` (`flat-or-nested`); compat `~/.claude/skills`, `~/.agents/skills` | read / **summary** · `~/.config/opencode/plugins` plus the `plugins` array ⁷ | read / snippet · `~/.config/opencode/opencode.json` then `opencode.jsonc` → `mcp.servers` ⁵ |
+| `cursor` (`~/.cursor`) | read · native `~/.cursor/skills`; compat `~/.agents/skills`, `~/.claude/skills`, `~/.codex/skills` ⁸ | read / full · `~/.cursor/plugins/local`, depth 1, `plugin.json` ¹ | read / snippet · `~/.cursor/mcp.json` → `mcpServers` |
+| `copilot-vscode` (`~/.copilot`, `~/Library/Application Support/Code` ⁴) | read · native `~/.copilot/skills`; compat `~/.claude/skills`, `~/.agents/skills` | read / full · `~/.copilot/installed-plugins`, depth 2, `plugin.json` | read / snippet · `~/.copilot/mcp-config.json` → `mcpServers`; `~/Library/Application Support/Code/User/mcp.json` → `servers` ⁴ |
+
+Footnotes — the places where the matrix is thinner than it looks, each naming what it was inferred from:
+
+1. **Cursor plugins:** only `~/.cursor/plugins/local` is documented (research lines 13, 46). The location of marketplace-installed plugins is not published, so they are invisible to the MVP. The capability stays `read` because the local inventory is real; the gap is stated rather than hidden.
+2. **Claude Code plugins:** the layout is inferred, not documented. Research line 11 says plugins are "installed under `~/.claude/plugins/`" and line 23 that installs are named `name@marketplace`; one directory per plugin with `.claude-plugin/plugin.json` is the shape that follows, and it is a single `pluginRoot` field if the guess is wrong.
+3. **Codex plugins:** the cache may include plugins fetched but never enabled — enable state lives in `config.toml` (`[plugins."name@marketplace"] enabled`), and reading it is out of scope. The inventory is therefore "cached plugins", which is the closest documented thing to "installed".
+4. **Copilot:** the user-profile `mcp.json` path is inferred (research line 65) — if it is wrong, that source is silently absent and the portable config still works. `rootPath` holds two candidates so a VS Code profile without the Copilot CLI still counts as available. Both MCP sources use different slices on purpose: the VS Code format keys on `servers`, the portable one on `mcpServers`.
+5. **OpenCode config:** `opencode.json` and `opencode.jsonc` are two sources ordered `.json` then `.jsonc`; if both exist, the later wins. The docs do not state which the loader prefers.
+6. **Claude Code MCP:** user scope only. A project `.mcp.json` is structurally unreadable here, not merely skipped, because the MVP scans nothing below the home directory.
+7. **OpenCode plugins:** modules are JavaScript/TypeScript, not bundles, so `pluginDetail` is `summary` — name and location only, no version or description.
+8. **Cursor skills precedence:** the order between Cursor's native directory and its three compatibility directories is undocumented (research line 44). The listed order is a guess, and it only decides which duplicate is shown first — resolution is #4's.
+
+Every path here was verified 2026-11-10 and must be re-verified at implementation. Because paths are data and absence is legal, a wrong path is a one-line correction and never a crash — which is the whole return on the source model.
+
+## Tests this contract implies
+
+Unit tests run against a fixture home, with `HOME` overridden, and assert:
+
+- every descriptor's `rootPath` and source paths resolve inside the fixture — a test cannot touch a real agent directory;
+- a source with one malformed `SKILL.md` yields a `resource-broken` problem and the other skills in that source, not an exception;
+- an unreadable source yields `kind-unavailable` for that kind and does not affect the agent's other kinds;
+- every capability in the matrix has a matching hook, and every hook has a matching capability;
+- the affordance function agrees with the matrix for all five agents, so a disabled control can never come from anywhere else.
+
+## Deferrals
+
+| Deferred | Traced to |
+| --- | --- |
+| `serialize`, and writing plugin manifests or MCP configuration | any kind becoming writable |
+| Installing from a git URL (ref, subdirectory, private auth) | #5, map's Not-yet-specified |
+| File-level write safety: symlinks, executable bits, nested `.git`, large assets | #5 |
+| Third-party adapters, and a descriptor version with them | map's Out of scope |
+| Project-scope sources and a project concept | map's Out of scope |
+| Multi-target install in one action | map's Out of scope |
+| Plugin enabled/disabled state (Codex `config.toml`, Claude plugin scopes) | post-MVP plugin writing |
+| Resolving env interpolation or handling secrets in MCP entries | #11 |
+| Neutral-directory attribution, precedence and duplicate-name resolution | #4 |
+| Overwrite, merge and rename on install conflict | #4, #5 |

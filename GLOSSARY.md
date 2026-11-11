@@ -9,23 +9,39 @@ A coding agent whose resources Agent Hub can discover and, for some, modify.
 _Avoid_: tool, client, target, integration, provider
 
 **Agent availability**:
-Whether an agent's directory exists on this Mac: available or not available.
+Whether an agent's own directory exists on this Mac: available or not available. An agent may have more than one such directory.
 _Avoid_: detected, present, installed (reserve "Detected" for an installation status)
 
 **Adapter**:
 The per-agent descriptor and codecs that tell Agent Hub where an agent keeps each kind of resource and how to read or write it.
 _Avoid_: driver, connector, integration
 
+**Adapter descriptor**:
+The data half of an adapter: where one agent keeps each kind of resource, and which kinds Agent Hub may read or write.
+_Avoid_: config, manifest, metadata
+
+**Adapter codec**:
+The code half of an adapter: how one agent's files become Resources, and how a skill is validated and installed where the agent is writable.
+_Avoid_: parser, reader, loader
+
 **Writable agent**:
 An agent whose adapter supports skill install and remove; the others are read-only.
 _Avoid_: supported agent, write-enabled, managed agent
+
+**Capability**:
+Whether Agent Hub may read, or read and write, one kind of resource for one agent.
+_Avoid_: permission, feature, support
 
 **Resource**:
 A unit of agent capability that lives on disk and has a kind: skill, plugin, or MCP server.
 _Avoid_: asset, artifact, extension, item, package
 
+**Source**:
+One location an agent reads one kind of resource from, and whether it is the agent's own or a compatibility location.
+_Avoid_: directory, path, root
+
 **Skill**:
-A directory containing a `SKILL.md` with YAML frontmatter.
+A named unit of agent instructions described by frontmatter; usually a directory containing a `SKILL.md`, and in OpenCode's case sometimes a single Markdown file. Agent Hub only ever installs the directory form.
 _Avoid_: capability, prompt, command
 
 **Plugin**:
@@ -37,7 +53,7 @@ An external process or endpoint an agent connects to over the Model Context Prot
 _Avoid_: tool server, integration, connector
 
 **Installation**:
-The presence of one resource in one agent's directory, carrying a status.
+The presence of one resource for one agent, found in a source. Agents that share a source report the same files as separate Installations.
 _Avoid_: install, copy, entry, record
 
 **Origin**:
