@@ -1,0 +1,405 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Graphite &amp; Sage — visual language prototype</title>
+<link rel="stylesheet" href="tokens.css">
+<style>
+  /* Prototype-only layout. Probe rules live here, design tokens do not. */
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--color-canvas);
+    color: var(--color-text);
+    font: var(--type-base);
+    padding: var(--space-8) var(--space-9) var(--space-12);
+    -webkit-font-smoothing: antialiased;
+  }
+  h1 { font: var(--type-title-1); margin: 0 0 var(--space-2); letter-spacing: -0.01em; }
+  h2 { font: var(--type-title-3); margin: 0 0 var(--space-5); }
+  p.lede { font: var(--type-body); color: var(--color-text-muted); margin: 0 0 var(--space-8); max-width: 68ch; }
+  section { margin: 0 0 var(--space-10); }
+  .section-head { display: flex; align-items: baseline; gap: var(--space-5); margin-bottom: var(--space-5); }
+  .section-head .note { font: var(--type-small); color: var(--color-text-subtle); }
+  header.bar {
+    position: sticky; top: 0; z-index: 20;
+    display: flex; align-items: center; gap: var(--space-5);
+    height: var(--size-toolbar);
+    margin: calc(var(--space-8) * -1) calc(var(--space-9) * -1) var(--space-9);
+    padding: 0 var(--space-9);
+    background: var(--color-canvas);
+    border-bottom: 1px solid var(--color-border);
+  }
+  header.bar .spacer { flex: 1; }
+  .swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: var(--space-4); }
+  .swatch { border: 1px solid var(--color-border); border-radius: var(--radius-lg); overflow: hidden; background: var(--color-surface); }
+  .swatch .chip { height: 56px; border-bottom: 1px solid var(--color-border); }
+  .swatch .meta { padding: var(--space-3) var(--space-4); font: var(--type-mono); font-variant-numeric: tabular-nums; }
+  .swatch .meta b { display: block; font: var(--type-caption); color: var(--color-text-muted); letter-spacing: .02em; text-transform: none; }
+  table { width: 100%; border-collapse: collapse; font: var(--type-base); }
+  th, td { text-align: left; padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--color-border); }
+  th { font: var(--type-caption); color: var(--color-text-muted); text-transform: uppercase; letter-spacing: .06em; }
+  td.num { font: var(--type-mono); font-variant-numeric: tabular-nums; }
+  .pass { color: var(--color-accent-strong); font-weight: 500; }
+  .fail { color: var(--color-status-broken); font-weight: 600; }
+  .type-row { display: grid; grid-template-columns: 140px 1fr; gap: var(--space-5); align-items: baseline; padding: var(--space-4) 0; border-bottom: 1px solid var(--color-border); }
+  .type-row .label { font: var(--type-mono); color: var(--color-text-subtle); }
+  .bars { display: grid; gap: var(--space-3); }
+  .bar-row { display: grid; grid-template-columns: 60px 1fr 72px; gap: var(--space-4); align-items: center; }
+  .bar-row .label { font: var(--type-mono); color: var(--color-text-subtle); }
+  .bar { height: 10px; background: var(--color-accent); border-radius: var(--radius-sm); }
+  .bar-row .val { font: var(--type-mono); color: var(--color-text-subtle); text-align: right; }
+  .radii { display: flex; gap: var(--space-6); flex-wrap: wrap; }
+  .radii .box { width: 88px; height: 56px; background: var(--color-surface); border: 1px solid var(--color-border-strong); display: grid; place-items: end center; padding-bottom: var(--space-2); font: var(--type-mono); color: var(--color-text-subtle); }
+  .elev { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-8); }
+  .elev .card { background: var(--color-surface); border-radius: var(--radius-lg); padding: var(--space-5); font: var(--type-small); color: var(--color-text-muted); }
+  .elev .e0 { box-shadow: var(--shadow-flat); }
+  .elev .e1 { box-shadow: var(--shadow-popover); }
+  .elev .e2 { box-shadow: var(--shadow-sheet); }
+  .controls { display: flex; gap: var(--space-4); align-items: center; flex-wrap: wrap; }
+  button { font: var(--type-base-medium); border-radius: var(--radius-md); border: 1px solid transparent; height: var(--size-control-lg); padding: 0 var(--space-5); cursor: pointer; transition: background var(--motion-fast) var(--ease-enter); }
+  button.primary { background: var(--color-accent); color: var(--color-on-accent); }
+  button.primary:hover { background: var(--color-accent-hover); }
+  button.primary:active { background: var(--color-accent-press); }
+  button.secondary { background: var(--color-surface); color: var(--color-text); border-color: var(--color-border-control); }
+  button.ghost { background: transparent; color: var(--color-text-muted); }
+  button.danger { background: transparent; color: var(--color-status-broken); border-color: var(--color-status-broken); }
+  button:focus-visible, input:focus-visible, .row:focus-visible { outline: 2px solid var(--color-accent-strong); outline-offset: 2px; }
+  button.small { height: var(--size-control-sm); font: var(--type-small); padding: 0 var(--space-4); }
+  input[type="search"], input[type="text"] { height: var(--size-control-lg); border-radius: var(--radius-md); border: 1px solid var(--color-border-control); background: var(--color-surface); color: var(--color-text); font: var(--type-base); padding: 0 var(--space-4); width: 220px; }
+  .status { display: inline-flex; align-items: center; gap: var(--space-2); font: var(--type-caption); padding: 2px var(--space-3); border-radius: var(--radius-pill); border: 1px solid currentColor; }
+  .status svg { width: 11px; height: 11px; }
+  .s-managed { color: var(--color-text-muted); }
+  .s-detected { color: var(--color-text-subtle); }
+  .s-drifted { color: var(--color-status-drifted); }
+  .s-broken { color: var(--color-status-broken); }
+  .rows { border: 1px solid var(--color-border); border-radius: var(--radius-lg); overflow: hidden; background: var(--color-surface); }
+  .row { display: flex; align-items: center; gap: var(--space-4); height: var(--size-row-list); padding: 0 var(--space-5); border-bottom: 1px solid var(--color-border); font: var(--type-base); }
+  .row:last-child { border-bottom: 0; }
+  .row .grow { flex: 1; }
+  .row .path { font: var(--type-mono); color: var(--color-text-subtle); }
+  .row.sel { background: var(--color-accent-tint); }
+
+  /* Glass demo — the outer frame simulates the desktop; only the sidebar and
+     the popover are meant to be glass, and the desktop is not part of the app. */
+  .desktop { position: relative; border-radius: var(--radius-2xl); overflow: hidden; height: 340px; border: 1px solid var(--color-border-strong);
+    background:
+      radial-gradient(120% 90% at 15% 10%, #6f7f86 0%, transparent 60%),
+      radial-gradient(90% 80% at 85% 80%, #8a7f6b 0%, transparent 55%),
+      linear-gradient(160deg, #2f3b40, #1d2426);
+  }
+  .desktop .fake-note { position: absolute; right: var(--space-5); bottom: var(--space-4); font: var(--type-caption); color: rgba(255,255,255,.55); }
+  .window { position: absolute; inset: var(--space-6); border-radius: var(--radius-2xl); overflow: hidden; display: flex; box-shadow: var(--shadow-sheet); }
+  .glass-sidebar { width: 200px; background: var(--color-glass-tint); border-right: 1px solid var(--color-glass-hairline); backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate)); -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate)); padding: var(--space-8) var(--space-3) var(--space-3); }
+  .glass-sidebar .item { height: var(--size-row-sidebar); display: flex; align-items: center; padding: 0 var(--space-3); border-radius: var(--radius-md); font: var(--type-base); color: var(--color-text); }
+  .glass-sidebar .item.sel { background: var(--color-accent-tint); }
+  .win-content { flex: 1; position: relative; background: var(--color-canvas); }
+  .win-toolbar { height: var(--size-toolbar); display: flex; align-items: center; padding: 0 var(--space-6); border-bottom: 1px solid var(--color-border); font: var(--type-title-3); position: relative; z-index: 1; }
+  .scroll-edge { position: absolute; left: 0; right: 0; top: var(--size-toolbar); height: var(--glass-scroll-edge); background: linear-gradient(var(--color-canvas), transparent); pointer-events: none; z-index: 2; }
+  .popover { position: absolute; right: var(--space-6); top: 72px; width: 220px; padding: var(--space-4); border-radius: var(--radius-xl); background: var(--color-glass-tint); border: 1px solid var(--color-glass-hairline); box-shadow: var(--shadow-popover); backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate)); -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate)); font: var(--type-small); color: var(--color-text); }
+  .popover .row { height: 28px; border: 0; padding: 0 var(--space-2); border-radius: var(--radius-sm); background: transparent; }
+  .list-under { padding: var(--space-6); display: grid; gap: var(--space-4); }
+  .list-under .card { background: var(--color-surface); border-radius: var(--radius-lg); box-shadow: var(--shadow-flat); height: 44px; }
+
+  /* Sample surfaces */
+  .surface-demo { border: 1px solid var(--color-border); border-radius: var(--radius-2xl); overflow: hidden; background: var(--color-canvas); }
+  .split { display: grid; grid-template-columns: 280px 1fr; min-height: 260px; }
+  .split .list { border-right: 1px solid var(--color-border); background: var(--color-surface); }
+  .split .list .row { border-radius: 0; }
+  .split .detail { padding: var(--space-7); }
+  .meta-line { display: flex; gap: var(--space-5); align-items: center; margin-bottom: var(--space-5); font: var(--type-small); color: var(--color-text-subtle); }
+  .code { font: var(--type-mono); font-variant-numeric: tabular-nums; background: var(--color-accent-tint); padding: 2px var(--space-2); border-radius: var(--radius-sm); }
+  .bans { margin: 0; padding-left: var(--space-6); font: var(--type-base); color: var(--color-text-muted); }
+  .bans li { margin-bottom: var(--space-2); }
+  .bans b { color: var(--color-text); font-weight: 500; }
+  .footer { font: var(--type-small); color: var(--color-text-subtle); border-top: 1px solid var(--color-border); padding-top: var(--space-5); }
+</style>
+</head>
+<body>
+
+<header class="bar">
+  <strong style="font: var(--type-base-medium)">Graphite &amp; Sage</strong>
+  <span class="note" style="font: var(--type-small); color: var(--color-text-subtle)">visual language prototype — disposable</span>
+  <span class="spacer"></span>
+  <button class="secondary small" id="theme-toggle" aria-live="polite">Dark</button>
+</header>
+
+<h1>Graphite &amp; Sage</h1>
+<p class="lede">Every value here is read from <code>tokens.css</code>, generated from <code>docs/design/tokens.json</code>. Nothing on this page restates a token by hand. The rules that this page cannot show — what is banned, where glass is allowed, how themes resolve — are in <code>docs/design/visual-language.md</code>.</p>
+
+<section>
+  <div class="section-head"><h2>Contrast</h2><span class="note">measured live from computed styles; floors are AA body 4.5, non-text UI 3.0</span></div>
+  <table id="contrast"><thead><tr><th>Pair</th><th>Usage</th><th>Ratio</th><th>Floor</th><th>Result</th></tr></thead><tbody></tbody></table>
+</section>
+
+<section>
+  <div class="section-head"><h2>Palette</h2><span class="note">semantic names only; raw ramps are not tokens</span></div>
+  <div class="swatches" id="swatches"></div>
+</section>
+
+<section>
+  <div class="section-head"><h2>Type</h2><span class="note">13px base, system families, tabular numerals for numbers and paths</span></div>
+  <div id="type"></div>
+</section>
+
+<section>
+  <div class="section-head"><h2>Space</h2><span class="note">4pt grid</span></div>
+  <div class="bars" id="space"></div>
+</section>
+
+<section>
+  <div class="section-head"><h2>Radius</h2><span class="note">one scale, no per-view invention</span></div>
+  <div class="radii" id="radii"></div>
+</section>
+
+<section>
+  <div class="section-head"><h2>Elevation</h2><span class="note">three levels, and no glow</span></div>
+  <div class="elev">
+    <div class="card e0">Flat — hairline only</div>
+    <div class="card e1">Popover — 0 4px 12px</div>
+    <div class="card e2">Sheet — 0 16px 40px</div>
+  </div>
+</section>
+
+<section>
+  <div class="section-head"><h2>Controls</h2><span class="note">accent carries fills; small text uses accent-strong</span></div>
+  <div class="controls" style="margin-bottom: var(--space-6)">
+    <button class="primary">Install skill</button>
+    <button class="secondary">Reveal in Finder</button>
+    <button class="ghost">Cancel</button>
+    <button class="danger">Remove</button>
+    <input type="search" placeholder="Filter skills">
+  </div>
+  <div class="controls" style="margin-bottom: var(--space-6)">
+    <span class="status s-managed"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6.4l2.6 2.6L10 3.4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>Managed</span>
+    <span class="status s-detected"><svg viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="3" fill="currentColor"/></svg>Detected</span>
+    <span class="status s-drifted"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 2.5v4.5M6 9.4v.1" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>Drifted</span>
+    <span class="status s-broken"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 2.2L11 10H1z" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M6 5v2.4M6 8.6v.1" stroke="currentColor" stroke-width="1.2"/></svg>Broken</span>
+  </div>
+  <div class="rows" style="max-width: 560px">
+    <div class="row"><span class="grow">Sidebar row</span><span class="path">--size-row-sidebar</span></div>
+    <div class="row sel"><span class="grow">List row, selected</span><span class="path">--size-row-list</span></div>
+    <div class="row"><span class="grow">Hash</span><span class="path">sha256:9f2c…41ab</span></div>
+  </div>
+</section>
+
+<section>
+  <div class="section-head"><h2>Glass</h2><span class="note">sidebar is real vibrancy in the app (glass-tint stands in here); overlays blur the DOM</span></div>
+  <div class="desktop">
+    <div class="window">
+      <nav class="glass-sidebar">
+        <div class="item sel">Skills</div>
+        <div class="item">Plugins</div>
+        <div class="item">MCP Servers</div>
+        <div class="item">Agents</div>
+      </nav>
+      <div class="win-content">
+        <div class="win-toolbar">Skills</div>
+        <div class="scroll-edge"></div>
+        <div class="list-under">
+          <div class="card"></div><div class="card"></div><div class="card"></div>
+        </div>
+        <div class="popover">
+          <div class="row">Reveal in Finder</div>
+          <div class="row">Install to another agent…</div>
+          <div class="row" style="color: var(--color-status-broken)">Remove…</div>
+        </div>
+      </div>
+    </div>
+    <div class="fake-note">simulated desktop — not part of the app</div>
+  </div>
+</section>
+
+<section>
+  <div class="section-head"><h2>Sample surface — Skills split view</h2><span class="note">content surfaces are opaque</span></div>
+  <div class="surface-demo">
+    <div class="split">
+      <div class="list">
+        <div class="row sel"><span class="grow">deploy</span><span class="status s-managed">Managed</span></div>
+        <div class="row"><span class="grow">code-review</span><span class="status s-drifted">Drifted</span></div>
+        <div class="row"><span class="grow">release-notes</span><span class="status s-broken">Broken</span></div>
+      </div>
+      <div class="detail">
+        <div style="font: var(--type-title-2); margin-bottom: var(--space-2)">deploy</div>
+        <div class="meta-line"><span>3 agents</span><span>7 files</span><span class="code">~/.agents/skills/deploy</span></div>
+        <p style="font: var(--type-body); color: var(--color-text-muted); margin: 0 0 var(--space-5)">Deploys the current branch to staging and reports the result.</p>
+        <div class="rows">
+          <div class="row"><span class="grow">Codex</span><span class="status s-managed">Managed</span></div>
+          <div class="row"><span class="grow">OpenCode</span><span class="status s-detected">Detected</span></div>
+          <div class="row"><span class="grow">Cursor</span><span class="status s-detected">Detected</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="section-head"><h2>Bans</h2><span class="note">stated as rules, not preferences</span></div>
+  <ul class="bans">
+    <li><b>No decorative gradients.</b> Fades and masks only — the scroll edge is the example.</li>
+    <li><b>No webfonts, no remote assets.</b> The app makes no outbound request.</li>
+    <li><b>One accent.</b> Sage is the only brand colour; status colours never decorate.</li>
+    <li><b>No glass on glass, no glass on content.</b> Chrome and floating overlays only.</li>
+    <li><b>No glow, no text shadow, no neon.</b> Half-pixel hairlines carry the edges.</li>
+    <li><b>No parallax, bouncing, scroll-jacking.</b> Infinite animation only for indeterminate progress.</li>
+    <li><b>No colour-only status.</b> Every status has a shape and a label.</li>
+    <li><b>No emoji icons, no custom scrollbars, no per-view radii.</b></li>
+    <li><b>No dark-only designs.</b> Every surface exists in both themes.</li>
+  </ul>
+</section>
+
+<p class="footer">Regenerate with <code>node build.mjs</code>. This page and the token file are disposable prototype artifacts; the normative rules are in <code>docs/design/visual-language.md</code>.</p>
+
+<script>
+  const root = document.documentElement
+
+  // ---- theme toggle -------------------------------------------------------
+  const toggle = document.getElementById('theme-toggle')
+  function setTheme(theme) {
+    root.dataset.theme = theme
+    toggle.textContent = theme === 'dark' ? 'Light' : 'Dark'
+    measure()
+  }
+  toggle.addEventListener('click', () => setTheme(root.dataset.theme === 'dark' ? 'light' : 'dark'))
+
+  // ---- helpers ------------------------------------------------------------
+  const css = (name) => getComputedStyle(root).getPropertyValue(name).trim()
+
+  function toRgb(value) {
+    const s = value.trim()
+    if (s.startsWith('#')) {
+      const hex = s.slice(1)
+      const n = hex.length === 3 ? hex.split('').map((c) => c + c).join('') : hex
+      return [0, 2, 4].map((i) => parseInt(n.slice(i, i + 2), 16))
+    }
+    const m = s.match(/rgba?\(([^)]+)\)/)
+    if (!m) return [0, 0, 0]
+    return m[1].split(',').slice(0, 3).map((p) => parseFloat(p))
+  }
+
+  function luminance([r, g, b]) {
+    const lin = (c) => {
+      const v = c / 255
+      return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)
+    }
+    return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)
+  }
+
+  function ratio(fg, bg) {
+    const a = luminance(fg), b = luminance(bg)
+    const [hi, lo] = a > b ? [a, b] : [b, a]
+    return (hi + 0.05) / (lo + 0.05)
+  }
+
+  // ---- contrast meter -----------------------------------------------------
+  const pairs = [
+    { label: 'text on canvas', fg: '--color-text', bg: '--color-canvas', floor: 4.5, usage: 'body' },
+    { label: 'text on surface', fg: '--color-text', bg: '--color-surface', floor: 4.5, usage: 'body' },
+    { label: 'text-muted on surface', fg: '--color-text-muted', bg: '--color-surface', floor: 4.5, usage: 'secondary' },
+    { label: 'text-muted on canvas', fg: '--color-text-muted', bg: '--color-canvas', floor: 4.5, usage: 'secondary' },
+    { label: 'text-subtle on surface', fg: '--color-text-subtle', bg: '--color-surface', floor: 4.5, usage: 'meta' },
+    { label: 'text-subtle on canvas', fg: '--color-text-subtle', bg: '--color-canvas', floor: 4.5, usage: 'meta' },
+    { label: 'accent-strong on surface', fg: '--color-accent-strong', bg: '--color-surface', floor: 4.5, usage: 'link text' },
+    { label: 'accent-strong on accent-tint', fg: '--color-accent-strong', bg: '--color-accent-tint', floor: 4.5, usage: 'link in selection' },
+    { label: 'on-accent on accent', fg: '--color-on-accent', bg: '--color-accent', floor: 4.5, usage: 'primary label' },
+    { label: 'accent on surface', fg: '--color-accent', bg: '--color-surface', floor: 3, usage: 'border, focus' },
+    { label: 'accent-strong on canvas', fg: '--color-accent-strong', bg: '--color-canvas', floor: 3, usage: 'focus ring' },
+    { label: 'border-control on surface', fg: '--color-border-control', bg: '--color-surface', floor: 3, usage: 'control outline' },
+    { label: 'border-control on canvas', fg: '--color-border-control', bg: '--color-canvas', floor: 3, usage: 'control outline' },
+    { label: 'status-broken on surface', fg: '--color-status-broken', bg: '--color-surface', floor: 4.5, usage: 'status text' },
+    { label: 'status-drifted on surface', fg: '--color-status-drifted', bg: '--color-surface', floor: 4.5, usage: 'status text' }
+  ]
+
+  function measure() {
+    const body = document.querySelector('#contrast tbody')
+    body.innerHTML = ''
+    let failures = 0
+    for (const p of pairs) {
+      const r = ratio(toRgb(css(p.fg)), toRgb(css(p.bg)))
+      const ok = r >= p.floor
+      if (!ok) failures++
+      const tr = document.createElement('tr')
+      tr.innerHTML = `<td>${p.label}</td><td style="color:var(--color-text-subtle)">${p.usage}</td>
+        <td class="num">${r.toFixed(2)}:1</td><td class="num">${p.floor.toFixed(1)}</td>
+        <td class="${ok ? 'pass' : 'fail'}">${ok ? 'pass' : 'FAIL'}</td>`
+      body.appendChild(tr)
+    }
+    toggle.dataset.failures = String(failures)
+    toggle.title = failures === 0 ? 'All contrast floors meet their target' : `${failures} contrast failures`
+    if (failures > 0) console.error('contrast failures:', failures)
+  }
+
+  // ---- palette ------------------------------------------------------------
+  const colorTokens = Object.keys(pairs.reduce((acc, p) => (acc[p.fg] = 1, acc[p.bg] = 1, acc), {}))
+  const allColorNames = []
+  for (const sheet of document.styleSheets) {
+    for (const rule of sheet.cssRules ?? []) {
+      if (rule.selectorText === '[data-theme="light"]') {
+        for (const prop of rule.style) {
+          if (prop.startsWith('--color-')) allColorNames.push(prop.slice('--color-'.length))
+        }
+      }
+    }
+  }
+
+  function buildSwatches() {
+    const wrap = document.getElementById('swatches')
+    wrap.innerHTML = ''
+    for (const name of allColorNames) {
+      const value = css(`--color-${name}`)
+      const el = document.createElement('div')
+      el.className = 'swatch'
+      el.innerHTML = `<div class="chip" style="background: var(--color-${name})"></div>
+        <div class="meta"><b>${name}</b>${value}</div>`
+      wrap.appendChild(el)
+    }
+  }
+
+  function buildType() {
+    const wrap = document.getElementById('type')
+    const scale = ['display', 'title-1', 'title-2', 'title-3', 'body', 'body-medium', 'base', 'base-medium', 'small', 'caption', 'mono']
+    wrap.innerHTML = ''
+    for (const name of scale) {
+      const el = document.createElement('div')
+      el.className = 'type-row'
+      const sample = name === 'mono' ? 'sha256:9f2c41ab7d90…' : 'See every skill across five agents'
+      el.innerHTML = `<span class="label">${name} · ${css(`--type-${name}-size`)}</span>
+        <span style="font: var(--type-${name}); ${name === 'mono' ? 'font-variant-numeric: tabular-nums;' : ''}">${sample}</span>`
+      wrap.appendChild(el)
+    }
+  }
+
+  function buildSpace() {
+    const wrap = document.getElementById('space')
+    wrap.innerHTML = ''
+    for (let i = 1; i <= 12; i++) {
+      const value = css(`--space-${i}`)
+      if (!value) continue
+      const el = document.createElement('div')
+      el.className = 'bar-row'
+      el.innerHTML = `<span class="label">${i}</span><span class="bar" style="width: ${value}"></span><span class="val">${value}</span>`
+      wrap.appendChild(el)
+    }
+  }
+
+  function buildRadii() {
+    const wrap = document.getElementById('radii')
+    wrap.innerHTML = ''
+    for (const name of ['sm', 'md', 'lg', 'xl', '2xl', 'pill']) {
+      const el = document.createElement('div')
+      el.className = 'box'
+      el.style.borderRadius = `var(--radius-${name})`
+      el.textContent = name
+      wrap.appendChild(el)
+    }
+  }
+
+  buildSwatches()
+  buildType()
+  buildSpace()
+  buildRadii()
+  measure()
+</script>
+</body>
+</html>
