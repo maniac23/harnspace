@@ -12,7 +12,7 @@ Owned elsewhere, and not restated:
 
 | Concern | Owner |
 | --- | --- |
-| Precedence, duplicate-name resolution, neutral-directory attribution, drift detection, scan progress and cancellation | #4 |
+| Precedence, duplicate-name resolution, neutral-directory attribution, drift detection, scan progress and cancellation | [#4](discovery.md) |
 | Preview, backup, atomic write, verify, restore | #5 |
 | IPC envelope and process boundaries | #6 |
 | Persistence of agents, installations, backups | #7 |
@@ -123,7 +123,7 @@ type ParsedResource = {
 Three rules on outcomes:
 
 - **A codec never throws for a problem on disk.** Per-resource failures are returned as `problems`; a throw is a bug, so assert instead. One malformed `SKILL.md` never fails a source or an agent.
-- **A source read is complete or absent.** `status: 'absent'` yields no resources and no problems. `status: 'unreadable'` yields a `kind-unavailable` problem and no resources, and must not be confused with an empty source.
+- **A source read is complete or absent.** `status: 'absent'` yields no resources and no problems. `status: 'unreadable'` yields a `kind-unavailable` problem and no resources, and must not be confused with an empty source. A read truncated by the scan's caps is still `status: 'read'`, with a `kind-partial` problem ([discovery.md](discovery.md)).
 - **A resource Broken is still a resource.** It appears in `problems` with its path and reason and remains visible in the UI, because a Broken Installation the user cannot see is one they cannot remove.
 
 **Skill identity.** The adapter reports both `id` and `name`. `id` exists because OpenCode derives ids from paths, case-sensitively, and treats frontmatter `name` as a label only (research line 56); it is never persisted and never used as a key. `name` is the identity consumers group by, and grouping rules — duplicate names across sources, precedence between them — belong to #4. The glossary's rule that a skill is normally a directory containing `SKILL.md`, and occasionally a single Markdown file, is by design: **installs always write a directory containing `SKILL.md`**, which every writable agent accepts, so the flat form is something Agent Hub reads and removes but never creates.
@@ -152,9 +152,10 @@ type McpServerEntry = {
 
 | Codec outcome | Installation status or surface | Owner of the mapping |
 | --- | --- | --- |
-| resource returned in `resources` | `Detected` until #4 attributes an origin; `Managed` when the index records it | #4 |
+| resource returned in `resources` | `Detected`, unless the managed baseline matches — then `Managed` or `Drifted` | [#4](discovery.md) |
 | `problems` entry with severity `resource-broken` | `Broken`, listed with its reason | this document |
 | `problems` entry with severity `kind-unavailable` | that agent and kind show an error state with Reveal in Finder; other kinds of the same agent are unaffected | this document |
+| `problems` entry with severity `kind-partial` | that kind is shown as partial, with the reason; what was read stays visible | this document |
 | `status: 'absent'` | the kind is empty, or the agent unavailable if no `rootPath` matched | this document |
 
 Errors are scoped to **(agent, kind)**, never to an agent as a whole: a clobbered `~/.claude.json` must not make Claude Code's skills look unreadable.
@@ -174,6 +175,7 @@ Closed. A new code is a deliberate change to this table, not a local decision in
 | `encoding-invalid` | `resource-broken` | the file is not valid UTF-8 |
 | `escaping-symlink` | `resource-broken` | a symlink resolves outside the source directory. The codec refuses to follow it |
 | `too-large` | `resource-broken` | a single file exceeds 1 MiB and is not read for parsing. Starting value, not a product promise |
+| `truncated-listing` | `kind-partial` | a source yielded more entries than the scan will list (10,000). The source is neither unreadable nor fine, so it gets its own severity rather than being forced into one of the two |
 | `unclassified` | `resource-broken` | the only catch-all. Carries the raw message |
 
 `Problem` is `{ code, severity, path, message }`. `message` is the raw detail, for logs (#12); the renderer shows the code's own copy, never the raw message.
@@ -275,5 +277,4 @@ Unit tests run against a fixture home, with `HOME` overridden, and assert:
 | Multi-target install in one action | map's Out of scope |
 | Plugin enabled/disabled state (Codex `config.toml`, Claude plugin scopes) | post-MVP plugin writing |
 | Resolving env interpolation or handling secrets in MCP entries | #11 |
-| Neutral-directory attribution, precedence and duplicate-name resolution | #4 |
 | Overwrite, merge and rename on install conflict | #4, #5 |

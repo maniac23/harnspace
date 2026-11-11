@@ -73,8 +73,12 @@ The first-run sequence of disclosure, agent selection, theme choice and initial 
 _Avoid_: onboarding, wizard, first-launch experience, permission prompt
 
 **Scan**:
-One pass over an agent's directories that produces the observed set of installations.
+One pass over the selected agents' sources that produces the observed set of resources and installations.
 _Avoid_: sync, refresh, index, crawl
+
+**Shadowed**:
+An Installation that exists on disk but is not the copy its agent loads, because a higher-precedence source holds the same name.
+_Avoid_: duplicate, overridden, hidden
 
 **Preview**:
 The computed description of what a write will do, shown before it happens.

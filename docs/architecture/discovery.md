@@ -1,0 +1,168 @@
+# The scan
+
+What one scan does: which directories it reads, how a resource found through a compatibility directory is attributed, what makes two things "the same", and what comes back. The contract this operates on — descriptor, sources, codecs, capabilities, errors — is in [`adapters.md`](adapters.md); vocabulary is in [`GLOSSARY.md`](../../GLOSSARY.md).
+
+## Scope
+
+Owned here: the scan algorithm, attribution, identity and shadowing, drift detection, the result shape, caps and determinism.
+
+Owned elsewhere:
+
+| Concern | Owner |
+| --- | --- |
+| Descriptor, sources, codec interface, error codes, capability vocabulary | [`adapters.md`](adapters.md) |
+| Preview, backup, atomic write, verify, restore | #5 |
+| Persisting the result, managed records, reset-index semantics | #7 |
+| Streaming progress and the result to the renderer | #6 |
+| The cross-agent MCP view | #11 |
+
+## What one scan is
+
+A scan is **one full pass**, not an incremental one: it reads every selected agent's every source, and its result replaces the previous observation wholesale. A file that vanished between scans cannot linger in the result, because nothing carries over.
+
+It is a **pure function** of three inputs — the filesystem, the selection, and the managed baseline — which returns a `ScanResult` and touches nothing else. No database writes, no IPC, no cache. A separate importer (#7) persists the result. That is what makes the whole thing testable against a fixture home: point the home root at a fixture, call the scan, assert the result.
+
+Each scan carries a monotonic `generation`; the importer rejects a result older than the one it holds, so a slow scan cannot overwrite a newer truth.
+
+**Cancellation discards the result.** A cancelled scan returns nothing rather than a partial set — a half-scan that looked complete would be worse than no scan at all. Checkpoints are between sources and between capped listing batches, never mid-file.
+
+**There is no filesystem watcher in the MVP.** Scans run at launch and on demand; every status is as of the last scan, and the UI says so. Drift is only observable at scan time anyway, so a watcher would buy latency rather than knowledge.
+
+## The algorithm
+
+1. Resolve the home root; take the selection and the managed baseline.
+2. For each selected agent, in registry order:
+   1. `available` = any of its `rootPath` entries exists. Unavailable agents stop here: they appear in the result with no installations, but their sources are not read.
+   2. For each source, in descriptor order: resolve its path. Absent → skipped silently. Unreadable → a `source-unreadable` problem for that (agent, kind), and the source contributes nothing.
+   3. Read the source through its codec, subject to the caps below. Each **unique resolved path is read once per scan**, memoised, so four agents sharing `~/.agents/skills` cause one directory walk.
+3. **Attribute** — after every read has finished, not as each returns. For each selected (agent, source) pair, every resource the source yielded becomes an Installation at the grain **(agent, source, path)**, carrying the source's `role`. This is the step that turns one directory into several Installations, and doing it as a post-pass is what stops read-completion order from deciding precedence.
+4. **Shadow** — per (agent, kind), group installations by normalised name, order by source precedence (descriptor order, later wins), and mark every group member but the last `shadowedBy: <sourceId>`.
+5. **Status** — a resource with a `resource-broken` problem is `Broken`. Otherwise, match the (agent, resolved path) pair against the baseline: no match means `Detected`; a match whose recomputed tree hash equals the stored one is `Managed`; a match that differs is `Drifted`. Status precedence is **Broken > Drifted > Managed/Detected**.
+6. Sort deterministically and assemble the result with counters.
+
+## Attribution
+
+An Installation is never "a resource in an agent's directory". It is a resource **for** one agent, arrived at **through** one source. That is why the neutral directory needs no special case:
+
+| Directory | Installed by | Installations produced |
+| --- | --- | --- |
+| `~/.agents/skills/foo` | Codex | Codex/native, OpenCode/compat, Cursor/compat, Copilot/compat — up to four agents, one set of files |
+| `~/.claude/skills/bar` | Claude Code | Claude Code/native, OpenCode/compat, Cursor/compat, Copilot/compat |
+
+Selection is **per (agent, source)**, never per path. Deselecting Cursor suppresses Cursor's attributions only: Codex still reads `~/.agents/skills`, and Cursor's installations disappear from the result entirely — so they cannot leak into a count, which is what "a deselected agent contributes nothing" means. Re-enabling needs a rescan and no restart.
+
+Attribution is also why the read memo cannot be a result cache: the same parsed resource backs four Installation rows, and each row names its own route.
+
+## Identity: four relations, not one
+
+"Duplicate" hides four different questions. They are answered separately and only one of them merges anything.
+
+| Relation | Test | Consequence |
+| --- | --- | --- |
+| **Same files** | resolved path equality | One resource, many Installations. The compatibility fan-out above. Nothing merges |
+| **Same skill** | normalised name, within one (agent, kind) | Precedence: the later source wins, the earlier copy is shadowed |
+| **Same content** | equal tree hash | Evidence only — a hint in the detail pane ("identical to the Claude Code copy"). Never merges, never reorders |
+| **Shadowed** | a recorded Installation that lost precedence | Described in the skill's detail, excluded from rows and counts |
+
+**Name normalisation** is the grouping key used by Skills and by the install preview: the name is NFC-normalised, trimmed, and casefolded before comparison, because macOS stores decomposed Unicode and agents disagree about case. The display spelling is the winner's, per agent, and the first agent in registry order wins across agents. Adapter-specific ids — OpenCode's path-derived ones — are never keys.
+
+The only hashing the scan performs is for managed baselines. A content-equality hint is computed on demand for the handful of Installations sharing one name, in the detail view, never across a whole scan.
+
+## Managed state and drift
+
+`Managed` and `Drifted` describe a relationship between disk and a record; neither is visible on the filesystem alone. The scan therefore takes the baseline as an argument — minimum `{ path, agentId, treeHash }` — and the rest of the managed record (`installedAt`, origin, the backup that made it) belongs to #5 and #7.
+
+- **Matching ignores the source id.** A managed installation is matched by (agent, resolved path), so a descriptor change cannot orphan a record.
+- **The tree hash covers relative paths and file contents**, not modes, timestamps or symlink targets. It is recomputed for managed installations only; Detected ones have no baseline, and hashing every skill on every scan would spend the whole 3-second budget for nothing.
+- **Broken outranks Drifted.** A hand-edited `SKILL.md` that no longer parses is the state the user must act on.
+- **A vanished path is gone, not drifted.** The managed path produces no Installation; the importer reconciles the removal (#7).
+
+**Reset versus deletion.** Resetting the index clears derived data and preserves managed records, so statuses survive it. Deleting the database file destroys the baseline with it, and every Installation degrades to `Detected` on the next launch — recoverable only by reinstalling. That is a documented cost of the baseline being an input, not a derived fact, and the reset action must be shaped so the cheaper operation is the one the UI offers.
+
+## Conditions, and what "needs attention" means
+
+Four statuses describe an Installation. Attention is broader than status: it lists **conditions**, so a problem that leaves a status unchanged can still demand action.
+
+| Condition | Status | Why it matters |
+| --- | --- | --- |
+| `Broken` | Broken | unreadable or invalid files |
+| `Drifted` | Drifted | a managed install changed on disk |
+| **Shadowed managed installation** | `Managed` | files unchanged, install intact, but a higher-precedence source now holds the same name — the agent loads the other copy |
+| source unreadable | — | that agent's kind is unknown, not empty |
+| `too-large`, `truncated-listing` | Broken / — | something was deliberately not read |
+
+The shadowed case is the sharp one: nothing on disk changed, so no status moves, and without a condition the user would never learn their install stopped mattering.
+
+## The result
+
+```ts
+type ScanResult = {
+  generation: number
+  startedAt: string
+  completedAt: string
+  agents: readonly AgentObservation[]     // selected agents, registry order
+  resources: readonly ParsedResource[]    // unique, keyed by resolved path
+  installations: readonly Installation[]  // (agent, source, path), sorted
+  problems: readonly Problem[]
+  counters: ScanCounters
+}
+
+type AgentObservation = {
+  agentId: AgentId
+  available: boolean
+  kinds: Record<ResourceKind, 'ok' | 'empty' | 'unavailable' | 'unreadable' | 'partial'>
+  counts: Record<ResourceKind, number>
+}
+
+type Installation = {
+  agentId: AgentId
+  sourceId: string
+  role: 'native' | 'compat'
+  kind: ResourceKind
+  name: string
+  resourcePath: string
+  resolvedPath: string
+  status: 'detected' | 'managed' | 'drifted' | 'broken'
+  shadowedBy?: string
+  problem?: Problem
+}
+
+type ScanCounters = {
+  filesRead: number
+  sourcesRead: number
+  sourcesAbsent: number
+  sourcesUnreadable: number
+  installationsProduced: number
+  shadowed: number
+}
+```
+
+Resources are parsed **once** and shared: frontmatter, description and file list live on `ParsedResource`, and an Installation points at it by `resourcePath`. Four agents over one directory produce four rows and one parsed resource. A resource that failed to parse still appears, so its Broken Installation has something to point at.
+
+A deselected agent appears nowhere in the result. `Settings → Agents` renders from the registry, which is why selection costs no restart.
+
+**Ordering** is explicit everywhere: agents by registry order, sources by descriptor order, installations by (agentId, kind, name, resolvedPath), resources by resolvedPath. Two scans of an unchanged home differ only in generation, timestamps and counters, which lets fixture tests assert whole results and makes the import idempotent.
+
+**Progress** is emitted per (agent, source) — `{ generation, agentId, sourceId, index, total }` — so #6 can stream it and Setup can show per-agent progress as `scope.md` requires.
+
+## Caps
+
+| Cap | Value | On hit |
+| --- | --- | --- |
+| Entries listed from one source | 10,000 | `truncated-listing` for that source; the kind is `partial` |
+| Files in one installation | 5,000 | the installation is listed, its hash is skipped, `too-large` on the resource |
+
+Both exist so that a vendored skill with an absurd tree cannot turn a scan into a hang. They are starting values, and hitting them is visible rather than silent.
+
+## Tests this model implies
+
+Against a fixture home, `HOME` overridden, asserting whole results:
+
+- one install in `~/.agents/skills` yields exactly the installations expected for each selected agent, with the right roles and statuses, and one parsed resource;
+- deselecting an agent removes its installations and changes no other agent's rows;
+- precedence follows descriptor order, not read-completion order (asserted by a fixture where the lower-precedence source is read later);
+- the shadowed copy is recorded with `shadowedBy`, excluded from counts, and still removable;
+- a managed install whose file changes is Drifted; whose `SKILL.md` breaks is Broken; whose directory is deleted produces no installation;
+- resetting the index preserves statuses; deleting the database degrades them to Detected;
+- two scans of an unchanged home are identical apart from generation, timestamps and counters;
+- a cancelled scan returns no result at all.
