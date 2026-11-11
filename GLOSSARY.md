@@ -64,6 +64,10 @@ _Avoid_: source, provenance, provider
 A copy of the paths a write is about to touch, taken immediately before the write.
 _Avoid_: snapshot, archive, checkpoint
 
+**Journal**:
+The durable record of a write in flight, holding its paths and expected hashes so that a crash leaves either the old state or the new one.
+_Avoid_: log, transaction log, WAL, audit trail
+
 **Restore**:
 Writing a backup's paths back over an installation, replacing what is there now.
 _Avoid_: revert, rollback, recover, undo
@@ -83,6 +87,10 @@ _Avoid_: duplicate, overridden, hidden
 **Preview**:
 The computed description of what a write will do, shown before it happens.
 _Avoid_: dry run, diff
+
+**Write plan**:
+The immutable value behind a Preview: every path, size and hash the write will use. Execution consumes it unchanged.
+_Avoid_: payload, job, request, dry run
 
 **Neutral directory**:
 A resource directory that several agents read, such as `.agents/skills`.

@@ -1,0 +1,202 @@
+# The write path
+
+How an install, a remove and a restore actually happen: the plan, the backup, the staging directory, the rename that commits, the verification that follows, and what a crash in the middle leaves behind. The backup's own format is [`backup-format.md`](backup-format.md).
+
+Statuses and the managed baseline are defined in [`discovery.md`](discovery.md); sources and install targets in [`adapters.md`](adapters.md); vocabulary in [`GLOSSARY.md`](../../GLOSSARY.md).
+
+## Scope
+
+Owned here: the write plan, staging, the concurrency guard, the journal and its recovery, verification, per-operation sequences, restore, retention and the failure surfaces.
+
+Owned elsewhere:
+
+| Concern | Owner |
+| --- | --- |
+| Scan, statuses, drift, which source is the install target | [`discovery.md`](discovery.md) |
+| Descriptor, codecs, capabilities, error taxonomy | [`adapters.md`](adapters.md) |
+| Storing the journal, managed records and backup index | #7 |
+| Streaming write progress and errors to the renderer | #6 |
+| Empty and error copy | map's Not yet specified |
+
+## Five principles
+
+1. **Plan, then execute the plan.** The thing shown in the preview is the thing executed. Execution never re-derives an operation.
+2. **Back up before touching anything.** A failed backup aborts the write with the target untouched.
+3. **`rename` is the commit point for files.** A journal entry is the commit point for knowledge.
+4. **Verify what was written** by reading it back; a mismatch undoes the write automatically.
+5. **A crash leaves the old state or the new state.** Never a half-written directory, never an orphaned record.
+
+## The write plan
+
+```ts
+type WritePlan = {
+  kind: 'install' | 'remove' | 'restore'
+  agentId: AgentId
+  sourceId: string
+  resourceName: string
+  targetPath: string                  // resolved, absolute
+  entries: readonly PlanEntry[]       // sorted by path
+  fileCount: number
+  totalBytes: number
+  targetStatus: InstallationStatus | 'absent'   // as of the last scan
+  otherReaders: readonly { agentId: AgentId; sourceId: string }[]
+  conflicts: readonly Conflict[]
+  warnings: readonly Warning[]
+  expectedSourceHash?: string         // install
+  expectedTargetHash?: string         // remove, restore
+  backupId?: string                   // restore: the backup being restored
+}
+
+type PlanEntry = {
+  path: string                        // relative to targetPath
+  action: 'create' | 'replace' | 'delete'
+  type: 'file' | 'dir' | 'symlink'
+  size?: number
+  hash?: string
+}
+```
+
+A plan is deterministic and side-effect free: same inputs, same plan. Producing one reads the filesystem and nothing else — no staging, no backup, no journal. Rules:
+
+- **Hashes are the authority.** `expectedSourceHash` is the tree hash of what will be copied; `expectedTargetHash` is the tree hash of what will be replaced or deleted. Execution re-checks them at the last moment ([Q3](#concurrency)).
+- **`targetStatus` is labelled as of the last scan** and the UI must say so, because a scan can be minutes old.
+- **`conflicts` block.** A skill of the same name already in the target, an unstaged source, an escaping symlink, an unavailable agent, or a target that is not a writable agent's install source. A blocked plan has no execute step at all — cancel and Reveal in Finder are the only actions.
+- **`otherReaders` is the neutral-directory story.** It lists every other (agent, source) pair that resolves to the same path, which is what makes a remove preview honest.
+- **Caps apply at plan time**, using #4's limits: a tree over 5,000 files, or an individual file over the metadata cap, produces a warning or a conflict before anything is written.
+
+## Sequences
+
+All three operations are the same primitive: **a rename of the target**, plus whatever rename the operation needs around it.
+
+| Operation | Target's old state | Target's new state |
+| --- | --- | --- |
+| Install | absent (a conflict if not) | staged copy, verified |
+| Remove | present | absent, and the old tree moved aside, then deleted |
+| Restore | present, absent, or anything else | staged copy of the backup, verified |
+
+### Install
+
+1. Plan: hash the source tree, check the target is absent, collect readers and conflicts.
+2. Journal entry → `planned`.
+3. Free-space estimate. Insufficient → abort, nothing touched.
+4. Backup the target if anything is there (a Detected skill in the way is a conflict, not a backup).
+5. Journal → `backed-up`.
+6. Copy the source into `.agent-hub-stage-<id>` beside the target.
+7. Journal → `staged`.
+8. Re-check the source hash. Mismatch → abort and delete the stage directory.
+9. `rename(stage, target)`. This is the commit point; the filesystem refuses to overwrite a non-empty directory.
+10. Journal → `swapped`. Verify: re-read the target, recompute its tree hash, compare to the plan's.
+11. Mismatch → rollback from the backup. Match → write the managed record (`treeHash`, origin, `installedAt`).
+12. Journal → `verified` → `committed`; delete the stage directory if any.
+
+### Remove
+
+1. Plan: hash the target, collect readers, mark whether Agent Hub created it.
+2. Journal → `planned`; free-space check; backup the target; `backed-up`.
+3. `rename(target, .agent-hub-stage-<id>)` — a directory tree is never deleted in place, so its disappearance is atomic.
+4. Journal → `swapped`. Verify the target is absent.
+5. Delete the managed record and baseline if there is one.
+6. Journal → `verified` → `committed`; delete the stage directory.
+
+### Restore
+
+Restore is an install whose source is a backup, plus a backup of what it replaces.
+
+1. Verify the chosen backup: every entry's hash against its manifest. A corrupt backup aborts here, before the target is touched.
+2. Plan against the current target, including paths that no longer exist (they are created) and paths that have drifted since the backup (they are named in `warnings`).
+3. Journal → `planned`; free-space check; **back up the current state**; `backed-up`.
+4. Stage from the backup, `staged`; re-check the target hash; `rename(stage, target)`.
+5. Verify as for install, then **rewrite the managed record from the backup's manifest** — tree hash, origin, timestamps — so the Installation returns to Managed rather than immediately Drifted.
+6. `verified` → `committed`.
+
+Restoring a backup taken by a `remove` is an install that keeps the old record's identity, because the manifest carries the record as it was.
+
+## Concurrency
+
+The guard is a **hash re-check immediately before the rename**, not a timestamp comparison:
+
+- install — re-hash the source; a change aborts and nothing is written;
+- remove and restore — re-hash the current target; a change forces a fresh preview.
+
+`mtime` and size are a cheap pre-filter that avoids re-hashing an unchanged tree; the hash decides. This is also what covers the stale-index hazard: the plan's "a skill of this name already exists" reads the last scan, which may be old, but `rename` onto a non-empty directory fails, so the worst case is a clear failure rather than data loss.
+
+One write at a time, globally. A second request is **rejected** with "a write is in progress" rather than queued: multi-target installs are v2, and interleaving writes multiplies journal states for no MVP gain. The mutex is main-process state and does not survive a crash — the journal, not the mutex, is what makes the path safe.
+
+## Staging
+
+Staging is a sibling of the target — `<target parent>/.agent-hub-stage-<id>/` — because `rename` is only atomic within a filesystem, and an external or split volume would silently turn the commit into a copy. The cost is a temporary directory inside an agent's own directory, so two rules follow:
+
+- the scan ignores any path containing `.agent-hub-` — staged trees never appear as Installations;
+- a backup never includes one, and rollback sweeps leftovers.
+
+## The journal
+
+One entry per write, stored in app metadata (#7), never pruned while referenced:
+
+```ts
+type JournalEntry = {
+  id: string
+  operation: 'install' | 'remove' | 'restore'
+  agentId: AgentId
+  sourceId: string
+  resourceName: string
+  targetPath: string
+  stagePath?: string
+  backupId?: string
+  expectedSourceHash?: string
+  expectedTargetHash?: string
+  state: 'planned' | 'backed-up' | 'staged' | 'swapped' | 'verified' | 'committed' | 'failed' | 'unresolved'
+  createdAt: string
+  updatedAt: string
+  failure?: { step: string; code: string; message: string }
+}
+```
+
+States advance monotonically and are written **before** the action they describe, so a crash never claims more progress than happened.
+
+### Recovery at launch
+
+| State found | What was true | Action |
+| --- | --- | --- |
+| `planned` | nothing written | mark `failed` |
+| `backed-up` | backup exists, target untouched | delete the stage directory if any, mark `failed` |
+| `staged` | staged copy exists, target untouched | delete the stage directory, mark `failed` |
+| `swapped` | the rename happened, verification unknown | restore from the backup, delete the stage directory, mark `failed` |
+| `verified` | files are correct and were read back | **finish the bookkeeping**: write or delete the record, then `committed` |
+| `committed` | done | nothing |
+| `failed`, `unresolved` | already terminal | `unresolved` keeps its backup and is surfaced as needing attention |
+
+`verified` is the one state that rolls **forward**, and deliberately: the files have already been read back and hashed, so the only missing step is bookkeeping that can be derived from the journal. Rolling it back would discard a write that demonstrably succeeded. Every other non-terminal state rolls back.
+
+`unresolved` means the rollback itself failed — a disk error, permission revoked mid-write. It is not retried automatically: the write is surfaced as failed, with the backup named and Reveal in Finder as the escape hatch, and the scan on the next launch reports whatever is actually on disk.
+
+## Failure surfaces
+
+There is no activity feed, so a write failure has exactly three surfaces: the error shown at the moment of failure, the retained backup in `Settings → Backups`, and — if the failure left something behind — a condition in "needs attention" (#4). A failed plan surfaces nothing at all, because nothing happened.
+
+An unreadable or unwritable path (TCC, `EACCES`) fails at the backup or the rename and degrades the same way; the app never asks for Full Disk Access, consistent with Setup's no-permission-prompt rule.
+
+## Retention
+
+Twenty backups, global, oldest pruned first, with the pruned count shown — `scope.md`'s rule. Two exemptions keep the promise honest:
+
+- **never prune an entry the journal references** — otherwise a crash could remove the backup its own rollback needs;
+- **never prune the newest backup of a path that is currently Drifted or Broken** — otherwise the UI offers a restore it cannot perform.
+
+Deleting a backup by hand is permanent, confirmed, and allowed even when it is the last copy.
+
+## Tests this path implies
+
+Against a fixture home, no real agent directory reachable:
+
+- `kill -9` simulated at every journal state leaves either the old tree or the verified new tree, and the next launch reconciles to one of them;
+- a source modified between plan and commit aborts with the target untouched;
+- a `rename` onto an existing non-empty directory fails and nothing is lost;
+- verification mismatch triggers automatic rollback from the backup;
+- an `ENOSPC` during backup aborts before the target is touched;
+- restore of a backup taken before a remove re-creates the Installation as Managed with the original record;
+- restore over a Drifted Installation names the drifted files in `warnings` and, once confirmed, returns the Installation to Managed;
+- a remove of a symlinked skill deletes the link and leaves the target directory intact;
+- staging directories never appear in a scan result;
+- a second concurrent write is rejected, not queued;
+- pruning never removes a journal-referenced or last-known-good backup.

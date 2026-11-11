@@ -73,7 +73,7 @@ The only hashing the scan performs is for managed baselines. A content-equality 
 `Managed` and `Drifted` describe a relationship between disk and a record; neither is visible on the filesystem alone. The scan therefore takes the baseline as an argument — minimum `{ path, agentId, treeHash }` — and the rest of the managed record (`installedAt`, origin, the backup that made it) belongs to #5 and #7.
 
 - **Matching ignores the source id.** A managed installation is matched by (agent, resolved path), so a descriptor change cannot orphan a record.
-- **The tree hash covers relative paths and file contents**, not modes, timestamps or symlink targets. It is recomputed for managed installations only; Detected ones have no baseline, and hashing every skill on every scan would spend the whole 3-second budget for nothing.
+- **The tree hash covers relative paths, file contents and symlink targets**, not modes or timestamps. The exact canonicalisation is in [`backup-format.md`](backup-format.md#the-tree-hash) and must be reproduced identically here, since the baseline and the backup describe the same tree. It is recomputed for managed installations only; Detected ones have no baseline, and hashing every skill on every scan would spend the whole 3-second budget for nothing.
 - **Broken outranks Drifted.** A hand-edited `SKILL.md` that no longer parses is the state the user must act on.
 - **A vanished path is gone, not drifted.** The managed path produces no Installation; the importer reconciles the removal (#7).
 

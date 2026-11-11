@@ -13,7 +13,7 @@ Owned elsewhere, and not restated:
 | Concern | Owner |
 | --- | --- |
 | Precedence, duplicate-name resolution, neutral-directory attribution, drift detection, scan progress and cancellation | [#4](discovery.md) |
-| Preview, backup, atomic write, verify, restore | #5 |
+| Preview, backup, atomic write, verify, restore | [#5](write-path.md) |
 | IPC envelope and process boundaries | #6 |
 | Persistence of agents, installations, backups | #7 |
 | MCP unified view and the copy-as-JSON surface | #11 |
