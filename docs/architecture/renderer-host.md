@@ -12,7 +12,7 @@ Owned elsewhere, and not restated:
 
 | Concern | Owner |
 | --- | --- |
-| IPC channels, payloads, preload API, streaming progress | #6 |
+| IPC channels, payloads, preload API, streaming progress | [`ipc.md`](ipc.md) |
 | Persistence, ids used in routes, the setup-completed flag | #7 |
 | Logging sink, format and retention | #12 |
 | Titlebar, vibrancy, traffic lights, scroll-edge fade, all tokens | [`visual-language.md`](../design/visual-language.md) |
@@ -116,7 +116,7 @@ One `BrowserWindow`. No child windows, no `<webview>`, no iframes, no `WebConten
 
 ## The trusted-sender guard
 
-One function, defined here, called first by every handler #6 defines. Preload does not perform its own check: main is authoritative, and a check on both sides would be two checks that can disagree.
+One function, defined here, called first by every handler [`ipc.md`](ipc.md) defines. Preload does not perform its own check: main is authoritative, and a check on both sides would be two checks that can disagree.
 
 ```ts
 type SenderCheck = { ok: true } | { ok: false; code: 'untrusted-sender' }

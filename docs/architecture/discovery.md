@@ -13,7 +13,7 @@ Owned elsewhere:
 | Descriptor, sources, codec interface, error codes, capability vocabulary | [`adapters.md`](adapters.md) |
 | Preview, backup, atomic write, verify, restore | #5 |
 | Persisting the result, managed records, reset-index semantics | #7 |
-| Streaming progress and the result to the renderer | #6 |
+| Streaming progress and the result to the renderer | [`ipc.md`](ipc.md) |
 | The cross-agent MCP view | #11 |
 
 ## What one scan is
@@ -143,7 +143,7 @@ A deselected agent appears nowhere in the result. `Settings → Agents` renders 
 
 **Ordering** is explicit everywhere: agents by registry order, sources by descriptor order, installations by (agentId, kind, name, resolvedPath), resources by resolvedPath. Two scans of an unchanged home differ only in generation, timestamps and counters, which lets fixture tests assert whole results and makes the import idempotent.
 
-**Progress** is emitted per (agent, source) — `{ generation, agentId, sourceId, index, total }` — so #6 can stream it and Setup can show per-agent progress as `scope.md` requires.
+**Progress** is emitted per (agent, source) — `{ generation, agentId, sourceId, index, total }` — and streamed as [`ipc.md`](ipc.md) specifies, so Setup can show per-agent progress as `scope.md` requires.
 
 ## Caps
 

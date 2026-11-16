@@ -14,7 +14,7 @@ Owned elsewhere, and not restated:
 | --- | --- |
 | Precedence, duplicate-name resolution, neutral-directory attribution, drift detection, scan progress and cancellation | [#4](discovery.md) |
 | Preview, backup, atomic write, verify, restore | [#5](write-path.md) |
-| IPC envelope and process boundaries | #6 |
+| IPC envelope and process boundaries | [`ipc.md`](ipc.md) |
 | Persistence of agents, installations, backups | #7 |
 | MCP unified view and the copy-as-JSON surface | #11 |
 | Logging of codec problems | #12 |
@@ -217,7 +217,7 @@ export const adapters: readonly Adapter[] = [claudeCode, codex, opencode, cursor
 
 One frozen array in the main process. Its order is display order. Importing it runs the Zod validation and the capability/hooks assertions described above.
 
-Paths are illustrative and may be renamed by #6; the unit is not:
+Paths are illustrative and may be renamed by [`ipc.md`](ipc.md); the unit is not:
 
 ```
 src/shared/adapters/types.ts        // descriptor, outcome, capability types; no code
@@ -228,7 +228,7 @@ src/main/adapters/<agentId>/descriptor.ts
 src/main/adapters/<agentId>/codecs.ts
 ```
 
-The descriptor and the capability types live in the shared layer; the codecs and the registry never do. The renderer receives descriptors over IPC (#6) and imports types only.
+The descriptor and the capability types live in the shared layer; the codecs and the registry never do. The renderer receives descriptors over IPC ([`ipc.md`](ipc.md)) and imports types only.
 
 ## Capability matrix
 

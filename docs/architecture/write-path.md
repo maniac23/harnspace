@@ -15,7 +15,7 @@ Owned elsewhere:
 | Scan, statuses, drift, which source is the install target | [`discovery.md`](discovery.md) |
 | Descriptor, codecs, capabilities, error taxonomy | [`adapters.md`](adapters.md) |
 | Storing the journal, managed records and backup index | #7 |
-| Streaming write progress and errors to the renderer | #6 |
+| Streaming write progress and errors to the renderer | [`ipc.md`](ipc.md) |
 | Empty and error copy | map's Not yet specified |
 
 ## Five principles
