@@ -13,7 +13,7 @@ Owned elsewhere, and not restated:
 | Concern | Owner |
 | --- | --- |
 | IPC channels, payloads, preload API, streaming progress | [`ipc.md`](ipc.md) |
-| Persistence, ids used in routes, the setup-completed flag | #7 |
+| Persistence, ids used in routes, the setup-completed flag | [`data.md`](data.md) |
 | Logging sink, format and retention | #12 |
 | Titlebar, vibrancy, traffic lights, scroll-edge fade, all tokens | [`visual-language.md`](../design/visual-language.md) |
 | What each screen contains, split-view composition, install flow | #8 |
@@ -111,7 +111,7 @@ One `BrowserWindow`. No child windows, no `<webview>`, no iframes, no `WebConten
 - `will-navigate` allows navigation only within the current renderer origin and cancels everything else, compared on the parsed URL's `origin`, not on a string prefix.
 - `will-attach-webview` is cancelled outright, so the no-webview rule survives a future template mistake.
 - Permission requests are all denied. There is no camera, microphone, notification or clipboard-read need.
-- The scheme being `standard` means `localStorage`, `sessionStorage` and IndexedDB exist. They are **unused**: state lives in SQLite (#7) and the theme in app metadata. No second, unaudited settings store is permitted.
+- The scheme being `standard` means `localStorage`, `sessionStorage` and IndexedDB exist. They are **unused**: state lives in SQLite ([`data.md`](data.md)) and the theme in app metadata. No second, unaudited settings store is permitted.
 - Chrome — `titleBarStyle: 'hiddenInset'`, traffic-light position, `vibrancy: 'sidebar'`, `backgroundColor`, `-electron-corner-smoothing` — belongs to [`visual-language.md`](../design/visual-language.md) and is not restated here.
 
 ## The trusted-sender guard

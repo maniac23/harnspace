@@ -14,7 +14,7 @@ Owned elsewhere:
 | --- | --- |
 | Scan, statuses, drift, which source is the install target | [`discovery.md`](discovery.md) |
 | Descriptor, codecs, capabilities, error taxonomy | [`adapters.md`](adapters.md) |
-| Storing the journal, managed records and backup index | #7 |
+| Storing the journal and the managed records | [`data.md`](data.md) |
 | Streaming write progress and errors to the renderer | [`ipc.md`](ipc.md) |
 | Empty and error copy | map's Not yet specified |
 
@@ -131,7 +131,7 @@ Staging is a sibling of the target — `<target parent>/.agent-hub-stage-<id>/` 
 
 ## The journal
 
-One entry per write, stored in app metadata (#7), never pruned while referenced:
+One entry per write, stored in the `journal` table ([`data.md`](data.md#journal-retention)), never pruned while referenced:
 
 ```ts
 type JournalEntry = {

@@ -15,7 +15,7 @@ Owned elsewhere, and not restated:
 | Precedence, duplicate-name resolution, neutral-directory attribution, drift detection, scan progress and cancellation | [#4](discovery.md) |
 | Preview, backup, atomic write, verify, restore | [#5](write-path.md) |
 | IPC envelope and process boundaries | [`ipc.md`](ipc.md) |
-| Persistence of agents, installations, backups | #7 |
+| Persistence of installations and the managed record | [`data.md`](data.md) |
 | MCP unified view and the copy-as-JSON surface | #11 |
 | Logging of codec problems | #12 |
 

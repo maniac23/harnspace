@@ -140,5 +140,5 @@ Post-MVP, with the ticket that inherits the decision. Deliberately absent: every
 | Multi-target install in one action | Deferred to v2 by decision | — |
 | FTS, ranked or cross-kind search | In-memory filtering over tens of items is enough | — |
 | Writing plugin manifests or MCP configuration | Read-only inventory is the MVP | — |
-| Settings export, import and custom paths | Not needed to be usable | #7 |
+| Settings export, import and custom paths | Not needed to be usable | [`data.md`](../architecture/data.md) |
 | Accessibility audit, app menu, global shortcuts | Post-MVP polish | #9 |

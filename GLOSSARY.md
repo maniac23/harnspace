@@ -56,6 +56,10 @@ _Avoid_: tool server, integration, connector
 The presence of one resource for one agent, found in a source. Agents that share a source report the same files as separate Installations.
 _Avoid_: install, copy, entry, record
 
+**Index**:
+The derived scan result Agent Hub keeps between launches, so the Dashboard has real counts before a rescan finishes. Disposable: deleting it costs rebuild time and nothing else.
+_Avoid_: cache, store, database
+
 **Origin**:
 Where a resource came from: a local path, a git URL, or the agent directory it was discovered in.
 _Avoid_: source, provenance, provider
@@ -67,6 +71,10 @@ _Avoid_: snapshot, archive, checkpoint
 **Journal**:
 The durable record of a write in flight, holding its paths and expected hashes so that a crash leaves either the old state or the new one.
 _Avoid_: log, transaction log, WAL, audit trail
+
+**Managed record**:
+What Agent Hub keeps about an Installation it created: where it came from, when, the backup that made it, and the hash its files had. It is what makes an Installation Managed or Drifted, and what resetting the index preserves.
+_Avoid_: metadata, entry, tracking row
 
 **Restore**:
 Writing a backup's paths back over an installation, replacing what is there now.

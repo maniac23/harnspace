@@ -12,7 +12,7 @@ Owned elsewhere:
 | --- | --- |
 | Descriptor, sources, codec interface, error codes, capability vocabulary | [`adapters.md`](adapters.md) |
 | Preview, backup, atomic write, verify, restore | #5 |
-| Persisting the result, managed records, reset-index semantics | #7 |
+| Persisting the result, managed records, reset-index semantics | [`data.md`](data.md) |
 | Streaming progress and the result to the renderer | [`ipc.md`](ipc.md) |
 | The cross-agent MCP view | #11 |
 
@@ -20,7 +20,7 @@ Owned elsewhere:
 
 A scan is **one full pass**, not an incremental one: it reads every selected agent's every source, and its result replaces the previous observation wholesale. A file that vanished between scans cannot linger in the result, because nothing carries over.
 
-It is a **pure function** of three inputs — the filesystem, the selection, and the managed baseline — which returns a `ScanResult` and touches nothing else. No database writes, no IPC, no cache. A separate importer (#7) persists the result. That is what makes the whole thing testable against a fixture home: point the home root at a fixture, call the scan, assert the result.
+It is a **pure function** of three inputs — the filesystem, the selection, and the managed baseline — which returns a `ScanResult` and touches nothing else. No database writes, no IPC, no cache. A separate importer ([`data.md`](data.md)) persists the result. That is what makes the whole thing testable against a fixture home: point the home root at a fixture, call the scan, assert the result.
 
 Each scan carries a monotonic `generation`; the importer rejects a result older than the one it holds, so a slow scan cannot overwrite a newer truth.
 
@@ -70,12 +70,12 @@ The only hashing the scan performs is for managed baselines. A content-equality 
 
 ## Managed state and drift
 
-`Managed` and `Drifted` describe a relationship between disk and a record; neither is visible on the filesystem alone. The scan therefore takes the baseline as an argument — minimum `{ path, agentId, treeHash }` — and the rest of the managed record (`installedAt`, origin, the backup that made it) belongs to #5 and #7.
+`Managed` and `Drifted` describe a relationship between disk and a record; neither is visible on the filesystem alone. The scan therefore takes the baseline as an argument — minimum `{ path, agentId, treeHash }` — and the rest of the managed record (`installedAt`, origin, the backup that made it) belongs to #5 and [`data.md`](data.md).
 
 - **Matching ignores the source id.** A managed installation is matched by (agent, resolved path), so a descriptor change cannot orphan a record.
 - **The tree hash covers relative paths, file contents and symlink targets**, not modes or timestamps. The exact canonicalisation is in [`backup-format.md`](backup-format.md#the-tree-hash) and must be reproduced identically here, since the baseline and the backup describe the same tree. It is recomputed for managed installations only; Detected ones have no baseline, and hashing every skill on every scan would spend the whole 3-second budget for nothing.
 - **Broken outranks Drifted.** A hand-edited `SKILL.md` that no longer parses is the state the user must act on.
-- **A vanished path is gone, not drifted.** The managed path produces no Installation; the importer reconciles the removal (#7).
+- **A vanished path is gone, not drifted.** The managed path produces no Installation; the importer reconciles the removal ([`data.md`](data.md)).
 
 **Reset versus deletion.** Resetting the index clears derived data and preserves managed records, so statuses survive it. Deleting the database file destroys the baseline with it, and every Installation degrades to `Detected` on the next launch — recoverable only by reinstalling. That is a documented cost of the baseline being an input, not a derived fact, and the reset action must be shaped so the cheaper operation is the one the UI offers.
 
