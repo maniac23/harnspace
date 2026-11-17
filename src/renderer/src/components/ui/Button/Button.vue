@@ -1,5 +1,12 @@
 <template>
-  <Primitive :as="as" :as-child="asChild" :class="cn(buttonVariants({ variant, size }), props.class)">
+  <Primitive
+    data-slot="button"
+    :data-variant="variant"
+    :data-size="size"
+    :as="as"
+    :as-child="asChild"
+    :class="cn(buttonVariants({ variant, size }), props.class)"
+  >
     <slot />
   </Primitive>
 </template>
@@ -11,9 +18,9 @@ import type { Component, HTMLAttributes } from 'vue'
 
 import { buttonVariants, type ButtonVariants } from './variants'
 
-// Declared flat rather than extending reka-ui's PrimitiveProps: the SFC
-// compiler cannot resolve an imported base interface, and the two members it
-// would contribute are these two.
+// Flat rather than `interface Props extends PrimitiveProps`: the SFC compiler
+// cannot resolve an imported base interface, and these are the only two members
+// it would contribute.
 interface Props {
   as?: string | Component
   asChild?: boolean
