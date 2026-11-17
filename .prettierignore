@@ -1,0 +1,15 @@
+node_modules/
+out/
+dist/
+test-results/
+playwright-report/
+
+# Generated from docs/design/tokens.json by scripts/build-tokens.mjs.
+src/renderer/src/styles/tokens.css
+src/renderer/public/tokens.css
+
+# pnpm's own format; reformatting it turns every dependency change into noise.
+pnpm-lock.yaml
+
+# Throwaway prototypes and the CSS their own builder generates.
+docs/prototypes/
