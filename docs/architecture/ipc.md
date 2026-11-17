@@ -2,7 +2,7 @@
 
 What crosses the preload bridge: the one object the renderer may call, the envelope every reply takes, the state it renders from, the events it receives, the preview-and-execute handshake, and where validation happens.
 
-The renderer origin, the window contract and the trusted-sender guard are in [`renderer-host.md`](renderer-host.md); this document is normative for everything that hangs off them. The scan result is [`discovery.md`](discovery.md)'s, the write plan [`write-path.md`](write-path.md)'s, the descriptor [`adapters.md`](adapters.md)'s. Vocabulary is in [`GLOSSARY.md`](../../GLOSSARY.md).
+The renderer origin, the window contract and the trusted-sender guard are in [`renderer-host.md`](renderer-host.md); this document is normative for everything that hangs off them. The scan result is [`discovery.md`](discovery.md)'s, the write plan [`write-path.md`](write-path.md)'s, the descriptor [`adapters.md`](adapters.md)'s, the MCP entry [`mcp.md`](mcp.md)'s. Vocabulary is in [`GLOSSARY.md`](../../GLOSSARY.md).
 
 ## Scope
 
@@ -18,7 +18,7 @@ Owned elsewhere, and not restated:
 | Backup manifest and verification levels | [`backup-format.md`](backup-format.md) |
 | Storing the index, managed records, settings and the setup flag | [`data.md`](data.md) |
 | What each screen contains, and its empty state | #8 |
-| MCP snippet composition and Copy as JSON's content | #11 |
+| MCP snippet composition and Copy as JSON's content | [`mcp.md`](mcp.md) |
 | Logging sink, format and retention | #12 |
 | Error and empty copy | map's Not yet specified |
 

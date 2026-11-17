@@ -49,8 +49,16 @@ A distributable bundle of skills, commands, agents, hooks, and MCP servers, desc
 _Avoid_: package, extension, add-on
 
 **MCP server**:
-An external process or endpoint an agent connects to over the Model Context Protocol.
+An external process or endpoint an agent connects to over the Model Context Protocol. Agent Hub never proves that two agents' entries reach the same server, and persists no identity: an entry's name is a label, not an identity.
 _Avoid_: tool server, integration, connector
+
+**MCP entry**:
+One agent's configuration for one named MCP server, as that agent's own file expresses it.
+_Avoid_: server config, connection, integration
+
+**Transport**:
+How one agent reaches an MCP entry's server: stdio, http, sse or ws. Agents differ in which they accept, so it is a visible difference rather than an implementation detail.
+_Avoid_: protocol, type, connection mode
 
 **Installation**:
 The presence of one resource for one agent, found in a source. Agents that share a source report the same files as separate Installations.

@@ -2,7 +2,7 @@
 
 Where Claude Code, Codex CLI, Cursor, OpenCode, and GitHub Copilot keep skills, plugins, and MCP configuration, and which formats they use.
 
-Verified **2026-11-10** against vendor documentation (sources at the end). Treat it as a starting point, not gospel: re-verify any path or schema at the moment you implement against it. Items marked **uncertain** were not confirmed in official docs.
+Verified **2026-11-10** against vendor documentation (sources at the end), with every agent's MCP schema re-verified **2026-11-17** against shipped source and live config files. Treat it as a starting point, not gospel: re-verify any path or schema at the moment you implement against it. Items marked **uncertain** were not confirmed in official docs.
 
 ## Paths and formats
 
@@ -22,7 +22,7 @@ Verified **2026-11-10** against vendor documentation (sources at the end). Treat
 - Commands merged into skills; `.claude/commands/` still works.
 - Plugins: `/plugin install name@marketplace`, `claude plugin disable/enable`; three install scopes (user/project/local).
 - MCP: `claude mcp add [--transport http|sse|stdio] [--scope local|project|user]`, `add-json`, `remove`, `list`, `get`, `login/logout`, `reset-project-choices`.
-- stdio: `{"command","args","env"}`; remote: `{"type":"http","url","headers"}`. Transports: `stdio`, `http` (`streamable-http` alias), `sse`, `ws`, `sdk` (SDK hosts only). `url` without `type` is an error.
+- stdio: `{"command","args","env"}`; remote: `{"type":"http","url","headers"}`. Transports: `stdio`, `http` (`streamable-http` alias), `sse`, `ws`, `sdk` (SDK hosts only). `url` without `type` is an error. No `cwd` field. Enablement is not per entry: `~/.claude.json` keeps `projects["/abs"].disabledMcpServers` and `enabledMcpServers` name lists instead.
 - Secrets: `${VAR}` and `${VAR:-default}` interpolation; `headersHelper` for dynamic tokens; OAuth tokens stored per endpoint. No separate secrets store.
 - Quirks: skills hot-reload (watches `~/.claude/skills`, project `.claude/skills`); a new top-level skills dir needs `/reload-skills`; plugin `hooks/`, `.mcp.json`, `agents/` need `/reload-plugins`. `.mcp.json` requires interactive approval; `~/.claude.json` is rewritten by the CLI (clobber risk for external editors). Settings are `.json`; JSONC not documented (**uncertain**).
 - Other: `CLAUDE.md` (`~/.claude/CLAUDE.md`, `.claude/CLAUDE.md`, root), `.claude/rules`, `~/.claude/agents`, `.claude/agents`, hooks in `settings.json`, output styles, `settings.json` / `.claude/settings.json` / `.claude/settings.local.json`.
@@ -32,7 +32,7 @@ Verified **2026-11-10** against vendor documentation (sources at the end). Treat
 - Scopes: `REPO` (cwd → repo root), `USER` `~/.agents/skills`, `ADMIN` `/etc/codex/skills`, `SYSTEM` bundled. Symlinked folders followed.
 - Collisions: **no merge and no override** — both appear in the selector. Disable via `[[skills.config]] path=… enabled=false` (or `name=`), or `[skills.bundled] enabled=false`.
 - Does **not** read `.claude/skills`; `.agents/skills` is its canonical dir (Claude-compat only via plugins/marketplaces).
-- MCP: `[mcp_servers.<name>]` with `command`/`args`/`env`/`env_vars`/`cwd` (stdio) or `url`/`bearer_token_env_var`/`http_headers`/`env_http_headers`/`http_headers_helper`/`auth` (streamable HTTP). No SSE documented.
+- MCP: `[mcp_servers.<name>]` with `command`/`args`/`env`/`env_vars`/`cwd` (stdio) or `url`/`bearer_token_env_var`/`http_headers`/`env_http_headers`/`http_headers_helper`/`auth` (streamable HTTP). No SSE documented. `enabled` defaults to `true`. There is no `type` field and unknown keys are ignored, but contradictory combinations — `command` with `url`, `url` with `args`/`env`/`cwd`, the removed `bearer_token` — are hard errors for the whole file. `env_vars` elements are a name or `{name, source}`; `env_http_headers` maps a header to an **env var name**, not a value.
 - CLI: `codex mcp add <name> -- <cmd>`, `codex mcp add <name> --url …`, `codex mcp login/logout`; `codex plugin marketplace add|list|upgrade|remove`. Removal command (`codex mcp remove`) not confirmed — **uncertain**.
 - Plugin enable state: `[plugins."name@marketplace"] enabled = true` in `config.toml`.
 - Quirks: config precedence = CLI flags > project `.codex/config.toml` (root→cwd) > profile > `~/.codex/config.toml` > cloud-managed > `/etc/codex/config.toml` > defaults. Restart required after config edits. `codex mcp add` writes `config.toml` itself (clobber risk; whether comments survive an external rewrite is unverified).
@@ -44,7 +44,7 @@ Verified **2026-11-10** against vendor documentation (sources at the end). Treat
 - Collision precedence between user and project skills is not documented — **uncertain**. Commands do have a documented-by-support order (community): team < project `.claude/commands` < project `.cursor/commands` < `~/.claude/commands` < `~/.cursor/commands`.
 - Rules are separate: `.cursor/rules/**/*.mdc` (frontmatter `description`/`globs`/`alwaysApply`), User Rules (cloud, not a file), Team Rules, plus `AGENTS.md`. Precedence: Team → Project → User.
 - Plugins: two formats — portable Agent Plugins (root `plugin.json`) and Cursor Plugins (`.cursor-plugin/plugin.json`, supports rules/agents/commands/hooks/variables). Marketplace + team marketplaces; `~/.cursor/plugins/local` for dev.
-- MCP: `mcpServers` map; stdio `{command,args,env,envFile}`, remote `{url,headers,auth:{CLIENT_ID,CLIENT_SECRET,scopes}}`. Transports: stdio, SSE, Streamable HTTP.
+- MCP: `mcpServers` map; stdio `{command,args,env,envFile}`, remote `{url,headers,auth:{CLIENT_ID,CLIENT_SECRET,scopes}}`. Transports: stdio, SSE, Streamable HTTP. The IDE ignores `type` and routes on whether `command` or `url` is present; `cursor-agent` accepts only `stdio`/`http`/`sse` and drops the whole file on any other value. No per-entry enable flag — the toggle lives in Customize, not in `mcp.json`.
 - Interpolation: `${env:NAME}`, `${userHome}`, `${workspaceFolder}`, `${workspaceFolderBasename}`, `${pathSeparator}`, `${/}`.
 - No `cursor mcp add` CLI documented; install via the Customize UI, the `vscode.cursor.mcp.registerServer()` extension API, or a `cursor://` deeplink.
 - Quirks: restart or **Developer: Reload Window** after plugin changes; docs' JSON examples contain `//` comments — JSONC tolerance **uncertain**; Customize toggles rewrite `mcp.json`.
@@ -54,14 +54,14 @@ Verified **2026-11-10** against vendor documentation (sources at the end). Treat
 - The only agent here that accepts **either** flat `.md` skills or nested `SKILL.md`, and the widest compat reader (`.claude` + `.agents`).
 - Precedence (low→high): built-in → `.claude/skills` → `.agents/skills` → `~/.config/opencode/skills` → project `.opencode/skills` → explicit `skills` array. Later source wins by id.
 - Ids are path-derived and case-sensitive; frontmatter `name` is only a label.
-- MCP: `mcp.servers.<name>`; local `{type:"local",command:[…],environment:{},cwd,disabled}`; remote `{type:"remote",url,headers,oauth,disabled}`. Transports: stdio, Streamable HTTP (no SSE).
+- MCP: `mcp.servers.<name>`; local `{type:"local",command:[…],environment:{},cwd,disabled}`; remote `{type:"remote",url,headers,oauth,disabled}`. Transports: stdio, Streamable HTTP (no SSE). `type` is required. A deprecated shape puts entries directly under `mcp` and carries `enabled` where the current shape carries `disabled`; both shapes are still parsed.
 - Interpolation: `{env:VAR}` and `{file:path}`. Missing var → empty string.
 - CLI: `opencode mcp add [--global] [--url … | -- cmd]`, `mcp auth/logout/list`. **No remove command** — docs say delete the entry from config.
 - Quirks: JSONC + `$schema` validation supported; higher-precedence config **replaces the whole server object**; config changes reload automatically, plugins mostly hot-reload, unwatched local plugin deps may need `opencode service restart`.
 
 ### Copilot in VS Code
 
-- Two schemas matter: VS Code format (`.vscode/mcp.json`, `servers`) and portable Copilot format (`.mcp.json` / `~/.copilot/mcp-config.json`, `mcpServers`). The Copilot harness reads the portable one; VS Code forwards eligible servers from the other (rejecting `${input:…}`).
+- Two schemas matter: VS Code format (`.vscode/mcp.json`, `servers`) and portable Copilot format (`.mcp.json` / `~/.copilot/mcp-config.json`, `mcpServers`). The Copilot harness reads the portable one; VS Code forwards eligible servers from the other (rejecting `${input:…}`). The VS Code `servers` format is deprecated with removal expected February 2027. Portable `type` is optional and accepts `local` as well as `stdio`, with `http`/`streamable-http` and `sse`; enablement lives in `~/.copilot/settings.json` as `disabledMcpServers`/`enabledMcpServers`, not in the entry. Portable local entries also require `tools` (`["*"]` or names), which has no analogue in the other four agents.
 - Exact macOS user-profile `mcp.json` path is not printed in the docs; the standard VS Code location `~/Library/Application Support/Code/User/mcp.json` is **inferred — uncertain**.
 - Env refs: `${env:NAME}` in VS Code format; `${NAME}` / `${NAME:-default}` in portable. `${input:…}` prompts are stored in VS Code SecretStorage and are **not** available to the Copilot harness.
 - Transports: VS Code format stdio/http/sse; portable stdio/http only. OAuth supported (`oauth.clientId`; secret via CodeLens into secret storage).

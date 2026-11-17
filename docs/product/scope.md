@@ -48,7 +48,7 @@ Not a navigation section. Four steps, one minute, always skippable, re-runnable 
 ### MCP Servers
 
 - **In**: a cross-agent view keyed by trimmed, case-insensitive name — exact matches collapse into one row with per-agent presence and transport; unmatched entries stand alone; read-only per-agent snippet in a drill-down; copy as JSON. No server identity is persisted.
-- **Out**: connection testing; spawning servers; any config write; fuzzy or endpoint-based deduplication; secrets handling.
+- **Out**: connection testing; spawning servers; any config write; fuzzy or endpoint-based deduplication; secrets handling; field-level difference highlighting.
 
 ### Agents
 
@@ -141,4 +141,6 @@ Post-MVP, with the ticket that inherits the decision. Deliberately absent: every
 | FTS, ranked or cross-kind search | In-memory filtering over tens of items is enough | — |
 | Writing plugin manifests or MCP configuration | Read-only inventory is the MVP | — |
 | Settings export, import and custom paths | Not needed to be usable | [`data.md`](../architecture/data.md) |
+| Field-level difference highlighting in the MCP view | Masked values and no server identity make "same" and "different" claims the app cannot support | [`mcp.md`](../architecture/mcp.md) |
+| Reading MCP enablement from adjacent files: Claude Code's per-project lists, Copilot's `settings.json` | Per-project state in a home-scope view | [`mcp.md`](../architecture/mcp.md) |
 | Accessibility audit, app menu, global shortcuts | Post-MVP polish | #9 |

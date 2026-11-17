@@ -14,7 +14,7 @@ Owned elsewhere:
 | Preview, backup, atomic write, verify, restore | #5 |
 | Persisting the result, managed records, reset-index semantics | [`data.md`](data.md) |
 | Streaming progress and the result to the renderer | [`ipc.md`](ipc.md) |
-| The cross-agent MCP view | #11 |
+| MCP entry shape, normalisation, masking, snippet and Copy as JSON | [`mcp.md`](mcp.md) |
 
 ## What one scan is
 
@@ -34,7 +34,7 @@ Each scan carries a monotonic `generation`; the importer rejects a result older 
 2. For each selected agent, in registry order:
    1. `available` = any of its `rootPath` entries exists. Unavailable agents stop here: they appear in the result with no installations, but their sources are not read.
    2. For each source, in descriptor order: resolve its path. Absent → skipped silently. Unreadable → a `source-unreadable` problem for that (agent, kind), and the source contributes nothing.
-   3. Read the source through its codec, subject to the caps below. Each **unique resolved path is read once per scan**, memoised, so four agents sharing `~/.agents/skills` cause one directory walk.
+   3. Read the source through its codec, subject to the caps below. Each **unique (resolved path, slice) pair is read once per scan**, memoised, so four agents sharing `~/.agents/skills` cause one directory walk, and the two OpenCode MCP sources that read one config file through different slices are two extractions from one read rather than two reads.
 3. **Attribute** — after every read has finished, not as each returns. For each selected (agent, source) pair, every resource the source yielded becomes an Installation at the grain **(agent, source, path)**, carrying the source's `role`. This is the step that turns one directory into several Installations, and doing it as a post-pass is what stops read-completion order from deciding precedence.
 4. **Shadow** — per (agent, kind), group installations by normalised name, order by source precedence (descriptor order, later wins), and mark every group member but the last `shadowedBy: <sourceId>`.
 5. **Status** — a resource with a `resource-broken` problem is `Broken`. Otherwise, match the (agent, resolved path) pair against the baseline: no match means `Detected`; a match whose recomputed tree hash equals the stored one is `Managed`; a match that differs is `Drifted`. Status precedence is **Broken > Drifted > Managed/Detected**.

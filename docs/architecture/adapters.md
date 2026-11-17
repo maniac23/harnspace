@@ -16,7 +16,7 @@ Owned elsewhere, and not restated:
 | Preview, backup, atomic write, verify, restore | [#5](write-path.md) |
 | IPC envelope and process boundaries | [`ipc.md`](ipc.md) |
 | Persistence of installations and the managed record | [`data.md`](data.md) |
-| MCP unified view and the copy-as-JSON surface | #11 |
+| MCP entry shape, per-agent normalisation, masking, snippet and Copy as JSON | [`mcp.md`](mcp.md) |
 | Logging of codec problems | #12 |
 
 Three consequences follow from decisions already made on the [map](https://github.com/maniac23/agent-hub/issues/1) and are not revisited here: adapters are first-party only; there is exactly one registry; an adapter is a descriptor plus codecs, never a class per agent.
@@ -130,23 +130,7 @@ Three rules on outcomes:
 
 `files` exists so that a preview can report a file count before a write, and so that removing a flat-file skill deletes a file rather than a directory. It is not a recursive listing of the source.
 
-**Normalised MCP entry.**
-
-```ts
-type McpServerEntry = {
-  name: string
-  transport: 'stdio' | 'http' | 'sse' | 'unknown'
-  command?: string
-  args?: readonly string[]
-  env?: Readonly<Record<string, string>>
-  url?: string
-  headers?: Readonly<Record<string, string>>
-  disabled?: boolean
-  extra: Readonly<Record<string, unknown>>
-}
-```
-
-`extra` carries every property the normaliser did not recognise, so a read-only view drops nothing. Interpolation — `${VAR}`, `${env:NAME}`, `{env:VAR}`, `${input:…}` — is preserved verbatim and never resolved: this is a viewing surface, and secrets handling is out of scope.
+**Normalised MCP entry.** `McpServerEntry` and the `McpValue` type that carries its masked values are defined in [`mcp.md`](mcp.md), which owns the shape, the per-agent mapping, the transport union and the masking rule. Two things are this document's business: `normaliseMcpEntry` returns one entry per server in the source, and it masks as it normalises, so no literal `env` or `headers` value ever enters the scan result. Interpolation — `${VAR}`, `${env:NAME}`, `{env:VAR}`, `${input:…}` — is preserved verbatim and never resolved: this is a viewing surface, and secrets handling is out of scope.
 
 ## Outcomes and Installation status
 
@@ -172,6 +156,7 @@ Closed. A new code is a deliberate change to this table, not a local decision in
 | `missing-manifest` | `resource-broken` | a skill directory without `SKILL.md`, or a plugin directory without its manifest |
 | `missing-required-field` | `resource-broken` | `name` or `description` absent where the agent requires it — Codex, Cursor, Copilot and the Agent Skills standard all require both |
 | `name-mismatch` | `resource-broken` | frontmatter `name` disagrees with the directory name where the agent requires agreement — Cursor and Copilot; Copilot additionally requires lowercase and ≤ 64 characters |
+| `entry-invalid` | `resource-broken` | an MCP entry the agent would refuse to load: a `url` with no `type` in Claude Code, `command` and `url` together in Codex or Cursor, neither of them anywhere, or a `type` the agent parses and cannot serve — outside `local`/`remote` in OpenCode, `sdk` in Claude Code, anything outside `stdio`/`http`/`sse` in Copilot's VS Code format. The entry stays visible and is `Broken` ([mcp.md](mcp.md)) |
 | `encoding-invalid` | `resource-broken` | the file is not valid UTF-8 |
 | `escaping-symlink` | `resource-broken` | a symlink resolves outside the source directory. The codec refuses to follow it |
 | `too-large` | `resource-broken` | a single file exceeds 1 MiB and is not read for parsing. Starting value, not a product promise |
@@ -238,7 +223,7 @@ Read from the descriptor; the sources are what the codecs actually open.
 | --- | --- | --- | --- |
 | `claude-code` (`~/.claude`) | **read+write** · native `~/.claude/skills` (`skill-dir`) | read / **full** · `~/.claude/plugins`, depth 1, `.claude-plugin/plugin.json` ¹ | read / snippet · `~/.claude.json` → `mcpServers` ⁶ |
 | `codex` (`~/.codex`) | **read+write** · native `~/.agents/skills` (`skill-dir`) | read / **full** · `~/.codex/plugins/cache`, depth 3, `plugin.json` (legacy `.codex-plugin/plugin.json`) ³ | read / snippet · `~/.codex/config.toml` → `mcp_servers` |
-| `opencode` (`~/.config/opencode`) | **read+write** · native `~/.config/opencode/skills` (`flat-or-nested`); compat `~/.claude/skills`, `~/.agents/skills` | read / **summary** · `~/.config/opencode/plugins` plus the `plugins` array ⁷ | read / snippet · `~/.config/opencode/opencode.json` then `opencode.jsonc` → `mcp.servers` ⁵ |
+| `opencode` (`~/.config/opencode`) | **read+write** · native `~/.config/opencode/skills` (`flat-or-nested`); compat `~/.claude/skills`, `~/.agents/skills` | read / **summary** · `~/.config/opencode/plugins` plus the `plugins` array ⁷ | read / snippet · `~/.config/opencode/opencode.json` then `opencode.jsonc` → `mcp.servers`, plus the deprecated `mcp` shape ⁵ ⁹ |
 | `cursor` (`~/.cursor`) | read · native `~/.cursor/skills`; compat `~/.agents/skills`, `~/.claude/skills`, `~/.codex/skills` ⁸ | read / full · `~/.cursor/plugins/local`, depth 1, `plugin.json` ¹ | read / snippet · `~/.cursor/mcp.json` → `mcpServers` |
 | `copilot-vscode` (`~/.copilot`, `~/Library/Application Support/Code` ⁴) | read · native `~/.copilot/skills`; compat `~/.claude/skills`, `~/.agents/skills` | read / full · `~/.copilot/installed-plugins`, depth 2, `plugin.json` | read / snippet · `~/.copilot/mcp-config.json` → `mcpServers`; `~/Library/Application Support/Code/User/mcp.json` → `servers` ⁴ |
 
@@ -247,11 +232,12 @@ Footnotes — the places where the matrix is thinner than it looks, each naming 
 1. **Cursor plugins:** only `~/.cursor/plugins/local` is documented (research lines 13, 46). The location of marketplace-installed plugins is not published, so they are invisible to the MVP. The capability stays `read` because the local inventory is real; the gap is stated rather than hidden.
 2. **Claude Code plugins:** the layout is inferred, not documented. Research line 11 says plugins are "installed under `~/.claude/plugins/`" and line 23 that installs are named `name@marketplace`; one directory per plugin with `.claude-plugin/plugin.json` is the shape that follows, and it is a single `pluginRoot` field if the guess is wrong.
 3. **Codex plugins:** the cache may include plugins fetched but never enabled — enable state lives in `config.toml` (`[plugins."name@marketplace"] enabled`), and reading it is out of scope. The inventory is therefore "cached plugins", which is the closest documented thing to "installed".
-4. **Copilot:** the user-profile `mcp.json` path is inferred (research line 65) — if it is wrong, that source is silently absent and the portable config still works. `rootPath` holds two candidates so a VS Code profile without the Copilot CLI still counts as available. Both MCP sources use different slices on purpose: the VS Code format keys on `servers`, the portable one on `mcpServers`.
+4. **Copilot:** the user-profile `mcp.json` path is inferred (research line 65) — if it is wrong, that source is silently absent and the portable config still works. `rootPath` holds two candidates so a VS Code profile without the Copilot CLI still counts as available. Both MCP sources use different slices on purpose: the VS Code format keys on `servers`, the portable one on `mcpServers`. That `servers` format is deprecated upstream with removal expected in February 2027; the source stays until the file stops existing, because today it still holds servers a user configured.
 5. **OpenCode config:** `opencode.json` and `opencode.jsonc` are two sources ordered `.json` then `.jsonc`; if both exist, the later wins. The docs do not state which the loader prefers.
 6. **Claude Code MCP:** user scope only. A project `.mcp.json` is structurally unreadable here, not merely skipped, because the MVP scans nothing below the home directory.
 7. **OpenCode plugins:** modules are JavaScript/TypeScript, not bundles, so `pluginDetail` is `summary` — name and location only, no version or description.
 8. **Cursor skills precedence:** the order between Cursor's native directory and its three compatibility directories is undocumented (research line 44). The listed order is a guess, and it only decides which duplicate is shown first — resolution is #4's.
+9. **OpenCode MCP:** two shapes live in one file. `mcp.servers` is current; `mcp` is deprecated but still parsed, and its entries carry `enabled` where the current shape carries `disabled`. That is four sources — legacy before current, `opencode.json` before `opencode.jsonc` — so a current entry outranks a deprecated one of the same name and neither shape has to guess at the other's polarity.
 
 Every path here was verified 2026-11-10 and must be re-verified at implementation. Because paths are data and absence is legal, a wrong path is a one-line correction and never a crash — which is the whole return on the source model.
 
@@ -276,5 +262,5 @@ Unit tests run against a fixture home, with `HOME` overridden, and assert:
 | Project-scope sources and a project concept | map's Out of scope |
 | Multi-target install in one action | map's Out of scope |
 | Plugin enabled/disabled state (Codex `config.toml`, Claude plugin scopes) | post-MVP plugin writing |
-| Resolving env interpolation or handling secrets in MCP entries | #11 |
+| Resolving env interpolation, reading `envFile`, or any secrets handling in MCP entries | [`mcp.md`](mcp.md), out of scope |
 | Overwrite, merge and rename on install conflict | #4, #5 |
