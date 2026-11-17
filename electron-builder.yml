@@ -1,0 +1,26 @@
+appId: dev.agenthub.app
+productName: Agent Hub
+directories:
+  output: dist
+
+# electron-vite writes the main, preload and renderer bundles to out/. The
+# renderer's public/ directory lands in out/renderer, which is what the `app://`
+# handler serves — error.html included.
+files:
+  - out/**
+  - package.json
+
+asar: true
+
+# better-sqlite3 is N-API and ships its prebuild inside the tarball, so the
+# rebuild step is pure build-time cost (issue #10, trap 2). A `.node` inside
+# asar crashes at load time, so native modules are unpacked (trap 3).
+npmRebuild: false
+asarUnpack:
+  - '**/*.node'
+
+mac:
+  category: public.app-category.developer-tools
+  # Unsigned by decision: signing and notarisation are out of scope for the MVP,
+  # and an ad-hoc signature on every dir build is build time bought for nothing.
+  identity: null

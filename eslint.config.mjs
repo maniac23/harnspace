@@ -1,0 +1,29 @@
+import { withVueTs, vueTsConfigs } from '@vue/eslint-config-typescript'
+import pluginVue from 'eslint-plugin-vue'
+
+export default withVueTs(
+  {
+    ignores: [
+      'node_modules/**',
+      'out/**',
+      'dist/**',
+      'test-results/**',
+      'playwright-report/**',
+      // Generated from docs/design/tokens.json by scripts/build-tokens.mjs.
+      'src/renderer/src/styles/tokens.css',
+      'src/renderer/public/tokens.css',
+    ],
+  },
+  pluginVue.configs['flat/recommended'],
+  vueTsConfigs.recommended,
+  {
+    rules: {
+      // The renderer has no `@` prefix convention in markup; the alias exists
+      // for imports only.
+      'vue/multi-word-component-names': 'off',
+      // Optional props on a vendored component fall back to their variant
+      // defaults, so an explicit `undefined` default would only add noise.
+      'vue/require-default-prop': 'off',
+    },
+  },
+)

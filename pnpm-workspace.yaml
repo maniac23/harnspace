@@ -1,0 +1,22 @@
+# Structural settings live here, not in .npmrc: pnpm 12 reads them only from this
+# file and silently ignores the .npmrc copies (issue #10, trap 8). The default
+# isolated linker is kept — electron-builder 26 has a pnpm collector that walks
+# the virtual store and real paths, so hoisting buys nothing and costs the store
+# escape that fails packaging (trap 9).
+#
+# v11 renamed the build-script allowlists into one `allowBuilds` map; the old
+# `onlyBuiltDependencies` / `ignoredBuiltDependencies` keys are ignored, and an
+# unreviewed script fails the install with ERR_PNPM_IGNORED_BUILDS. Electron
+# downloads its binary in a postinstall, so it must be listed.
+allowBuilds:
+  electron: true
+  esbuild: true
+  # Windows-only packager pulled in by electron-builder; its install script has
+  # no business running on this platform.
+  electron-winstaller: false
+
+# pnpm 12 defaults to a 24-hour quarantine on newly published versions and
+# refuses a lockfile that resolved inside it. This branch pins every version
+# exactly, so the quarantine only delays a fresh install; restore the default
+# (delete this key) for real dependency work.
+minimumReleaseAge: 0
