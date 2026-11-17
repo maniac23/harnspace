@@ -6,7 +6,11 @@ const POLICY = "default-src 'none'"
 
 describe('the headers attached to a response', () => {
   it('always name the type and forbid sniffing', () => {
-    const headers = responseHeaders({ mime: 'text/javascript', pathname: '/assets/app.js', contentSecurityPolicy: POLICY })
+    const headers = responseHeaders({
+      mime: 'text/javascript',
+      pathname: '/assets/app.js',
+      contentSecurityPolicy: POLICY,
+    })
 
     expect(headers['Content-Type']).toBe('text/javascript')
     expect(headers['X-Content-Type-Options']).toBe('nosniff')
@@ -20,7 +24,11 @@ describe('the headers attached to a response', () => {
   })
 
   it('let a hashed asset be cached forever, and nothing else', () => {
-    const asset = responseHeaders({ mime: 'text/css', pathname: '/assets/index-abc.css', contentSecurityPolicy: POLICY })
+    const asset = responseHeaders({
+      mime: 'text/css',
+      pathname: '/assets/index-abc.css',
+      contentSecurityPolicy: POLICY,
+    })
     const other = responseHeaders({ mime: 'text/css', pathname: '/error.css', contentSecurityPolicy: POLICY })
 
     expect(asset['Cache-Control']).toContain('immutable')

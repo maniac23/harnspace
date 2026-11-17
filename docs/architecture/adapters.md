@@ -10,14 +10,14 @@ Owned here: the descriptor shape, the source model, the codec interface, per-res
 
 Owned elsewhere, and not restated:
 
-| Concern | Owner |
-| --- | --- |
-| Precedence, duplicate-name resolution, neutral-directory attribution, drift detection, scan progress and cancellation | [#4](discovery.md) |
-| Preview, backup, atomic write, verify, restore | [#5](write-path.md) |
-| IPC envelope and process boundaries | [`ipc.md`](ipc.md) |
-| Persistence of installations and the managed record | [`data.md`](data.md) |
-| MCP entry shape, per-agent normalisation, masking, snippet and Copy as JSON | [`mcp.md`](mcp.md) |
-| Logging of codec problems | [`diagnostics.md`](diagnostics.md) |
+| Concern                                                                                                               | Owner                              |
+| --------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| Precedence, duplicate-name resolution, neutral-directory attribution, drift detection, scan progress and cancellation | [#4](discovery.md)                 |
+| Preview, backup, atomic write, verify, restore                                                                        | [#5](write-path.md)                |
+| IPC envelope and process boundaries                                                                                   | [`ipc.md`](ipc.md)                 |
+| Persistence of installations and the managed record                                                                   | [`data.md`](data.md)               |
+| MCP entry shape, per-agent normalisation, masking, snippet and Copy as JSON                                           | [`mcp.md`](mcp.md)                 |
+| Logging of codec problems                                                                                             | [`diagnostics.md`](diagnostics.md) |
 
 Three consequences follow from decisions already made on the [map](https://github.com/maniac23/agent-hub/issues/1) and are not revisited here: adapters are first-party only; there is exactly one registry; an adapter is a descriptor plus codecs, never a class per agent.
 
@@ -51,9 +51,9 @@ type SourceDescriptor = {
   role: 'native' | 'compat'
   shape: 'dir' | 'file'
   format: 'skill-md' | 'json' | 'jsonc' | 'toml'
-  layout?: 'skill-dir' | 'flat-or-nested'          // skill, shape dir
+  layout?: 'skill-dir' | 'flat-or-nested' // skill, shape dir
   pluginRoot?: { depth: number; manifest: string } // plugin, shape dir
-  slice?: string                                   // mcp, shape file
+  slice?: string // mcp, shape file
 }
 ```
 
@@ -72,11 +72,11 @@ The descriptor is validated with Zod when the registry module is imported, invar
 
 ## Sources by kind
 
-| Kind | `shape` | `format` | `path` points at | Kind-specific field |
-| --- | --- | --- | --- | --- |
-| Skill | `dir` | `skill-md` | the directory holding skill directories (or flat `.md` files) | `layout`: `skill-dir` = one directory per skill containing `SKILL.md`; `flat-or-nested` = OpenCode, flat `<id>.md` at the root or `<dir>/SKILL.md` nested up to six levels |
-| Plugin | `dir` | `json` | the directory whose subtree holds plugin directories | `pluginRoot`: `depth` = levels from `path` to a plugin directory; `manifest` = manifest path relative to the plugin directory |
-| MCP | `file` | `json`, `jsonc`, `toml` | one configuration file | `slice`: key path to the server map inside the file, e.g. `mcpServers`, `mcp.servers`, `mcp_servers` |
+| Kind   | `shape` | `format`                | `path` points at                                              | Kind-specific field                                                                                                                                                        |
+| ------ | ------- | ----------------------- | ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Skill  | `dir`   | `skill-md`              | the directory holding skill directories (or flat `.md` files) | `layout`: `skill-dir` = one directory per skill containing `SKILL.md`; `flat-or-nested` = OpenCode, flat `<id>.md` at the root or `<dir>/SKILL.md` nested up to six levels |
+| Plugin | `dir`   | `json`                  | the directory whose subtree holds plugin directories          | `pluginRoot`: `depth` = levels from `path` to a plugin directory; `manifest` = manifest path relative to the plugin directory                                              |
+| MCP    | `file`  | `json`, `jsonc`, `toml` | one configuration file                                        | `slice`: key path to the server map inside the file, e.g. `mcpServers`, `mcp.servers`, `mcp_servers`                                                                       |
 
 `slice` is data because the extraction is mechanical: one shared extractor walks the key path for every JSON, JSONC and TOML file, and the only per-agent code is entry normalisation. `layout` and `pluginRoot` are data for the same reason — they describe shape, not meaning.
 
@@ -111,12 +111,12 @@ type ParsedResource = {
   agentId: AgentId
   kind: ResourceKind
   sourceId: string
-  id: string                       // per agent, may be path-derived, never persisted
-  name: string                     // display identity, from frontmatter or manifest
+  id: string // per agent, may be path-derived, never persisted
+  name: string // display identity, from frontmatter or manifest
   path: HomePath
-  files?: readonly HomePath[]      // skills: every file, so previews can count
-  manifest?: PluginManifest        // plugins: { name, version?, description? }
-  mcp?: McpServerEntry             // mcp
+  files?: readonly HomePath[] // skills: every file, so previews can count
+  manifest?: PluginManifest // plugins: { name, version?, description? }
+  mcp?: McpServerEntry // mcp
 }
 ```
 
@@ -134,13 +134,13 @@ Three rules on outcomes:
 
 ## Outcomes and Installation status
 
-| Codec outcome | Installation status or surface | Owner of the mapping |
-| --- | --- | --- |
-| resource returned in `resources` | `Detected`, unless the managed baseline matches — then `Managed` or `Drifted` | [#4](discovery.md) |
-| `problems` entry with severity `resource-broken` | `Broken`, listed with its reason | this document |
-| `problems` entry with severity `kind-unavailable` | that agent and kind show an error state with Reveal in Finder; other kinds of the same agent are unaffected | this document |
-| `problems` entry with severity `kind-partial` | that kind is shown as partial, with the reason; what was read stays visible | this document |
-| `status: 'absent'` | the kind is empty, or the agent unavailable if no `rootPath` matched | this document |
+| Codec outcome                                     | Installation status or surface                                                                              | Owner of the mapping |
+| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | -------------------- |
+| resource returned in `resources`                  | `Detected`, unless the managed baseline matches — then `Managed` or `Drifted`                               | [#4](discovery.md)   |
+| `problems` entry with severity `resource-broken`  | `Broken`, listed with its reason                                                                            | this document        |
+| `problems` entry with severity `kind-unavailable` | that agent and kind show an error state with Reveal in Finder; other kinds of the same agent are unaffected | this document        |
+| `problems` entry with severity `kind-partial`     | that kind is shown as partial, with the reason; what was read stays visible                                 | this document        |
+| `status: 'absent'`                                | the kind is empty, or the agent unavailable if no `rootPath` matched                                        | this document        |
 
 Errors are scoped to **(agent, kind)**, never to an agent as a whole: a clobbered `~/.claude.json` must not make Claude Code's skills look unreadable.
 
@@ -148,20 +148,20 @@ Errors are scoped to **(agent, kind)**, never to an agent as a whole: a clobbere
 
 Closed. A new code is a deliberate change to this table, not a local decision in a codec.
 
-| Code | Severity | Raised when |
-| --- | --- | --- |
-| `source-absent` | `absent` | the source path does not exist. Recorded for diagnostics only; produces no UI state |
-| `source-unreadable` | `kind-unavailable` | `EACCES`, `EPERM` or any other read failure on the source itself |
-| `parse-error` | `kind-unavailable` or `resource-broken` | a file fails to parse. `kind-unavailable` when the file holds many resources (a config file); `resource-broken` when the file *is* the resource (a `SKILL.md`) |
-| `missing-manifest` | `resource-broken` | a skill directory without `SKILL.md`, or a plugin directory without its manifest |
-| `missing-required-field` | `resource-broken` | `name` or `description` absent where the agent requires it — Codex, Cursor, Copilot and the Agent Skills standard all require both |
-| `name-mismatch` | `resource-broken` | frontmatter `name` disagrees with the directory name where the agent requires agreement — Cursor and Copilot; Copilot additionally requires lowercase and ≤ 64 characters |
-| `entry-invalid` | `resource-broken` | an MCP entry the agent would refuse to load: a `url` with no `type` in Claude Code, `command` and `url` together in Codex or Cursor, neither of them anywhere, or a `type` the agent parses and cannot serve — outside `local`/`remote` in OpenCode, `sdk` in Claude Code, anything outside `stdio`/`http`/`sse` in Copilot's VS Code format. The entry stays visible and is `Broken` ([mcp.md](mcp.md)) |
-| `encoding-invalid` | `resource-broken` | the file is not valid UTF-8 |
-| `escaping-symlink` | `resource-broken` | a symlink resolves outside the source directory. The codec refuses to follow it |
-| `too-large` | `resource-broken` | a single file exceeds 1 MiB and is not read for parsing. Starting value, not a product promise |
-| `truncated-listing` | `kind-partial` | a source yielded more entries than the scan will list (10,000). The source is neither unreadable nor fine, so it gets its own severity rather than being forced into one of the two |
-| `unclassified` | `resource-broken` | the only catch-all. Carries the raw message |
+| Code                     | Severity                                | Raised when                                                                                                                                                                                                                                                                                                                                                                                              |
+| ------------------------ | --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `source-absent`          | `absent`                                | the source path does not exist. Recorded for diagnostics only; produces no UI state                                                                                                                                                                                                                                                                                                                      |
+| `source-unreadable`      | `kind-unavailable`                      | `EACCES`, `EPERM` or any other read failure on the source itself                                                                                                                                                                                                                                                                                                                                         |
+| `parse-error`            | `kind-unavailable` or `resource-broken` | a file fails to parse. `kind-unavailable` when the file holds many resources (a config file); `resource-broken` when the file _is_ the resource (a `SKILL.md`)                                                                                                                                                                                                                                           |
+| `missing-manifest`       | `resource-broken`                       | a skill directory without `SKILL.md`, or a plugin directory without its manifest                                                                                                                                                                                                                                                                                                                         |
+| `missing-required-field` | `resource-broken`                       | `name` or `description` absent where the agent requires it — Codex, Cursor, Copilot and the Agent Skills standard all require both                                                                                                                                                                                                                                                                       |
+| `name-mismatch`          | `resource-broken`                       | frontmatter `name` disagrees with the directory name where the agent requires agreement — Cursor and Copilot; Copilot additionally requires lowercase and ≤ 64 characters                                                                                                                                                                                                                                |
+| `entry-invalid`          | `resource-broken`                       | an MCP entry the agent would refuse to load: a `url` with no `type` in Claude Code, `command` and `url` together in Codex or Cursor, neither of them anywhere, or a `type` the agent parses and cannot serve — outside `local`/`remote` in OpenCode, `sdk` in Claude Code, anything outside `stdio`/`http`/`sse` in Copilot's VS Code format. The entry stays visible and is `Broken` ([mcp.md](mcp.md)) |
+| `encoding-invalid`       | `resource-broken`                       | the file is not valid UTF-8                                                                                                                                                                                                                                                                                                                                                                              |
+| `escaping-symlink`       | `resource-broken`                       | a symlink resolves outside the source directory. The codec refuses to follow it                                                                                                                                                                                                                                                                                                                          |
+| `too-large`              | `resource-broken`                       | a single file exceeds 1 MiB and is not read for parsing. Starting value, not a product promise                                                                                                                                                                                                                                                                                                           |
+| `truncated-listing`      | `kind-partial`                          | a source yielded more entries than the scan will list (10,000). The source is neither unreadable nor fine, so it gets its own severity rather than being forced into one of the two                                                                                                                                                                                                                      |
+| `unclassified`           | `resource-broken`                       | the only catch-all. Carries the raw message                                                                                                                                                                                                                                                                                                                                                              |
 
 `Problem` is `{ code, severity, path, message }`. `message` is the raw detail, for logs ([`diagnostics.md`](diagnostics.md)); the renderer shows the code's own copy, never the raw message.
 
@@ -181,12 +181,12 @@ type Capabilities = {
 
 A closed vocabulary, and the only source of affordances. No screen may test an agent id, a path, or a file's existence to decide what to offer. `pluginDetail` is meaningless when `plugin` is `none`, and `mcpView` when `mcp` is `none`; the schema refuses the combination rather than leaving it to the reader.
 
-| Action | Requires |
-| --- | --- |
-| Install skill, Remove skill | `capabilities.skill === 'read+write'` |
-| Reveal in Finder | runtime: the path exists. Never a capability, so it cannot contradict the matrix |
-| Plugin detail | `plugin === 'read'`; `pluginDetail` selects manifest name, version and description (`full`) or name and location only (`summary`) |
-| MCP snippet, Copy as JSON | `mcpView === 'snippet'` |
+| Action                      | Requires                                                                                                                          |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Install skill, Remove skill | `capabilities.skill === 'read+write'`                                                                                             |
+| Reveal in Finder            | runtime: the path exists. Never a capability, so it cannot contradict the matrix                                                  |
+| Plugin detail               | `plugin === 'read'`; `pluginDetail` selects manifest name, version and description (`full`) or name and location only (`summary`) |
+| MCP snippet, Copy as JSON   | `mcpView === 'snippet'`                                                                                                           |
 
 Because removal requires `read+write`, Cursor and Copilot installations are Reveal-only. Their files still disappear when a Managed Installation in a shared compatibility source is removed — the removal preview names every path and every other reader, which is the safety story, and no exception to this rule is needed.
 
@@ -219,13 +219,13 @@ The descriptor and the capability types live in the shared layer; the codecs and
 
 Read from the descriptor; the sources are what the codecs actually open.
 
-| Agent (`rootPath`) | Skills | Plugins | MCP servers |
-| --- | --- | --- | --- |
-| `claude-code` (`~/.claude`) | **read+write** · native `~/.claude/skills` (`skill-dir`) | read / **full** · `~/.claude/plugins`, depth 1, `.claude-plugin/plugin.json` ¹ | read / snippet · `~/.claude.json` → `mcpServers` ⁶ |
-| `codex` (`~/.codex`) | **read+write** · native `~/.agents/skills` (`skill-dir`) | read / **full** · `~/.codex/plugins/cache`, depth 3, `plugin.json` (legacy `.codex-plugin/plugin.json`) ³ | read / snippet · `~/.codex/config.toml` → `mcp_servers` |
-| `opencode` (`~/.config/opencode`) | **read+write** · native `~/.config/opencode/skills` (`flat-or-nested`); compat `~/.claude/skills`, `~/.agents/skills` | read / **summary** · `~/.config/opencode/plugins` plus the `plugins` array ⁷ | read / snippet · `~/.config/opencode/opencode.json` then `opencode.jsonc` → `mcp.servers`, plus the deprecated `mcp` shape ⁵ ⁹ |
-| `cursor` (`~/.cursor`) | read · native `~/.cursor/skills`; compat `~/.agents/skills`, `~/.claude/skills`, `~/.codex/skills` ⁸ | read / full · `~/.cursor/plugins/local`, depth 1, `plugin.json` ¹ | read / snippet · `~/.cursor/mcp.json` → `mcpServers` |
-| `copilot-vscode` (`~/.copilot`, `~/Library/Application Support/Code` ⁴) | read · native `~/.copilot/skills`; compat `~/.claude/skills`, `~/.agents/skills` | read / full · `~/.copilot/installed-plugins`, depth 2, `plugin.json` | read / snippet · `~/.copilot/mcp-config.json` → `mcpServers`; `~/Library/Application Support/Code/User/mcp.json` → `servers` ⁴ |
+| Agent (`rootPath`)                                                      | Skills                                                                                                                | Plugins                                                                                                   | MCP servers                                                                                                                    |
+| ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `claude-code` (`~/.claude`)                                             | **read+write** · native `~/.claude/skills` (`skill-dir`)                                                              | read / **full** · `~/.claude/plugins`, depth 1, `.claude-plugin/plugin.json` ¹                            | read / snippet · `~/.claude.json` → `mcpServers` ⁶                                                                             |
+| `codex` (`~/.codex`)                                                    | **read+write** · native `~/.agents/skills` (`skill-dir`)                                                              | read / **full** · `~/.codex/plugins/cache`, depth 3, `plugin.json` (legacy `.codex-plugin/plugin.json`) ³ | read / snippet · `~/.codex/config.toml` → `mcp_servers`                                                                        |
+| `opencode` (`~/.config/opencode`)                                       | **read+write** · native `~/.config/opencode/skills` (`flat-or-nested`); compat `~/.claude/skills`, `~/.agents/skills` | read / **summary** · `~/.config/opencode/plugins` plus the `plugins` array ⁷                              | read / snippet · `~/.config/opencode/opencode.json` then `opencode.jsonc` → `mcp.servers`, plus the deprecated `mcp` shape ⁵ ⁹ |
+| `cursor` (`~/.cursor`)                                                  | read · native `~/.cursor/skills`; compat `~/.agents/skills`, `~/.claude/skills`, `~/.codex/skills` ⁸                  | read / full · `~/.cursor/plugins/local`, depth 1, `plugin.json` ¹                                         | read / snippet · `~/.cursor/mcp.json` → `mcpServers`                                                                           |
+| `copilot-vscode` (`~/.copilot`, `~/Library/Application Support/Code` ⁴) | read · native `~/.copilot/skills`; compat `~/.claude/skills`, `~/.agents/skills`                                      | read / full · `~/.copilot/installed-plugins`, depth 2, `plugin.json`                                      | read / snippet · `~/.copilot/mcp-config.json` → `mcpServers`; `~/Library/Application Support/Code/User/mcp.json` → `servers` ⁴ |
 
 Footnotes — the places where the matrix is thinner than it looks, each naming what it was inferred from:
 
@@ -253,14 +253,14 @@ Unit tests run against a fixture home, with `HOME` overridden, and assert:
 
 ## Deferrals
 
-| Deferred | Traced to |
-| --- | --- |
-| `serialize`, and writing plugin manifests or MCP configuration | any kind becoming writable |
-| Installing from a git URL (ref, subdirectory, private auth) | #5, map's Not-yet-specified |
-| File-level write safety: symlinks, executable bits, nested `.git`, large assets | #5 |
-| Third-party adapters, and a descriptor version with them | map's Out of scope |
-| Project-scope sources and a project concept | map's Out of scope |
-| Multi-target install in one action | map's Out of scope |
-| Plugin enabled/disabled state (Codex `config.toml`, Claude plugin scopes) | post-MVP plugin writing |
+| Deferred                                                                               | Traced to                        |
+| -------------------------------------------------------------------------------------- | -------------------------------- |
+| `serialize`, and writing plugin manifests or MCP configuration                         | any kind becoming writable       |
+| Installing from a git URL (ref, subdirectory, private auth)                            | #5, map's Not-yet-specified      |
+| File-level write safety: symlinks, executable bits, nested `.git`, large assets        | #5                               |
+| Third-party adapters, and a descriptor version with them                               | map's Out of scope               |
+| Project-scope sources and a project concept                                            | map's Out of scope               |
+| Multi-target install in one action                                                     | map's Out of scope               |
+| Plugin enabled/disabled state (Codex `config.toml`, Claude plugin scopes)              | post-MVP plugin writing          |
 | Resolving env interpolation, reading `envFile`, or any secrets handling in MCP entries | [`mcp.md`](mcp.md), out of scope |
-| Overwrite, merge and rename on install conflict | #4, #5 |
+| Overwrite, merge and rename on install conflict                                        | #4, #5                           |

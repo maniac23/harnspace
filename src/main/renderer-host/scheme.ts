@@ -103,10 +103,7 @@ export const handleAppScheme = (options: SchemeOptions): void => {
  */
 const fillDocument = async (path: string, values: Readonly<Record<string, string>>): Promise<string> => {
   const template = await readFile(path, 'utf8')
-  return Object.entries(values).reduce(
-    (document, [key, value]) => document.replaceAll(`{{${key}}}`, value),
-    template,
-  )
+  return Object.entries(values).reduce((document, [key, value]) => document.replaceAll(`{{${key}}}`, value), template)
 }
 
 const sanitiseCode = (code: string | null): string =>

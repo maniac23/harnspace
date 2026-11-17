@@ -29,8 +29,12 @@ function px(value) {
 }
 
 function assertSameColourKeys() {
-  const light = Object.keys(tokens.color.light ?? {}).sort().join(',')
-  const dark = Object.keys(tokens.color.dark ?? {}).sort().join(',')
+  const light = Object.keys(tokens.color.light ?? {})
+    .sort()
+    .join(',')
+  const dark = Object.keys(tokens.color.dark ?? {})
+    .sort()
+    .join(',')
   if (light !== dark) failures.push('light and dark define different colour keys')
 }
 

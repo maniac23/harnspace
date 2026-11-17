@@ -10,15 +10,15 @@ Owned here: the sink and its location, the line format and envelope, the event c
 
 Owned elsewhere, and not restated:
 
-| Concern | Owner |
-| --- | --- |
-| `diagnostics:report` and `diagnostics:copySnapshot` transports, the diagnostic record union, rate limiting | [`ipc.md`](ipc.md) |
-| CSP violations as an obligation, crash → `error.html` | [`renderer-host.md`](renderer-host.md) |
-| Quarantined database paths, migration failures, version skew | [`data.md`](data.md) |
-| Journal states, write recovery, backup retention | [`write-path.md`](write-path.md) |
-| Masking MCP values where they are read | [`mcp.md`](mcp.md), [ADR-0004](../adr/0004-secrets-never-enter-the-view-model.md) |
-| The About screen's layout, the button's label and its copied feedback | unowned — the layout of Settings screens was not part of #8 |
-| Offline as an acceptance criterion | [`scope.md`](../product/scope.md) |
+| Concern                                                                                                    | Owner                                                                             |
+| ---------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `diagnostics:report` and `diagnostics:copySnapshot` transports, the diagnostic record union, rate limiting | [`ipc.md`](ipc.md)                                                                |
+| CSP violations as an obligation, crash → `error.html`                                                      | [`renderer-host.md`](renderer-host.md)                                            |
+| Quarantined database paths, migration failures, version skew                                               | [`data.md`](data.md)                                                              |
+| Journal states, write recovery, backup retention                                                           | [`write-path.md`](write-path.md)                                                  |
+| Masking MCP values where they are read                                                                     | [`mcp.md`](mcp.md), [ADR-0004](../adr/0004-secrets-never-enter-the-view-model.md) |
+| The About screen's layout, the button's label and its copied feedback                                      | unowned — the layout of Settings screens was not part of #8                       |
+| Offline as an acceptance criterion                                                                         | [`scope.md`](../product/scope.md)                                                 |
 
 ## Terms
 
@@ -33,9 +33,9 @@ Owned elsewhere, and not restated:
 ~/Library/Logs/Agent Hub/main.log
 ```
 
-| Build | Path |
-| --- | --- |
-| Packaged | `app.getPath('logs')` → `~/Library/Logs/Agent Hub/main.log` |
+| Build       | Path                                                                                 |
+| ----------- | ------------------------------------------------------------------------------------ |
+| Packaged    | `app.getPath('logs')` → `~/Library/Logs/Agent Hub/main.log`                          |
 | Development | `app.setPath('logs', join(userData, 'logs'))` → the dev `userData`'s `logs/main.log` |
 
 - **Both resolve once, early, before `ready`.** `getPath('logs')` is callable there, and the resolved string is cached by the app rather than re-derived per write.
@@ -50,23 +50,33 @@ Owned elsewhere, and not restated:
 One JSON object per line, UTF-8, LF, no BOM:
 
 ```json
-{"v":1,"t":"2026-11-17T09:30:11.482Z","level":"info","session":"ses_01JC7Q4M2A","event":"scan-complete","generation":12,"durationMs":840,"counts":{"skill":31},"problems":2}
+{
+  "v": 1,
+  "t": "2026-11-17T09:30:11.482Z",
+  "level": "info",
+  "session": "ses_01JC7Q4M2A",
+  "event": "scan-complete",
+  "generation": 12,
+  "durationMs": 840,
+  "counts": { "skill": 31 },
+  "problems": 2
+}
 ```
 
-| Key | Meaning |
-| --- | --- |
-| `v` | envelope version, `1` |
-| `t` | ISO-8601 UTC with milliseconds |
-| `level` | `info`, `warn` or `error` |
-| `session` | the `ses_` id of the writing process |
-| `event` | one name from the catalogue below |
-| …fields | that event's typed fields, in the catalogue's order |
+| Key       | Meaning                                             |
+| --------- | --------------------------------------------------- |
+| `v`       | envelope version, `1`                               |
+| `t`       | ISO-8601 UTC with milliseconds                      |
+| `level`   | `info`, `warn` or `error`                           |
+| `session` | the `ses_` id of the writing process                |
+| `event`   | one name from the catalogue below                   |
+| …fields   | that event's typed fields, in the catalogue's order |
 
-| Cap | Rule |
-| --- | --- |
-| String field | 1 KB, then truncated with `truncated: true` |
-| Stack | 20 frames, as one string with escaped newlines |
-| Whole line | 8 KB; a line that still exceeds it after the field caps is refused, and development logs one `console.warn` |
+| Cap          | Rule                                                                                                        |
+| ------------ | ----------------------------------------------------------------------------------------------------------- |
+| String field | 1 KB, then truncated with `truncated: true`                                                                 |
+| Stack        | 20 frames, as one string with escaped newlines                                                              |
+| Whole line   | 8 KB; a line that still exceeds it after the field caps is refused, and development logs one `console.warn` |
 
 - **Every append is one `open('a')`, one write, one close.** A held file descriptor would follow a rotated inode, and there is no throughput reason to hold one at dozens of lines per session.
 - **A failed write is swallowed.** It changes no operation's outcome and produces one `console.warn` per session in development and nothing in production — a log failure cannot be logged, and an app that fails a write because its log writes failed is worse than an app with no log.
@@ -77,41 +87,41 @@ One JSON object per line, UTF-8, LF, no BOM:
 
 Closed. An unlisted event does not type-check, and adding one is a deliberate change to this table.
 
-| Event | Level | Fields |
-| --- | --- | --- |
-| `session-start` | info | app version, Electron, Chromium, Node, macOS, arch, locale, packaged |
-| `session-end` | info | reason (`quit` \| `restart`) |
-| `unclean-shutdown` | warn | previous session id |
-| `second-instance` | info | — (written by the primary) |
-| `migration` | info | applied count, schema version |
-| `db-version-skew` | error | app schema, file `user_version` |
-| `db-quarantine` | error | path |
-| `app-meta-unreadable` | warn | key, code |
-| `scan-start` | info | generation, agent ids |
-| `scan-complete` | info | generation, duration, counts per kind, counts per status, problem count |
-| `scan-cancel` | info | generation |
-| `scan-source-error` | error | generation, agent, source, code |
-| `scan-problem` | info | code, agent, source, path |
-| `scan-problems-truncated` | warn | omitted count |
-| `import-stale-generation` | warn | generation, stored |
-| `write-previewed` | info | plan id, operation, agent, source, resource name, file count, bytes, conflict codes |
-| `write-step` | info | journal id, step |
-| `write-committed` | info | journal id, duration |
-| `write-failed` | error | journal id, step, code, backup id |
-| `write-unresolved` | error | journal id, backup id |
-| `journal-recovery` | info | journal id, from, to |
-| `plan-stale` | warn | plan id, reason |
-| `backup-pruned` | info | backup id |
-| `untrusted-sender` | warn | channel, origin, sender id |
-| `invalid-request` | warn | channel, issue paths |
-| `handler-error` | error | channel, code, message, stack |
-| `contract-violation` | error | channel, issue paths |
-| `csp-violation` | error | directive, blocked URI, source, line, column, disposition |
-| `renderer-error` | error | name, message, stack |
-| `unhandled-rejection` | error | message |
-| `diagnostic-suppressed` | warn | kind, count |
-| `renderer-gone` | error | reason, exit code |
-| `did-fail-load` | error | error code, description, is main frame |
+| Event                     | Level | Fields                                                                              |
+| ------------------------- | ----- | ----------------------------------------------------------------------------------- |
+| `session-start`           | info  | app version, Electron, Chromium, Node, macOS, arch, locale, packaged                |
+| `session-end`             | info  | reason (`quit` \| `restart`)                                                        |
+| `unclean-shutdown`        | warn  | previous session id                                                                 |
+| `second-instance`         | info  | — (written by the primary)                                                          |
+| `migration`               | info  | applied count, schema version                                                       |
+| `db-version-skew`         | error | app schema, file `user_version`                                                     |
+| `db-quarantine`           | error | path                                                                                |
+| `app-meta-unreadable`     | warn  | key, code                                                                           |
+| `scan-start`              | info  | generation, agent ids                                                               |
+| `scan-complete`           | info  | generation, duration, counts per kind, counts per status, problem count             |
+| `scan-cancel`             | info  | generation                                                                          |
+| `scan-source-error`       | error | generation, agent, source, code                                                     |
+| `scan-problem`            | info  | code, agent, source, path                                                           |
+| `scan-problems-truncated` | warn  | omitted count                                                                       |
+| `import-stale-generation` | warn  | generation, stored                                                                  |
+| `write-previewed`         | info  | plan id, operation, agent, source, resource name, file count, bytes, conflict codes |
+| `write-step`              | info  | journal id, step                                                                    |
+| `write-committed`         | info  | journal id, duration                                                                |
+| `write-failed`            | error | journal id, step, code, backup id                                                   |
+| `write-unresolved`        | error | journal id, backup id                                                               |
+| `journal-recovery`        | info  | journal id, from, to                                                                |
+| `plan-stale`              | warn  | plan id, reason                                                                     |
+| `backup-pruned`           | info  | backup id                                                                           |
+| `untrusted-sender`        | warn  | channel, origin, sender id                                                          |
+| `invalid-request`         | warn  | channel, issue paths                                                                |
+| `handler-error`           | error | channel, code, message, stack                                                       |
+| `contract-violation`      | error | channel, issue paths                                                                |
+| `csp-violation`           | error | directive, blocked URI, source, line, column, disposition                           |
+| `renderer-error`          | error | name, message, stack                                                                |
+| `unhandled-rejection`     | error | message                                                                             |
+| `diagnostic-suppressed`   | warn  | kind, count                                                                         |
+| `renderer-gone`           | error | reason, exit code                                                                   |
+| `did-fail-load`           | error | error code, description, is main frame                                              |
 
 Three rules the table implies:
 
@@ -188,14 +198,14 @@ Two layers, in this order.
 
 The snapshot is plain text with LF endings, in this fixed order:
 
-| Section | Contains |
-| --- | --- |
-| Header | app version, Electron, Chromium, Node, macOS version, arch, locale, packaged, theme, Setup completed, selected agents, resolved log path, session id |
-| State | per-agent availability, counts per kind, counts per installation status |
-| Last scan | generation, started and completed timestamps, duration, problem count |
-| Writes | only journal rows in `failed` or `unresolved`: id, operation, agent, step, created at, backup id |
-| Storage | quarantined database paths, backups listed as unusable by id |
-| Log tail | the last 500 lines of the current `main.log`, every level |
+| Section   | Contains                                                                                                                                             |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Header    | app version, Electron, Chromium, Node, macOS version, arch, locale, packaged, theme, Setup completed, selected agents, resolved log path, session id |
+| State     | per-agent availability, counts per kind, counts per installation status                                                                              |
+| Last scan | generation, started and completed timestamps, duration, problem count                                                                                |
+| Writes    | only journal rows in `failed` or `unresolved`: id, operation, agent, step, created at, backup id                                                     |
+| Storage   | quarantined database paths, backups listed as unusable by id                                                                                         |
+| Log tail  | the last 500 lines of the current `main.log`, every level                                                                                            |
 
 - **500 lines, all levels, trimmed at a line boundary.** A bug report without launch, versions, scan summary and write outcome is mostly unreadable, and the user has already chosen to copy.
 - **512 KB ceiling.** The tail is trimmed from the front to fit, so a header and a state summary are never dropped to make room for log lines.
@@ -227,11 +237,11 @@ Written when application code exists; #13 owns when.
 
 ## Deferrals
 
-| Deferred | Traced to |
-| --- | --- |
-| `os_log` and unified logging | one sink; Console.app opens a file just as well |
-| `crashReporter`, minidump collection, symbolication | [ADR-0005](../adr/0005-diagnose-from-a-local-log-file.md) |
-| A log viewer, retention settings, log export | [`scope.md`](../product/scope.md) puts Settings diagnostics out of scope |
-| Per-session log files | the session id makes size rotation equivalent |
-| Forwarding renderer `console.*` into the log | the four structured records in [`ipc.md`](ipc.md) are the contract |
-| Log lines for a project-scope scan | project scope is post-MVP |
+| Deferred                                            | Traced to                                                                |
+| --------------------------------------------------- | ------------------------------------------------------------------------ |
+| `os_log` and unified logging                        | one sink; Console.app opens a file just as well                          |
+| `crashReporter`, minidump collection, symbolication | [ADR-0005](../adr/0005-diagnose-from-a-local-log-file.md)                |
+| A log viewer, retention settings, log export        | [`scope.md`](../product/scope.md) puts Settings diagnostics out of scope |
+| Per-session log files                               | the session id makes size rotation equivalent                            |
+| Forwarding renderer `console.*` into the log        | the four structured records in [`ipc.md`](ipc.md) are the contract       |
+| Log lines for a project-scope scan                  | project scope is post-MVP                                                |

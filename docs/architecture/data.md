@@ -10,14 +10,14 @@ Owned here: the file, its location and its isolation; the four tables and their 
 
 Owned elsewhere, and not restated:
 
-| Concern | Owner |
-| --- | --- |
-| The scan, attribution, identity, statuses, the baseline as an input | [`discovery.md`](discovery.md) |
-| Write plan, journal states, recovery, backup retention | [`write-path.md`](write-path.md) |
-| Backup manifest and verification levels | [`backup-format.md`](backup-format.md) |
-| `AppState`, `revision`, state pushes, settings channels | [`ipc.md`](ipc.md) |
-| Migrations arriving in the packaged app at all | [#10](https://github.com/maniac23/agent-hub/issues/10) |
-| Log sink, format, redaction, retention | [`diagnostics.md`](diagnostics.md) |
+| Concern                                                             | Owner                                                  |
+| ------------------------------------------------------------------- | ------------------------------------------------------ |
+| The scan, attribution, identity, statuses, the baseline as an input | [`discovery.md`](discovery.md)                         |
+| Write plan, journal states, recovery, backup retention              | [`write-path.md`](write-path.md)                       |
+| Backup manifest and verification levels                             | [`backup-format.md`](backup-format.md)                 |
+| `AppState`, `revision`, state pushes, settings channels             | [`ipc.md`](ipc.md)                                     |
+| Migrations arriving in the packaged app at all                      | [#10](https://github.com/maniac23/agent-hub/issues/10) |
+| Log sink, format, redaction, retention                              | [`diagnostics.md`](diagnostics.md)                     |
 
 ## The file
 
@@ -35,12 +35,12 @@ One file, plus the `-wal` and `-shm` siblings SQLite creates in WAL mode. Every 
 
 The rule the whole design hangs on: **the index is disposable, the database is not.** Anything restated as "the database is disposable" is now false and would license losing the one thing Agent Hub cannot rebuild.
 
-| Table | Kind | Rebuilt by | What deleting the file costs |
-| --- | --- | --- | --- |
+| Table                  | Kind    | Rebuilt by                          | What deleting the file costs                                                    |
+| ---------------------- | ------- | ----------------------------------- | ------------------------------------------------------------------------------- |
 | `managed_installation` | durable | reinstalling, or restoring a backup | every Managed Installation becomes Detected; drift is invisible until reinstall |
-| `journal` | durable | nothing | an interrupted write loses its classification; the backup it names still exists |
-| `app_meta` | durable | the user | theme, agent selection and the Setup flag |
-| `last_scan` | derived | the next scan | rebuild time, and nothing else |
+| `journal`              | durable | nothing                             | an interrupted write loses its classification; the backup it names still exists |
+| `app_meta`             | durable | the user                            | theme, agent selection and the Setup flag                                       |
+| `last_scan`            | derived | the next scan                       | rebuild time, and nothing else                                                  |
 
 The consequence is a rule about scope rather than storage: **nothing a user typed may live only here.** Favorites, tags and notes are therefore in no table — they are absent from [`scope.md`](../product/scope.md), and when they arrive they need a store that is not the index and an export path.
 
@@ -194,11 +194,11 @@ Against a fixture home and a fixture database, never a real agent directory:
 
 ## Deferrals
 
-| Deferred | Traced to |
-| --- | --- |
-| Favorites, tags and notes | not in [`scope.md`](../product/scope.md); user-authored data needs a non-disposable store and an export |
-| Settings export, import and custom paths | [`scope.md`](../product/scope.md) defers them |
-| Full-text search, and any SQL query surface | filtering is in memory over tens of items |
-| Scan history, counters over time, an activity feed | none of the seven workflows has one |
-| Compaction, `VACUUM`, database size growth | the index is one row; reset is the escape hatch |
-| A second window sharing the file | [`ipc.md`](ipc.md) already allows it; nothing here would change |
+| Deferred                                           | Traced to                                                                                               |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Favorites, tags and notes                          | not in [`scope.md`](../product/scope.md); user-authored data needs a non-disposable store and an export |
+| Settings export, import and custom paths           | [`scope.md`](../product/scope.md) defers them                                                           |
+| Full-text search, and any SQL query surface        | filtering is in memory over tens of items                                                               |
+| Scan history, counters over time, an activity feed | none of the seven workflows has one                                                                     |
+| Compaction, `VACUUM`, database size growth         | the index is one row; reset is the escape hatch                                                         |
+| A second window sharing the file                   | [`ipc.md`](ipc.md) already allows it; nothing here would change                                         |

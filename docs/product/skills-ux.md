@@ -10,16 +10,16 @@ Owned here: the section's composition, the list row and its Skill status summary
 
 Owned elsewhere, and not restated:
 
-| Concern | Owner |
-| --- | --- |
-| Installation statuses, their precedence, shadowing, name normalisation, ordering within a scan | [`discovery.md`](../architecture/discovery.md) |
-| `WritePlan` fields, conflicts, warnings, staging, backup, verification, rollback | [`write-path.md`](../architecture/write-path.md) |
-| Preview handshake, `plan-stale`, the directory picker's placement, progress events, error codes | [`ipc.md`](../architecture/ipc.md) |
-| Routes, the `:name` param, `?agent=&source=`, NotFound | [`renderer-host.md`](../architecture/renderer-host.md) |
-| All values and the rules for using them | [`visual-language.md`](../design/visual-language.md) |
-| Empty and error copy and tone | the map's Not yet specified |
-| Dashboard composition, including its attention list | no ticket yet |
-| Icon set | lucide-vue-next, per the settled stack |
+| Concern                                                                                         | Owner                                                  |
+| ----------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| Installation statuses, their precedence, shadowing, name normalisation, ordering within a scan  | [`discovery.md`](../architecture/discovery.md)         |
+| `WritePlan` fields, conflicts, warnings, staging, backup, verification, rollback                | [`write-path.md`](../architecture/write-path.md)       |
+| Preview handshake, `plan-stale`, the directory picker's placement, progress events, error codes | [`ipc.md`](../architecture/ipc.md)                     |
+| Routes, the `:name` param, `?agent=&source=`, NotFound                                          | [`renderer-host.md`](../architecture/renderer-host.md) |
+| All values and the rules for using them                                                         | [`visual-language.md`](../design/visual-language.md)   |
+| Empty and error copy and tone                                                                   | the map's Not yet specified                            |
+| Dashboard composition, including its attention list                                             | no ticket yet                                          |
+| Icon set                                                                                        | lucide-vue-next, per the settled stack                 |
 
 Three things are already fixed and are not reopened here: the route is `/skills` with `/skills/:name` as a child route so the list stays mounted; the filter is in memory; nothing is persisted, including the selection and the scroll position.
 
@@ -57,12 +57,12 @@ One line, `size-row-list`: the name in `base-medium`, the description in `text-m
 
 ## How the four statuses read
 
-| Status | Text | Colour | Shape |
-| --- | --- | --- | --- |
-| Managed | `Managed` | `text-muted` | none |
-| Detected | `Detected` | `text-subtle` | none |
-| Drifted | `Drifted` | `status-drifted` | exclamation glyph |
-| Broken | `Broken` | `status-broken` | triangle-alert glyph |
+| Status   | Text       | Colour           | Shape                |
+| -------- | ---------- | ---------------- | -------------------- |
+| Managed  | `Managed`  | `text-muted`     | none                 |
+| Detected | `Detected` | `text-subtle`    | none                 |
+| Drifted  | `Drifted`  | `status-drifted` | exclamation glyph    |
+| Broken   | `Broken`   | `status-broken`  | triangle-alert glyph |
 
 - **One component, used in the list and the detail.** The same chip carries the same label everywhere, so a row's summary and a row's Installation can be compared without translating.
 - **Managed and Detected are neutral text with no pill and no glyph.** They are the ordinary states; giving them a shape would make attention the normal case. The visual language's rule is that status is never colour alone — these two carry no colour, so the label is the whole signal.
@@ -138,19 +138,19 @@ Order, top to bottom:
 
 ## Keyboard
 
-| Key | Where | Effect |
-| --- | --- | --- |
-| `⌘K` | anywhere | open or close the palette |
-| `⌘F` | anywhere | focus and select the filter |
-| `↑` `↓` | palette | move the highlighted command |
-| `↑` `↓` | list, no field focused | move the selection; the first `↓` selects the first row |
-| `Return` | palette | run the highlighted command |
-| `Return` | list | focus the detail pane for scrolling and reading |
-| `Esc` | palette open | close the palette |
-| `Esc` | popover open | close the popover |
-| `Esc` | sheet open, not running | cancel or close it |
-| `Esc` | filter focused | clear the filter and leave the field |
-| `Esc` | list or detail focused | clear the selection, returning to `/skills` |
+| Key      | Where                   | Effect                                                  |
+| -------- | ----------------------- | ------------------------------------------------------- |
+| `⌘K`     | anywhere                | open or close the palette                               |
+| `⌘F`     | anywhere                | focus and select the filter                             |
+| `↑` `↓`  | palette                 | move the highlighted command                            |
+| `↑` `↓`  | list, no field focused  | move the selection; the first `↓` selects the first row |
+| `Return` | palette                 | run the highlighted command                             |
+| `Return` | list                    | focus the detail pane for scrolling and reading         |
+| `Esc`    | palette open            | close the palette                                       |
+| `Esc`    | popover open            | close the popover                                       |
+| `Esc`    | sheet open, not running | cancel or close it                                      |
+| `Esc`    | filter focused          | clear the filter and leave the field                    |
+| `Esc`    | list or detail focused  | clear the selection, returning to `/skills`             |
 
 - **Arrow keys replace rather than push history.** The window has no back or forward affordance, so held arrows must not fill a stack nobody can see. Selection is a `replace` navigation.
 - **`Esc` is contextual and does exactly one thing.** It is never a shortcut that both closes a layer and clears a filter.
@@ -160,21 +160,21 @@ Order, top to bottom:
 
 Eight, all reachable in the prototype through its states bar:
 
-| State | What the list says | What the detail says |
-| --- | --- | --- |
-| A scan is running | `Scanning…`, one indeterminate indicator, the current `agent · source` from `onScanProgress` | the previous result stands |
-| No scan has finished | `No scan has finished yet…` with `Rescan` | the placeholder |
-| No skills found | the empty state, naming the five agents' folders that were read, with `Rescan` | the placeholder |
-| No agents selected | `No agents are selected…` with `Open Settings → Agents` | the placeholder |
-| The filter matches nothing | a row inside the list, with `Clear the filter` | unchanged |
-| A source could not be read, or a kind is `partial` | a persistent strip above list and detail, naming the agent and offering `Reveal in Finder` | unchanged |
-| A Broken skill is selected | — | the problem message in a notice, Broken chips, no other change |
-| A write fails | — | the sheet keeps its place and names the failing step |
+| State                                              | What the list says                                                                           | What the detail says                                           |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| A scan is running                                  | `Scanning…`, one indeterminate indicator, the current `agent · source` from `onScanProgress` | the previous result stands                                     |
+| No scan has finished                               | `No scan has finished yet…` with `Rescan`                                                    | the placeholder                                                |
+| No skills found                                    | the empty state, naming the five agents' folders that were read, with `Rescan`               | the placeholder                                                |
+| No agents selected                                 | `No agents are selected…` with `Open Settings → Agents`                                      | the placeholder                                                |
+| The filter matches nothing                         | a row inside the list, with `Clear the filter`                                               | unchanged                                                      |
+| A source could not be read, or a kind is `partial` | a persistent strip above list and detail, naming the agent and offering `Reveal in Finder`   | unchanged                                                      |
+| A Broken skill is selected                         | —                                                                                            | the problem message in a notice, Broken chips, no other change |
+| A write fails                                      | —                                                                                            | the sheet keeps its place and names the failing step           |
 
 - **No skeletons.** A scan of tens of skills is quick, and skeleton rows would flash. The one animated thing is the indeterminate indicator, which the visual language permits for exactly this.
 - **The unreadable-source strip is persistent, not a toast.** Absence must not read as "you have none of these"; a message that disappears has taught the user that the emptiness was real.
 - **"No agents selected" is not the same state as "no skills found".** The first is fixable in Settings, the second is not.
-- **A skill whose every Installation is Shadowed does not exist** and is not a state to design. Within one (agent, kind) the highest-precedence source's copy is by definition unshadowed, so any skill with an Installation has at least one live one; the near case is a skill whose *Managed* copy is shadowed, which `pdf-tools` in the prototype shows.
+- **A skill whose every Installation is Shadowed does not exist** and is not a state to design. Within one (agent, kind) the highest-precedence source's copy is by definition unshadowed, so any skill with an Installation has at least one live one; the near case is a skill whose _Managed_ copy is shadowed, which `pdf-tools` in the prototype shows.
 - **Copy is not decided here.** Each state states what it must communicate; the words land with the map's open copy-and-tone decision, using the glossary's avoided terms as the floor.
 
 ## Writing down what the Dashboard may link to
@@ -183,18 +183,18 @@ A condition in the Dashboard's attention list links to `/skills/<normalised name
 
 ## Deferrals
 
-| Deferred | Why not now | Traced to |
-| --- | --- | --- |
-| Keeping the chosen directory across a `plan-stale` retry | Would need a channel that carries a path, which `ipc.md` refuses | [`ipc.md`](../architecture/ipc.md) |
-| Cancelling a write in flight | The write path has no cancel state, and a half-written tree is worse than a finished one | [`write-path.md`](../architecture/write-path.md) |
-| A resizable list column, with its persisted width | A preference this section does not otherwise have | — |
-| Per-agent status marks in the list | Four marks per row read as decoration | this document |
-| Sorting and grouping the list | One order, learned once | this document |
-| Virtualising a very long list | A performance question for a real home, not a composition change | #13 |
-| Rendering a skill's Markdown body | New surface, new sanitiser, content written for an agent | [`scope.md`](scope.md) |
-| Full-text or ranked search, cross-kind search, search inside the palette | `scope.md` defers all three | [`scope.md`](scope.md) |
-| Editing, renaming or duplicating a skill | Out of scope for the MVP | [`scope.md`](scope.md) |
-| The Dashboard's attention list itself | No ticket yet; this document only fixes the link contract | — |
+| Deferred                                                                 | Why not now                                                                              | Traced to                                        |
+| ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| Keeping the chosen directory across a `plan-stale` retry                 | Would need a channel that carries a path, which `ipc.md` refuses                         | [`ipc.md`](../architecture/ipc.md)               |
+| Cancelling a write in flight                                             | The write path has no cancel state, and a half-written tree is worse than a finished one | [`write-path.md`](../architecture/write-path.md) |
+| A resizable list column, with its persisted width                        | A preference this section does not otherwise have                                        | —                                                |
+| Per-agent status marks in the list                                       | Four marks per row read as decoration                                                    | this document                                    |
+| Sorting and grouping the list                                            | One order, learned once                                                                  | this document                                    |
+| Virtualising a very long list                                            | A performance question for a real home, not a composition change                         | #13                                              |
+| Rendering a skill's Markdown body                                        | New surface, new sanitiser, content written for an agent                                 | [`scope.md`](scope.md)                           |
+| Full-text or ranked search, cross-kind search, search inside the palette | `scope.md` defers all three                                                              | [`scope.md`](scope.md)                           |
+| Editing, renaming or duplicating a skill                                 | Out of scope for the MVP                                                                 | [`scope.md`](scope.md)                           |
+| The Dashboard's attention list itself                                    | No ticket yet; this document only fixes the link contract                                | —                                                |
 
 ## The prototype
 
@@ -204,17 +204,17 @@ A fixed bar at the top of the page — part of the prototype, not the app — se
 
 Nine fixtures, each proving one rule:
 
-| Skill | Proves |
-| --- | --- |
-| `deploy` | one Managed copy plus three Detected fan-out from `~/.agents/skills`; the summary chip reading Managed |
-| `code-review` | Drifted, and a write that lands as Managed without lifting the summary above Drifted |
-| `release-notes` | Broken, a `missing-required-field` problem, and a row with no description |
-| `invoice-parser` | Detected only, with the same-content caption |
-| `pdf-tools` | a Shadowed Managed Installation beside its live winner, and a skill whose Managed copy is shadowed |
-| `deploy / staging` | a name with a slash and spaces, and a description long enough to truncate |
-| `figma-to-code` | 140 files: `and 40 more`, and a 140-path remove list |
-| `changelog` | OpenCode's flat `.md` skill: one file, no directory |
-| `handoff` | no description at all, on an agent that does not require one |
+| Skill              | Proves                                                                                                 |
+| ------------------ | ------------------------------------------------------------------------------------------------------ |
+| `deploy`           | one Managed copy plus three Detected fan-out from `~/.agents/skills`; the summary chip reading Managed |
+| `code-review`      | Drifted, and a write that lands as Managed without lifting the summary above Drifted                   |
+| `release-notes`    | Broken, a `missing-required-field` problem, and a row with no description                              |
+| `invoice-parser`   | Detected only, with the same-content caption                                                           |
+| `pdf-tools`        | a Shadowed Managed Installation beside its live winner, and a skill whose Managed copy is shadowed     |
+| `deploy / staging` | a name with a slash and spaces, and a description long enough to truncate                              |
+| `figma-to-code`    | 140 files: `and 40 more`, and a 140-path remove list                                                   |
+| `changelog`        | OpenCode's flat `.md` skill: one file, no directory                                                    |
+| `handoff`          | no description at all, on an agent that does not require one                                           |
 
 Two honest gaps, marked in the page: the folder picker is skipped between the agent popover and the preview, and `Reveal in Finder` is a no-op reported in the prototype bar.
 

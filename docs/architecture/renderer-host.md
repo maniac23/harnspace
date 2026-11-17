@@ -10,16 +10,16 @@ Owned here: the scheme and its handler, the renderer origins, the window contrac
 
 Owned elsewhere, and not restated:
 
-| Concern | Owner |
-| --- | --- |
-| IPC channels, payloads, preload API, streaming progress | [`ipc.md`](ipc.md) |
-| Persistence, ids used in routes, the setup-completed flag | [`data.md`](data.md) |
-| Log sink, format, redaction, retention, Copy diagnostics | [`diagnostics.md`](diagnostics.md) |
-| Titlebar, vibrancy, traffic lights, scroll-edge fade, all tokens | [`visual-language.md`](../design/visual-language.md) |
-| What each screen contains, split-view composition, install flow | [`skills-ux.md`](../product/skills-ux.md) |
-| Packaging, asar rules, version matrix | #10, [#10 findings](https://github.com/maniac23/agent-hub/issues/10) |
-| Build sequence and when the tests below get written | #13 |
-| Empty and error copy | map's Not yet specified |
+| Concern                                                          | Owner                                                                |
+| ---------------------------------------------------------------- | -------------------------------------------------------------------- |
+| IPC channels, payloads, preload API, streaming progress          | [`ipc.md`](ipc.md)                                                   |
+| Persistence, ids used in routes, the setup-completed flag        | [`data.md`](data.md)                                                 |
+| Log sink, format, redaction, retention, Copy diagnostics         | [`diagnostics.md`](diagnostics.md)                                   |
+| Titlebar, vibrancy, traffic lights, scroll-edge fade, all tokens | [`visual-language.md`](../design/visual-language.md)                 |
+| What each screen contains, split-view composition, install flow  | [`skills-ux.md`](../product/skills-ux.md)                            |
+| Packaging, asar rules, version matrix                            | #10, [#10 findings](https://github.com/maniac23/agent-hub/issues/10) |
+| Build sequence and when the tests below get written              | #13                                                                  |
+| Empty and error copy                                             | map's Not yet specified                                              |
 
 ## Terms
 
@@ -31,17 +31,17 @@ Owned elsewhere, and not restated:
 
 The renderer is served from `app://agent-hub/` in production, registered before `app` is ready and handled on the default session after it. One window, one session, no partition.
 
-| Privilege | Value | Why |
-| --- | --- | --- |
-| `standard` | true | Gives the scheme a tuple origin and RFC 3986 parsing, which is what makes `history.pushState`, relative URLs and the origin check real rather than decorative |
-| `secure` | true | Treated as a secure context, so no mixed-content downgrade and no "not secure" branch in any API |
-| `supportFetchAPI` | true | Module loading and dynamic imports must not break; `connect-src 'none'` keeps `fetch()` inert regardless |
-| `codeCache` | true | V8 code cache for the hashed chunks, which is repeat-launch parse time for free |
-| `bypassCSP` | false | The policy is the point |
-| `allowServiceWorkers` | false | Nothing registers one |
-| `corsEnabled` | false | No CORS headers, no cross-origin consumer to serve |
-| `stream` | false | No `<video>` or `<audio>` |
-| `allowExtensions` | false | No Chrome extensions |
+| Privilege             | Value | Why                                                                                                                                                           |
+| --------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `standard`            | true  | Gives the scheme a tuple origin and RFC 3986 parsing, which is what makes `history.pushState`, relative URLs and the origin check real rather than decorative |
+| `secure`              | true  | Treated as a secure context, so no mixed-content downgrade and no "not secure" branch in any API                                                              |
+| `supportFetchAPI`     | true  | Module loading and dynamic imports must not break; `connect-src 'none'` keeps `fetch()` inert regardless                                                      |
+| `codeCache`           | true  | V8 code cache for the hashed chunks, which is repeat-launch parse time for free                                                                               |
+| `bypassCSP`           | false | The policy is the point                                                                                                                                       |
+| `allowServiceWorkers` | false | Nothing registers one                                                                                                                                         |
+| `corsEnabled`         | false | No CORS headers, no cross-origin consumer to serve                                                                                                            |
+| `stream`              | false | No `<video>` or `<audio>`                                                                                                                                     |
+| `allowExtensions`     | false | No Chrome extensions                                                                                                                                          |
 
 Production loads `app://agent-hub/<route>`; development loads `ELECTRON_RENDERER_URL` (electron-vite's `http://localhost:5173`) because HMR is worth more than origin parity. No attempt is made to proxy the dev server through `app://`: it would buy a single origin at the cost of a proxy in the startup path.
 
@@ -75,17 +75,17 @@ frame-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none';
 frame-ancestors 'none'
 ```
 
-| Directive | Reason |
-| --- | --- |
-| `default-src 'none'` | Deny by default; every allowance below is a deliberate admission |
-| `script-src 'self'` | Bundled chunks only. No inline script, therefore `build.modulePreload.polyfill` is false — Chromium 156 supports `modulepreload` natively and Vite's polyfill is an inline script |
-| `style-src 'self'` | Bundled CSS only. Vue writes styles through the CSSOM, so no `style` attribute is rendered and `'unsafe-inline'` is not needed |
-| `img-src 'self' data:` | Bundled images and Vite's small-asset data URIs. Icons are inline SVG components, not images |
-| `font-src 'none'` | System families only, per the visual language |
-| `connect-src 'none'` | The machine-checkable form of "no outbound request anywhere". Every piece of data arrives over IPC |
-| `media-src`, `object-src`, `frame-src`, `worker-src 'none'` | None of these surfaces exist in the app |
-| `base-uri 'none'`, `form-action 'none'` | No `<base>` and no form submission, so a would-be injection has nothing to redirect |
-| `frame-ancestors 'none'` | Nothing embeds this document |
+| Directive                                                   | Reason                                                                                                                                                                            |
+| ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `default-src 'none'`                                        | Deny by default; every allowance below is a deliberate admission                                                                                                                  |
+| `script-src 'self'`                                         | Bundled chunks only. No inline script, therefore `build.modulePreload.polyfill` is false — Chromium 156 supports `modulepreload` natively and Vite's polyfill is an inline script |
+| `style-src 'self'`                                          | Bundled CSS only. Vue writes styles through the CSSOM, so no `style` attribute is rendered and `'unsafe-inline'` is not needed                                                    |
+| `img-src 'self' data:`                                      | Bundled images and Vite's small-asset data URIs. Icons are inline SVG components, not images                                                                                      |
+| `font-src 'none'`                                           | System families only, per the visual language                                                                                                                                     |
+| `connect-src 'none'`                                        | The machine-checkable form of "no outbound request anywhere". Every piece of data arrives over IPC                                                                                |
+| `media-src`, `object-src`, `frame-src`, `worker-src 'none'` | None of these surfaces exist in the app                                                                                                                                           |
+| `base-uri 'none'`, `form-action 'none'`                     | No `<base>` and no form submission, so a would-be injection has nothing to redirect                                                                                               |
+| `frame-ancestors 'none'`                                    | Nothing embeds this document                                                                                                                                                      |
 
 Two rules sit outside the string:
 
@@ -98,14 +98,14 @@ Development adds exactly two sources, for Vite and nothing else: `style-src 'uns
 
 One `BrowserWindow`. No child windows, no `<webview>`, no iframes, no `WebContentsView`.
 
-| Setting | Value |
-| --- | --- |
-| `webPreferences.contextIsolation` | `true` |
-| `webPreferences.sandbox` | `true` |
-| `webPreferences.nodeIntegration` | `false` |
-| `webPreferences.webSecurity` | `true` |
-| `webPreferences.devTools` | `!app.isPackaged` |
-| `show` | `false` until `ready-to-show` |
+| Setting                           | Value                         |
+| --------------------------------- | ----------------------------- |
+| `webPreferences.contextIsolation` | `true`                        |
+| `webPreferences.sandbox`          | `true`                        |
+| `webPreferences.nodeIntegration`  | `false`                       |
+| `webPreferences.webSecurity`      | `true`                        |
+| `webPreferences.devTools`         | `!app.isPackaged`             |
+| `show`                            | `false` until `ready-to-show` |
 
 - `setWindowOpenHandler` returns `{ action: 'deny' }` for every URL. The MVP has no feature that opens a browser or a second window, so there is no `shell.openExternal` call to get wrong.
 - `will-navigate` allows navigation only within the current renderer origin and cancels everything else, compared on the parsed URL's `origin`, not on a string prefix.
@@ -137,23 +137,23 @@ The allowlist is one value: the production origin when `app.isPackaged`, and the
 
 ## Routes
 
-| Route | Screen | Notes |
-| --- | --- | --- |
-| `/` | — | redirect to `/dashboard` |
-| `/dashboard` | Dashboard | counts per kind, agent availability, attention list |
-| `/skills` | Skills list | filter is in-memory, case-insensitive substring over name and description |
-| `/skills/:name` | Skill detail | `:name` is the percent-encoded **normalised name**; detail is a child of the section route so the list stays mounted |
-| `/plugins` | Plugins | grouped by agent; no detail route, because the scope gives it no drill-down |
-| `/mcp` | MCP servers | rows keyed by trimmed, case-insensitive name |
-| `/mcp/:name` | MCP drill-down | per-agent snippets, Copy as JSON |
-| `/agents` | Agents | availability, resolved paths, counts, Reveal in Finder |
-| `/settings` | — | redirect to `/settings/general` |
-| `/settings/general` | Settings: theme, rescan, reset index | |
-| `/settings/backups` | Settings: backups | restore and delete live here |
-| `/settings/agents` | Settings: agent selection | |
-| `/settings/about` | Settings: version, Run setup again | |
-| `/setup/:step` | Setup, steps 1–4 | entered from main at launch, or from About with `?restart=1` |
-| `/:pathMatch(.*)*` | NotFound | renders; never redirects |
+| Route               | Screen                               | Notes                                                                                                                |
+| ------------------- | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| `/`                 | —                                    | redirect to `/dashboard`                                                                                             |
+| `/dashboard`        | Dashboard                            | counts per kind, agent availability, attention list                                                                  |
+| `/skills`           | Skills list                          | filter is in-memory, case-insensitive substring over name and description                                            |
+| `/skills/:name`     | Skill detail                         | `:name` is the percent-encoded **normalised name**; detail is a child of the section route so the list stays mounted |
+| `/plugins`          | Plugins                              | grouped by agent; no detail route, because the scope gives it no drill-down                                          |
+| `/mcp`              | MCP servers                          | rows keyed by trimmed, case-insensitive name                                                                         |
+| `/mcp/:name`        | MCP drill-down                       | per-agent snippets, Copy as JSON                                                                                     |
+| `/agents`           | Agents                               | availability, resolved paths, counts, Reveal in Finder                                                               |
+| `/settings`         | —                                    | redirect to `/settings/general`                                                                                      |
+| `/settings/general` | Settings: theme, rescan, reset index |                                                                                                                      |
+| `/settings/backups` | Settings: backups                    | restore and delete live here                                                                                         |
+| `/settings/agents`  | Settings: agent selection            |                                                                                                                      |
+| `/settings/about`   | Settings: version, Run setup again   |                                                                                                                      |
+| `/setup/:step`      | Setup, steps 1–4                     | entered from main at launch, or from About with `?restart=1`                                                         |
+| `/:pathMatch(.*)*`  | NotFound                             | renders; never redirects                                                                                             |
 
 Rules that keep the table honest:
 
@@ -171,14 +171,14 @@ This is deliberately not a router guard. An async guard would have to wait for a
 
 ## When the interface does not load
 
-| Failure | Production | Development |
-| --- | --- | --- |
-| Main-frame `did-fail-load` | load `error.html` | Electron's own error page |
-| `render-process-gone` | log, then load `error.html` | log, then reload |
+| Failure                    | Production                  | Development               |
+| -------------------------- | --------------------------- | ------------------------- |
+| Main-frame `did-fail-load` | load `error.html`           | Electron's own error page |
+| `render-process-gone`      | log, then load `error.html` | log, then reload          |
 
 `error.html` is one hand-written file in the renderer output, served over the same scheme under the same policy: no script, the failure's code, and `<a href="app://agent-hub/">Retry</a>`. A link and not a button, because a link is a same-origin navigation the `will-navigate` rule already permits and a script-free page needs no CSP exception. Without it a crash leaves the last painted pixels on screen — a frozen interface that lies about the app's state, which is worse than an honest failure.
 
-Failures *inside* a screen — an unreadable source, a Broken Installation, a failed write — are those screens' business, not this document's.
+Failures _inside_ a screen — an unreadable source, a Broken Installation, a failed write — are those screens' business, not this document's.
 
 ## Consequences
 

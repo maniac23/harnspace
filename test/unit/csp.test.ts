@@ -30,7 +30,7 @@ describe('the content security policy main ships', () => {
     expect(developmentContentSecurityPolicy).toBe(
       productionContentSecurityPolicy
         .replace("style-src 'self'", "style-src 'self' 'unsafe-inline'")
-        .replace("connect-src 'none'", "connect-src ws://localhost:*"),
+        .replace("connect-src 'none'", 'connect-src ws://localhost:*'),
     )
   })
 })

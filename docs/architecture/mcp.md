@@ -10,13 +10,13 @@ Owned here: the entry's wire shape, per-agent normalisation and transport deriva
 
 Owned elsewhere, and not restated:
 
-| Concern | Owner |
-| --- | --- |
-| Descriptor, source roles, codec interface, codes for a source that fails | [`adapters.md`](adapters.md) — except the one code this document adds |
-| Scan algorithm, attribution, precedence, name normalisation, shadowing | [`discovery.md`](discovery.md) |
-| Bridge groups, envelope, `AppState`, gates on a path | [`ipc.md`](ipc.md) |
+| Concern                                                                    | Owner                                                                                      |
+| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Descriptor, source roles, codec interface, codes for a source that fails   | [`adapters.md`](adapters.md) — except the one code this document adds                      |
+| Scan algorithm, attribution, precedence, name normalisation, shadowing     | [`discovery.md`](discovery.md)                                                             |
+| Bridge groups, envelope, `AppState`, gates on a path                       | [`ipc.md`](ipc.md)                                                                         |
 | Screen layout, row and column arrangement, sorting, empty and error states | unowned — #8 covered the Skills section only, in [`skills-ux.md`](../product/skills-ux.md) |
-| Logging of normaliser problems | [`diagnostics.md`](diagnostics.md) |
+| Logging of normaliser problems                                             | [`diagnostics.md`](diagnostics.md)                                                         |
 
 Three consequences of decisions already taken are not revisited: MCP is `read` capability only, so there is no `serialize` and no write path; every entry the file contains is visible, because a read-only view that drops things teaches the user the wrong file contents; and no server identity is persisted, so a row is a name, not a proven server.
 
@@ -47,17 +47,9 @@ type McpServerEntry = {
 type Transport = 'stdio' | 'http' | 'sse' | 'ws' | 'unknown'
 
 type McpValue =
-  | { kind: 'shown'; value: string }
-  | { kind: 'reference'; value: string }
-  | { kind: 'masked'; digest: string }
+  { kind: 'shown'; value: string } | { kind: 'reference'; value: string } | { kind: 'masked'; digest: string }
 
-type ExtraValue =
-  | McpValue
-  | number
-  | boolean
-  | null
-  | readonly ExtraValue[]
-  | { readonly [key: string]: ExtraValue }
+type ExtraValue = McpValue | number | boolean | null | readonly ExtraValue[] | { readonly [key: string]: ExtraValue }
 ```
 
 Six rules make this shape load-bearing:
@@ -75,14 +67,14 @@ Six rules make this shape load-bearing:
 
 `transport` is the column that makes the cross-agent comparison work, so it is derived by each agent's own rule rather than by one shared heuristic. The same shape is a working `http` server in Cursor and a configuration error in Claude Code, and the view reports both honestly.
 
-| Agent | What decides | Declarations and their mapping | Declares nothing, or unclearly |
-| --- | --- | --- | --- |
-| Claude Code | `type`; absent means `stdio`, unless a `url` is present | `stdio`→`stdio`, `http` and `streamable-http`→`http`, `sse`→`sse`, `ws`→`ws`, `sdk`→`unknown` | `url` without `type`→`unknown` (Claude Code reads it as stdio, then skips it); `command`→`stdio`; neither→`unknown` |
-| Codex | shape only; `type` is not a field and unknown keys are ignored | — | `command`→`stdio`, `url`→`http`, both→`unknown`, neither→`unknown` |
-| OpenCode | `type`, which is required | `local`→`stdio`, `remote`→`http` | missing or outside `local`/`remote`→`unknown` |
-| Cursor | shape; the IDE ignores `type` and routes on `command` against `url` | — | `command`→`stdio`, `url`→`http`, both→`unknown`, neither→`unknown` |
-| Copilot, portable | `type`, optional, default `local` | `local` and `stdio`→`stdio`, `http` and `streamable-http`→`http`, `sse`→`sse` | absent with `command`→`stdio`; absent with `url`→`http`; else `unknown` |
-| Copilot, VS Code `servers` | `type`, required | `stdio`→`stdio`, `http`→`http`, `sse`→`sse` | anything else→`unknown` |
+| Agent                      | What decides                                                        | Declarations and their mapping                                                                | Declares nothing, or unclearly                                                                                      |
+| -------------------------- | ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Claude Code                | `type`; absent means `stdio`, unless a `url` is present             | `stdio`→`stdio`, `http` and `streamable-http`→`http`, `sse`→`sse`, `ws`→`ws`, `sdk`→`unknown` | `url` without `type`→`unknown` (Claude Code reads it as stdio, then skips it); `command`→`stdio`; neither→`unknown` |
+| Codex                      | shape only; `type` is not a field and unknown keys are ignored      | —                                                                                             | `command`→`stdio`, `url`→`http`, both→`unknown`, neither→`unknown`                                                  |
+| OpenCode                   | `type`, which is required                                           | `local`→`stdio`, `remote`→`http`                                                              | missing or outside `local`/`remote`→`unknown`                                                                       |
+| Cursor                     | shape; the IDE ignores `type` and routes on `command` against `url` | —                                                                                             | `command`→`stdio`, `url`→`http`, both→`unknown`, neither→`unknown`                                                  |
+| Copilot, portable          | `type`, optional, default `local`                                   | `local` and `stdio`→`stdio`, `http` and `streamable-http`→`http`, `sse`→`sse`                 | absent with `command`→`stdio`; absent with `url`→`http`; else `unknown`                                             |
+| Copilot, VS Code `servers` | `type`, required                                                    | `stdio`→`stdio`, `http`→`http`, `sse`→`sse`                                                   | anything else→`unknown`                                                                                             |
 
 `rawType` carries the file's own declaration verbatim whenever it had one, so Cursor's ignored `type: "sse"` and Codex's stray `type = "http"` remain visible instead of being silently normalised away. `transport` is a display class, not a promise: it says how the entry is shaped, never that the server would connect.
 
@@ -94,19 +86,19 @@ Where an agent's parser rejects the whole file over one bad entry — Codex hard
 
 One table, two jobs: it is the normalisation mapping and it is the label table the UI renders, so each column shows each agent's own spelling rather than a vocabulary the user will not find in their file.
 
-| Field | Claude Code | Codex | OpenCode | Cursor | Copilot portable | Copilot VS Code |
-| --- | --- | --- | --- | --- | --- | --- |
-| container | `mcpServers` | `[mcp_servers]` | `mcp.servers` | `mcpServers` | `mcpServers` | `servers` |
-| `name` | map key | map key | map key | map key | map key | map key |
-| `command` | `command` | `command` | `command[0]` | `command` | `command` | `command` |
-| `args` | `args` | `args` | `command[1:]` | `args` | `args` | `args` |
-| `env` | `env` | `env` | `environment` | `env` | `env` | `env` |
-| `envFile` | — | — | — | `envFile` | — | `envFile` |
-| `cwd` | — | `cwd` | `cwd` | — | `cwd` | `cwd` |
-| `url` | `url` | `url` | `url` | `url` | `url` | `url` |
-| `headers` | `headers` | `http_headers` | `headers` | `headers` | `headers` | `headers` |
-| `enablement` | `projects[*].disabledMcpServers` — not read | `enabled` | `disabled` | — not in the file | `settings.json` — not read | — not in the file |
-| `rawType` | `type` | — | `type` | `type`, ignored by the IDE | `type` | `type` |
+| Field        | Claude Code                                 | Codex           | OpenCode      | Cursor                     | Copilot portable           | Copilot VS Code   |
+| ------------ | ------------------------------------------- | --------------- | ------------- | -------------------------- | -------------------------- | ----------------- |
+| container    | `mcpServers`                                | `[mcp_servers]` | `mcp.servers` | `mcpServers`               | `mcpServers`               | `servers`         |
+| `name`       | map key                                     | map key         | map key       | map key                    | map key                    | map key           |
+| `command`    | `command`                                   | `command`       | `command[0]`  | `command`                  | `command`                  | `command`         |
+| `args`       | `args`                                      | `args`          | `command[1:]` | `args`                     | `args`                     | `args`            |
+| `env`        | `env`                                       | `env`           | `environment` | `env`                      | `env`                      | `env`             |
+| `envFile`    | —                                           | —               | —             | `envFile`                  | —                          | `envFile`         |
+| `cwd`        | —                                           | `cwd`           | `cwd`         | —                          | `cwd`                      | `cwd`             |
+| `url`        | `url`                                       | `url`           | `url`         | `url`                      | `url`                      | `url`             |
+| `headers`    | `headers`                                   | `http_headers`  | `headers`     | `headers`                  | `headers`                  | `headers`         |
+| `enablement` | `projects[*].disabledMcpServers` — not read | `enabled`       | `disabled`    | — not in the file          | `settings.json` — not read | — not in the file |
+| `rawType`    | `type`                                      | —               | `type`        | `type`, ignored by the IDE | `type`                     | `type`            |
 
 Everything else goes to `extra` verbatim, one key at a time: `headersHelper` and `timeout`/`alwaysLoad` (Claude Code); `env_vars`, `env_http_headers`, `bearer_token_env_var`, `http_headers_helper`, `required`, `auth`, `oauth`, `tools` and the timeout pair (Codex); `oauth`, `codemode`, `protocol`, `pool` and the timeout object (OpenCode); `auth` (Cursor); `tools`, `deferTools`, `oidc` and the `oauth*` fields (Copilot portable); `dev`, `sandbox`, `sandboxEnabled` (Copilot VS Code).
 
@@ -120,14 +112,14 @@ Everything else goes to `extra` verbatim, one key at a time: `headersHelper` and
 
 A server can be configured and switched off, and three of the five agents keep that fact outside the entry — or outside the file Agent Hub reads. So the field is three-valued, and `unknown` is a real answer rather than a bug:
 
-| Agent | Where the flag lives | Maps to |
-| --- | --- | --- |
-| Codex | `enabled` on the entry, default `true` | `on` / `off` |
-| OpenCode | `disabled` on the entry, default `false` | `on` / `off` |
-| OpenCode, deprecated shape | `enabled` on the entry, default `true` | `on` / `off` |
-| Claude Code | per-project name lists in `~/.claude.json` | `unknown` |
-| Copilot | `~/.copilot/settings.json` | `unknown` |
-| Cursor | the app's own storage | `unknown` |
+| Agent                      | Where the flag lives                       | Maps to      |
+| -------------------------- | ------------------------------------------ | ------------ |
+| Codex                      | `enabled` on the entry, default `true`     | `on` / `off` |
+| OpenCode                   | `disabled` on the entry, default `false`   | `on` / `off` |
+| OpenCode, deprecated shape | `enabled` on the entry, default `true`     | `on` / `off` |
+| Claude Code                | per-project name lists in `~/.claude.json` | `unknown`    |
+| Copilot                    | `~/.copilot/settings.json`                 | `unknown`    |
+| Cursor                     | the app's own storage                      | `unknown`    |
 
 **`unknown` never renders as `on`.** "Configured but not necessarily running" and "running" are different facts, and the read-only view exists to stop that confusion rather than cause it. Reading the adjacent files is a deferral, not an oversight — [Deferrals](#deferrals).
 
@@ -187,15 +179,15 @@ A row is a name, not a server: [`scope.md`](../product/scope.md) settles that en
 
 ## Deferrals
 
-| Deferred | Why not now | Traced to |
-| --- | --- | --- |
-| Field-level difference highlighting | Masked values and no identity make "same" and "different" claims the app cannot support | the MCP screen decision, still unowned |
-| Enablement from adjacent files: Claude Code's per-project lists, Copilot's `settings.json` | Per-project state in a home-scope view, and a design question about what a project-scope server means here | post-MVP |
-| Resolving interpolation, reading `envFile`, or any secrets management | A viewing surface; `scope.md` rules secrets handling out | map's Out of scope |
-| Writing MCP configuration, or a `serialize` hook | Read-only kind in the MVP | [`adapters.md`](adapters.md) |
-| Connection testing, spawning servers, validating that an entry works | Out of scope, and a network request | map's Out of scope |
-| Project-scope MCP files: `.mcp.json`, `.codex/config.toml`, `.cursor/mcp.json`, `.vscode/mcp.json`, `.github/mcp.json` | The MVP scans nothing below the home directory | [`scope.md`](../product/scope.md) |
-| Any handling of OpenCode's deprecated `mcp` shape beyond a low-precedence source | The upstream shape is deprecated and its removal leaves one less source | [`adapters.md`](adapters.md) |
+| Deferred                                                                                                               | Why not now                                                                                                | Traced to                              |
+| ---------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| Field-level difference highlighting                                                                                    | Masked values and no identity make "same" and "different" claims the app cannot support                    | the MCP screen decision, still unowned |
+| Enablement from adjacent files: Claude Code's per-project lists, Copilot's `settings.json`                             | Per-project state in a home-scope view, and a design question about what a project-scope server means here | post-MVP                               |
+| Resolving interpolation, reading `envFile`, or any secrets management                                                  | A viewing surface; `scope.md` rules secrets handling out                                                   | map's Out of scope                     |
+| Writing MCP configuration, or a `serialize` hook                                                                       | Read-only kind in the MVP                                                                                  | [`adapters.md`](adapters.md)           |
+| Connection testing, spawning servers, validating that an entry works                                                   | Out of scope, and a network request                                                                        | map's Out of scope                     |
+| Project-scope MCP files: `.mcp.json`, `.codex/config.toml`, `.cursor/mcp.json`, `.vscode/mcp.json`, `.github/mcp.json` | The MVP scans nothing below the home directory                                                             | [`scope.md`](../product/scope.md)      |
+| Any handling of OpenCode's deprecated `mcp` shape beyond a low-precedence source                                       | The upstream shape is deprecated and its removal leaves one less source                                    | [`adapters.md`](adapters.md)           |
 
 ## Tests this model implies
 

@@ -19,6 +19,8 @@ export const responseHeaders = (options: {
     return headers
   }
 
-  headers['Cache-Control'] = options.pathname.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-store'
+  headers['Cache-Control'] = options.pathname.startsWith('/assets/')
+    ? 'public, max-age=31536000, immutable'
+    : 'no-store'
   return headers
 }

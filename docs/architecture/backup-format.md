@@ -48,18 +48,18 @@ Backups are **copies**, never moves: the target is untouched until the write's o
 }
 ```
 
-| Field | Meaning |
-| --- | --- |
-| `formatVersion` | integer; readers accept a version `≤` their own and **refuse** a higher one rather than guessing |
-| `id` | the backup's identity and its directory name; time-sortable, so retention is a lexicographic sort |
-| `operation` | what the write was doing when this was taken: `install`, `remove`, `restore` |
-| `agentId`, `sourceId`, `resourceName` | the Installation this backup belongs to, as it was |
-| `targetPath` | home-relative, because a backup should survive a home directory moving; a path outside home is stored absolute and flagged |
-| `targetExisted` | false when the write was creating something new — the backup then holds an empty tree and exists so the journal always has an undo |
-| `status` | the Installation's status at backup time |
-| `treeHash` | the tree hash of what was copied, canonicalised below |
-| `entries` | every file, directory and symlink, **sorted by `path` in byte order**, with `""` naming the target root |
-| `previousRecord` | only for backups taken during a `restore`: the managed record the backup itself was made from, so restoring rewrites identity as well as files |
+| Field                                 | Meaning                                                                                                                                        |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `formatVersion`                       | integer; readers accept a version `≤` their own and **refuse** a higher one rather than guessing                                               |
+| `id`                                  | the backup's identity and its directory name; time-sortable, so retention is a lexicographic sort                                              |
+| `operation`                           | what the write was doing when this was taken: `install`, `remove`, `restore`                                                                   |
+| `agentId`, `sourceId`, `resourceName` | the Installation this backup belongs to, as it was                                                                                             |
+| `targetPath`                          | home-relative, because a backup should survive a home directory moving; a path outside home is stored absolute and flagged                     |
+| `targetExisted`                       | false when the write was creating something new — the backup then holds an empty tree and exists so the journal always has an undo             |
+| `status`                              | the Installation's status at backup time                                                                                                       |
+| `treeHash`                            | the tree hash of what was copied, canonicalised below                                                                                          |
+| `entries`                             | every file, directory and symlink, **sorted by `path` in byte order**, with `""` naming the target root                                        |
+| `previousRecord`                      | only for backups taken during a `restore`: the managed record the backup itself was made from, so restoring rewrites identity as well as files |
 
 `mode` is the POSIX permission bits as an integer; `size` is bytes; `hash` is `sha256:<hex>` of the file's contents. A symlink entry carries `symlinkTarget` instead of `hash` and `size`.
 
@@ -69,7 +69,7 @@ Preserved: **bytes**, **POSIX permission bits** (executable bits included), and 
 
 Not preserved, and said so rather than implied: timestamps (`mtime`, `atime`), extended attributes including macOS quarantine flags and resource forks, ACLs beyond the mode bits, hardlink identity (copies become independent files), and owner/group beyond what the restoring user already has.
 
-Deferred, not dropped: `scope.md` defers *policy* on symlinks, executable bits, nested `.git` and large assets inside a skill. That defers what Agent Hub refuses to copy — it does not license a lossy backup.
+Deferred, not dropped: `scope.md` defers _policy_ on symlinks, executable bits, nested `.git` and large assets inside a skill. That defers what Agent Hub refuses to copy — it does not license a lossy backup.
 
 ## The tree hash
 

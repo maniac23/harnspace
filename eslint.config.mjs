@@ -1,4 +1,5 @@
 import { withVueTs, vueTsConfigs } from '@vue/eslint-config-typescript'
+import eslintConfigPrettier from 'eslint-config-prettier/flat'
 import pluginVue from 'eslint-plugin-vue'
 
 export default withVueTs(
@@ -16,6 +17,9 @@ export default withVueTs(
   },
   pluginVue.configs['flat/recommended'],
   vueTsConfigs.recommended,
+  // Prettier owns layout — attribute wrapping, tag newlines, indentation. Leaving
+  // those rules on makes the two tools disagree about the same whitespace.
+  eslintConfigPrettier,
   {
     rules: {
       // The renderer has no `@` prefix convention in markup; the alias exists

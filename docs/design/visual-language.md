@@ -1,6 +1,6 @@
 # Visual language
 
-Graphite & Sage: a cool-neutral interface with a single desaturated sage accent, in light and dark, styled so a macOS user reads it as a native app rather than a web page. "Liquid Glass" here means an *imitation* with stated limits — Electron exposes `vibrancy` and CSS `backdrop-filter`, not `NSGlassEffectView`.
+Graphite & Sage: a cool-neutral interface with a single desaturated sage accent, in light and dark, styled so a macOS user reads it as a native app rather than a web page. "Liquid Glass" here means an _imitation_ with stated limits — Electron exposes `vibrancy` and CSS `backdrop-filter`, not `NSGlassEffectView`.
 
 **Values live in [`tokens.json`](tokens.json) and nowhere else.** This document fixes roles, rules and scales; it does not restate hex codes, and neither should any screen. [`docs/prototypes/visual-language`](../prototypes/visual-language/index.html) renders every token, both themes, three sample surfaces and a live contrast meter.
 
@@ -8,12 +8,12 @@ Graphite & Sage: a cool-neutral interface with a single desaturated sage accent,
 
 Owned here: colour roles, type scale, spacing, sizing, radii, elevation, motion, theme mechanics, window chrome, glass policy, the ban list.
 
-| Concern | Owner |
-| --- | --- |
+| Concern                                                               | Owner                                                                                               |
+| --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
 | Screen composition — which surface exists, what a split view contains | [`skills-ux.md`](../product/skills-ux.md) for the Skills section; the remaining screens are unowned |
-| Copy and tone | map's Not yet specified |
-| Icon set | lucide-vue-next (stack decision) |
-| Accessibility audit, broader than contrast | post-MVP |
+| Copy and tone                                                         | map's Not yet specified                                                                             |
+| Icon set                                                              | lucide-vue-next (stack decision)                                                                    |
+| Accessibility audit, broader than contrast                            | post-MVP                                                                                            |
 
 ## Principles
 
@@ -27,23 +27,23 @@ Owned here: colour roles, type scale, spacing, sizing, radii, elevation, motion,
 
 Semantic names only. A raw ramp may exist inside `tokens.json`, but nothing outside it may reference a ramp step directly.
 
-| Token | Role |
-| --- | --- |
-| `canvas` | the window background, behind every content surface |
-| `surface` | content surfaces: cards, list backgrounds, detail panes |
-| `surface-raised` | a surface that floats above `surface` without a shadow |
-| `border`, `border-strong` | separators: 1.3:1 and 1.6:1 against a surface — decorative edges, never the only boundary of a control |
-| `border-control` | input and segmented-control outlines; measures ≥3:1 against both `surface` and `canvas` |
-| `text` | primary text |
-| `text-muted` | secondary text: descriptions, statuses, metadata |
-| `text-subtle` | tertiary text: paths, hashes, timestamps |
-| `accent` | fills, 1px borders, selection backgrounds, the focus ring's base |
-| `accent-hover`, `accent-press` | interaction states of an accent fill |
-| `accent-strong` | **all accent-coloured text**, and the focus ring |
-| `accent-tint` | selection and hover wash behind content |
-| `on-accent` | the label on an accent fill |
-| `status-broken`, `status-drifted` | the two statuses that demand attention |
-| `glass-tint`, `glass-hairline`, `scrim` | the glass surfaces and the dialog scrim |
+| Token                                   | Role                                                                                                   |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `canvas`                                | the window background, behind every content surface                                                    |
+| `surface`                               | content surfaces: cards, list backgrounds, detail panes                                                |
+| `surface-raised`                        | a surface that floats above `surface` without a shadow                                                 |
+| `border`, `border-strong`               | separators: 1.3:1 and 1.6:1 against a surface — decorative edges, never the only boundary of a control |
+| `border-control`                        | input and segmented-control outlines; measures ≥3:1 against both `surface` and `canvas`                |
+| `text`                                  | primary text                                                                                           |
+| `text-muted`                            | secondary text: descriptions, statuses, metadata                                                       |
+| `text-subtle`                           | tertiary text: paths, hashes, timestamps                                                               |
+| `accent`                                | fills, 1px borders, selection backgrounds, the focus ring's base                                       |
+| `accent-hover`, `accent-press`          | interaction states of an accent fill                                                                   |
+| `accent-strong`                         | **all accent-coloured text**, and the focus ring                                                       |
+| `accent-tint`                           | selection and hover wash behind content                                                                |
+| `on-accent`                             | the label on an accent fill                                                                            |
+| `status-broken`, `status-drifted`       | the two statuses that demand attention                                                                 |
+| `glass-tint`, `glass-hairline`, `scrim` | the glass surfaces and the dialog scrim                                                                |
 
 Three rules make the palette safe:
 
@@ -59,17 +59,17 @@ System families only, because the app is offline by acceptance criterion: `--fon
 
 **Base size is 13px.** 16px makes a native-feeling macOS app read as a web page, and the app's densest surfaces are lists of skills and paths.
 
-| Step | Role |
-| --- | --- |
-| `display` 32 | Dashboard count, empty-state hero |
-| `title-1` 24 | screen title |
-| `title-2` 20 | detail pane title |
-| `title-3` 17 | section header, dialog title, toolbar title |
-| `body` 15 / `body-medium` 15 | long descriptions, dialog body |
-| `base` 13 / `base-medium` 13 | the default: rows, labels, controls |
-| `small` 12 | metadata, hints |
-| `caption` 11 | status chips, uppercase section labels |
-| `mono` 12 | paths, hashes, file sizes |
+| Step                         | Role                                        |
+| ---------------------------- | ------------------------------------------- |
+| `display` 32                 | Dashboard count, empty-state hero           |
+| `title-1` 24                 | screen title                                |
+| `title-2` 20                 | detail pane title                           |
+| `title-3` 17                 | section header, dialog title, toolbar title |
+| `body` 15 / `body-medium` 15 | long descriptions, dialog body              |
+| `base` 13 / `base-medium` 13 | the default: rows, labels, controls         |
+| `small` 12                   | metadata, hints                             |
+| `caption` 11                 | status chips, uppercase section labels      |
+| `mono` 12                    | paths, hashes, file sizes                   |
 
 Weights are 400, 500 and 600 only; 600 is reserved for titles and section headers, never for a row. Numbers that a user compares — counts, file sizes, hashes — use `font-variant-numeric: tabular-nums`. Uppercase captions carry `letter-spacing: 0.06em`; nothing else is letter-spaced.
 
@@ -101,12 +101,12 @@ Three values — light, dark, system — resolved by `nativeTheme` and written a
 
 ## Glass
 
-| Surface | Mechanism |
-| --- | --- |
-| Sidebar | real `vibrancy: 'sidebar'` with `visualEffectState: 'followWindow'`; the desktop genuinely shows through |
-| Titlebar region | the same vibrancy, since the sidebar extends under it |
-| Floating overlays (popover, sheet, command palette) | CSS `backdrop-filter: blur(20px) saturate(180%)` over `glass-tint`, with a half-pixel `glass-hairline` |
-| Content surfaces | **opaque, always** |
+| Surface                                             | Mechanism                                                                                                |
+| --------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Sidebar                                             | real `vibrancy: 'sidebar'` with `visualEffectState: 'followWindow'`; the desktop genuinely shows through |
+| Titlebar region                                     | the same vibrancy, since the sidebar extends under it                                                    |
+| Floating overlays (popover, sheet, command palette) | CSS `backdrop-filter: blur(20px) saturate(180%)` over `glass-tint`, with a half-pixel `glass-hairline`   |
+| Content surfaces                                    | **opaque, always**                                                                                       |
 
 Limits, stated rather than discovered: no lensing or refraction at the window edge, no specular highlight that tracks the pointer, no morphing between shapes, no glass over glass, and no depth-of-field on content behind a panel. If `vibrancy` is unavailable, the sidebar falls back to `canvas` with an `accent-tint` selection — it never fakes glass with a blur.
 

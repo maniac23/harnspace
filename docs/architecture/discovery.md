@@ -8,13 +8,13 @@ Owned here: the scan algorithm, attribution, identity and shadowing, drift detec
 
 Owned elsewhere:
 
-| Concern | Owner |
-| --- | --- |
+| Concern                                                                  | Owner                        |
+| ------------------------------------------------------------------------ | ---------------------------- |
 | Descriptor, sources, codec interface, error codes, capability vocabulary | [`adapters.md`](adapters.md) |
-| Preview, backup, atomic write, verify, restore | #5 |
-| Persisting the result, managed records, reset-index semantics | [`data.md`](data.md) |
-| Streaming progress and the result to the renderer | [`ipc.md`](ipc.md) |
-| MCP entry shape, normalisation, masking, snippet and Copy as JSON | [`mcp.md`](mcp.md) |
+| Preview, backup, atomic write, verify, restore                           | #5                           |
+| Persisting the result, managed records, reset-index semantics            | [`data.md`](data.md)         |
+| Streaming progress and the result to the renderer                        | [`ipc.md`](ipc.md)           |
+| MCP entry shape, normalisation, masking, snippet and Copy as JSON        | [`mcp.md`](mcp.md)           |
 
 ## What one scan is
 
@@ -44,10 +44,10 @@ Each scan carries a monotonic `generation`; the importer rejects a result older 
 
 An Installation is never "a resource in an agent's directory". It is a resource **for** one agent, arrived at **through** one source. That is why the neutral directory needs no special case:
 
-| Directory | Installed by | Installations produced |
-| --- | --- | --- |
-| `~/.agents/skills/foo` | Codex | Codex/native, OpenCode/compat, Cursor/compat, Copilot/compat — up to four agents, one set of files |
-| `~/.claude/skills/bar` | Claude Code | Claude Code/native, OpenCode/compat, Cursor/compat, Copilot/compat |
+| Directory              | Installed by | Installations produced                                                                             |
+| ---------------------- | ------------ | -------------------------------------------------------------------------------------------------- |
+| `~/.agents/skills/foo` | Codex        | Codex/native, OpenCode/compat, Cursor/compat, Copilot/compat — up to four agents, one set of files |
+| `~/.claude/skills/bar` | Claude Code  | Claude Code/native, OpenCode/compat, Cursor/compat, Copilot/compat                                 |
 
 Selection is **per (agent, source)**, never per path. Deselecting Cursor suppresses Cursor's attributions only: Codex still reads `~/.agents/skills`, and Cursor's installations disappear from the result entirely — so they cannot leak into a count, which is what "a deselected agent contributes nothing" means. Re-enabling needs a rescan and no restart.
 
@@ -57,12 +57,12 @@ Attribution is also why the read memo cannot be a result cache: the same parsed 
 
 "Duplicate" hides four different questions. They are answered separately and only one of them merges anything.
 
-| Relation | Test | Consequence |
-| --- | --- | --- |
-| **Same files** | resolved path equality | One resource, many Installations. The compatibility fan-out above. Nothing merges |
-| **Same skill** | normalised name, within one (agent, kind) | Precedence: the later source wins, the earlier copy is shadowed |
-| **Same content** | equal tree hash | Evidence only — a hint in the detail pane ("identical to the Claude Code copy"). Never merges, never reorders |
-| **Shadowed** | a recorded Installation that lost precedence | Described in the skill's detail, excluded from rows and counts |
+| Relation         | Test                                         | Consequence                                                                                                   |
+| ---------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| **Same files**   | resolved path equality                       | One resource, many Installations. The compatibility fan-out above. Nothing merges                             |
+| **Same skill**   | normalised name, within one (agent, kind)    | Precedence: the later source wins, the earlier copy is shadowed                                               |
+| **Same content** | equal tree hash                              | Evidence only — a hint in the detail pane ("identical to the Claude Code copy"). Never merges, never reorders |
+| **Shadowed**     | a recorded Installation that lost precedence | Described in the skill's detail, excluded from rows and counts                                                |
 
 **Name normalisation** is the grouping key used by Skills and by the install preview: the name is NFC-normalised, trimmed, and casefolded before comparison, because macOS stores decomposed Unicode and agents disagree about case. The display spelling is the winner's, per agent, and the first agent in registry order wins across agents. Adapter-specific ids — OpenCode's path-derived ones — are never keys.
 
@@ -83,13 +83,13 @@ The only hashing the scan performs is for managed baselines. A content-equality 
 
 Four statuses describe an Installation. Attention is broader than status: it lists **conditions**, so a problem that leaves a status unchanged can still demand action.
 
-| Condition | Status | Why it matters |
-| --- | --- | --- |
-| `Broken` | Broken | unreadable or invalid files |
-| `Drifted` | Drifted | a managed install changed on disk |
-| **Shadowed managed installation** | `Managed` | files unchanged, install intact, but a higher-precedence source now holds the same name — the agent loads the other copy |
-| source unreadable | — | that agent's kind is unknown, not empty |
-| `too-large`, `truncated-listing` | Broken / — | something was deliberately not read |
+| Condition                         | Status     | Why it matters                                                                                                           |
+| --------------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `Broken`                          | Broken     | unreadable or invalid files                                                                                              |
+| `Drifted`                         | Drifted    | a managed install changed on disk                                                                                        |
+| **Shadowed managed installation** | `Managed`  | files unchanged, install intact, but a higher-precedence source now holds the same name — the agent loads the other copy |
+| source unreadable                 | —          | that agent's kind is unknown, not empty                                                                                  |
+| `too-large`, `truncated-listing`  | Broken / — | something was deliberately not read                                                                                      |
 
 The shadowed case is the sharp one: nothing on disk changed, so no status moves, and without a condition the user would never learn their install stopped mattering.
 
@@ -100,9 +100,9 @@ type ScanResult = {
   generation: number
   startedAt: string
   completedAt: string
-  agents: readonly AgentObservation[]     // selected agents, registry order
-  resources: readonly ParsedResource[]    // unique, keyed by resolved path
-  installations: readonly Installation[]  // (agent, source, path), sorted
+  agents: readonly AgentObservation[] // selected agents, registry order
+  resources: readonly ParsedResource[] // unique, keyed by resolved path
+  installations: readonly Installation[] // (agent, source, path), sorted
   problems: readonly Problem[]
   counters: ScanCounters
 }
@@ -147,10 +147,10 @@ A deselected agent appears nowhere in the result. `Settings → Agents` renders 
 
 ## Caps
 
-| Cap | Value | On hit |
-| --- | --- | --- |
-| Entries listed from one source | 10,000 | `truncated-listing` for that source; the kind is `partial` |
-| Files in one installation | 5,000 | the installation is listed, its hash is skipped, `too-large` on the resource |
+| Cap                            | Value  | On hit                                                                       |
+| ------------------------------ | ------ | ---------------------------------------------------------------------------- |
+| Entries listed from one source | 10,000 | `truncated-listing` for that source; the kind is `partial`                   |
+| Files in one installation      | 5,000  | the installation is listed, its hash is skipped, `too-large` on the resource |
 
 Both exist so that a vendored skill with an absurd tree cannot turn a scan into a hang. They are starting values, and hitting them is visible rather than silent.
 

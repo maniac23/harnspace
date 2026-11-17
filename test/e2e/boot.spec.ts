@@ -56,7 +56,9 @@ test('delivers the policy as a response header on the document that painted', as
     session.defaultSession.webRequest.onHeadersReceived(null)
   })
 
-  const headers = new Map(Object.entries(responseHeaders).map(([name, value]) => [name.toLowerCase(), value.join(', ')]))
+  const headers = new Map(
+    Object.entries(responseHeaders).map(([name, value]) => [name.toLowerCase(), value.join(', ')]),
+  )
 
   expect(headers.get('content-security-policy')).toBe(productionContentSecurityPolicy)
   expect(headers.get('content-security-policy')).toContain("connect-src 'none'")
