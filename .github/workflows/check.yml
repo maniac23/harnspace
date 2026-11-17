@@ -1,0 +1,29 @@
+name: check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    # The packaged build and the Playwright `_electron` run are part of the
+    # definition of green, so the job runs where the app runs: macOS.
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.18.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.20.0
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # One command, so the hook, CI and a human cannot disagree about what
+      # green means.
+      - run: pnpm check

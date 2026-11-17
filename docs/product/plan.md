@@ -2,7 +2,7 @@
 
 The risk register and the build sequence for the MVP. It names the assumptions that would force expensive rework if they are wrong, the spike that retires each, and the order the app gets built in with what is demoable at every milestone.
 
-[`scope.md`](scope.md) decides what ships; this document decides what is risky and what comes first. Where each agent keeps its files is [`docs/research/agent-resource-formats.md`](../research/agent-resource-formats.md); the stack evidence and its twelve traps are [Verify the Electron and Vue stack](https://github.com/maniac23/agent-hub/issues/10). Vocabulary is in [`GLOSSARY.md`](../../GLOSSARY.md).
+[`scope.md`](scope.md) decides what ships; this document decides what is risky and what comes first. Where each agent keeps its files is [`docs/research/agent-resource-formats.md`](../research/agent-resource-formats.md); the stack evidence and its twelve traps are [`stack-verification.md`](../research/stack-verification.md). Vocabulary is in [`GLOSSARY.md`](../../GLOSSARY.md).
 
 ## How to read this
 
@@ -12,45 +12,45 @@ The risk register and the build sequence for the MVP. It names the assumptions t
 - **Order pulls the latest-detecting risks forward.** A risk whose first symptom appears in the last milestone is paid for in rewritten documents; the sequence is arranged so that as few risks as possible are still open when the UI is built.
 - **No dates, no day estimates.** Sizes are S, M and L. Spike budgets are the only time boxes, because a spike that overruns is itself the finding.
 - Command names in the demo scripts are indicative until M0 fixes them.
-- Tests are described in their own documents — `discovery.md`, `adapters.md`, `data.md`, `ipc.md`, `mcp.md`, `renderer-host.md`, `write-path.md`, `backup-format.md`, `diagnostics.md`, `skills-ux.md`. This document says only *when* each list is written, never what the tests assert.
+- Tests are described in their own documents — `discovery.md`, `adapters.md`, `data.md`, `ipc.md`, `mcp.md`, `renderer-host.md`, `write-path.md`, `backup-format.md`, `diagnostics.md`, `skills-ux.md`. This document says only _when_ each list is written, never what the tests assert.
 - **The plan is not normative for architecture.** Amending a normative document is an ADR. If a spike overturns one, that earns an ADR, not an edit here.
 
 ## The risk register
 
 ### T1 — a wrong answer reshapes the architecture
 
-| # | Assumption at stake | What breaks if it is wrong | Earliest detection | Retired by | Stop rule | Status |
-| --- | --- | --- | --- | --- | --- | --- |
-| **R1 Packaged build** | electron-vite 6, Electron 45 and electron-builder 26 together ship this app: `app://` with `createWebHistory`, the CSP header, generated SQL migrations read from `extraResources`, an unpacked `.node`, a pinned `build.target`, and a Playwright boot test against the built main. | `renderer-host.md` (scheme, handler, CSP, startup order, ADR-0002), `data.md` (migration launch sequence, quarantine), `ipc.md` test 10, and `scope.md`'s Launch and Offline criteria. | M0, day one | **S1** | A packaging ADR lands before feature work: migrations as a bundled module instead of `extraResources`; hash history only if the scheme itself fails, which supersedes ADR-0002. | open |
-| **R2 Scan performance** | One synchronous, pure, full pass in main reads five agents' sources and hashes managed installs within 3s over 5,000 files, never blocking the UI longer than 100ms, memoised by (resolved path, slice), cancellable between sources and batches. | `discovery.md` (purity, generation, checkpoints), the `ipc.md` progress contract if a worker thread and transferable state are needed, and `scope.md`'s Scan criterion. | S2 before M1 code lands; M1 proves it in-app | **S2**, then M6 on the real home | A worker thread is M1 work, never a deferral. If it still exceeds 3s, amend the criterion by issue with the measurements; never add incremental scanning. | open |
-| **R3 Fixture `HOME`** | Every path resolves through one injected home root, so no test and no write can reach a real agent directory. | The Tests criterion, every codec, plan, backup and restore test — and the developer's own `~/.agents/skills`. Retrofitting the seam touches every module that reads a path. | S3 in M0; any `os.homedir()` after M0 is a review failure | **S3** | The ban is mechanical — a lint rule plus an import-graph test, not a convention. No write-path code merges before it exists; a violation found late freezes merges until it is fixed. | open |
-| **R4 Demo environment** | Three writable agents can be exercised against real agents on this Mac. As of 2026-11-17 it is false: `~/.claude` and `~/.cursor` are absent, and `~/.config/opencode/skills` does not exist while `~/.config/opencode` does. | `scope.md`'s round-trip criterion, the M4 and M6 gates, and the claim that a neutral directory really feeds Cursor and OpenCode. | S4, before M4 | **S4**, then the M4 and M6 demonstrations | Install the missing agents. If Cursor stays out, the round-trip gate names Claude Code, Codex and OpenCode, and the plan records Cursor as unverified. Amend `scope.md` by its own issue; never claim verification this document cannot show. | open |
-| **R5 Crash safety** | Sibling staging plus `rename` plus a hash re-check plus a journal that rolls forward only from `verified` leaves either the old tree or the new one under `kill -9` at any state on APFS, and `rename` onto a non-empty directory fails without loss. | `write-path.md`'s sequences, its recovery table and its five principles; the `ipc.md` `WriteOutcome` steps; `scope.md`'s Writes criterion. | S5's assertions in M3, before any preview UI exists | **S5** | A write-path ADR before any screen depends on it. If rename semantics differ from the design, move to copy-then-rename-directory and re-derive the recovery table. | open |
+| #                       | Assumption at stake                                                                                                                                                                                                                                                                  | What breaks if it is wrong                                                                                                                                                             | Earliest detection                                        | Retired by                                | Stop rule                                                                                                                                                                                                                                     | Status                                                                                                                                     |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- | ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| **R1 Packaged build**   | electron-vite 6, Electron 45 and electron-builder 26 together ship this app: `app://` with `createWebHistory`, the CSP header, generated SQL migrations read from `extraResources`, an unpacked `.node`, a pinned `build.target`, and a Playwright boot test against the built main. | `renderer-host.md` (scheme, handler, CSP, startup order, ADR-0002), `data.md` (migration launch sequence, quarantine), `ipc.md` test 10, and `scope.md`'s Launch and Offline criteria. | M0, day one                                               | **S1**                                    | A packaging ADR lands before feature work: migrations as a bundled module instead of `extraResources`; hash history only if the scheme itself fails, which supersedes ADR-0002.                                                               | partly retired, #16: `app://` + `createWebHistory`, the CSP header and the pinned target ship; migrations and the unpacked `.node` are #18 |
+| **R2 Scan performance** | One synchronous, pure, full pass in main reads five agents' sources and hashes managed installs within 3s over 5,000 files, never blocking the UI longer than 100ms, memoised by (resolved path, slice), cancellable between sources and batches.                                    | `discovery.md` (purity, generation, checkpoints), the `ipc.md` progress contract if a worker thread and transferable state are needed, and `scope.md`'s Scan criterion.                | S2 before M1 code lands; M1 proves it in-app              | **S2**, then M6 on the real home          | A worker thread is M1 work, never a deferral. If it still exceeds 3s, amend the criterion by issue with the measurements; never add incremental scanning.                                                                                     | open                                                                                                                                       |
+| **R3 Fixture `HOME`**   | Every path resolves through one injected home root, so no test and no write can reach a real agent directory.                                                                                                                                                                        | The Tests criterion, every codec, plan, backup and restore test — and the developer's own `~/.agents/skills`. Retrofitting the seam touches every module that reads a path.            | S3 in M0; any `os.homedir()` after M0 is a review failure | **S3**                                    | The ban is mechanical — a lint rule plus an import-graph test, not a convention. No write-path code merges before it exists; a violation found late freezes merges until it is fixed.                                                         | open                                                                                                                                       |
+| **R4 Demo environment** | Three writable agents can be exercised against real agents on this Mac. As of 2026-11-17 it is false: `~/.claude` and `~/.cursor` are absent, and `~/.config/opencode/skills` does not exist while `~/.config/opencode` does.                                                        | `scope.md`'s round-trip criterion, the M4 and M6 gates, and the claim that a neutral directory really feeds Cursor and OpenCode.                                                       | S4, before M4                                             | **S4**, then the M4 and M6 demonstrations | Install the missing agents. If Cursor stays out, the round-trip gate names Claude Code, Codex and OpenCode, and the plan records Cursor as unverified. Amend `scope.md` by its own issue; never claim verification this document cannot show. | open                                                                                                                                       |
+| **R5 Crash safety**     | Sibling staging plus `rename` plus a hash re-check plus a journal that rolls forward only from `verified` leaves either the old tree or the new one under `kill -9` at any state on APFS, and `rename` onto a non-empty directory fails without loss.                                | `write-path.md`'s sequences, its recovery table and its five principles; the `ipc.md` `WriteOutcome` steps; `scope.md`'s Writes criterion.                                             | S5's assertions in M3, before any preview UI exists       | **S5**                                    | A write-path ADR before any screen depends on it. If rename semantics differ from the design, move to copy-then-rename-directory and re-derive the recovery table.                                                                            | open                                                                                                                                       |
 
 ### T2 — a wrong answer rewrites one subsystem
 
-| # | Assumption at stake | What breaks if it is wrong | Earliest detection | Retired by | Stop rule | Status |
-| --- | --- | --- | --- | --- | --- | --- |
-| **R6 Real formats** | The documented on-disk shapes match reality for all five agents and three kinds — Cursor's `mcp.json`, Copilot's user `mcp.json` and deprecated `servers`, OpenCode's inverted legacy `mcp` shape, the plugin manifests. | `mcp.md`'s per-agent normalisation and transport derivation, the `adapters.md` codecs and matrix footnotes. The descriptor and source model survives. | S4's census; M2 fixtures | S4, M2 | Cut in the order below: Copilot, then Cursor. A source inferred wrongly degrades to `absent`, which is why absence is silent. | open |
-| **R7 Neutral-directory removal** | One install in `~/.agents/skills` is Managed for Codex and Detected for Cursor and OpenCode, and a remove that names its other readers is honest and acceptable. | `write-path.md`'s `otherReaders`, the managed record keyed by (agent, path), and the install variant in `scope.md`. | M2 shows the fan-out; M4's remove demo proves it | M4 | Keep the preview's reader list and the backup as the safety net. Attribution beyond "every agent that loads it" stays deferred; changing it needs an ADR. | open |
-| **R8 Plugin depth** | Plugin inventory can stop at manifest name, version, description and location for the four bundle formats, and at name plus location for OpenCode's JS/TS modules. | The plugin codec and `scope.md`'s Plugins section. | M1 fixtures | M1 | Plugins are the first thing cut. | open |
-| **R9 `_electron` limits** | Playwright can launch the packaged main entry, stub native dialogs and assert the first paint carries state. | `ipc.md` test 10, `renderer-host.md`'s packaged-load test, and the M6 gate. | S1 | S1, M6 | E2E stays a boot test plus one flow; the round-trip is manual by decision, so automation is never the gate. | open |
-| **R10 Format drift** | Agents do not change their on-disk formats before release. The evidence is dated 2026-11-17 and Copilot's `servers` format is deprecated with removal expected in February 2027. | Every codec and `mcp.md`'s transport rules. | Re-check before M6; M2 fixtures pin today's shapes | M6 | Re-verify the five agents before the release gate and drop a source rather than guess at a changed file. | open |
-| **R11 Renderer holds the index** | A whole `AppState` push of a few megabytes at the caps, and per-keystroke in-memory filtering, are both fine. | `ipc.md`'s single-push model and `scope.md`'s Filter criterion. | M2 against the real home and a capped synthetic tree | M2, re-measured M6 | Amend the push or the filter by issue; never add a per-screen query channel. | open |
+| #                                | Assumption at stake                                                                                                                                                                                                      | What breaks if it is wrong                                                                                                                            | Earliest detection                                   | Retired by         | Stop rule                                                                                                                                                 | Status                                                                                                      |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| **R6 Real formats**              | The documented on-disk shapes match reality for all five agents and three kinds — Cursor's `mcp.json`, Copilot's user `mcp.json` and deprecated `servers`, OpenCode's inverted legacy `mcp` shape, the plugin manifests. | `mcp.md`'s per-agent normalisation and transport derivation, the `adapters.md` codecs and matrix footnotes. The descriptor and source model survives. | S4's census; M2 fixtures                             | S4, M2             | Cut in the order below: Copilot, then Cursor. A source inferred wrongly degrades to `absent`, which is why absence is silent.                             | open                                                                                                        |
+| **R7 Neutral-directory removal** | One install in `~/.agents/skills` is Managed for Codex and Detected for Cursor and OpenCode, and a remove that names its other readers is honest and acceptable.                                                         | `write-path.md`'s `otherReaders`, the managed record keyed by (agent, path), and the install variant in `scope.md`.                                   | M2 shows the fan-out; M4's remove demo proves it     | M4                 | Keep the preview's reader list and the backup as the safety net. Attribution beyond "every agent that loads it" stays deferred; changing it needs an ADR. | open                                                                                                        |
+| **R8 Plugin depth**              | Plugin inventory can stop at manifest name, version, description and location for the four bundle formats, and at name plus location for OpenCode's JS/TS modules.                                                       | The plugin codec and `scope.md`'s Plugins section.                                                                                                    | M1 fixtures                                          | M1                 | Plugins are the first thing cut.                                                                                                                          | open                                                                                                        |
+| **R9 `_electron` limits**        | Playwright can launch the packaged main entry, stub native dialogs and assert the first paint carries state.                                                                                                             | `ipc.md` test 10, `renderer-host.md`'s packaged-load test, and the M6 gate.                                                                           | S1                                                   | S1, M6             | E2E stays a boot test plus one flow; the round-trip is manual by decision, so automation is never the gate.                                               | retired, #16: `_electron` launches the packaged binary, and it is the only way to reach the `app://` branch |
+| **R10 Format drift**             | Agents do not change their on-disk formats before release. The evidence is dated 2026-11-17 and Copilot's `servers` format is deprecated with removal expected in February 2027.                                         | Every codec and `mcp.md`'s transport rules.                                                                                                           | Re-check before M6; M2 fixtures pin today's shapes   | M6                 | Re-verify the five agents before the release gate and drop a source rather than guess at a changed file.                                                  | open                                                                                                        |
+| **R11 Renderer holds the index** | A whole `AppState` push of a few megabytes at the caps, and per-keystroke in-memory filtering, are both fine.                                                                                                            | `ipc.md`'s single-push model and `scope.md`'s Filter criterion.                                                                                       | M2 against the real home and a capped synthetic tree | M2, re-measured M6 | Amend the push or the filter by issue; never add a per-screen query channel.                                                                              | open                                                                                                        |
 
 ### T3 — named once, excluded
 
-Chrome and glass on Tahoe (vibrancy, the click-through limit in #1335), empty and error copy and tone, the layout details of screens no ticket owns, keyboard reach, and the icon set. None changes the milestone order or the scope, so none earns a row. The unowned screens are not risks but *inputs*: each owning milestone starts with a throwaway static mock under `docs/prototypes/`, agreed in conversation before its code — Dashboard and Agents in M1, the MCP view in M2, About and Copy diagnostics in M5, copy and tone swept in M6.
+Chrome and glass on Tahoe (vibrancy, the click-through limit in #1335), empty and error copy and tone, the layout details of screens no ticket owns, keyboard reach, and the icon set. None changes the milestone order or the scope, so none earns a row. The unowned screens are not risks but _inputs_: each owning milestone starts with a throwaway static mock under `docs/prototypes/`, agreed in conversation before its code — Dashboard and Agents in M1, the MCP view in M2, About and Copy diagnostics in M5, copy and tone swept in M6.
 
 ## Spikes
 
-| Spike | Retires | Evidence it must produce | Budget |
-| --- | --- | --- | --- |
-| **S1 Packaged smoke build** | R1, R9 | A `electron-builder --dir` app that boots `app://agent-hub` under the header CSP, round-trips `app:state` through the guard and both schemas, opens SQLite with a generated migration read from `extraResources`, writes one log line, and passes a Playwright `_electron` boot test — plus a one-page verdict on which of #10's traps bit and how. | 1 day |
-| **S2 Real-home scan benchmark** | R2 | The read-only scan run against this Mac's real home from the fixture harness: p50 and p95 wall time, memoisation hits on `~/.agents/skills`, cancel latency, longest main-thread block, tree statistics. | 1 day |
-| **S3 Fixture `HOME` harness** | R3 | `createFixtureHome()`, one integration test that performs a write and asserts it landed inside the temp tree, and a failing-by-default import-graph test plus lint rule for `os.homedir()` and `process.env.HOME` outside `paths.ts`. | 1 day |
-| **S4 Demo-environment census** | R4, R6 | A read-only dump of every agent directory present on this Mac compared line by line with the research document, Claude Code and Cursor installed, and a decision: three real agents, two real plus fixtures, or fixture-only. | 1 day |
-| **S5 Kill harness** | R5 | A fixture write frozen at each of the six journal states through `AGENT_HUB_ABORT_AT`, `kill -9` in a child process, next-launch recovery asserted, plus rename-onto-non-empty and `ENOSPC`. | 2 days |
+| Spike                           | Retires | Evidence it must produce                                                                                                                                                                                                                                                                                                                            | Budget |
+| ------------------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| **S1 Packaged smoke build**     | R1, R9  | A `electron-builder --dir` app that boots `app://agent-hub` under the header CSP, round-trips `app:state` through the guard and both schemas, opens SQLite with a generated migration read from `extraResources`, writes one log line, and passes a Playwright `_electron` boot test — plus a one-page verdict on which of #10's traps bit and how. | 1 day  |
+| **S2 Real-home scan benchmark** | R2      | The read-only scan run against this Mac's real home from the fixture harness: p50 and p95 wall time, memoisation hits on `~/.agents/skills`, cancel latency, longest main-thread block, tree statistics.                                                                                                                                            | 1 day  |
+| **S3 Fixture `HOME` harness**   | R3      | `createFixtureHome()`, one integration test that performs a write and asserts it landed inside the temp tree, and a failing-by-default import-graph test plus lint rule for `os.homedir()` and `process.env.HOME` outside `paths.ts`.                                                                                                               | 1 day  |
+| **S4 Demo-environment census**  | R4, R6  | A read-only dump of every agent directory present on this Mac compared line by line with the research document, Claude Code and Cursor installed, and a decision: three real agents, two real plus fixtures, or fixture-only.                                                                                                                       | 1 day  |
+| **S5 Kill harness**             | R5      | A fixture write frozen at each of the six journal states through `AGENT_HUB_ABORT_AT`, `kill -9` in a child process, next-launch recovery asserted, plus rename-onto-non-empty and `ENOSPC`.                                                                                                                                                        | 2 days |
 
 Order: **S1 and S3 first** — they are M0's harness, not a phase. **S2 and S4** before M1 lands. **S5's harness stub in M1**, its assertions in M3. Spike time totals about four days, spread across milestones rather than reserved up front.
 
@@ -69,6 +69,7 @@ Each milestone names what it is for, what it needs first, what is demoable, whic
 **Work.** pnpm workspace and electron-vite config; Vue, Router, Pinia, Tailwind 4 and shadcn-vue on the pinned Chromium target; `protocol.handle` plus the security policy; `paths.ts` as the only module that reads the home root; the channel registry, envelope and both schemas; the migration ledger, launch sequence and quarantine; the log file, envelope and session marker; `electron-builder` with `extraResources`, unpacked native module and `npmRebuild: false`.
 
 **Demo.**
+
 1. `pnpm build:dir`, open the packaged app: version and five zero counts read through the bridge.
 2. Quit, delete `~/Library/Application Support/Agent Hub/index.sqlite`, relaunch: recreated, same screen.
 3. Quit, read `~/Library/Logs/Agent Hub/main.log`: session marker and one event, no stack.
@@ -90,6 +91,7 @@ Each milestone names what it is for, what it needs first, what is demoable, whic
 **Work.** Descriptors and sources for all five agents; skill, plugin and MCP read codecs; the fixture corpus; attribution, precedence, shadowing, status and drift against the baseline; caps and cancellation; the importer with its generation guard and the disposable row; `AppState` assembly and push; the progress stream; Dashboard counts, availability and attention; Agents with resolved paths and Reveal.
 
 **Demo.**
+
 1. `pnpm dev`: the three available agents contribute counts; the two absent ones are listed with their resolved paths and zeroes.
 2. Deselect an agent in `Settings → Agents`: counts drop without a restart; re-enable: they return.
 3. `pnpm test:fixture`: discovery, adapters and data suites green against the fixture home.
@@ -111,6 +113,7 @@ Each milestone names what it is for, what it needs first, what is demoable, whic
 **Work.** Skills split view — list row with the Skill status chip, filter, detail with frontmatter, files, Installations and their captions; the Broken notice; Plugins grouped by agent; the MCP table keyed by trimmed name, the drill-down snippet, masking and Copy as JSON; the attention list reaching Broken and Drifted Installations and invalid entries.
 
 **Demo.**
+
 1. Type three letters in the Skills filter: the list narrows per keystroke; open a skill: statuses per agent, files, frontmatter.
 2. A malformed `SKILL.md` in the fixture: Broken in the row, in attention, and a notice in the detail.
 3. Plugins: grouped by agent with name, version, description and Reveal.
@@ -132,6 +135,7 @@ Each milestone names what it is for, what it needs first, what is demoable, whic
 **Work.** `WritePlan` and its conflicts and warnings, including `source-parent-absent`; free-space check; backup capture with byte, mode and symlink fidelity; sibling staging; the hash re-check; the rename; verification and rollback; the journal and its recovery table, including the roll-forward from `verified`; the managed record writes in the same transaction; the abort hook.
 
 **Demo.**
+
 1. `pnpm write:install --agent opencode --from <dir>`: target appears, backup listed, journal `committed`, record written.
 2. `pnpm write:remove`: target gone, backup retained, record gone, stage swept.
 3. `AGENT_HUB_ABORT_AT=swap` then `kill -9`, relaunch: the old tree or the new one, never both, and the journal terminal.
@@ -154,6 +158,7 @@ Each milestone names what it is for, what it needs first, what is demoable, whic
 **Work.** The preview sheet and its states; the `planId` handshake and expiry; the directory picker inside `previewInstall`; the write progress mapped to journal states; remove from an Installation row with its reader list and destructive confirm; the managed record, drift baseline and removal for Codex's shared source; Claude Code's adapter.
 
 **Demo.**
+
 1. `Install skill…` → choose the agent (no default) → choose a folder → preview with name, target, file count and status → confirm → the sheet's steps → Managed.
 2. Install the same skill for Codex: one directory yields Managed for Codex and Detected for the other two readers.
 3. Remove the Codex-managed Installation: the preview names both other readers; confirm; paths gone, backup kept, their Detected rows gone.
@@ -175,6 +180,7 @@ Each milestone names what it is for, what it needs first, what is demoable, whic
 **Work.** The backups list, restore preview, delete and retention with its two exemptions; drift surfacing and the restore that returns an Installation to Managed; reset index; the selection UI; theme; the four-step Setup with Skip on every step; About, version and Run setup again; Copy diagnostics.
 
 **Demo.**
+
 1. Delete the database, launch: Setup, skip every step, and land on the same scanned Dashboard as finishing it.
 2. Edit a managed skill's file, relaunch: Drifted in attention; restore from `Settings → Backups`: Managed again, and the restore itself is in the list.
 3. `Reset index`: statuses preserved. Delete the database: everything Detected.
@@ -196,6 +202,7 @@ Each milestone names what it is for, what it needs first, what is demoable, whic
 **Work.** Performance instrumentation on the packaged app; the scan re-measured on the real home; the offline assertion; the round-trip checklist with exact commands; keyboard reach over the core paths; an empty-and-error-state sweep per section; the format re-check for all five agents; log rotation and suppression tests.
 
 **Demo.**
+
 1. Packaged build, real home: cold start ≤5s, warm ≤2s, scan ≤3s, filter under 100ms — numbers recorded in this register, not impressions.
 2. `pnpm test`, `pnpm lint`, `pnpm typecheck` green.
 3. A whole session with no outbound connection observed.
@@ -211,35 +218,35 @@ Each milestone names what it is for, what it needs first, what is demoable, whic
 
 ## Acceptance criteria × milestone
 
-| Criterion (`scope.md`) | First proved | Release gate | Note |
-| --- | --- | --- | --- |
-| Launch | M0 (shell) | M6 | 2s warm and 5s cold measured on the packaged build; 30s first run in M5 |
-| Scan | M1 | M6 | Re-measured on the real home, with cancellation and the 100ms block |
-| Filter | M2 | M6 | Per-keystroke under 100ms, with the capped synthetic tree |
-| Writes | M3 | M4, M6 | Mechanics before UI; the pipeline is the never-cut core |
-| Index | M1 | M6 | Deleting the file costs rebuild time only |
-| Offline | M0 | M6 | The policy is the proof; the session observation confirms it |
-| Round-trip | M4 | M6 | Three writable agents; Cursor's read path recorded separately |
-| First run | M5 | M6 | Skip on every step converges; zero agents still lands |
-| Selection | M1, M5 | M6 | Scan behaviour then the Settings surface |
-| Keyboard | M6 | M6 | Core paths only |
-| States | M2, M5 | M6 | Every section swept |
-| Tests | continuous | M6 | Assignment below |
+| Criterion (`scope.md`) | First proved | Release gate | Note                                                                    |
+| ---------------------- | ------------ | ------------ | ----------------------------------------------------------------------- |
+| Launch                 | M0 (shell)   | M6           | 2s warm and 5s cold measured on the packaged build; 30s first run in M5 |
+| Scan                   | M1           | M6           | Re-measured on the real home, with cancellation and the 100ms block     |
+| Filter                 | M2           | M6           | Per-keystroke under 100ms, with the capped synthetic tree               |
+| Writes                 | M3           | M4, M6       | Mechanics before UI; the pipeline is the never-cut core                 |
+| Index                  | M1           | M6           | Deleting the file costs rebuild time only                               |
+| Offline                | M0           | M6           | The policy is the proof; the session observation confirms it            |
+| Round-trip             | M4           | M6           | Three writable agents; Cursor's read path recorded separately           |
+| First run              | M5           | M6           | Skip on every step converges; zero agents still lands                   |
+| Selection              | M1, M5       | M6           | Scan behaviour then the Settings surface                                |
+| Keyboard               | M6           | M6           | Core paths only                                                         |
+| States                 | M2, M5       | M6           | Every section swept                                                     |
+| Tests                  | continuous   | M6           | Assignment below                                                        |
 
 ## When the tests are written
 
-| Document | Written at |
-| --- | --- |
-| `ipc.md` | 1–6, 9, 10 in M0; 8 in M1; 7 in M4 |
-| `renderer-host.md` | 1–2 in M0; 3 in M6 |
-| `discovery.md` | M1, all |
-| `adapters.md` | M1, all |
-| `data.md` | Import, generation, migration, skew and quarantine in M1; journal and record atomicity in M3; manifest listing in M5 |
-| `mcp.md` | M2, all |
-| `write-path.md` | Kill matrix, concurrency and staging in M3; restore, symlinked remove and pruning in M5 |
-| `backup-format.md` | Three verification levels in M3; unknown `formatVersion` in M5 |
-| `diagnostics.md` | Round-trip, paths, sink in M0; scrub in M2; unclean shutdown in M3; snapshot in M5; rotation and suppression in M6 |
-| `skills-ux.md` | Browse, filter, status and detail in M2; install, preview and remove in M4 |
+| Document           | Written at                                                                                                           |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| `ipc.md`           | 1–6, 9, 10 in M0; 8 in M1; 7 in M4                                                                                   |
+| `renderer-host.md` | 1–2 in M0; 3 in M6                                                                                                   |
+| `discovery.md`     | M1, all                                                                                                              |
+| `adapters.md`      | M1, all                                                                                                              |
+| `data.md`          | Import, generation, migration, skew and quarantine in M1; journal and record atomicity in M3; manifest listing in M5 |
+| `mcp.md`           | M2, all                                                                                                              |
+| `write-path.md`    | Kill matrix, concurrency and staging in M3; restore, symlinked remove and pruning in M5                              |
+| `backup-format.md` | Three verification levels in M3; unknown `formatVersion` in M5                                                       |
+| `diagnostics.md`   | Round-trip, paths, sink in M0; scrub in M2; unclean shutdown in M3; snapshot in M5; rotation and suppression in M6   |
+| `skills-ux.md`     | Browse, filter, status and detail in M2; install, preview and remove in M4                                           |
 
 ## Cut order and what defeats the plan
 

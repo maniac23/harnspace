@@ -1,0 +1,39 @@
+/*
+  Layout for the script-free failure page. Typography, colour, the focus ring
+  and the reset come from base.css beside this file; nothing here restates a
+  token value.
+*/
+
+body {
+  display: grid;
+  place-items: center;
+}
+
+main {
+  max-width: var(--ah-size-list-width);
+  padding: var(--ah-space-10);
+}
+
+h1 {
+  margin: 0;
+  font-size: var(--ah-type-title-2-size);
+  line-height: var(--ah-type-title-2-line-height);
+  font-weight: var(--ah-type-title-2-weight);
+}
+
+p {
+  margin: var(--ah-space-5) 0 0;
+  color: var(--ah-text-muted);
+}
+
+.code code {
+  font-size: var(--ah-type-mono-size);
+  color: var(--ah-text);
+}
+
+a {
+  display: inline-block;
+  margin-top: var(--ah-space-7);
+  color: var(--ah-accent-strong);
+  font-weight: var(--ah-type-base-medium-weight);
+}

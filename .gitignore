@@ -1,1 +1,10 @@
+node_modules/
+out/
+dist/
+test-results/
+playwright-report/
 .DS_Store
+
+# Generated from docs/design/tokens.json by scripts/build-tokens.mjs.
+src/renderer/src/styles/tokens.css
+src/renderer/public/tokens.css

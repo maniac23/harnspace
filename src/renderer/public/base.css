@@ -1,0 +1,49 @@
+/*
+  Shared primitives: reset-adjacent rules every surface starts from. Two
+  consumers, one file — the app imports it from `app.css`, and the script-free
+  failure page links it as `/base.css` because it cannot run a bundler. Every
+  value is a generated token; nothing here restates one.
+
+  Layered as `base` so Tailwind utilities still win in the app, where the two
+  sit in the same cascade.
+*/
+@layer base {
+  html {
+    font-size: var(--ah-font-size-base);
+    background-color: var(--ah-canvas);
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: var(--ah-canvas);
+    color: var(--ah-text);
+    font-family: var(--ah-font-ui);
+    font-size: var(--ah-type-base-size);
+    line-height: var(--ah-type-base-line-height);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  code {
+    font-family: var(--ah-font-mono);
+  }
+
+  ::selection {
+    background-color: var(--ah-accent-tint);
+  }
+
+  /* `accent-strong`, not `accent`: the ring is the pair the design measures. */
+  :focus-visible {
+    outline: 2px solid var(--ah-accent-strong);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: var(--ah-motion-reduced) !important;
+      transition-duration: var(--ah-motion-reduced) !important;
+    }
+  }
+}

@@ -10,17 +10,17 @@ Owned here: the bridge surface and its naming, the envelope and error taxonomy, 
 
 Owned elsewhere, and not restated:
 
-| Concern | Owner |
-| --- | --- |
-| Renderer origins, scheme handler, CSP, window settings, the guard's definition | [`renderer-host.md`](renderer-host.md) |
-| Scan algorithm, result shape, generation, progress emission points | [`discovery.md`](discovery.md) |
-| Write plan, journal states, staging, recovery, retention | [`write-path.md`](write-path.md) |
-| Backup manifest and verification levels | [`backup-format.md`](backup-format.md) |
-| Storing the index, managed records, settings and the setup flag | [`data.md`](data.md) |
-| What each screen contains, and its empty state | [`skills-ux.md`](../product/skills-ux.md) |
-| MCP snippet composition and Copy as JSON's content | [`mcp.md`](mcp.md) |
-| Log sink, format, redaction, retention, Copy diagnostics | [`diagnostics.md`](diagnostics.md) |
-| Error and empty copy | map's Not yet specified |
+| Concern                                                                        | Owner                                     |
+| ------------------------------------------------------------------------------ | ----------------------------------------- |
+| Renderer origins, scheme handler, CSP, window settings, the guard's definition | [`renderer-host.md`](renderer-host.md)    |
+| Scan algorithm, result shape, generation, progress emission points             | [`discovery.md`](discovery.md)            |
+| Write plan, journal states, staging, recovery, retention                       | [`write-path.md`](write-path.md)          |
+| Backup manifest and verification levels                                        | [`backup-format.md`](backup-format.md)    |
+| Storing the index, managed records, settings and the setup flag                | [`data.md`](data.md)                      |
+| What each screen contains, and its empty state                                 | [`skills-ux.md`](../product/skills-ux.md) |
+| MCP snippet composition and Copy as JSON's content                             | [`mcp.md`](mcp.md)                        |
+| Log sink, format, redaction, retention, Copy diagnostics                       | [`diagnostics.md`](diagnostics.md)        |
+| Error and empty copy                                                           | map's Not yet specified                   |
 
 ## Terms
 
@@ -81,30 +81,30 @@ Five rules:
 
 Invoke channels, one per row, every one guarded and validated:
 
-| Channel | Request | Response |
-| --- | --- | --- |
-| `app:state` | — | `AppState` |
-| `app:completeSetup` | — | `null` |
-| `app:resetIndex` | — | `null` |
-| `scan:start` | — | `null` |
-| `scan:cancel` | — | `null` |
-| `writes:previewInstall` | `{ agentId, from? }` | `PreviewOutcome` |
-| `writes:previewRemove` | `{ agentId, sourceId, resourceName }` | `PreviewOutcome` |
-| `writes:previewRestore` | `{ backupId }` | `PreviewOutcome` |
-| `writes:execute` | `{ planId }` | `WriteOutcome` |
-| `backups:delete` | `{ backupId }` | `null` |
-| `settings:set` | `SettingsPatch` | `null` |
-| `system:reveal` | `RevealTarget` | `null` |
-| `mcp:copyJson` | `{ agentId, name }` | `null` |
-| `diagnostics:copySnapshot` | — | `null` |
+| Channel                    | Request                               | Response         |
+| -------------------------- | ------------------------------------- | ---------------- |
+| `app:state`                | —                                     | `AppState`       |
+| `app:completeSetup`        | —                                     | `null`           |
+| `app:resetIndex`           | —                                     | `null`           |
+| `scan:start`               | —                                     | `null`           |
+| `scan:cancel`              | —                                     | `null`           |
+| `writes:previewInstall`    | `{ agentId, from? }`                  | `PreviewOutcome` |
+| `writes:previewRemove`     | `{ agentId, sourceId, resourceName }` | `PreviewOutcome` |
+| `writes:previewRestore`    | `{ backupId }`                        | `PreviewOutcome` |
+| `writes:execute`           | `{ planId }`                          | `WriteOutcome`   |
+| `backups:delete`           | `{ backupId }`                        | `null`           |
+| `settings:set`             | `SettingsPatch`                       | `null`           |
+| `system:reveal`            | `RevealTarget`                        | `null`           |
+| `mcp:copyJson`             | `{ agentId, name }`                   | `null`           |
+| `diagnostics:copySnapshot` | —                                     | `null`           |
 
 Event channels:
 
-| Channel | Direction | Payload |
-| --- | --- | --- |
-| `app:state-changed` | main → renderer | `AppState` |
-| `scan:progress` | main → renderer | `ScanProgress` |
-| `writes:progress` | main → renderer | `WriteProgress` |
+| Channel              | Direction       | Payload            |
+| -------------------- | --------------- | ------------------ |
+| `app:state-changed`  | main → renderer | `AppState`         |
+| `scan:progress`      | main → renderer | `ScanProgress`     |
+| `writes:progress`    | main → renderer | `WriteProgress`    |
 | `diagnostics:report` | renderer → main | `DiagnosticRecord` |
 
 **Naming is `domain:verb`, and the prefix is the preload group.** It matters only for logs and the registry, since no name crosses the bridge — which is exactly why the registry can enforce it: one prefix per group, one group per prefix, no channel outside the table.
@@ -113,7 +113,7 @@ Event channels:
 
 **State is read once and then pushed.** `app:state` exists for boot; every later state arrives on `app:state-changed`. There is no polling channel and no per-screen query channel: the renderer holds the index, and `scope.md`'s filter is deliberately in memory.
 
-**Main owns the schedule.** A scan starts at launch, when Setup completes, when the agent selection changes after Setup, and after an index reset. `scan:start` exists for the Settings button, and starting one while a scan runs is `conflict`. `app:completeSetup` records the flag and starts a scan if none has finished, because skipping every Setup step must converge on the same scanned Dashboard as finishing. `app:resetIndex` clears the derived index, keeps managed records and backups, and starts a scan; it touches no resource on disk. A selection change *before* Setup completes starts nothing — Setup's own fourth step is the initial scan.
+**Main owns the schedule.** A scan starts at launch, when Setup completes, when the agent selection changes after Setup, and after an index reset. `scan:start` exists for the Settings button, and starting one while a scan runs is `conflict`. `app:completeSetup` records the flag and starts a scan if none has finished, because skipping every Setup step must converge on the same scanned Dashboard as finishing. `app:resetIndex` clears the derived index, keeps managed records and backups, and starts a scan; it touches no resource on disk. A selection change _before_ Setup completes starts nothing — Setup's own fourth step is the initial scan.
 
 **The two identities.** `InstallationRef` names one Installation the way the routes do, and `RevealTarget` is a discriminated union over the three things a Reveal button can point at.
 
@@ -145,15 +145,15 @@ type IpcError = { code: IpcErrorCode; message?: string }
 
 Closed. A new code is a deliberate change to this table.
 
-| Code | Raised when |
-| --- | --- |
-| `untrusted-sender` | the guard in [`renderer-host.md`](renderer-host.md) rejects the event. Logged, then returned |
-| `invalid-request` | the request fails its schema, including an unknown key. The renderer sent something main does not understand |
-| `not-permitted` | the request is well formed but a capability refuses it: installing into a read-only agent, removing an Installation in one, executing a plan whose conflicts block it |
-| `not-found` | an identity resolves to nothing now — a deleted skill, a pruned backup, a source path that is gone |
-| `conflict` | a scan or a write is already running. Rejected, never queued |
-| `plan-stale` | the plan id is unknown, used, expired, or was invalidated by an import |
-| `internal` | a handler threw. A bug, logged, never a control-flow branch |
+| Code               | Raised when                                                                                                                                                           |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `untrusted-sender` | the guard in [`renderer-host.md`](renderer-host.md) rejects the event. Logged, then returned                                                                          |
+| `invalid-request`  | the request fails its schema, including an unknown key. The renderer sent something main does not understand                                                          |
+| `not-permitted`    | the request is well formed but a capability refuses it: installing into a read-only agent, removing an Installation in one, executing a plan whose conflicts block it |
+| `not-found`        | an identity resolves to nothing now — a deleted skill, a pruned backup, a source path that is gone                                                                    |
+| `conflict`         | a scan or a write is already running. Rejected, never queued                                                                                                          |
+| `plan-stale`       | the plan id is unknown, used, expired, or was invalidated by an import                                                                                                |
+| `internal`         | a handler threw. A bug, logged, never a control-flow branch                                                                                                           |
 
 One appendix entry: **`contract-violation`** is generated by the renderer when a response fails its schema. It is never sent by main; it exists so that a broken reply produces a diagnostic instead of a half-populated store.
 
@@ -173,9 +173,9 @@ type ChannelContract<I, O> = { request: ZodType<I>; success: ZodType<O> }
 
 Types come from the schemas via `z.infer`; there is no hand-written duplicate to drift. The domain types are wire types: `AppState` embeds `ScanResult`, `Installation`, `ParsedResource`, `Problem` and `AdapterDescriptor`, and `WritePlan` is reused verbatim. Their schemas live in `src/shared/`, and discovery, adapters and the write path import them rather than declaring a second copy — the same refusal of duplicate representations that the CSP string and theme tokens already follow.
 
-| Side | Parses | On failure |
-| --- | --- | --- |
-| main | the request, **strict** | `invalid-request`; nothing else runs |
+| Side     | Parses                                             | On failure                                      |
+| -------- | -------------------------------------------------- | ----------------------------------------------- |
+| main     | the request, **strict**                            | `invalid-request`; nothing else runs            |
 | renderer | the response's `data`, before it reaches the store | `contract-violation`, reported, store untouched |
 
 Strict means an unknown key is rejected, not stripped: a field main silently ignores is contract drift, and this is the only place it can be caught.
@@ -190,7 +190,7 @@ type AppState = {
   setupCompleted: boolean
   settings: Settings
   adapters: readonly AdapterDescriptor[]
-  scan: ScanResult | null        // null until the first import completes
+  scan: ScanResult | null // null until the first import completes
   backups: readonly BackupSummary[]
 }
 
@@ -199,7 +199,8 @@ type Settings = {
   agentSelection: readonly AgentId[]
 }
 
-type BackupSummary = {              // the manifest minus `entries` and `previousRecord`
+type BackupSummary = {
+  // the manifest minus `entries` and `previousRecord`
   id: string
   createdAt: string
   operation: 'install' | 'remove' | 'restore'
@@ -242,9 +243,7 @@ type WriteProgress = { planId: string; operation: 'install' | 'remove' | 'restor
 `write-path.md` says the plan shown is the plan executed. The renderer therefore never holds the plan:
 
 ```ts
-type PreviewOutcome =
-  | { kind: 'cancelled' }
-  | { kind: 'planned'; planId: string; plan: WritePlan }
+type PreviewOutcome = { kind: 'cancelled' } | { kind: 'planned'; planId: string; plan: WritePlan }
 
 type PreviewInstallInput = { agentId: AgentId; from?: InstallationRef }
 ```
@@ -258,8 +257,7 @@ type PreviewInstallInput = { agentId: AgentId; from?: InstallationRef }
 
 ```ts
 type WriteOutcome =
-  | { status: 'committed' }
-  | { status: 'failed'; journalId: string; step: WriteStep; backupId?: string }
+  { status: 'committed' } | { status: 'failed'; journalId: string; step: WriteStep; backupId?: string }
 
 type WriteStep = 'plan' | 'backup' | 'stage' | 'swap' | 'verify' | 'commit' | 'rollback'
 ```
@@ -272,20 +270,20 @@ The step names the write path's own sequence, so the moment-of-failure message c
 
 `WritePlan` is reused whole, and its `conflicts` and `warnings` are closed unions so the preview's copy map can be exhaustive. The cases come from [`write-path.md`](write-path.md)'s prose, named once here:
 
-| Conflict | Case |
-| --- | --- |
-| `name-taken` | a skill of the same name is already in the target |
-| `source-unstaged` | the source directory is missing, empty or unreadable |
-| `escaping-symlink` | a symlink inside the source resolves outside it |
-| `agent-unavailable` | the target agent's root path is absent |
+| Conflict             | Case                                                     |
+| -------------------- | -------------------------------------------------------- |
+| `name-taken`         | a skill of the same name is already in the target        |
+| `source-unstaged`    | the source directory is missing, empty or unreadable     |
+| `escaping-symlink`   | a symlink inside the source resolves outside it          |
+| `agent-unavailable`  | the target agent's root path is absent                   |
 | `not-install-target` | the target is not a writable agent's native skill source |
-| `backup-unusable` | the chosen backup fails verification |
+| `backup-unusable`    | the chosen backup fails verification                     |
 
-| Warning | Case |
-| --- | --- |
-| `paths-to-create` | a restore will recreate paths that no longer exist |
-| `target-drifted` | a restore will replace files that changed since the backup |
-| `near-cap` | the tree is close to the file or size cap |
+| Warning           | Case                                                       |
+| ----------------- | ---------------------------------------------------------- |
+| `paths-to-create` | a restore will recreate paths that no longer exist         |
+| `target-drifted`  | a restore will replace files that changed since the backup |
+| `near-cap`        | the tree is close to the file or size cap                  |
 
 A conflict blocks: the plan has no execute step, and executing it anyway is `not-permitted`.
 
@@ -295,7 +293,15 @@ A conflict blocks: the plan has no execute step, and executing it anyway is `not
 
 ```ts
 type DiagnosticRecord =
-  | { kind: 'csp-violation'; directive: string; blockedURI: string; sourceFile?: string; line?: number; column?: number; disposition: string }
+  | {
+      kind: 'csp-violation'
+      directive: string
+      blockedURI: string
+      sourceFile?: string
+      line?: number
+      column?: number
+      disposition: string
+    }
   | { kind: 'renderer-error'; name: string; message: string; stack?: string }
   | { kind: 'unhandled-rejection'; message: string }
   | { kind: 'contract-violation'; channel: string; issues: readonly { path: string; code: string }[] }
@@ -310,12 +316,12 @@ The other direction is one call. **`diagnostics:copySnapshot`** composes the sna
 
 ## Process boundaries
 
-| Concern | Lives in |
-| --- | --- |
-| Filesystem, SQLite, the registry and codecs, the scan, plans, writes, backups, the journal, the settings store | main |
-| Channel names, wrappers, subscription fan-out | preload |
-| Derivation — counts, attention, ordering, filtering, grouping, detail panes — plus view state, theme application and routing | renderer |
-| Types, Zod schemas, the envelope, the error codes, capability affordances | `src/shared/` |
+| Concern                                                                                                                      | Lives in      |
+| ---------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| Filesystem, SQLite, the registry and codecs, the scan, plans, writes, backups, the journal, the settings store               | main          |
+| Channel names, wrappers, subscription fan-out                                                                                | preload       |
+| Derivation — counts, attention, ordering, filtering, grouping, detail panes — plus view state, theme application and routing | renderer      |
+| Types, Zod schemas, the envelope, the error codes, capability affordances                                                    | `src/shared/` |
 
 Four consequences that are rules rather than observations:
 

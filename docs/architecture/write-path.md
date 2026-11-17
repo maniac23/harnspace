@@ -10,13 +10,13 @@ Owned here: the write plan, staging, the concurrency guard, the journal and its 
 
 Owned elsewhere:
 
-| Concern | Owner |
-| --- | --- |
+| Concern                                                   | Owner                          |
+| --------------------------------------------------------- | ------------------------------ |
 | Scan, statuses, drift, which source is the install target | [`discovery.md`](discovery.md) |
-| Descriptor, codecs, capabilities, error taxonomy | [`adapters.md`](adapters.md) |
-| Storing the journal and the managed records | [`data.md`](data.md) |
-| Streaming write progress and errors to the renderer | [`ipc.md`](ipc.md) |
-| Empty and error copy | map's Not yet specified |
+| Descriptor, codecs, capabilities, error taxonomy          | [`adapters.md`](adapters.md)   |
+| Storing the journal and the managed records               | [`data.md`](data.md)           |
+| Streaming write progress and errors to the renderer       | [`ipc.md`](ipc.md)             |
+| Empty and error copy                                      | map's Not yet specified        |
 
 ## Five principles
 
@@ -34,21 +34,21 @@ type WritePlan = {
   agentId: AgentId
   sourceId: string
   resourceName: string
-  targetPath: string                  // resolved, absolute
-  entries: readonly PlanEntry[]       // sorted by path
+  targetPath: string // resolved, absolute
+  entries: readonly PlanEntry[] // sorted by path
   fileCount: number
   totalBytes: number
-  targetStatus: InstallationStatus | 'absent'   // as of the last scan
+  targetStatus: InstallationStatus | 'absent' // as of the last scan
   otherReaders: readonly { agentId: AgentId; sourceId: string }[]
   conflicts: readonly Conflict[]
   warnings: readonly Warning[]
-  expectedSourceHash?: string         // install
-  expectedTargetHash?: string         // remove, restore
-  backupId?: string                   // restore: the backup being restored
+  expectedSourceHash?: string // install
+  expectedTargetHash?: string // remove, restore
+  backupId?: string // restore: the backup being restored
 }
 
 type PlanEntry = {
-  path: string                        // relative to targetPath
+  path: string // relative to targetPath
   action: 'create' | 'replace' | 'delete'
   type: 'file' | 'dir' | 'symlink'
   size?: number
@@ -68,11 +68,11 @@ A plan is deterministic and side-effect free: same inputs, same plan. Producing 
 
 All three operations are the same primitive: **a rename of the target**, plus whatever rename the operation needs around it.
 
-| Operation | Target's old state | Target's new state |
-| --- | --- | --- |
-| Install | absent (a conflict if not) | staged copy, verified |
-| Remove | present | absent, and the old tree moved aside, then deleted |
-| Restore | present, absent, or anything else | staged copy of the backup, verified |
+| Operation | Target's old state                | Target's new state                                 |
+| --------- | --------------------------------- | -------------------------------------------------- |
+| Install   | absent (a conflict if not)        | staged copy, verified                              |
+| Remove    | present                           | absent, and the old tree moved aside, then deleted |
+| Restore   | present, absent, or anything else | staged copy of the backup, verified                |
 
 ### Install
 
@@ -156,15 +156,15 @@ States advance monotonically and are written **before** the action they describe
 
 ### Recovery at launch
 
-| State found | What was true | Action |
-| --- | --- | --- |
-| `planned` | nothing written | mark `failed` |
-| `backed-up` | backup exists, target untouched | delete the stage directory if any, mark `failed` |
-| `staged` | staged copy exists, target untouched | delete the stage directory, mark `failed` |
-| `swapped` | the rename happened, verification unknown | restore from the backup, delete the stage directory, mark `failed` |
-| `verified` | files are correct and were read back | **finish the bookkeeping**: write or delete the record, then `committed` |
-| `committed` | done | nothing |
-| `failed`, `unresolved` | already terminal | `unresolved` keeps its backup and is surfaced as needing attention |
+| State found            | What was true                             | Action                                                                   |
+| ---------------------- | ----------------------------------------- | ------------------------------------------------------------------------ |
+| `planned`              | nothing written                           | mark `failed`                                                            |
+| `backed-up`            | backup exists, target untouched           | delete the stage directory if any, mark `failed`                         |
+| `staged`               | staged copy exists, target untouched      | delete the stage directory, mark `failed`                                |
+| `swapped`              | the rename happened, verification unknown | restore from the backup, delete the stage directory, mark `failed`       |
+| `verified`             | files are correct and were read back      | **finish the bookkeeping**: write or delete the record, then `committed` |
+| `committed`            | done                                      | nothing                                                                  |
+| `failed`, `unresolved` | already terminal                          | `unresolved` keeps its backup and is surfaced as needing attention       |
 
 `verified` is the one state that rolls **forward**, and deliberately: the files have already been read back and hashed, so the only missing step is bookkeeping that can be derived from the journal. Rolling it back would discard a write that demonstrably succeeded. Every other non-terminal state rolls back.
 

@@ -1,0 +1,24 @@
+<!doctype html>
+<!--
+  The failure page. Served over app:// under the same policy, script-free by
+  design: the one thing it must not do is depend on the code that just failed.
+  {{code}} and {{theme}} are substituted by the protocol handler as it serves
+  the file, so nothing runs here to report which failure happened.
+-->
+<html lang="en" data-theme="{{theme}}">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Agent Hub did not load</title>
+    <link rel="stylesheet" href="/tokens.css" />
+    <link rel="stylesheet" href="/base.css" />
+    <link rel="stylesheet" href="/error.css" />
+  </head>
+  <body>
+    <main>
+      <h1>Agent Hub did not load</h1>
+      <p>Its window failed to render. Nothing was written, scanned or deleted.</p>
+      <p class="code">Failure code: <code>{{code}}</code></p>
+      <a href="app://agent-hub/">Retry</a>
+    </main>
+  </body>
+</html>

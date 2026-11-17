@@ -1,0 +1,29 @@
+import { resolve } from 'node:path'
+
+import tailwindcss from '@tailwindcss/vite'
+import vue from '@vitejs/plugin-vue'
+import { defineConfig, externalizeDepsPlugin } from 'electron-vite'
+
+// electron-vite 6's Electron→target map stops at 44, and its fallback for an
+// unknown major is the *oldest* entry. Both targets are therefore pinned to
+// what Electron 45 actually ships: Chromium 156 and Node 24 (issue #10, trap 7).
+const CHROME_TARGET = 'chrome156'
+const NODE_TARGET = 'node24'
+
+export default defineConfig({
+  main: {
+    build: { target: NODE_TARGET },
+    plugins: [externalizeDepsPlugin()],
+  },
+  renderer: {
+    base: '/',
+    resolve: { alias: { '@': resolve('src/renderer/src') } },
+    build: {
+      target: CHROME_TARGET,
+      // Vite's modulepreload polyfill is an inline script, and the policy
+      // admits none. Chromium 156 supports modulepreload natively.
+      modulePreload: { polyfill: false },
+    },
+    plugins: [vue(), tailwindcss()],
+  },
+})

@@ -2,19 +2,19 @@
 
 See every skill, plugin and MCP server across five agents on this Mac; install or remove a skill in three of them through a preview and a backup you can restore; never be surprised by what changed without your knowledge.
 
-Vocabulary is defined in [`GLOSSARY.md`](../../GLOSSARY.md); where each agent keeps its resources and in which format is in [`docs/research/agent-resource-formats.md`](../research/agent-resource-formats.md). This document decides *what ships*; it does not restate either.
+Vocabulary is defined in [`GLOSSARY.md`](../../GLOSSARY.md); where each agent keeps its resources and in which format is in [`docs/research/agent-resource-formats.md`](../research/agent-resource-formats.md). This document decides _what ships_; it does not restate either.
 
 ## Agents and write capability
 
 Discovery is wider than writing: all five agents are read, three accept writes.
 
-| Agent | Skills | Plugins | MCP servers |
-| --- | --- | --- | --- |
-| Claude Code | read + write (`~/.claude/skills`) | read-only | read-only |
-| Codex | read + write (`~/.agents/skills`) | read-only | read-only |
-| OpenCode | read + write (`~/.config/opencode/skills`) | read-only | read-only |
-| Cursor | read-only | read-only | read-only |
-| Copilot in VS Code | read-only | read-only | read-only |
+| Agent              | Skills                                     | Plugins   | MCP servers |
+| ------------------ | ------------------------------------------ | --------- | ----------- |
+| Claude Code        | read + write (`~/.claude/skills`)          | read-only | read-only   |
+| Codex              | read + write (`~/.agents/skills`)          | read-only | read-only   |
+| OpenCode           | read + write (`~/.config/opencode/skills`) | read-only | read-only   |
+| Cursor             | read-only                                  | read-only | read-only   |
+| Copilot in VS Code | read-only                                  | read-only | read-only   |
 
 - Scan scope is the user level only: the app reads nothing outside the home directory, and no project or repository directories are ever scanned.
 - `~/.agents/skills` is Codex's own directory but is also read by Cursor and OpenCode as a compatibility directory. After Agent Hub installs there, one directory yields three Installations — Managed for Codex, Detected for Cursor and OpenCode — so removing the Managed one deletes files the other two were reading. Which agents a neutral directory counts for is #4's decision; the MVP attributes it to every agent that loads it and says so in write previews.
@@ -131,18 +131,18 @@ Each workflow names what is true when it starts and what is true when it ends.
 
 Post-MVP, with the ticket that inherits the decision. Deliberately absent: everything in the map's Out of scope.
 
-| Deferred | Why now | Inherits |
-| --- | --- | --- |
-| Installing from a git URL (ref, subdirectory, private auth) | Offline is an acceptance criterion; mechanics are unresolved | #3, #5 |
-| Overwrite, merge or rename on an install conflict | Conflict resolution is undecided; blocking is the only safe default | #4 |
-| Attributing a neutral directory to the agents that load it | MVP attributes to every reader | #4 |
-| Update and reinstall for a Managed Installation, and drift-plus-update | Undecided semantics | #4, #5 |
-| File-level safety inside a written skill: symlinks, executable bits, nested `.git`, large assets | Undecided | #5 |
-| Project-scope scanning and a project concept | A second product surface | — |
-| Multi-target install in one action | Deferred to v2 by decision | — |
-| FTS, ranked or cross-kind search | In-memory filtering over tens of items is enough | — |
-| Writing plugin manifests or MCP configuration | Read-only inventory is the MVP | — |
-| Settings export, import and custom paths | Not needed to be usable | [`data.md`](../architecture/data.md) |
-| Field-level difference highlighting in the MCP view | Masked values and no server identity make "same" and "different" claims the app cannot support | [`mcp.md`](../architecture/mcp.md) |
-| Reading MCP enablement from adjacent files: Claude Code's per-project lists, Copilot's `settings.json` | Per-project state in a home-scope view | [`mcp.md`](../architecture/mcp.md) |
-| Accessibility audit, app menu, global shortcuts | Post-MVP polish | #9 |
+| Deferred                                                                                               | Why now                                                                                        | Inherits                             |
+| ------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- | ------------------------------------ |
+| Installing from a git URL (ref, subdirectory, private auth)                                            | Offline is an acceptance criterion; mechanics are unresolved                                   | #3, #5                               |
+| Overwrite, merge or rename on an install conflict                                                      | Conflict resolution is undecided; blocking is the only safe default                            | #4                                   |
+| Attributing a neutral directory to the agents that load it                                             | MVP attributes to every reader                                                                 | #4                                   |
+| Update and reinstall for a Managed Installation, and drift-plus-update                                 | Undecided semantics                                                                            | #4, #5                               |
+| File-level safety inside a written skill: symlinks, executable bits, nested `.git`, large assets       | Undecided                                                                                      | #5                                   |
+| Project-scope scanning and a project concept                                                           | A second product surface                                                                       | —                                    |
+| Multi-target install in one action                                                                     | Deferred to v2 by decision                                                                     | —                                    |
+| FTS, ranked or cross-kind search                                                                       | In-memory filtering over tens of items is enough                                               | —                                    |
+| Writing plugin manifests or MCP configuration                                                          | Read-only inventory is the MVP                                                                 | —                                    |
+| Settings export, import and custom paths                                                               | Not needed to be usable                                                                        | [`data.md`](../architecture/data.md) |
+| Field-level difference highlighting in the MCP view                                                    | Masked values and no server identity make "same" and "different" claims the app cannot support | [`mcp.md`](../architecture/mcp.md)   |
+| Reading MCP enablement from adjacent files: Claude Code's per-project lists, Copilot's `settings.json` | Per-project state in a home-scope view                                                         | [`mcp.md`](../architecture/mcp.md)   |
+| Accessibility audit, app menu, global shortcuts                                                        | Post-MVP polish                                                                                | #9                                   |
