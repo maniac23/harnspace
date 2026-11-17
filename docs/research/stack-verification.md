@@ -29,7 +29,7 @@ Verified against npm registry dist-tags, the Electron release feed, and vendor d
 | `electron-builder`                  | **26.18.0**                 | v27 is `27.0.0-alpha.14`; v27 docs are live but not shipped.                                                                                       |
 | `@electron/rebuild`                 | 4.2.1                       | Optional now (see trap 2).                                                                                                                         |
 | `pnpm`                              | 12.18.0                     | Structural settings moved to `pnpm-workspace.yaml`.                                                                                                |
-| `typescript` / `vue-tsc`            | 7.0.2 / 3.3.14              | TS 7 + vue-tsc pairing is **uncertain** — pin TS 5.9/6.x if `vue-tsc` misbehaves.                                                                  |
+| `typescript` / `vue-tsc`            | 5.9.3 / 3.3.14              | TS 7 does not work here at all — see trap 13. This row carries the version the repo uses, not the newest published one.                            |
 
 ## Traps
 
@@ -57,10 +57,11 @@ Verified against npm registry dist-tags, the Electron release feed, and vendor d
 
 12. **Tailwind v4 + shadcn-vue needs no `tailwind.config.js` — minor, but the init flow is different.** `@import "tailwindcss"` in one CSS file, `@tailwindcss/vite` in the renderer Vite config, theme tokens in `@theme`. shadcn-vue's Oct-2026 release moved `cn` into the `cn` package (Tailwind-v4 merge rules) — new components import `cn` from `cn`, old projects keep `@/lib/utils`. Don't hand-write `tailwind.config.js`; nothing reads it.
 
+13. **TypeScript 7 is the native compiler and the Vue stack cannot use it — blocker, found 2026-11-17.** `typescript@7` is the Go port: `require('typescript')` exports only `{ version, versionMajorMinor }`, `lib/tsc.js` is a 609-byte `execve` launcher for a platform binary, and the classic compiler API is replaced by an `unstable/*` surface (`fs`, `ast`, `sync`, `async`, `proto`). `vue-tsc` is a shim over the JS compiler, not a checker: it resolves `typescript/lib/tsc` — refused by the exports map with `ERR_PACKAGE_PATH_NOT_EXPORTED`, the failure that surfaces first — and then patches `createProgram` in process, so `@volar/typescript` has no program object left to patch. `typescript-eslint` sits behind the same wall, peering `>=4.8.4 <6.1.0`. Both halves are upstream work. Measured cost of ignoring the wall: `tsgo` typechecks `tsconfig.node.json` in 0.12s against TS 5.9's 0.72s and fails outright on `.vue`, so a two-compiler tree buys about 0.6s. Stay on 5.9.3 and retry when Volar ships TS 7 support.
+
 ## Could not verify
 
 - Whether electron-builder 26.18.0's _default_ smart-unpack already covers better-sqlite3 without explicit `asar.unpack` (docs still instruct it explicitly — assume you must).
-- `vue-tsc` 3.3.14 against TypeScript 7.0.2 in a real Vue SFC project.
 - Any Electron RFC/PR tracking `NSGlassEffectView`; nothing appeared in the 40–45 release notes or the current API surface.
 
 ## Sources
