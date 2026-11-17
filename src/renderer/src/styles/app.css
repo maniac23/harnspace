@@ -1,5 +1,6 @@
 @import 'tailwindcss';
 @import './tokens.css';
+@import '../../public/base.css';
 
 /* Explicit sources: the classes are in SFCs beside this stylesheet and in the
    HTML entry one level up. */
@@ -49,7 +50,7 @@
   --color-destructive: var(--ah-status-broken);
   --color-destructive-foreground: var(--ah-on-accent);
   --color-input: var(--ah-border-control);
-  --color-ring: var(--ah-accent);
+  --color-ring: var(--ah-accent-strong);
   --color-card: var(--ah-surface-raised);
   --color-card-foreground: var(--ah-text);
   --color-popover: var(--ah-surface-raised);
@@ -133,44 +134,4 @@
   --ease-enter: var(--ah-ease-enter);
   --ease-exit: var(--ah-ease-exit);
   --default-transition-duration: var(--ah-motion-base);
-}
-
-@layer base {
-  html {
-    font-size: var(--ah-font-size-base);
-    background-color: var(--ah-canvas);
-  }
-
-  body {
-    margin: 0;
-    min-height: 100vh;
-    background-color: var(--ah-canvas);
-    color: var(--ah-text);
-    font-family: var(--ah-font-ui);
-    font-size: var(--ah-type-base-size);
-    line-height: var(--ah-type-base-line-height);
-    -webkit-font-smoothing: antialiased;
-  }
-
-  code {
-    font-family: var(--ah-font-mono);
-  }
-
-  ::selection {
-    background-color: var(--ah-accent-tint);
-  }
-
-  :focus-visible {
-    outline: 2px solid var(--ah-accent);
-    outline-offset: 2px;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    *,
-    *::before,
-    *::after {
-      animation-duration: var(--ah-motion-reduced) !important;
-      transition-duration: var(--ah-motion-reduced) !important;
-    }
-  }
 }

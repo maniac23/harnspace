@@ -1,8 +1,3 @@
-<script setup lang="ts">
-// Probe screen for the packaging slice: the Dashboard composition is #26's, and
-// this exists so a route has something to render before any state exists.
-</script>
-
 <template>
   <main
     class="min-h-screen bg-canvas px-(--ah-space-9) py-(--ah-space-9)"
@@ -19,3 +14,8 @@
     </p>
   </main>
 </template>
+
+<script setup lang="ts">
+// Probe screen for the packaging slice: the Dashboard composition is #26's, and
+// this exists so a route has something to render before any state exists.
+</script>

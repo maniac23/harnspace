@@ -12,6 +12,7 @@ import { productionContentSecurityPolicy } from '../../src/main/csp'
  */
 const appBundle = join('dist', `mac${process.arch === 'arm64' ? '-arm64' : ''}`, 'Agent Hub.app')
 const executablePath = join(appBundle, 'Contents', 'MacOS', 'Agent Hub')
+const DASHBOARD_URL = 'app://agent-hub/dashboard'
 
 let app: ElectronApplication
 let page: Page
@@ -37,21 +38,32 @@ test('boots the first route from the app scheme', async () => {
   await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible()
 })
 
-test('delivers the policy as a response header on the document', async () => {
-  const headers = await app.evaluate(async ({ net }) => {
-    // `net.fetch` sends no `Accept`, so the document is asked for explicitly —
-    // without it the SPA fallback correctly declines and the answer is a 404.
-    const response = await net.fetch('app://agent-hub/dashboard', {
-      headers: { accept: 'text/html' },
+test('delivers the policy as a response header on the document that painted', async () => {
+  // Observed on the wire rather than re-requested: the response under test is
+  // the one the window actually committed, not one the test invented.
+  const captured = app.evaluate(({ session }, documentUrl) => {
+    return new Promise<Record<string, string[]>>((resolve) => {
+      session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
+        callback({ responseHeaders: details.responseHeaders })
+        if (details.url === documentUrl) resolve(details.responseHeaders ?? {})
+      })
     })
-    return Object.fromEntries(response.headers.entries())
+  }, DASHBOARD_URL)
+
+  await page.reload()
+  const responseHeaders = await captured
+  await app.evaluate(({ session }) => {
+    session.defaultSession.webRequest.onHeadersReceived(null)
   })
 
-  expect(headers['content-security-policy']).toBe(productionContentSecurityPolicy)
-  expect(headers['content-security-policy']).toContain("connect-src 'none'")
-  expect(headers['content-security-policy']).not.toContain('unsafe-inline')
-  expect(headers['x-content-type-options']).toBe('nosniff')
-  expect(headers['cache-control']).toBe('no-store')
+  const headers = new Map(Object.entries(responseHeaders).map(([name, value]) => [name.toLowerCase(), value.join(', ')]))
+
+  expect(headers.get('content-security-policy')).toBe(productionContentSecurityPolicy)
+  expect(headers.get('content-security-policy')).toContain("connect-src 'none'")
+  expect(headers.get('content-security-policy')).not.toContain('unsafe-inline')
+  expect(headers.get('x-content-type-options')).toBe('nosniff')
+  expect(headers.get('cache-control')).toBe('no-store')
+  expect(headers.get('content-type')).toBe('text/html')
 })
 
 test('renders one NotFound screen for a path with no route, and never redirects', async () => {
@@ -64,20 +76,19 @@ test('renders one NotFound screen for a path with no route, and never redirects'
   expect(page.url()).toBe(requested)
 })
 
-test('loads the script-free error page when the request cannot be resolved', async () => {
-  // A main-frame load nothing can resolve: a 404 from the scheme is a rendered
-  // empty document, not a load failure, so the failure path is forced with a
-  // path on the local filesystem that cannot exist — no network involved. Every
-  // main-frame failure reaches the same handler, which is what is under test.
+test('loads the script-free error page rather than a blank window for an unresolvable request', async () => {
+  // A host the scheme does not answer on: the handler refuses with an empty
+  // 404, which would otherwise paint nothing at all.
   await app.evaluate(async ({ BrowserWindow }) => {
     try {
-      await BrowserWindow.getAllWindows()[0]?.loadURL('file:///agent-hub-unresolvable')
+      await BrowserWindow.getAllWindows()[0]?.loadURL('app://wrong-host/')
     } catch {
-      // Expected: the load fails, and the failure handler takes over.
+      // A refusal can surface either as a failed load or as a committed 404.
     }
   })
 
   await expect(page.getByRole('heading', { name: 'Agent Hub did not load' })).toBeVisible()
   await expect(page.locator('a', { hasText: 'Retry' })).toHaveAttribute('href', 'app://agent-hub/')
   await expect(page.locator('script')).toHaveCount(0)
+  await expect(page.locator('code')).toHaveText('404')
 })

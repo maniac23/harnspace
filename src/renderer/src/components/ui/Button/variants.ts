@@ -10,7 +10,7 @@ export const buttonVariants = cva(
     'inline-flex items-center justify-center whitespace-nowrap rounded-md',
     'text-base-medium font-medium select-none',
     'transition-colors duration-(--ah-motion-fast) ease-enter',
-    'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
+    'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-strong',
     'disabled:pointer-events-none disabled:opacity-50',
   ].join(' '),
   {

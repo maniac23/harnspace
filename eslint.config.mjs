@@ -21,6 +21,8 @@ export default withVueTs(
       // The renderer has no `@` prefix convention in markup; the alias exists
       // for imports only.
       'vue/multi-word-component-names': 'off',
+      // Template first, so a file reads as its markup (rules/vue.md).
+      'vue/block-order': ['error', { order: ['template', 'script', 'style'] }],
       // Optional props on a vendored component fall back to their variant
       // defaults, so an explicit `undefined` default would only add noise.
       'vue/require-default-prop': 'off',

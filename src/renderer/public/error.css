@@ -1,24 +1,12 @@
 /*
-  Styles for the script-free failure page. Values come from the generated
-  tokens.css that error.html links beside this file; nothing here restates a
-  colour, a size or a radius.
+  Layout for the script-free failure page. Typography, colour, the focus ring
+  and the reset come from base.css beside this file; nothing here restates a
+  token value.
 */
 
-html,
 body {
-  height: 100%;
-}
-
-body {
-  margin: 0;
   display: grid;
   place-items: center;
-  background-color: var(--ah-canvas);
-  color: var(--ah-text);
-  font-family: var(--ah-font-ui);
-  font-size: var(--ah-type-base-size);
-  line-height: var(--ah-type-base-line-height);
-  -webkit-font-smoothing: antialiased;
 }
 
 main {
@@ -39,7 +27,6 @@ p {
 }
 
 .code code {
-  font-family: var(--ah-font-mono);
   font-size: var(--ah-type-mono-size);
   color: var(--ah-text);
 }
@@ -49,9 +36,4 @@ a {
   margin-top: var(--ah-space-7);
   color: var(--ah-accent-strong);
   font-weight: var(--ah-type-base-medium-weight);
-}
-
-a:focus-visible {
-  outline: 2px solid var(--ah-accent);
-  outline-offset: 2px;
 }

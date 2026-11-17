@@ -1,9 +1,3 @@
-<script setup lang="ts">
-import { RouterLink } from 'vue-router'
-
-import { Button } from '@/components/ui/button'
-</script>
-
 <template>
   <main
     class="min-h-screen bg-canvas px-(--ah-space-9) py-(--ah-space-9)"
@@ -23,3 +17,9 @@ import { Button } from '@/components/ui/button'
     </Button>
   </main>
 </template>
+
+<script setup lang="ts">
+import { RouterLink } from 'vue-router'
+
+import Button from '@/components/ui/Button/Button.vue'
+</script>

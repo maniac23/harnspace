@@ -1,13 +1,15 @@
+import { nativeTheme } from 'electron'
 import type { BrowserWindowConstructorOptions } from 'electron'
 
 import tokens from '../../docs/design/tokens.json'
 
 export type ThemeName = 'light' | 'dark'
 
+/** The system appearance, resolved in main so the window and the document agree. */
+export const resolveTheme = (): ThemeName => (nativeTheme.shouldUseDarkColors ? 'dark' : 'light')
+
 /** The window's paint colour, taken from the same token file the renderer uses. */
-export function canvasColour(theme: ThemeName): string {
-  return tokens.color[theme].canvas
-}
+export const canvasColour = (theme: ThemeName): string => tokens.color[theme].canvas
 
 type WindowChrome = Pick<
   BrowserWindowConstructorOptions,

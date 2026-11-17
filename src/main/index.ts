@@ -2,9 +2,10 @@ import { join } from 'node:path'
 
 import { app, BrowserWindow, session } from 'electron'
 
-import { handleAppScheme, registerAppSchemePrivileges } from './app-scheme'
 import { developmentContentSecurityPolicy } from './csp'
-import { createMainWindow } from './window'
+import { resolveTheme } from './design-tokens'
+import { handleAppScheme, registerAppSchemePrivileges, RENDERER_ORIGIN } from './renderer-host/scheme'
+import { createMainWindow, type MainWindowOptions } from './window'
 
 // Privileges must be granted before `app` is ready; the handler needs a ready
 // session, so the two halves of the scheme are registered at different times.
@@ -16,17 +17,18 @@ app.whenReady().then(() => {
   // Production ignores ELECTRON_RENDERER_URL entirely: a development
   // convenience that survives packaging is a production backdoor.
   const devUrl = app.isPackaged ? undefined : process.env.ELECTRON_RENDERER_URL
+  const windowOptions: MainWindowOptions = devUrl === undefined ? {} : { devUrl }
 
   if (devUrl === undefined) {
-    handleAppScheme(rendererOutput)
+    handleAppScheme({ outputRoot: rendererOutput, origin: RENDERER_ORIGIN, theme: resolveTheme })
   } else {
-    applyDevelopmentContentSecurityPolicy()
+    restrictDevelopmentContentSecurityPolicy(devUrl)
   }
 
-  createMainWindow(devUrl === undefined ? {} : { devUrl })
+  createMainWindow(windowOptions)
 
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createMainWindow(devUrl === undefined ? {} : { devUrl })
+    if (BrowserWindow.getAllWindows().length === 0) createMainWindow(windowOptions)
   })
 })
 
@@ -36,10 +38,18 @@ app.on('window-all-closed', () => {
 
 /**
  * Development gets the policy as a header too, from the one place a dev server
- * can be taught to send one. Exactly two sources are relaxed — see `csp.ts`.
+ * can be taught to send one — and only on the dev server's origin, so the two
+ * origins keep exactly two branches.
  */
-function applyDevelopmentContentSecurityPolicy(): void {
+const restrictDevelopmentContentSecurityPolicy = (devUrl: string): void => {
+  const devOrigin = new URL(devUrl).origin
+
   session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
+    if (!details.url.startsWith(devOrigin)) {
+      callback({ responseHeaders: details.responseHeaders })
+      return
+    }
+
     callback({
       responseHeaders: {
         ...details.responseHeaders,

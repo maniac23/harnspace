@@ -1,14 +1,14 @@
-import { app, BrowserWindow, nativeTheme } from 'electron'
+import { app, BrowserWindow } from 'electron'
 
-import { ERROR_PAGE_PATH, RENDERER_ORIGIN } from './app-scheme'
-import { canvasColour, windowChrome, type ThemeName } from './design-tokens'
+import { canvasColour, resolveTheme, windowChrome } from './design-tokens'
+import { ERROR_PAGE_PATH, RENDERER_ORIGIN } from './renderer-host/scheme'
 
 /** Where every launch starts until Setup exists (#43). */
 const FIRST_ROUTE = '/dashboard'
 
 export interface MainWindowOptions {
   /** The Vite dev server's base URL. Absent in a packaged app. */
-  devUrl?: string
+  readonly devUrl?: string
 }
 
 /**
@@ -16,16 +16,14 @@ export interface MainWindowOptions {
  * on `ready-to-show`, so the first thing the user sees is the resolved canvas
  * with the first route already painted.
  */
-export function createMainWindow(options: MainWindowOptions = {}): BrowserWindow {
-  const theme: ThemeName = nativeTheme.shouldUseDarkColors ? 'dark' : 'light'
-
+export const createMainWindow = (options: MainWindowOptions = {}): BrowserWindow => {
   const window = new BrowserWindow({
     width: 1200,
     height: 800,
     minWidth: 960,
     minHeight: 600,
     show: false,
-    backgroundColor: canvasColour(theme),
+    backgroundColor: canvasColour(resolveTheme()),
     ...windowChrome,
     webPreferences: {
       contextIsolation: true,
@@ -38,6 +36,18 @@ export function createMainWindow(options: MainWindowOptions = {}): BrowserWindow
 
   const documentOrigin = options.devUrl === undefined ? RENDERER_ORIGIN : new URL(options.devUrl).origin
   const errorPageUrl = `${RENDERER_ORIGIN}${ERROR_PAGE_PATH}`
+  const failureUrl = (code: string): string => `${errorPageUrl}?code=${encodeURIComponent(code)}`
+
+  // The log sink arrives in #18; until then a failure is at least visible in
+  // the terminal that launched the build.
+  const showFailurePage = (code: string): void => {
+    console.error(`renderer failed: ${code}`)
+    if (!app.isPackaged) {
+      webContents.reload()
+      return
+    }
+    void webContents.loadURL(failureUrl(code))
+  }
 
   const { webContents } = window
 
@@ -49,26 +59,21 @@ export function createMainWindow(options: MainWindowOptions = {}): BrowserWindow
   webContents.session.setPermissionRequestHandler((_contents, _permission, callback) => callback(false))
 
   webContents.on('did-fail-load', (_event, errorCode, _description, failedUrl, isMainFrame) => {
-    if (!isMainFrame) return
+    if (!isMainFrame || failedUrl.startsWith(errorPageUrl)) return
     // In development Electron's own page is the better diagnostic; the
     // script-free page is for a build the user cannot debug.
-    if (!app.isPackaged) return
-    if (failedUrl.startsWith(errorPageUrl)) return
-
-    // The log sink arrives in #18; until then the failure is at least visible
-    // in the terminal that launched the build.
-    console.error(`main frame failed to load: ${failedUrl} (${errorCode})`)
-    void webContents.loadURL(`${errorPageUrl}?code=${errorCode}&theme=${theme}`)
+    showFailurePage(String(errorCode))
   })
 
-  webContents.on('render-process-gone', (_event, details) => {
-    if (!app.isPackaged) {
-      webContents.reload()
-      return
-    }
-    console.error(`renderer process gone: ${details.reason}`)
-    void webContents.loadURL(`${errorPageUrl}?code=${details.reason}&theme=${theme}`)
+  // A refusal from the scheme is a 404 with an empty body, which is a blank
+  // window rather than an honest failure. The status is only known once the
+  // navigation commits.
+  webContents.on('did-navigate', (_event, url, httpResponseCode) => {
+    if (httpResponseCode < 400 || url.startsWith(errorPageUrl)) return
+    showFailurePage(`${httpResponseCode}`)
   })
+
+  webContents.on('render-process-gone', (_event, details) => showFailurePage(details.reason))
 
   window.once('ready-to-show', () => window.show())
 
@@ -77,7 +82,7 @@ export function createMainWindow(options: MainWindowOptions = {}): BrowserWindow
   return window
 }
 
-function originOf(url: string): string | undefined {
+const originOf = (url: string): string | undefined => {
   try {
     return new URL(url).origin
   } catch {
