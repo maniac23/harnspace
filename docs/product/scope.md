@@ -40,6 +40,8 @@ Not a navigation section. Four steps, one minute, always skippable, re-runnable 
 - **In**: split view — a filterable list of skills and a detail pane with frontmatter, description, file list, and every agent's Installation with its status; filter is case-insensitive substring over name and description, in memory; install from a local directory into one writable agent; remove any Installation, Managed or Detected; Reveal in Finder.
 - **Out**: installing from a git URL; marketplace or registry browsing; installing into several agents in one action; overwriting an existing skill; FTS, ranked or global search; editing a skill's files in the app; renaming.
 
+Composition, the install and remove flows, the palette and the states this section must have are [`skills-ux.md`](skills-ux.md).
+
 ### Plugins
 
 - **In**: read-only inventory grouped by agent — manifest name, version, description, Reveal in Finder.

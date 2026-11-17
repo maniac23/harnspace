@@ -135,6 +135,12 @@ A managed installation whose files changed on disk after the install.
 An installation whose files are unreadable or invalid.
 _Avoid_ (all four): installed, unmanaged, modified, corrupt
 
+## Skill status
+
+**Skill status**:
+The worst Installation status among a skill's non-shadowed Installations, ordered Broken > Drifted > Managed > Detected. A summary for lists: each agent's Installation remains the fact, so a detail view breaks it down rather than restating the summary.
+_Avoid_: overall status, aggregate status, health
+
 ## Rejected terms
 
 **Library**:

@@ -17,7 +17,7 @@ Owned elsewhere, and not restated:
 | Write plan, journal states, staging, recovery, retention | [`write-path.md`](write-path.md) |
 | Backup manifest and verification levels | [`backup-format.md`](backup-format.md) |
 | Storing the index, managed records, settings and the setup flag | [`data.md`](data.md) |
-| What each screen contains, and its empty state | #8 |
+| What each screen contains, and its empty state | [`skills-ux.md`](../product/skills-ux.md) |
 | MCP snippet composition and Copy as JSON's content | [`mcp.md`](mcp.md) |
 | Log sink, format, redaction, retention, Copy diagnostics | [`diagnostics.md`](diagnostics.md) |
 | Error and empty copy | map's Not yet specified |

@@ -10,7 +10,7 @@ Owned here: colour roles, type scale, spacing, sizing, radii, elevation, motion,
 
 | Concern | Owner |
 | --- | --- |
-| Screen composition — which surface exists, what a split view contains | #8 |
+| Screen composition — which surface exists, what a split view contains | [`skills-ux.md`](../product/skills-ux.md) for the Skills section; the remaining screens are unowned |
 | Copy and tone | map's Not yet specified |
 | Icon set | lucide-vue-next (stack decision) |
 | Accessibility audit, broader than contrast | post-MVP |
@@ -134,8 +134,8 @@ node build.mjs          # tokens.json → tokens.css
 
 Open `index.html` through any static server (the page uses a linked stylesheet, so `file://` is enough) and toggle the theme. The contrast table is computed from the live computed styles, so a value that breaks a floor shows `FAIL` and logs to the console — the pair list in the page must grow whenever a new text-on-surface pair is introduced.
 
-The prototype is disposable: no framework, no build of the app, no screenshots in git. When #8 starts, it consumes `tokens.json` through Tailwind 4's `@theme` and this page is regenerated rather than maintained.
+The prototype is disposable: no framework, no build of the app, no screenshots in git. The Skills prototype in [`docs/prototypes/skills`](../prototypes/skills/index.html) consumes the same `tokens.json` through its own copy of the builder, and this page's sample surface is kept in step with [`skills-ux.md`](../product/skills-ux.md) instead of drifting on its own.
 
-## Handing off to #8
+## Composition belongs to the screens
 
-#8 may decide composition, density within these scales, and which surface a control sits on. It may not introduce a colour, a type step, a radius, an elevation, a duration or a glass surface that is not here — if it needs one, the token file changes first, and this document with it.
+A screen document may decide composition, density within these scales, and which surface a control sits on. It may not introduce a colour, a type step, a radius, an elevation, a duration or a glass surface that is not here — if it needs one, the token file changes first, and this document with it. `size-list-width` was added this way, on the way to [`skills-ux.md`](../product/skills-ux.md).

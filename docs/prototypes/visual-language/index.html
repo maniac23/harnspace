@@ -68,7 +68,7 @@
   button:focus-visible, input:focus-visible, .row:focus-visible { outline: 2px solid var(--color-accent-strong); outline-offset: 2px; }
   button.small { height: var(--size-control-sm); font: var(--type-small); padding: 0 var(--space-4); }
   input[type="search"], input[type="text"] { height: var(--size-control-lg); border-radius: var(--radius-md); border: 1px solid var(--color-border-control); background: var(--color-surface); color: var(--color-text); font: var(--type-base); padding: 0 var(--space-4); width: 220px; }
-  .status { display: inline-flex; align-items: center; gap: var(--space-2); font: var(--type-caption); padding: 2px var(--space-3); border-radius: var(--radius-pill); border: 1px solid currentColor; }
+  .status { display: inline-flex; align-items: center; gap: var(--space-2); font: var(--type-caption); }
   .status svg { width: 11px; height: 11px; }
   .s-managed { color: var(--color-text-muted); }
   .s-detected { color: var(--color-text-subtle); }
@@ -104,9 +104,12 @@
 
   /* Sample surfaces */
   .surface-demo { border: 1px solid var(--color-border); border-radius: var(--radius-2xl); overflow: hidden; background: var(--color-canvas); }
-  .split { display: grid; grid-template-columns: 280px 1fr; min-height: 260px; }
+  .split { display: grid; grid-template-columns: var(--size-list-width) 1fr; min-height: 260px; }
   .split .list { border-right: 1px solid var(--color-border); background: var(--color-surface); }
   .split .list .row { border-radius: 0; }
+  .split .row .grow { display: flex; align-items: baseline; gap: var(--space-4); min-width: 0; overflow: hidden; }
+  .split .row b { flex: 0 0 auto; font: var(--type-base-medium); white-space: nowrap; }
+  .split .row .desc { flex: 1; min-width: 0; font: var(--type-small); color: var(--color-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .split .detail { padding: var(--space-7); }
   .meta-line { display: flex; gap: var(--space-5); align-items: center; margin-bottom: var(--space-5); font: var(--type-small); color: var(--color-text-subtle); }
   .code { font: var(--type-mono); font-variant-numeric: tabular-nums; background: var(--color-accent-tint); padding: 2px var(--space-2); border-radius: var(--radius-sm); }
@@ -216,13 +219,14 @@
   <div class="surface-demo">
     <div class="split">
       <div class="list">
-        <div class="row sel"><span class="grow">deploy</span><span class="status s-managed">Managed</span></div>
-        <div class="row"><span class="grow">code-review</span><span class="status s-drifted">Drifted</span></div>
-        <div class="row"><span class="grow">release-notes</span><span class="status s-broken">Broken</span></div>
+        <div class="row sel"><span class="grow"><b>deploy</b><span class="desc">Deploys the current branch to staging…</span></span><span class="status s-managed">Managed</span></div>
+        <div class="row"><span class="grow"><b>code-review</b><span class="desc">Reviews a diff against the repository’s…</span></span><span class="status s-drifted"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 2.5v4.5M6 9.4v.1" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>Drifted</span></div>
+        <div class="row"><span class="grow"><b>release-notes</b></span><span class="status s-broken"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 2.2L11 10H1z" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M6 5v2.4M6 8.6v.1" stroke="currentColor" stroke-width="1.2"/></svg>Broken</span></div>
+        <div class="row"><span class="grow"><b>invoice-parser</b><span class="desc">Turns a supplier invoice PDF into a table.</span></span><span class="status s-detected">Detected</span></div>
       </div>
       <div class="detail">
         <div style="font: var(--type-title-2); margin-bottom: var(--space-2)">deploy</div>
-        <div class="meta-line"><span>3 agents</span><span>7 files</span><span class="code">~/.agents/skills/deploy</span></div>
+        <div class="meta-line"><span>4 agents</span><span>7 files</span><span class="code">~/.agents/skills/deploy</span></div>
         <p style="font: var(--type-body); color: var(--color-text-muted); margin: 0 0 var(--space-5)">Deploys the current branch to staging and reports the result.</p>
         <div class="rows">
           <div class="row"><span class="grow">Codex</span><span class="status s-managed">Managed</span></div>

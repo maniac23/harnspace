@@ -17,7 +17,7 @@ Owned elsewhere, and not restated:
 | Quarantined database paths, migration failures, version skew | [`data.md`](data.md) |
 | Journal states, write recovery, backup retention | [`write-path.md`](write-path.md) |
 | Masking MCP values where they are read | [`mcp.md`](mcp.md), [ADR-0004](../adr/0004-secrets-never-enter-the-view-model.md) |
-| The About screen's layout, the button's label and its copied feedback | #8 |
+| The About screen's layout, the button's label and its copied feedback | unowned — the layout of Settings screens was not part of #8 |
 | Offline as an acceptance criterion | [`scope.md`](../product/scope.md) |
 
 ## Terms

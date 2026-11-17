@@ -16,7 +16,7 @@ Owned elsewhere, and not restated:
 | Persistence, ids used in routes, the setup-completed flag | [`data.md`](data.md) |
 | Log sink, format, redaction, retention, Copy diagnostics | [`diagnostics.md`](diagnostics.md) |
 | Titlebar, vibrancy, traffic lights, scroll-edge fade, all tokens | [`visual-language.md`](../design/visual-language.md) |
-| What each screen contains, split-view composition, install flow | #8 |
+| What each screen contains, split-view composition, install flow | [`skills-ux.md`](../product/skills-ux.md) |
 | Packaging, asar rules, version matrix | #10, [#10 findings](https://github.com/maniac23/agent-hub/issues/10) |
 | Build sequence and when the tests below get written | #13 |
 | Empty and error copy | map's Not yet specified |
