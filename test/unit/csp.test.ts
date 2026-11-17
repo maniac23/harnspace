@@ -7,7 +7,7 @@ import { developmentContentSecurityPolicy, productionContentSecurityPolicy } fro
 const HOST_DOCUMENT = new URL('../../docs/architecture/renderer-host.md', import.meta.url)
 
 /** The policy as the normative document states it, read from its fenced block. */
-function documentedPolicy(): string {
+const documentedPolicy = (): string => {
   const markdown = readFileSync(HOST_DOCUMENT, 'utf8')
   const block = /```\n([\s\S]*?)```/.exec(markdown.slice(markdown.indexOf('## The content security policy')))
   if (block?.[1] === undefined) throw new Error('renderer-host.md has no policy block')

@@ -24,11 +24,11 @@ const tokens = JSON.parse(readFileSync(join(root, 'docs/design/tokens.json'), 'u
 
 const failures = []
 
-function px(value) {
+const px = (value) => {
   return `${value}px`
 }
 
-function assertSameColourKeys() {
+const assertSameColourKeys = () => {
   const light = Object.keys(tokens.color.light ?? {})
     .sort()
     .join(',')
@@ -38,7 +38,7 @@ function assertSameColourKeys() {
   if (light !== dark) failures.push('light and dark define different colour keys')
 }
 
-function themeBlocks() {
+const themeBlocks = () => {
   const blocks = []
   for (const theme of ['light', 'dark']) {
     const colour = tokens.color[theme]
@@ -52,7 +52,7 @@ function themeBlocks() {
   return blocks.join('\n\n')
 }
 
-function structuralBlock() {
+const structuralBlock = () => {
   const lines = []
 
   lines.push('  /* base */', `  --ah-font-size-base: ${px(tokens.meta.baseFontSizePx)};`)

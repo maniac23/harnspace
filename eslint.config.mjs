@@ -10,6 +10,8 @@ export default withVueTs(
       'dist/**',
       'test-results/**',
       'playwright-report/**',
+      // Throwaway prototypes, with their own zero-dependency build scripts.
+      'docs/prototypes/**',
       // Generated from docs/design/tokens.json by scripts/build-tokens.mjs.
       'src/renderer/src/styles/tokens.css',
       'src/renderer/public/tokens.css',
@@ -30,6 +32,10 @@ export default withVueTs(
       // Optional props on a vendored component fall back to their variant
       // defaults, so an explicit `undefined` default would only add noise.
       'vue/require-default-prop': 'off',
+      // Arrow functions throughout (rules/vue.md, rules/typescript.md). Without
+      // this, `function` declarations slip in and only a reviewer notices.
+      'func-style': ['error', 'expression'],
+      'prefer-arrow-callback': 'error',
     },
   },
 )

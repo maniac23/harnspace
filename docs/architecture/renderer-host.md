@@ -10,16 +10,16 @@ Owned here: the scheme and its handler, the renderer origins, the window contrac
 
 Owned elsewhere, and not restated:
 
-| Concern                                                          | Owner                                                                |
-| ---------------------------------------------------------------- | -------------------------------------------------------------------- |
-| IPC channels, payloads, preload API, streaming progress          | [`ipc.md`](ipc.md)                                                   |
-| Persistence, ids used in routes, the setup-completed flag        | [`data.md`](data.md)                                                 |
-| Log sink, format, redaction, retention, Copy diagnostics         | [`diagnostics.md`](diagnostics.md)                                   |
-| Titlebar, vibrancy, traffic lights, scroll-edge fade, all tokens | [`visual-language.md`](../design/visual-language.md)                 |
-| What each screen contains, split-view composition, install flow  | [`skills-ux.md`](../product/skills-ux.md)                            |
-| Packaging, asar rules, version matrix                            | #10, [#10 findings](https://github.com/maniac23/agent-hub/issues/10) |
-| Build sequence and when the tests below get written              | #13                                                                  |
-| Empty and error copy                                             | map's Not yet specified                                              |
+| Concern                                                          | Owner                                                        |
+| ---------------------------------------------------------------- | ------------------------------------------------------------ |
+| IPC channels, payloads, preload API, streaming progress          | [`ipc.md`](ipc.md)                                           |
+| Persistence, ids used in routes, the setup-completed flag        | [`data.md`](data.md)                                         |
+| Log sink, format, redaction, retention, Copy diagnostics         | [`diagnostics.md`](diagnostics.md)                           |
+| Titlebar, vibrancy, traffic lights, scroll-edge fade, all tokens | [`visual-language.md`](../design/visual-language.md)         |
+| What each screen contains, split-view composition, install flow  | [`skills-ux.md`](../product/skills-ux.md)                    |
+| Packaging, asar rules, version matrix                            | [`stack-verification.md`](../research/stack-verification.md) |
+| Build sequence and when the tests below get written              | #13                                                          |
+| Empty and error copy                                             | map's Not yet specified                                      |
 
 ## Terms
 

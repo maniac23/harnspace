@@ -10,14 +10,14 @@ Owned here: the file, its location and its isolation; the four tables and their 
 
 Owned elsewhere, and not restated:
 
-| Concern                                                             | Owner                                                  |
-| ------------------------------------------------------------------- | ------------------------------------------------------ |
-| The scan, attribution, identity, statuses, the baseline as an input | [`discovery.md`](discovery.md)                         |
-| Write plan, journal states, recovery, backup retention              | [`write-path.md`](write-path.md)                       |
-| Backup manifest and verification levels                             | [`backup-format.md`](backup-format.md)                 |
-| `AppState`, `revision`, state pushes, settings channels             | [`ipc.md`](ipc.md)                                     |
-| Migrations arriving in the packaged app at all                      | [#10](https://github.com/maniac23/agent-hub/issues/10) |
-| Log sink, format, redaction, retention                              | [`diagnostics.md`](diagnostics.md)                     |
+| Concern                                                             | Owner                                                        |
+| ------------------------------------------------------------------- | ------------------------------------------------------------ |
+| The scan, attribution, identity, statuses, the baseline as an input | [`discovery.md`](discovery.md)                               |
+| Write plan, journal states, recovery, backup retention              | [`write-path.md`](write-path.md)                             |
+| Backup manifest and verification levels                             | [`backup-format.md`](backup-format.md)                       |
+| `AppState`, `revision`, state pushes, settings channels             | [`ipc.md`](ipc.md)                                           |
+| Migrations arriving in the packaged app at all                      | [`stack-verification.md`](../research/stack-verification.md) |
+| Log sink, format, redaction, retention                              | [`diagnostics.md`](diagnostics.md)                           |
 
 ## The file
 

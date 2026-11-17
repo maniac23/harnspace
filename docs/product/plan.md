@@ -2,7 +2,7 @@
 
 The risk register and the build sequence for the MVP. It names the assumptions that would force expensive rework if they are wrong, the spike that retires each, and the order the app gets built in with what is demoable at every milestone.
 
-[`scope.md`](scope.md) decides what ships; this document decides what is risky and what comes first. Where each agent keeps its files is [`docs/research/agent-resource-formats.md`](../research/agent-resource-formats.md); the stack evidence and its twelve traps are [Verify the Electron and Vue stack](https://github.com/maniac23/agent-hub/issues/10). Vocabulary is in [`GLOSSARY.md`](../../GLOSSARY.md).
+[`scope.md`](scope.md) decides what ships; this document decides what is risky and what comes first. Where each agent keeps its files is [`docs/research/agent-resource-formats.md`](../research/agent-resource-formats.md); the stack evidence and its twelve traps are [`stack-verification.md`](../research/stack-verification.md). Vocabulary is in [`GLOSSARY.md`](../../GLOSSARY.md).
 
 ## How to read this
 

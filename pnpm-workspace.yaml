@@ -15,6 +15,11 @@ allowBuilds:
   # no business running on this platform.
   electron-winstaller: false
 
+# Approving a package after a failed install does not re-run its scripts:
+# `pnpm rebuild electron` is a silent no-op and `require('electron')` keeps
+# failing with "Electron uninstall". If a store is already half-built, run
+# `node node_modules/electron/install.js` by hand. A fresh clone is unaffected.
+
 # pnpm 12 defaults to a 24-hour quarantine on newly published versions and
 # refuses a lockfile that resolved inside it. This branch pins every version
 # exactly, so the quarantine only delays a fresh install; restore the default

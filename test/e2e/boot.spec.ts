@@ -19,7 +19,7 @@ let page: Page
 
 test.beforeAll(async () => {
   if (!existsSync(executablePath)) {
-    throw new Error(`No packaged app at ${executablePath}. Run \`pnpm build:dir\` first.`)
+    throw new Error(`No packaged app at ${executablePath}. Run \`pnpm test:e2e\`, which builds first.`)
   }
 
   app = await electron.launch({ executablePath })

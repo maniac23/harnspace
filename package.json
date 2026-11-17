@@ -12,10 +12,13 @@
     "build": "pnpm tokens && electron-vite build",
     "build:dir": "pnpm build && electron-builder --dir",
     "typecheck": "vue-tsc --noEmit -p tsconfig.web.json && tsc --noEmit -p tsconfig.node.json",
-    "lint": "eslint .",
-    "test": "pnpm tokens && vitest run",
-    "test:e2e": "playwright test",
+    "lint": "eslint . && node scripts/check-structure.mjs",
     "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "pnpm tokens && vitest run",
+    "test:e2e": "pnpm build:dir && playwright test",
+    "test:e2e:only": "playwright test",
+    "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm test:e2e",
     "prepare": "husky"
   },
   "dependencies": {

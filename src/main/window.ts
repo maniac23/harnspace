@@ -75,6 +75,15 @@ export const createMainWindow = (options: MainWindowOptions = {}): BrowserWindow
 
   webContents.on('render-process-gone', (_event, details) => showFailurePage(details.reason))
 
+  // In development the renderer's console is otherwise visible only in devtools,
+  // which nobody is watching. CSP violations, Vue warnings and failed module
+  // loads land here instead, in the terminal that started the app.
+  if (!app.isPackaged) {
+    webContents.on('console-message', ({ level, message, sourceId, lineNumber }) => {
+      console.log(`[renderer:${level}] ${message} (${sourceId}:${lineNumber})`)
+    })
+  }
+
   window.once('ready-to-show', () => window.show())
 
   void window.loadURL(`${options.devUrl ?? RENDERER_ORIGIN}${FIRST_ROUTE}`)
