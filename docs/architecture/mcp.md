@@ -16,7 +16,7 @@ Owned elsewhere, and not restated:
 | Scan algorithm, attribution, precedence, name normalisation, shadowing | [`discovery.md`](discovery.md) |
 | Bridge groups, envelope, `AppState`, gates on a path | [`ipc.md`](ipc.md) |
 | Screen layout, row and column arrangement, sorting, empty and error states | #8 |
-| Logging of normaliser problems | #12 |
+| Logging of normaliser problems | [`diagnostics.md`](diagnostics.md) |
 
 Three consequences of decisions already taken are not revisited: MCP is `read` capability only, so there is no `serialize` and no write path; every entry the file contains is visible, because a read-only view that drops things teaches the user the wrong file contents; and no server identity is persisted, so a row is a name, not a proven server.
 
@@ -140,6 +140,8 @@ The model holds no literal secret. That is a structural rule, not a cosmetic one
 **What is masked.** Every value in `env` and every value in `headers`, with no key-name heuristics — `NODE_ENV=production` is masked alongside `GITHUB_TOKEN`, because a rule that guesses from names is wrong in both directions and this screen has no second chance to be right. In `extra`, every string is masked unless its **key** is in a closed allowlist, at any depth: `type`, `command`, `url`, `cwd`, `envFile`, `args`, `env_vars`, `bearer_token_env_var`, `env_http_headers`, `scopes`, `tools`, `enabled_tools`, `disabled_tools`. The first six are structural — they say what the entry does. The last six name a variable, a scope or a tool, which are not secrets and whose masking would misrepresent reachability.
 
 **A mask stays comparable.** A masked value carries a short stable digest of the value — four hex characters — so equal values look equal and different values look different across agents. Without it a comparison screen would render four different API keys identically. The digest is a comparison aid, not a secret: a value short enough to guess is a value whose digest confirms the guess, which is an accepted limit rather than a promise.
+
+**Masking also feeds the log's scrub set.** Masking here is where a literal value is last seen by the app, so the normaliser registers every literal it masks, of 8 characters or more, and the log writer redacts any later occurrence of it — an interpolated error message, a stack frame — before a line is written ([`diagnostics.md`](diagnostics.md)). The registry lives for the process and is never persisted; the two gaps below stay gaps, because a value that is shown is never registered.
 
 **Three named gaps**, stated because a silent one would be a lie:
 

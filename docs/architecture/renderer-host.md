@@ -14,7 +14,7 @@ Owned elsewhere, and not restated:
 | --- | --- |
 | IPC channels, payloads, preload API, streaming progress | [`ipc.md`](ipc.md) |
 | Persistence, ids used in routes, the setup-completed flag | [`data.md`](data.md) |
-| Logging sink, format and retention | #12 |
+| Log sink, format, redaction, retention, Copy diagnostics | [`diagnostics.md`](diagnostics.md) |
 | Titlebar, vibrancy, traffic lights, scroll-edge fade, all tokens | [`visual-language.md`](../design/visual-language.md) |
 | What each screen contains, split-view composition, install flow | #8 |
 | Packaging, asar rules, version matrix | #10, [#10 findings](https://github.com/maniac23/agent-hub/issues/10) |
@@ -90,7 +90,7 @@ frame-ancestors 'none'
 Two rules sit outside the string:
 
 - **No `'unsafe-eval'`, ever.** It also means no runtime template compilation: every template is compiled by the SFC pipeline.
-- **No `report-uri`.** An offline app has nowhere to send a report, so the policy is observed instead: the renderer listens for `securitypolicyviolation` and logs each one as an error. The sink, format and retention are #12's; the obligation to report is this document's.
+- **No `report-uri`.** An offline app has nowhere to send a report, so the policy is observed instead: the renderer listens for `securitypolicyviolation` and logs each one as an error. The sink, format, redaction and retention are [`diagnostics.md`](diagnostics.md)'s; the obligation to report is this document's.
 
 Development adds exactly two sources, for Vite and nothing else: `style-src 'unsafe-inline'` because the dev server injects CSS as `<style>` tags, and `connect-src ws://localhost:*` for the HMR socket. The dev policy is otherwise identical, so a violation in development is a violation in production.
 
@@ -131,7 +131,7 @@ It passes only when all four hold:
 3. `event.senderFrame.origin` is in the renderer-origin allowlist. The origin is checked, not the URL: `about:blank`, `blob:` and sandboxed documents have URLs that do not identify who controls them.
 4. `event.sender.id` is registered as one of the windows Agent Hub created.
 
-A failure is logged (via #12) and then handled quietly: an `ipcMain.handle` returns the typed rejection, an `ipcMain.on` message is dropped. The guard never throws and never terminates anything — a bug in a channel must not take the app down with it.
+A failure is logged (via [`diagnostics.md`](diagnostics.md)) and then handled quietly: an `ipcMain.handle` returns the typed rejection, an `ipcMain.on` message is dropped. The guard never throws and never terminates anything — a bug in a channel must not take the app down with it.
 
 The allowlist is one value: the production origin when `app.isPackaged`, and the dev origin plus the production origin when not. **Production ignores `ELECTRON_RENDERER_URL` entirely.** A dev convenience that survives packaging is a production backdoor.
 

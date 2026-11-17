@@ -26,7 +26,7 @@ Discovery is wider than writing: all five agents are read, three accept writes.
 
 Not a navigation section. Four steps, one minute, always skippable, re-runnable from `Settings → About`.
 
-- **In**: disclosure step listing every folder that will be read, per agent, with full paths; agent selection (all available pre-checked, unavailable agents greyed with their resolved path); theme choice; initial scan with per-agent progress and cancel.
+- **In**: disclosure step listing every folder that will be read, per agent, with full paths, plus one sentence that a local log is kept at `~/Library/Logs/Agent Hub` and nothing leaves the Mac ([`diagnostics.md`](../architecture/diagnostics.md)); agent selection (all available pre-checked, unavailable agents greyed with their resolved path); theme choice; initial scan with per-agent progress and cancel.
 - **Out**: any OS permission dialog or Full Disk Access request; onboarding tours, tooltip sequences, sample data; skipping that produces a different end state than finishing; setup ever deleting the index or backups.
 - Completion is recorded in app metadata. Selection is a persisted scan filter — deselected agents are never read, disappear from all counts, and reappear without a restart when re-enabled in `Settings → Agents`.
 
@@ -58,7 +58,7 @@ Not a navigation section. Four steps, one minute, always skippable, re-runnable 
 ### Settings
 
 - **In**: theme (light, dark, system); rescan; backups; agents (selection); reset index; about and version, including "Run setup again".
-- **Out**: everything else — no export/import, no custom paths, no retention editing beyond the fixed cap, no diagnostics.
+- **Out**: everything else — no export/import, no custom paths, no retention editing beyond the fixed cap, no diagnostics screen or diagnostics settings; `Settings → About` has Copy diagnostics ([`diagnostics.md`](../architecture/diagnostics.md)).
 
 ## Workflows
 

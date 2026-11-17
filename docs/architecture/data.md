@@ -17,6 +17,7 @@ Owned elsewhere, and not restated:
 | Backup manifest and verification levels | [`backup-format.md`](backup-format.md) |
 | `AppState`, `revision`, state pushes, settings channels | [`ipc.md`](ipc.md) |
 | Migrations arriving in the packaged app at all | [#10](https://github.com/maniac23/agent-hub/issues/10) |
+| Log sink, format, redaction, retention | [`diagnostics.md`](diagnostics.md) |
 
 ## The file
 

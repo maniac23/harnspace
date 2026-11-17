@@ -17,7 +17,7 @@ Owned elsewhere, and not restated:
 | IPC envelope and process boundaries | [`ipc.md`](ipc.md) |
 | Persistence of installations and the managed record | [`data.md`](data.md) |
 | MCP entry shape, per-agent normalisation, masking, snippet and Copy as JSON | [`mcp.md`](mcp.md) |
-| Logging of codec problems | #12 |
+| Logging of codec problems | [`diagnostics.md`](diagnostics.md) |
 
 Three consequences follow from decisions already made on the [map](https://github.com/maniac23/agent-hub/issues/1) and are not revisited here: adapters are first-party only; there is exactly one registry; an adapter is a descriptor plus codecs, never a class per agent.
 
@@ -163,7 +163,7 @@ Closed. A new code is a deliberate change to this table, not a local decision in
 | `truncated-listing` | `kind-partial` | a source yielded more entries than the scan will list (10,000). The source is neither unreadable nor fine, so it gets its own severity rather than being forced into one of the two |
 | `unclassified` | `resource-broken` | the only catch-all. Carries the raw message |
 
-`Problem` is `{ code, severity, path, message }`. `message` is the raw detail, for logs (#12); the renderer shows the code's own copy, never the raw message.
+`Problem` is `{ code, severity, path, message }`. `message` is the raw detail, for logs ([`diagnostics.md`](diagnostics.md)); the renderer shows the code's own copy, never the raw message.
 
 Semantic validation is limited to the required fields each agent documents. Deeper checks — frontmatter it does not parse, `name` uniqueness inside a source, nested `.git`, executable bits — are not the codec's business.
 

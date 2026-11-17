@@ -19,7 +19,7 @@ Owned elsewhere, and not restated:
 | Storing the index, managed records, settings and the setup flag | [`data.md`](data.md) |
 | What each screen contains, and its empty state | #8 |
 | MCP snippet composition and Copy as JSON's content | [`mcp.md`](mcp.md) |
-| Logging sink, format and retention | #12 |
+| Log sink, format, redaction, retention, Copy diagnostics | [`diagnostics.md`](diagnostics.md) |
 | Error and empty copy | map's Not yet specified |
 
 ## Terms
@@ -30,6 +30,7 @@ Owned elsewhere, and not restated:
 - **App state** — the single whole-state value the renderer renders from, ordered by `revision`.
 - **State revision** — main's counter, bumped on every mutation of that state. Distinct from a scan's `generation`, which is one field of it.
 - **Diagnostic report** — a structured record the renderer sends main to be logged.
+- **Diagnostic snapshot** — the text `diagnostics:copySnapshot` puts on the clipboard, per [`diagnostics.md`](diagnostics.md).
 
 ## The bridge
 
@@ -57,7 +58,10 @@ type Bridge = {
   system: { reveal(input: RevealTarget): Promise<Result<null>> }
   mcp: { copyJson(input: { agentId: AgentId; name: string }): Promise<Result<null>> }
 
-  diagnostics: { report(record: DiagnosticRecord): void }
+  diagnostics: {
+    report(record: DiagnosticRecord): void
+    copySnapshot(): Promise<Result<null>>
+  }
 
   onStateChanged(listener: (state: AppState) => void): Unsubscribe
   onScanProgress(listener: (progress: ScanProgress) => void): Unsubscribe
@@ -92,6 +96,7 @@ Invoke channels, one per row, every one guarded and validated:
 | `settings:set` | `SettingsPatch` | `null` |
 | `system:reveal` | `RevealTarget` | `null` |
 | `mcp:copyJson` | `{ agentId, name }` | `null` |
+| `diagnostics:copySnapshot` | — | `null` |
 
 Event channels:
 
@@ -133,7 +138,7 @@ type IpcError = { code: IpcErrorCode; message?: string }
 **A call with nothing to return resolves `Result<null>`.** `undefined` cannot cross the wire, and an absent `data` key would be a second envelope shape.
 
 - **Nothing rejects.** Electron serialises an error thrown through `ipcMain.handle` down to its `message` and drops every custom property, so a rejection cannot carry a closed code. It is also easy to forget, whereas a union must be narrowed before `data` is reachable.
-- **A handler never throws out.** The registration wrapper catches, logs with the stack (sink #12), and returns `internal`.
+- **A handler never throws out.** The registration wrapper catches, logs with the stack (sink [`diagnostics.md`](diagnostics.md)), and returns `internal`.
 - **`message` is a log detail.** The renderer never renders it; its copy comes from a `code` → copy map, owned by the still-open empty-and-error-copy decision, exactly as `Problem.message` works in [`adapters.md`](adapters.md). No stack crosses the bridge, ever, in either direction.
 
 ### Codes
@@ -296,10 +301,12 @@ type DiagnosticRecord =
   | { kind: 'contract-violation'; channel: string; issues: readonly { path: string; code: string }[] }
 ```
 
-- **Structured, never a pre-formatted line**, so #12 can change the format without touching the renderer.
+- **Structured, never a pre-formatted line**, so [`diagnostics.md`](diagnostics.md) can change the format without touching the renderer.
 - **Guarded and dropped silently** when the sender is not trusted: an `on`-style message cannot return a code.
 - **Rate-limited in main** — a fixed budget per kind per window, 100 reports per 10 seconds, with the suppressed count logged once. A violation storm must not fill a log file.
-- **The sink, format and retention are #12's.** The obligation to report is [`renderer-host.md`](renderer-host.md)'s; the transport is this document's.
+- **The sink, format, redaction and retention are [`diagnostics.md`](diagnostics.md)'s.** The obligation to report is [`renderer-host.md`](renderer-host.md)'s; the transport is this document's.
+
+The other direction is one call. **`diagnostics:copySnapshot`** composes the snapshot in main and puts it on the clipboard, resolving `null` or `internal` — the second clipboard write in the bridge, and the only channel that reads the log back. Its content, its section order and its 512 KB ceiling belong to [`diagnostics.md`](diagnostics.md); this document owns the channel, its schema pair and its `internal` on a failed clipboard write.
 
 ## Process boundaries
 
@@ -329,6 +336,8 @@ src/shared/ipc/bridge.ts       // the Bridge type, derived from the registry
 src/preload/index.ts           // the frozen object and the three subscriptions
 src/main/ipc/register.ts       // guard → parse → wrap → handle; one path for every channel
 src/main/ipc/handlers/<group>.ts
+src/main/diagnostics/log.ts     // the sink: serialise, scrub, rotate, append
+src/main/diagnostics/snapshot.ts // the copied text
 ```
 
 ## Consequences

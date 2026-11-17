@@ -78,7 +78,15 @@ _Avoid_: snapshot, archive, checkpoint
 
 **Journal**:
 The durable record of a write in flight, holding its paths and expected hashes so that a crash leaves either the old state or the new one.
-_Avoid_: log, transaction log, WAL, audit trail
+_Avoid_: log (that is a **Log**), transaction log, WAL, audit trail
+
+**Log**:
+The app's own record of what it did and what failed, kept on this Mac for diagnosis. Disposable: deleting it costs history and nothing else.
+_Avoid_: journal, transaction log, audit trail, activity feed, telemetry
+
+**Diagnostic snapshot**:
+The plain-text block Copy diagnostics puts on the clipboard: versions, counts, failed writes and the tail of the log.
+_Avoid_: diagnostic report, crash report, bug bundle, export
 
 **Managed record**:
 What Agent Hub keeps about an Installation it created: where it came from, when, the backup that made it, and the hash its files had. It is what makes an Installation Managed or Drifted, and what resetting the index preserves.
