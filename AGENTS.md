@@ -12,6 +12,10 @@ Default five canonical triage roles, label strings equal to role names. See `doc
 
 Single-context: `GLOSSARY.md` at the root, decisions in `docs/adr/`. See `docs/agents/domain.md`.
 
+### Architecture contracts
+
+`docs/architecture/*.md` are normative over issue summaries. Before touching a table, channel, log event, or launch step, read its owner doc and that doc's "tests this document requires" list.
+
 ### UI components
 
 Every `components/ui` component comes from the shadcn-vue registry and is patched to this repo's rules. Read `docs/design/components.md` before adding or editing one.
