@@ -9,8 +9,8 @@ const HOME_ROOT_MESSAGE = 'resolve paths through the injected HomeRoot in src/ma
 
 const realHomeAccess = {
   files: ['**/*.{ts,mts,mjs,js,vue}'],
-  // The owner, the vitest fence, and the test that spells the banned patterns.
-  ignores: ['src/main/paths.ts', 'test/setup.ts', 'test/unit/import-graph.test.ts'],
+  // The owner, the vitest fence, and the two files that spell the banned patterns.
+  ignores: ['src/main/paths.ts', 'test/setup.ts', 'test/unit/import-graph.test.ts', 'eslint.config.mjs'],
   rules: {
     'no-restricted-syntax': [
       'error',
@@ -22,9 +22,21 @@ const realHomeAccess = {
           "MemberExpression[computed=false][object.object.name='process'][object.property.name='env'][property.name='HOME']",
         message: HOME_ROOT_MESSAGE,
       },
+      // `process.env['HOME']`, `process.env[\`HOME\`]`, and any other computed
+      // read: the app reads its environment by name, never by expression.
+      {
+        selector: "MemberExpression[computed=true][object.object.name='process'][object.property.name='env']",
+        message: HOME_ROOT_MESSAGE,
+      },
+      // `const { HOME } = process.env` is the one spelling a member selector
+      // cannot see, and it is the ordinary one.
+      {
+        selector: "VariableDeclarator[init.object.name='process'][init.property.name='env'][id.type='ObjectPattern']",
+        message: HOME_ROOT_MESSAGE,
+      },
       {
         selector:
-          "MemberExpression[computed=true][object.object.name='process'][object.property.name='env'][property.value='HOME']",
+          "AssignmentExpression[left.type='ObjectPattern'][right.object.name='process'][right.property.name='env']",
         message: HOME_ROOT_MESSAGE,
       },
       {

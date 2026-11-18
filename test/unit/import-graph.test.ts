@@ -1,25 +1,38 @@
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
 /**
  * The mechanical half of R3. A lint rule catches the usual spellings, but a
- * selector can be dodged by a computed member or a re-export; walking the
- * actual source cannot. `paths.ts` is the one module allowed to turn the real
- * home into a path, and everything else must be handed a `HomeRoot`.
+ * selector can be dodged by a re-export; walking the actual source cannot.
+ * `paths.ts` is the one module allowed to turn the real home into a path, and
+ * everything else must be handed a `HomeRoot`. Copying `process.env` into an
+ * alias first is out of reach of both fences — no module needs an environment
+ * for a path, so that case is left to review rather than pretended away.
  */
 const OWNER = 'src/main/paths.ts'
 
 /** Allowed because they are the fence itself, not a reader of the home. */
-const FENCES = new Set([OWNER, 'test/setup.ts', 'test/unit/import-graph.test.ts'])
+const FENCES = new Set([OWNER, 'test/setup.ts', 'test/unit/import-graph.test.ts', 'eslint.config.mjs'])
 
-const SCANNED_ROOTS = ['src', 'scripts', 'test']
+const IGNORED_DIRECTORIES = new Set([
+  '.git',
+  '.husky',
+  'dist',
+  'docs',
+  'drizzle',
+  'node_modules',
+  'out',
+  'playwright-report',
+  'test-results',
+])
+
 const SCANNED_FILE = /\.(?:ts|mts|mjs|js|vue)$/
 
 const REAL_HOME_APIS = [
   { name: 'the home directory', pattern: /\bhomedir\b/ },
-  { name: 'process.env.HOME', pattern: /process\s*\.\s*env\s*(?:\.\s*HOME\b|\[\s*['"]HOME['"]\s*\])/ },
+  { name: 'HOME', pattern: /\bHOME\b/ },
   { name: "app.getPath('home')", pattern: /getPath\(\s*['"]home['"]\s*\)/ },
 ]
 
@@ -28,21 +41,23 @@ const listFiles = (directory: string): string[] =>
     .sort()
     .flatMap((entry) => {
       const path = join(directory, entry)
-      if (statSync(path).isDirectory()) return listFiles(path)
-      return SCANNED_FILE.test(entry) ? [path] : []
+      if (statSync(path).isDirectory()) return IGNORED_DIRECTORIES.has(entry) ? [] : listFiles(path)
+      return SCANNED_FILE.test(entry) ? [relative(process.cwd(), path)] : []
     })
 
 const readSource = (): { file: string; lines: string[] }[] =>
-  SCANNED_ROOTS.flatMap((root) => listFiles(root)).map((file) => ({
-    file: relative(process.cwd(), file),
-    lines: readFileSync(file, 'utf8').split('\n'),
-  }))
+  listFiles('.').map((file) => ({ file, lines: readFileSync(file, 'utf8').split('\n') }))
 
 describe('the real-home ban', () => {
   it('finds no real-home API outside the module that owns the root', () => {
     const offenders: string[] = []
+    const sources = readSource()
 
-    for (const { file, lines } of readSource()) {
+    // A walk that found nothing would report a clean tree, which is the one way
+    // this test could pass without checking anything.
+    expect(sources.map(({ file }) => file)).toContain(OWNER)
+
+    for (const { file, lines } of sources) {
       if (FENCES.has(file)) continue
       lines.forEach((line, index) => {
         for (const { name, pattern } of REAL_HOME_APIS) {
@@ -52,9 +67,5 @@ describe('the real-home ban', () => {
     }
 
     expect(offenders).toEqual([])
-  })
-
-  it('still has the owner it names, so a rename cannot empty the ban', () => {
-    expect(existsSync(OWNER)).toBe(true)
   })
 })
