@@ -19,9 +19,11 @@ const DASHBOARD_URL = 'app://agent-hub/dashboard'
 let app: ElectronApplication
 let page: Page
 const dataDir = mkdtempSync(join(tmpdir(), 'agent-hub-e2e-'))
+// The packaged app must not read the developer's agent directories either.
+const homeRoot = mkdtempSync(join(tmpdir(), 'agent-hub-e2e-home-'))
 const launchOptions = {
   executablePath,
-  env: { ...(process.env as Record<string, string>), AGENT_HUB_DATA_DIR: dataDir },
+  env: { ...(process.env as Record<string, string>), AGENT_HUB_DATA_DIR: dataDir, AGENT_HUB_HOME: homeRoot },
 }
 
 const launchApp = async (): Promise<void> => {
@@ -56,6 +58,7 @@ test.beforeAll(async () => {
 test.afterAll(async () => {
   await app?.close()
   rmSync(dataDir, { recursive: true, force: true })
+  rmSync(homeRoot, { recursive: true, force: true })
 })
 
 test('boots the first route from the app scheme', async () => {

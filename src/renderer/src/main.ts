@@ -13,8 +13,8 @@ import './styles/app.css'
  * what turns the lights down afterwards: the store never writes the DOM itself.
  */
 const applyTheme = (theme: Theme): void => {
-  const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches
-  const isDark = theme === 'dark' || (theme === 'system' && prefersDark)
+  const isSystemDark = window.matchMedia('(prefers-color-scheme: dark)').matches
+  const isDark = theme === 'dark' || (theme === 'system' && isSystemDark)
   document.documentElement.dataset.theme = isDark ? 'dark' : 'light'
 }
 

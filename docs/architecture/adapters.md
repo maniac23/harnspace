@@ -243,7 +243,7 @@ Every path here was verified 2026-11-10 and must be re-verified at implementatio
 
 ## Tests this contract implies
 
-Unit tests run against a fixture home, with `HOME` overridden, and assert:
+Unit tests run against a fixture home, with `HOME` overridden (`AGENT_HUB_HOME`; [ADR-0007](../adr/0007-fixture-home-is-agent-hub-home.md)), and assert:
 
 - every descriptor's `rootPath` and source paths resolve inside the fixture — a test cannot touch a real agent directory;
 - a source with one malformed `SKILL.md` yields a `resource-broken` problem and the other skills in that source, not an exception;

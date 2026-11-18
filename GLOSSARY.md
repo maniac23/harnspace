@@ -120,6 +120,14 @@ _Avoid_: payload, job, request, dry run
 A resource directory that several agents read, such as `.agents/skills`.
 _Avoid_: shared dir, common dir, global dir
 
+**Home root**:
+The one directory every agent path resolves against. Injected at launch, never discovered by the modules that read it; a test passes a fixture root instead of the user's home.
+_Avoid_: home dir, user directory, `$HOME`
+
+**Fixture home**:
+A throwaway home root under the system temporary directory, holding just the files a test needs. No test reads or writes a real agent directory.
+_Avoid_: test dir, sandbox, fake home
+
 ## Installation statuses
 
 **Managed**:

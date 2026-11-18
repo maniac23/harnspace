@@ -118,7 +118,7 @@ const startApplication = (paths: AppPaths, log: LogSink): void => {
   if (opened.applied > 0) log.emit('migration', { applied: opened.applied, schemaVersion: SCHEMA_VERSION })
   pruneCommittedJournal(opened.db)
   if (opened.quarantined !== null) {
-    log.emit('db-quarantine', { path: logPath(opened.quarantined, app.getPath('home'), 'index') })
+    log.emit('db-quarantine', { path: logPath(opened.quarantined, paths.home, 'index') })
     if (opened.versionSkew === undefined) showQuarantineNotice(opened.quarantined)
   }
 

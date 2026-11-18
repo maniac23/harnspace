@@ -191,7 +191,7 @@ A row is a name, not a server: [`scope.md`](../product/scope.md) settles that en
 
 ## Tests this model implies
 
-Against a fixture home, `HOME` overridden, one config file per agent:
+Against a fixture home, `HOME` overridden (`AGENT_HUB_HOME`; [ADR-0007](../adr/0007-fixture-home-is-agent-hub-home.md)), one config file per agent:
 
 - each agent's file normalises to the entries and fields in the label table, including `environment`→`env`, `command[0]`→`command`, `http_headers`→`headers` and `envFile`;
 - every unrecognised key survives in `extra`, and no test can produce an entry that lost a key;

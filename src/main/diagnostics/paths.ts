@@ -1,3 +1,5 @@
+import type { HomeRoot } from '../paths'
+
 /**
  * Paths in a log line: inside the home directory they keep their real names,
  * because the names are the diagnostic value in a file manager. Outside it they
@@ -6,9 +8,8 @@
  *
  * The home root itself is never written.
  */
-export const logPath = (path: string, homeRoot: string, outsideRole: string): string => {
-  const home = homeRoot.endsWith('/') ? homeRoot.slice(0, -1) : homeRoot
-  if (path === home) return '~'
-  if (path.startsWith(`${home}/`)) return `~${path.slice(home.length)}`
+export const logPath = (path: string, home: HomeRoot, outsideRole: string): string => {
+  if (path === home.root) return '~'
+  if (home.isWithin(path)) return `~${path.slice(home.root.length)}`
   return `<outside-home> ${outsideRole}`
 }

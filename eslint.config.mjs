@@ -2,6 +2,60 @@ import { withVueTs, vueTsConfigs } from '@vue/eslint-config-typescript'
 import eslintConfigPrettier from 'eslint-config-prettier/flat'
 import pluginVue from 'eslint-plugin-vue'
 
+// The home root is injected by `src/main/paths.ts`, so no other module may read
+// the real one (`docs/product/plan.md`, R3). These selectors cover the ordinary
+// spellings; the import-graph test covers what a selector cannot see.
+const HOME_ROOT_MESSAGE = 'resolve paths through the injected HomeRoot in src/main/paths.ts'
+
+const realHomeAccess = {
+  files: ['**/*.{ts,mts,mjs,js,vue}'],
+  // The owner, the vitest fence, and the two files that spell the banned patterns.
+  ignores: ['src/main/paths.ts', 'test/setup.ts', 'test/unit/import-graph.test.ts', 'eslint.config.mjs'],
+  rules: {
+    'no-restricted-syntax': [
+      'error',
+      { selector: "ImportSpecifier[imported.name='homedir']", message: HOME_ROOT_MESSAGE },
+      { selector: "CallExpression[callee.name='homedir']", message: HOME_ROOT_MESSAGE },
+      { selector: "CallExpression[callee.property.name='homedir']", message: HOME_ROOT_MESSAGE },
+      {
+        selector:
+          "MemberExpression[computed=false][object.object.name='process'][object.property.name='env'][property.name='HOME']",
+        message: HOME_ROOT_MESSAGE,
+      },
+      // `process.env['HOME']`, `process.env[\`HOME\`]`, and any other computed
+      // read: the app reads its environment by name, never by expression.
+      {
+        selector: "MemberExpression[computed=true][object.object.name='process'][object.property.name='env']",
+        message: HOME_ROOT_MESSAGE,
+      },
+      // `const { HOME } = process.env` is the one spelling a member selector
+      // cannot see, and it is the ordinary one.
+      {
+        selector: "VariableDeclarator[init.object.name='process'][init.property.name='env'][id.type='ObjectPattern']",
+        message: HOME_ROOT_MESSAGE,
+      },
+      {
+        selector:
+          "AssignmentExpression[left.type='ObjectPattern'][right.object.name='process'][right.property.name='env']",
+        message: HOME_ROOT_MESSAGE,
+      },
+      {
+        selector: "CallExpression[callee.property.name='getPath'][arguments.0.value='home']",
+        message: HOME_ROOT_MESSAGE,
+      },
+    ],
+    'no-restricted-imports': [
+      'error',
+      {
+        paths: [
+          { name: 'os', importNames: ['homedir'], message: HOME_ROOT_MESSAGE },
+          { name: 'node:os', importNames: ['homedir'], message: HOME_ROOT_MESSAGE },
+        ],
+      },
+    ],
+  },
+}
+
 export default withVueTs(
   {
     ignores: [
@@ -38,6 +92,36 @@ export default withVueTs(
       // this, `function` declarations slip in and only a reviewer notices.
       'func-style': ['error', 'expression'],
       'prefer-arrow-callback': 'error',
+    },
+  },
+  realHomeAccess,
+  {
+    // Boolean naming needs the type, so these files are linted with the type
+    // checker on. `projectService` finds each file's own tsconfig, which keeps
+    // the renderer's and main's separate projects honest.
+    files: ['**/*.{ts,vue}'],
+    languageOptions: {
+      parserOptions: {
+        projectService: true,
+        tsconfigRootDir: import.meta.dirname,
+      },
+    },
+    rules: {
+      // rules/typescript.md: a boolean takes an is/has/can/should prefix. Only
+      // the shapes the rule can see the type of are checked. A method or an
+      // interface signature returning boolean is invisible to
+      // `naming-convention`, and the three boolean properties that predate the
+      // rule (`setupCompleted` on the wire, `mirrorToConsole`, the vendored
+      // `asChild`) need their own rename pass before `property` joins this list.
+      '@typescript-eslint/naming-convention': [
+        'error',
+        {
+          selector: ['variable', 'parameter'],
+          types: ['boolean'],
+          format: null,
+          custom: { regex: '^(is|has|can|should)[A-Z]', match: true },
+        },
+      ],
     },
   },
 )
