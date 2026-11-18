@@ -2,6 +2,48 @@ import { withVueTs, vueTsConfigs } from '@vue/eslint-config-typescript'
 import eslintConfigPrettier from 'eslint-config-prettier/flat'
 import pluginVue from 'eslint-plugin-vue'
 
+// The home root is injected by `src/main/paths.ts`, so no other module may read
+// the real one (`docs/product/plan.md`, R3). These selectors cover the ordinary
+// spellings; the import-graph test covers what a selector cannot see.
+const HOME_ROOT_MESSAGE = 'resolve paths through the injected HomeRoot in src/main/paths.ts'
+
+const realHomeAccess = {
+  files: ['**/*.{ts,mts,mjs,js,vue}'],
+  // The owner, the vitest fence, and the test that spells the banned patterns.
+  ignores: ['src/main/paths.ts', 'test/setup.ts', 'test/unit/import-graph.test.ts'],
+  rules: {
+    'no-restricted-syntax': [
+      'error',
+      { selector: "ImportSpecifier[imported.name='homedir']", message: HOME_ROOT_MESSAGE },
+      { selector: "CallExpression[callee.name='homedir']", message: HOME_ROOT_MESSAGE },
+      { selector: "CallExpression[callee.property.name='homedir']", message: HOME_ROOT_MESSAGE },
+      {
+        selector:
+          "MemberExpression[computed=false][object.object.name='process'][object.property.name='env'][property.name='HOME']",
+        message: HOME_ROOT_MESSAGE,
+      },
+      {
+        selector:
+          "MemberExpression[computed=true][object.object.name='process'][object.property.name='env'][property.value='HOME']",
+        message: HOME_ROOT_MESSAGE,
+      },
+      {
+        selector: "CallExpression[callee.property.name='getPath'][arguments.0.value='home']",
+        message: HOME_ROOT_MESSAGE,
+      },
+    ],
+    'no-restricted-imports': [
+      'error',
+      {
+        paths: [
+          { name: 'os', importNames: ['homedir'], message: HOME_ROOT_MESSAGE },
+          { name: 'node:os', importNames: ['homedir'], message: HOME_ROOT_MESSAGE },
+        ],
+      },
+    ],
+  },
+}
+
 export default withVueTs(
   {
     ignores: [
@@ -40,4 +82,5 @@ export default withVueTs(
       'prefer-arrow-callback': 'error',
     },
   },
+  realHomeAccess,
 )
