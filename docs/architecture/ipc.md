@@ -187,6 +187,7 @@ Strict means an unknown key is rejected, not stripped: a field main silently ign
 ```ts
 type AppState = {
   revision: number
+  appVersion: string // ADR-0006
   setupCompleted: boolean
   settings: Settings
   adapters: readonly AdapterDescriptor[]
@@ -333,17 +334,24 @@ Four consequences that are rules rather than observations:
 ## Module layout
 
 ```
-src/shared/ipc/names.ts        // channel names and groups; zero imports
-src/shared/ipc/channels.ts     // the registry: channel → { request, success }
-src/shared/ipc/envelope.ts     // Result, IpcError, IpcErrorCode
-src/shared/ipc/state.ts        // AppState, Settings, BackupSummary, InstallationRef
-src/shared/ipc/events.ts       // ScanProgress, WriteProgress, DiagnosticRecord
-src/shared/ipc/bridge.ts       // the Bridge type, derived from the registry
-src/preload/index.ts           // the frozen object and the three subscriptions
-src/main/ipc/register.ts       // guard → parse → wrap → handle; one path for every channel
+src/shared/ipc/names.ts          // channel names and groups; zero imports
+src/shared/ipc/channels.ts       // the registry: channel → { request, success }
+src/shared/ipc/envelope.ts       // Result, IpcError, IpcErrorCode
+src/shared/ipc/state.ts          // AppState, Settings, BackupSummary, InstallationRef
+src/shared/ipc/events.ts         // ScanProgress, WriteProgress, DiagnosticRecord
+src/shared/ipc/bridge.ts         // the Bridge type, derived from the registry
+src/shared/scan.ts               // ScanResult and its counts-bearing entities
+src/preload/bridge.ts            // the frozen object, built over an injected transport
+src/preload/index.ts             // the three subscriptions, wired to ipcRenderer
+src/main/ipc/guard.ts            // the trusted-sender check
+src/main/ipc/registry.ts         // guard → parse → wrap → handle; one path for every channel
+src/main/ipc/channels.ts         // registration per contract row, and the state push
 src/main/ipc/handlers/<group>.ts
-src/main/diagnostics/log.ts     // the sink: serialise, scrub, rotate, append
+src/main/state/app-state.ts      // revision and the whole-state composer
+src/main/diagnostics/log.ts      // the sink: serialise, scrub, rotate, append
 src/main/diagnostics/snapshot.ts // the copied text
+src/renderer/src/bridge/client.ts // invoke, never reject, parse the reply
+src/renderer/src/stores/app-state.ts // the one read model
 ```
 
 ## Consequences

@@ -2,7 +2,7 @@ import type { Database } from 'better-sqlite3'
 import { z } from 'zod'
 
 import { AGENT_IDS, type AgentId } from '../../shared/agents'
-import type { AppState, Settings, SettingsPatch, Theme } from '../../shared/ipc/state'
+import type { Settings, SettingsPatch, Theme } from '../../shared/ipc/state'
 import { SettingsSchema } from '../../shared/ipc/state'
 import type { LogSink } from '../diagnostics/log'
 
@@ -17,9 +17,15 @@ const META_ERROR = {
   invalidJson: 'invalid-json',
 } as const
 
+/** The durable half of `AppState`; `revision` and the rest belong to its composer. */
+export interface StoredSettings {
+  readonly setupCompleted: boolean
+  readonly settings: Settings
+}
+
 export interface SettingsStore {
-  state(): AppState
-  patch(patch: SettingsPatch): AppState
+  read(): StoredSettings
+  patch(patch: SettingsPatch): StoredSettings
 }
 
 export interface SettingsStoreOptions {
@@ -27,7 +33,6 @@ export interface SettingsStoreOptions {
   readonly log: LogSink
   /** Selection default is every agent, resolved by the registry later. */
   readonly agentIds?: readonly AgentId[]
-  readonly revision?: number
 }
 
 /**
@@ -38,29 +43,30 @@ export interface SettingsStoreOptions {
  */
 export const createSettingsStore = (options: SettingsStoreOptions): SettingsStore => {
   const agentIds = options.agentIds ?? AGENT_IDS
-  let revision = options.revision ?? 0
-  const settings: Settings = {
-    theme: readTheme(options),
-    agentSelection: readSelection(options, agentIds),
+  let stored: StoredSettings = {
+    setupCompleted: readSetupCompleted(options),
+    settings: {
+      theme: readTheme(options),
+      agentSelection: readSelection(options, agentIds),
+    },
   }
-  const setupCompleted = readSetupCompleted(options)
 
   return {
-    state: () => ({ revision, setupCompleted, settings }),
+    read: () => stored,
     patch: (patch) => {
-      let hasChanged = false
+      const settings = { ...stored.settings }
+
       if (patch.theme !== undefined) {
         writeValue(options.db, KEYS.theme, patch.theme)
         settings.theme = patch.theme
-        hasChanged = true
       }
       if (patch.agentSelection !== undefined) {
         writeValue(options.db, KEYS.agentSelection, patch.agentSelection)
         settings.agentSelection = [...patch.agentSelection]
-        hasChanged = true
       }
-      if (hasChanged) revision += 1
-      return { revision, setupCompleted, settings }
+
+      stored = { ...stored, settings }
+      return stored
     },
   }
 }

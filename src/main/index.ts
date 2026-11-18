@@ -13,6 +13,7 @@ import { createInvoker, type ChannelHandlers } from './ipc/registry'
 import { resolveAppPaths, type AppPaths } from './paths'
 import { handleAppScheme, registerAppSchemePrivileges, RENDERER_ORIGIN } from './renderer-host/scheme'
 import { createSettingsStore } from './settings/store'
+import { createAppStateSource } from './state/app-state'
 import { IPC_CHANNELS } from '../shared/ipc/names'
 import { createMainWindow, type MainWindowOptions } from './window'
 
@@ -122,10 +123,11 @@ const startApplication = (paths: AppPaths, log: LogSink): void => {
   }
 
   const settings = createSettingsStore({ db: opened.db, log })
+  const state = createAppStateSource({ settings, appVersion: app.getVersion() })
   const handlers: ChannelHandlers = {
-    [IPC_CHANNELS.appState]: () => settings.state(),
+    [IPC_CHANNELS.appState]: () => state.current(),
     [IPC_CHANNELS.settingsSet]: (patch) => {
-      pushState(settings.patch(patch))
+      pushState(state.applySettingsPatch(patch))
       return null
     },
   }

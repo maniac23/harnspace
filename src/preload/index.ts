@@ -1,28 +1,17 @@
 import { contextBridge, ipcRenderer } from 'electron'
 
-import type { Bridge } from '../shared/ipc/bridge'
-import { IPC_CHANNELS } from '../shared/ipc/names'
-import type { AppState, SettingsPatch } from '../shared/ipc/state'
-import type { Result } from '../shared/ipc/envelope'
+import type { AppState } from '../shared/ipc/state'
+import { createBridge } from './bridge'
 
-const stateListeners = new Set<(state: AppState) => void>()
-
-ipcRenderer.on(IPC_CHANNELS.stateChanged, (_event, state: AppState) => {
-  for (const listener of stateListeners) listener(state)
-})
-
-const bridge: Bridge = Object.freeze({
-  app: Object.freeze({
-    state: (): Promise<Result<AppState>> => ipcRenderer.invoke(IPC_CHANNELS.appState),
-  }),
-  settings: Object.freeze({
-    set: (patch: SettingsPatch): Promise<Result<null>> => ipcRenderer.invoke(IPC_CHANNELS.settingsSet, patch),
-  }),
-  onStateChanged: (listener: (state: AppState) => void): (() => void) => {
-    stateListeners.add(listener)
-    return () => {
-      stateListeners.delete(listener)
-    }
+/**
+ * `contextBridge` exposes this object and nothing else: no `ipcRenderer`, no
+ * `process`, no `require`. The sandboxed preload bundles no Zod — only channel
+ * names and types cross into it (`docs/architecture/ipc.md`).
+ */
+const bridge = createBridge({
+  invoke: (channel, request) => ipcRenderer.invoke(channel, request),
+  on: (channel, listener) => {
+    ipcRenderer.on(channel, (_event, payload: AppState) => listener(payload))
   },
 })
 

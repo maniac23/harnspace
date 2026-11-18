@@ -1,0 +1,70 @@
+import { describe, expect, it } from 'vitest'
+
+import { AGENT_IDS } from '../../src/shared/agents'
+import { AppStateSchema, type AppState } from '../../src/shared/ipc/state'
+import type { ScanResult } from '../../src/shared/scan'
+
+/** Every kind's count is non-zero somewhere, so a lost field cannot pass. */
+const scan: ScanResult = {
+  generation: 3,
+  startedAt: '2026-11-18T09:00:00.000Z',
+  completedAt: '2026-11-18T09:00:01.250Z',
+  agents: AGENT_IDS.map((agentId) => ({
+    agentId,
+    available: agentId !== 'copilot-vscode',
+    kinds: { skill: 'ok', plugin: 'empty', mcp: 'unreadable' },
+    counts: { skill: 2, plugin: 0, mcp: 1 },
+  })),
+  counters: {
+    filesRead: 42,
+    sourcesRead: 7,
+    sourcesAbsent: 2,
+    sourcesUnreadable: 1,
+    installationsProduced: 15,
+    shadowed: 3,
+  },
+}
+
+const fixture: AppState = {
+  revision: 4,
+  appVersion: '0.0.0',
+  setupCompleted: true,
+  settings: { theme: 'dark', agentSelection: ['codex', 'opencode'] },
+  scan,
+}
+
+describe('the wire app state', () => {
+  it('parses a state carrying every count the Dashboard derives from', () => {
+    const parsed = AppStateSchema.safeParse(fixture)
+
+    expect(parsed.success).toBe(true)
+    if (!parsed.success) return
+    expect(parsed.data.scan?.agents).toHaveLength(AGENT_IDS.length)
+    expect(parsed.data.scan?.agents[0]?.counts).toEqual({ skill: 2, plugin: 0, mcp: 1 })
+  })
+
+  it('survives structuredClone unchanged, so a push and a fixture are the same value', () => {
+    expect(structuredClone(fixture)).toEqual(fixture)
+    expect(AppStateSchema.parse(structuredClone(fixture))).toEqual(fixture)
+  })
+
+  it('accepts a state before the first scan', () => {
+    expect(AppStateSchema.safeParse({ ...fixture, scan: null }).success).toBe(true)
+  })
+
+  it('rejects an unknown key rather than stripping it', () => {
+    expect(AppStateSchema.safeParse({ ...fixture, reticle: true }).success).toBe(false)
+    expect(
+      AppStateSchema.safeParse({
+        ...fixture,
+        scan: { ...scan, agents: [{ ...scan.agents[0], status: 'ok' }] },
+      }).success,
+    ).toBe(false)
+  })
+
+  it('rejects a count that is not a whole, non-negative number', () => {
+    const bad = { ...scan, counters: { ...scan.counters, filesRead: -1 } }
+
+    expect(AppStateSchema.safeParse({ ...fixture, scan: bad }).success).toBe(false)
+  })
+})
