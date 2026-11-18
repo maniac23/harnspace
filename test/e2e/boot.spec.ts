@@ -65,6 +65,38 @@ test('boots the first route from the app scheme', async () => {
   await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible()
 })
 
+test('the first paint already carries the version and zero counts from main', async () => {
+  const version = await app.evaluate(({ app: electronApp }) => electronApp.getVersion())
+
+  await expect(page.getByTestId('dashboard-version')).toHaveText(`Version ${version}`)
+  await expect(page.getByTestId('dashboard-count-skill')).toHaveText('0')
+  await expect(page.getByTestId('dashboard-count-plugin')).toHaveText('0')
+  await expect(page.getByTestId('dashboard-count-mcp')).toHaveText('0')
+  await expect(page.getByTestId('dashboard-agents-available')).toHaveText('0')
+  await expect(page.getByText('Counts arrive with the first scan.')).toBeVisible()
+})
+
+test('exposes the bridge and nothing of Electron or Node', async () => {
+  const globals = await page.evaluate(() => {
+    const scope = globalThis as unknown as Record<string, unknown>
+    return {
+      agentHub: typeof scope.agentHub,
+      ipcRenderer: typeof scope.ipcRenderer,
+      process: typeof scope.process,
+      require: typeof scope.require,
+      isFrozen: Object.isFrozen(scope.agentHub),
+    }
+  })
+
+  expect(globals).toEqual({
+    agentHub: 'object',
+    ipcRenderer: 'undefined',
+    process: 'undefined',
+    require: 'undefined',
+    isFrozen: true,
+  })
+})
+
 test('creates the index and the session marker before the first window', () => {
   expect(existsSync(join(dataDir, 'index.sqlite'))).toBe(true)
 
@@ -122,6 +154,22 @@ test('a setting written through the bridge survives a relaunch', async () => {
     return api.app.state()
   })
   expect(state).toMatchObject({ ok: true, data: { settings: { theme: 'dark' } } })
+})
+
+test('a pushed state reaches the store, so the push and not the reply changes the theme', async () => {
+  await page.evaluate(async () => {
+    await (
+      globalThis as unknown as { agentHub: { settings: { set(patch: unknown): Promise<unknown> } } }
+    ).agentHub.settings.set({ theme: 'light' })
+  })
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+
+  await page.evaluate(async () => {
+    await (
+      globalThis as unknown as { agentHub: { settings: { set(patch: unknown): Promise<unknown> } } }
+    ).agentHub.settings.set({ theme: 'dark' })
+  })
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
 })
 
 test('a second instance exits without acquiring the lock or touching the index', async () => {

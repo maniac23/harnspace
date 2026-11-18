@@ -10,6 +10,7 @@ import { createLogSink, type LogSink } from '../../src/main/diagnostics/log'
 import { createInvoker, type ChannelHandlers } from '../../src/main/ipc/registry'
 import type { SenderFacts } from '../../src/main/ipc/guard'
 import { createSettingsStore } from '../../src/main/settings/store'
+import { createAppStateSource } from '../../src/main/state/app-state'
 import { IPC_CHANNELS } from '../../src/shared/ipc/names'
 
 const migrationsFolder = join(process.cwd(), 'drizzle')
@@ -30,10 +31,11 @@ const openHarness = async (file: string): Promise<Harness> => {
 
   const log = createLogSink({ file: join(file, '..', 'logs', 'main.log'), sessionId: 'ses_test' })
   const settings = createSettingsStore({ db: opened.db, log })
+  const state = createAppStateSource({ settings, appVersion: '1.2.3' })
   const handlers: ChannelHandlers = {
-    [IPC_CHANNELS.appState]: () => settings.state(),
+    [IPC_CHANNELS.appState]: () => state.current(),
     [IPC_CHANNELS.settingsSet]: (patch) => {
-      settings.patch(patch)
+      state.applySettingsPatch(patch)
       return null
     },
   }
@@ -68,8 +70,10 @@ describe('the settings bridge', () => {
     if (!state.ok) return
     expect(state.data).toMatchObject({
       revision: 0,
+      appVersion: '1.2.3',
       setupCompleted: false,
       settings: { theme: 'dark', agentSelection: ['codex'] },
+      scan: null,
     })
     second.db.close()
   })
@@ -110,11 +114,13 @@ describe('the settings bridge', () => {
       ok: true,
       data: {
         revision: 0,
+        appVersion: '1.2.3',
         setupCompleted: false,
         settings: {
           theme: 'system',
           agentSelection: ['claude-code', 'codex', 'opencode', 'cursor', 'copilot-vscode'],
         },
+        scan: null,
       },
     })
     harness.db.close()
