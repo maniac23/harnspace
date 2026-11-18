@@ -17,9 +17,11 @@
   },
   "include": [
     "electron.vite.config.ts",
+    "drizzle.config.ts",
     "vitest.config.mts",
     "playwright.config.ts",
     "src/main/**/*.ts",
+    "src/preload/**/*.ts",
     "src/shared/**/*.ts",
     "test/unit/**/*.ts",
     "test/e2e/**/*.ts"

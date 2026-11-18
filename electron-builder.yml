@@ -12,6 +12,13 @@ files:
 
 asar: true
 
+# The generated migrations are SQL files: Vite bundles JS only, so they ride
+# outside the asar and are read from `process.resourcesPath` when packaged
+# (issue #10, trap 1).
+extraResources:
+  - from: drizzle
+    to: drizzle
+
 # better-sqlite3 is N-API and ships its prebuild inside the tarball, so the
 # rebuild step is pure build-time cost (issue #10, trap 2). A `.node` inside
 # asar crashes at load time, so native modules are unpacked (trap 3).

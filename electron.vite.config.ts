@@ -15,6 +15,10 @@ export default defineConfig({
     build: { target: NODE_TARGET },
     plugins: [externalizeDepsPlugin()],
   },
+  preload: {
+    build: { target: NODE_TARGET },
+    plugins: [externalizeDepsPlugin()],
+  },
   renderer: {
     base: '/',
     resolve: { alias: { '@': resolve('src/renderer/src') } },

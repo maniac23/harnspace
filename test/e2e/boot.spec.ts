@@ -1,4 +1,6 @@
-import { existsSync } from 'node:fs'
+import { spawn } from 'node:child_process'
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from '@playwright/test'
@@ -16,19 +18,44 @@ const DASHBOARD_URL = 'app://agent-hub/dashboard'
 
 let app: ElectronApplication
 let page: Page
+const dataDir = mkdtempSync(join(tmpdir(), 'agent-hub-e2e-'))
+const launchOptions = {
+  executablePath,
+  env: { ...(process.env as Record<string, string>), AGENT_HUB_DATA_DIR: dataDir },
+}
+
+const launchApp = async (): Promise<void> => {
+  app = await electron.launch(launchOptions)
+  page = await app.firstWindow()
+  await page.waitForLoadState('domcontentloaded')
+}
+
+const logRecords = (): { event: string; session: string }[] =>
+  readFileSync(join(dataDir, 'logs', 'main.log'), 'utf8')
+    .split('\n')
+    .filter((line) => line.length > 0)
+    .map((line) => JSON.parse(line) as { event: string; session: string })
+
+const indexFiles = (): { name: string; size: number; modified: number }[] =>
+  readdirSync(dataDir)
+    .filter((name) => name.startsWith('index'))
+    .sort()
+    .map((name) => ({
+      name,
+      size: statSync(join(dataDir, name)).size,
+      modified: statSync(join(dataDir, name)).mtimeMs,
+    }))
 
 test.beforeAll(async () => {
   if (!existsSync(executablePath)) {
     throw new Error(`No packaged app at ${executablePath}. Run \`pnpm test:e2e\`, which builds first.`)
   }
-
-  app = await electron.launch({ executablePath })
-  page = await app.firstWindow()
-  await page.waitForLoadState('domcontentloaded')
+  await launchApp()
 })
 
 test.afterAll(async () => {
   await app?.close()
+  rmSync(dataDir, { recursive: true, force: true })
 })
 
 test('boots the first route from the app scheme', async () => {
@@ -36,6 +63,17 @@ test('boots the first route from the app scheme', async () => {
   expect(page.url().startsWith('app://agent-hub/')).toBe(true)
   await expect(page.getByTestId('dashboard')).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible()
+})
+
+test('creates the index and the session marker before the first window', () => {
+  expect(existsSync(join(dataDir, 'index.sqlite'))).toBe(true)
+
+  const logFile = join(dataDir, 'logs', 'main.log')
+  expect(statSync(logFile).mode & 0o777).toBe(0o600)
+
+  const records = logRecords()
+  expect(records.filter((record) => record.event === 'session-start')).toHaveLength(1)
+  expect(records[0]).toMatchObject({ v: 1, level: 'info', event: 'session-start' })
 })
 
 test('delivers the policy as a response header on the document that painted', async () => {
@@ -66,6 +104,35 @@ test('delivers the policy as a response header on the document that painted', as
   expect(headers.get('x-content-type-options')).toBe('nosniff')
   expect(headers.get('cache-control')).toBe('no-store')
   expect(headers.get('content-type')).toBe('text/html')
+})
+
+test('a setting written through the bridge survives a relaunch', async () => {
+  const written = await page.evaluate(async () => {
+    const api = (globalThis as unknown as { agentHub: { settings: { set(patch: unknown): Promise<unknown> } } })
+      .agentHub
+    return api.settings.set({ theme: 'dark' })
+  })
+  expect(written).toEqual({ ok: true, data: null })
+
+  await app.close()
+  await launchApp()
+
+  const state = await page.evaluate(async () => {
+    const api = (globalThis as unknown as { agentHub: { app: { state(): Promise<unknown> } } }).agentHub
+    return api.app.state()
+  })
+  expect(state).toMatchObject({ ok: true, data: { settings: { theme: 'dark' } } })
+})
+
+test('a second instance exits without acquiring the lock or touching the index', async () => {
+  const indexBefore = indexFiles()
+
+  const child = spawn(executablePath, [], { env: launchOptions.env, stdio: 'ignore' })
+  const exitCode = await new Promise<number | null>((resolve) => child.once('exit', resolve))
+
+  expect(exitCode).toBe(0)
+  await expect.poll(() => logRecords().filter((record) => record.event === 'second-instance')).toHaveLength(1)
+  expect(indexFiles()).toEqual(indexBefore)
 })
 
 test('renders one NotFound screen for a path with no route, and never redirects', async () => {
