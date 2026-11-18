@@ -17,6 +17,11 @@ const fakeLog = (): LogSink => ({
   sessionId: 'ses_test',
 })
 
+/**
+ * Synthetic handlers for the registry seam; the app's own handlers are composed
+ * in `src/main/composition.ts` and crossed through `createComposition` in the
+ * composition and settings tests.
+ */
 const handlersFor = (overrides: Partial<ChannelHandlers> = {}): ChannelHandlers =>
   ({
     [IPC_CHANNELS.appState]: vi.fn(() => ({
