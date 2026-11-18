@@ -1,6 +1,10 @@
+import { join } from 'node:path'
+
 import { app, BrowserWindow } from 'electron'
 
 import { canvasColour, resolveTheme, windowChrome } from './design-tokens'
+import type { LogSink } from './diagnostics/log'
+import { registerWindow } from './ipc/channels'
 import { ERROR_PAGE_PATH, RENDERER_ORIGIN } from './renderer-host/scheme'
 
 /** Where every launch starts until Setup exists (#43). */
@@ -9,6 +13,10 @@ const FIRST_ROUTE = '/dashboard'
 export interface MainWindowOptions {
   /** The Vite dev server's base URL. Absent in a packaged app. */
   readonly devUrl?: string
+  /** When boot cannot open the database, the window shows the failure page. */
+  readonly failureCode?: string
+  /** The window's own failures go to the one sink; main resolves it first. */
+  readonly log: LogSink
 }
 
 /**
@@ -16,7 +24,7 @@ export interface MainWindowOptions {
  * on `ready-to-show`, so the first thing the user sees is the resolved canvas
  * with the first route already painted.
  */
-export const createMainWindow = (options: MainWindowOptions = {}): BrowserWindow => {
+export const createMainWindow = (options: MainWindowOptions): BrowserWindow => {
   const window = new BrowserWindow({
     width: 1200,
     height: 800,
@@ -26,6 +34,7 @@ export const createMainWindow = (options: MainWindowOptions = {}): BrowserWindow
     backgroundColor: canvasColour(resolveTheme()),
     ...windowChrome,
     webPreferences: {
+      preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,
       sandbox: true,
       nodeIntegration: false,
@@ -34,14 +43,15 @@ export const createMainWindow = (options: MainWindowOptions = {}): BrowserWindow
     },
   })
 
+  registerWindow(window.webContents)
+
   const documentOrigin = options.devUrl === undefined ? RENDERER_ORIGIN : new URL(options.devUrl).origin
   const errorPageUrl = `${RENDERER_ORIGIN}${ERROR_PAGE_PATH}`
   const failureUrl = (code: string): string => `${errorPageUrl}?code=${encodeURIComponent(code)}`
 
-  // The log sink arrives in #18; until then a failure is at least visible in
-  // the terminal that launched the build.
+  // In development Electron's own page is the better diagnostic; the
+  // script-free page is for a build the user cannot debug.
   const showFailurePage = (code: string): void => {
-    console.error(`renderer failed: ${code}`)
     if (!app.isPackaged) {
       webContents.reload()
       return
@@ -58,10 +68,9 @@ export const createMainWindow = (options: MainWindowOptions = {}): BrowserWindow
   webContents.on('will-attach-webview', (event) => event.preventDefault())
   webContents.session.setPermissionRequestHandler((_contents, _permission, callback) => callback(false))
 
-  webContents.on('did-fail-load', (_event, errorCode, _description, failedUrl, isMainFrame) => {
+  webContents.on('did-fail-load', (_event, errorCode, description, failedUrl, isMainFrame) => {
+    options.log.emit('did-fail-load', { errorCode, description, isMainFrame })
     if (!isMainFrame || failedUrl.startsWith(errorPageUrl)) return
-    // In development Electron's own page is the better diagnostic; the
-    // script-free page is for a build the user cannot debug.
     showFailurePage(String(errorCode))
   })
 
@@ -70,10 +79,18 @@ export const createMainWindow = (options: MainWindowOptions = {}): BrowserWindow
   // navigation commits.
   webContents.on('did-navigate', (_event, url, httpResponseCode) => {
     if (httpResponseCode < 400 || url.startsWith(errorPageUrl)) return
+    options.log.emit('did-fail-load', {
+      errorCode: httpResponseCode,
+      description: `navigation failed with status ${httpResponseCode}`,
+      isMainFrame: true,
+    })
     showFailurePage(`${httpResponseCode}`)
   })
 
-  webContents.on('render-process-gone', (_event, details) => showFailurePage(details.reason))
+  webContents.on('render-process-gone', (_event, details) => {
+    options.log.rendererGone(details.reason, details.exitCode)
+    showFailurePage(details.reason)
+  })
 
   // In development the renderer's console is otherwise visible only in devtools,
   // which nobody is watching. CSP violations, Vue warnings and failed module
@@ -86,7 +103,11 @@ export const createMainWindow = (options: MainWindowOptions = {}): BrowserWindow
 
   window.once('ready-to-show', () => window.show())
 
-  void window.loadURL(`${options.devUrl ?? RENDERER_ORIGIN}${FIRST_ROUTE}`)
+  if (options.failureCode !== undefined) {
+    void window.loadURL(failureUrl(options.failureCode))
+  } else {
+    void window.loadURL(`${options.devUrl ?? RENDERER_ORIGIN}${FIRST_ROUTE}`)
+  }
 
   return window
 }
