@@ -23,7 +23,12 @@ export interface AppPaths {
   readonly userData: string
   readonly databaseFile: string
   readonly logFile: string
-  /** The agent tree every scan and write resolves against, not the app's data. */
+  /**
+   * The agent tree every scan and write resolves against, not the app's data.
+   * Unlike the rest of `AppPaths`, this half needs no Electron: tests build one
+   * with `createHomeRoot`. `resolveAppPaths` itself reads `app`, so it belongs
+   * to the launch and not to a unit test.
+   */
   readonly home: HomeRoot
 }
 

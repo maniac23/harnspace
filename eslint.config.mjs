@@ -95,4 +95,33 @@ export default withVueTs(
     },
   },
   realHomeAccess,
+  {
+    // Boolean naming needs the type, so these files are linted with the type
+    // checker on. `projectService` finds each file's own tsconfig, which keeps
+    // the renderer's and main's separate projects honest.
+    files: ['**/*.{ts,vue}'],
+    languageOptions: {
+      parserOptions: {
+        projectService: true,
+        tsconfigRootDir: import.meta.dirname,
+      },
+    },
+    rules: {
+      // rules/typescript.md: a boolean takes an is/has/can/should prefix. Only
+      // the shapes the rule can see the type of are checked. A method or an
+      // interface signature returning boolean is invisible to
+      // `naming-convention`, and the three boolean properties that predate the
+      // rule (`setupCompleted` on the wire, `mirrorToConsole`, the vendored
+      // `asChild`) need their own rename pass before `property` joins this list.
+      '@typescript-eslint/naming-convention': [
+        'error',
+        {
+          selector: ['variable', 'parameter'],
+          types: ['boolean'],
+          format: null,
+          custom: { regex: '^(is|has|can|should)[A-Z]', match: true },
+        },
+      ],
+    },
+  },
 )

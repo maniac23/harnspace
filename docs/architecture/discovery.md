@@ -156,7 +156,7 @@ Both exist so that a vendored skill with an absurd tree cannot turn a scan into 
 
 ## Tests this model implies
 
-Against a fixture home, `HOME` overridden, asserting whole results:
+Against a fixture home, `HOME` overridden (`AGENT_HUB_HOME`; [ADR-0007](../adr/0007-fixture-home-is-agent-hub-home.md)), asserting whole results:
 
 - one install in `~/.agents/skills` yields exactly the installations expected for each selected agent, with the right roles and statuses, and one parsed resource;
 - deselecting an agent removes its installations and changes no other agent's rows;
