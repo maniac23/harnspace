@@ -347,6 +347,7 @@ src/main/ipc/guard.ts            // the trusted-sender check
 src/main/ipc/registry.ts         // guard → parse → wrap → handle; one path for every channel
 src/main/ipc/channels.ts         // registration per contract row, and the state push
 src/main/ipc/handlers/<group>.ts
+src/main/composition.ts          // settings, state source, handlers and the invoker; the launch's only entry
 src/main/state/app-state.ts      // revision and the whole-state composer
 src/main/diagnostics/log.ts      // the sink: serialise, scrub, rotate, append
 src/main/diagnostics/snapshot.ts // the copied text

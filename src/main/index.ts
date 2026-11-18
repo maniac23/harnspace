@@ -2,6 +2,7 @@ import { join } from 'node:path'
 
 import { app, BrowserWindow, dialog, ipcMain, session } from 'electron'
 
+import { createComposition } from './composition'
 import { developmentContentSecurityPolicy } from './csp'
 import { openIndexDatabase, pruneCommittedJournal } from './db/database'
 import { SCHEMA_VERSION } from './db/schema-version'
@@ -9,12 +10,8 @@ import { createLogSink, type LogSink } from './diagnostics/log'
 import { logPath } from './diagnostics/paths'
 import { resolveTheme } from './design-tokens'
 import { pushState, registerChannels } from './ipc/channels'
-import { createInvoker, type ChannelHandlers } from './ipc/registry'
 import { resolveAppPaths, type AppPaths } from './paths'
 import { handleAppScheme, registerAppSchemePrivileges, RENDERER_ORIGIN } from './renderer-host/scheme'
-import { createSettingsStore } from './settings/store'
-import { createAppStateSource } from './state/app-state'
-import { IPC_CHANNELS } from '../shared/ipc/names'
 import { createMainWindow, type MainWindowOptions } from './window'
 
 // Privileges must be granted before `app` is ready; the handler needs a ready
@@ -122,19 +119,14 @@ const startApplication = (paths: AppPaths, log: LogSink): void => {
     if (opened.versionSkew === undefined) showQuarantineNotice(opened.quarantined)
   }
 
-  const settings = createSettingsStore({ db: opened.db, log })
-  const state = createAppStateSource({ settings, appVersion: app.getVersion() })
-  const handlers: ChannelHandlers = {
-    [IPC_CHANNELS.appState]: () => state.current(),
-    [IPC_CHANNELS.settingsSet]: (patch) => {
-      pushState(state.applySettingsPatch(patch))
-      return null
-    },
-  }
-
   registerChannels({
     ipcMain,
-    invoker: createInvoker({ handlers, log }),
+    invoker: createComposition({
+      db: opened.db,
+      log,
+      appVersion: app.getVersion(),
+      push: pushState,
+    }),
     allowedOrigins: devUrl === undefined ? [RENDERER_ORIGIN] : [new URL(devUrl).origin, RENDERER_ORIGIN],
   })
 
