@@ -22,6 +22,9 @@ export const useAppStateStore = defineStore('appState', () => {
 
   /** Applies a whole state, and reports it rather than trusting it. */
   const ingest = (raw: unknown, channel: IpcChannel = 'app:state-changed'): boolean => {
+    // `app:state-changed` has no registry row, so its payload is parsed with
+    // `app:state`'s success schema. That gap is recorded, not closed, here: a
+    // push contract would belong beside `app:state`'s in the channel table.
     const parsed = channelContracts['app:state'].success.safeParse(raw)
     if (!parsed.success) {
       reportContractViolation(channel, issuesOf(parsed.error))

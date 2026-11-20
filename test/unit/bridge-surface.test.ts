@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { createBridge, type BridgeTransport } from '../../src/preload/bridge'
-import { eventChannels, invokeChannels } from '../../src/shared/ipc/names'
+import type { Bridge } from '../../src/shared/ipc/bridge'
+import { channelContracts } from '../../src/shared/ipc/channels'
+import type { Result } from '../../src/shared/ipc/envelope'
+import { eventChannels, invokeChannels, type InvokeChannel } from '../../src/shared/ipc/names'
 import type { AppState } from '../../src/shared/ipc/state'
 
 const state: AppState = {
@@ -12,39 +15,95 @@ const state: AppState = {
   scan: null,
 }
 
-const transport = (): BridgeTransport & { readonly listeners: Map<string, (payload: AppState) => void> } => {
+const transport = (
+  reply: Result<unknown> = { ok: true, data: null },
+): BridgeTransport & { readonly listeners: Map<string, (payload: AppState) => void> } => {
   const listeners = new Map<string, (payload: AppState) => void>()
   return {
     listeners,
-    invoke: vi.fn(async () => ({ ok: true as const, data: null })),
+    invoke: vi.fn(async () => reply),
     on: vi.fn((channel: string, listener: (payload: AppState) => void) => {
       listeners.set(channel, listener)
     }),
   }
 }
 
-const groupsOf = (names: readonly string[]): string[] =>
-  [...new Set(names.map((name) => name.split(':')[0] ?? name))].sort()
+/**
+ * The name split is written here rather than imported from `derive.ts`: a test
+ * that reuses the code under test cannot catch a wrong split.
+ */
+const splitName = (channel: string): readonly [group: string, method: string] => {
+  const separator = channel.indexOf(':')
+  return [channel.slice(0, separator), channel.slice(separator + 1)]
+}
+
+/**
+ * One schema-valid request per channel. Annotated, so a channel added to the
+ * table fails to compile here until it has a sample to send.
+ */
+const requests: Record<InvokeChannel, unknown> = {
+  'app:state': undefined,
+  'settings:set': { theme: 'dark' },
+}
+
+type Member = (...args: unknown[]) => Promise<Result<unknown>>
+
+/** The member the bridge should expose for one channel, reached the way a caller would. */
+const memberOf = (bridge: Bridge, group: string, method: string, channel: string): Member => {
+  const groups = bridge as unknown as Record<string, Record<string, Member> | undefined>
+  const member = groups[group]?.[method]
+
+  expect(member, `${channel} is missing from the bridge as ${group}.${method}`).toBeTypeOf('function')
+  return member as Member
+}
+
+/** The one member that is not a group: the subscription is composed beside the table. */
+const SUBSCRIPTION = 'onStateChanged'
 
 describe('the exposed bridge', () => {
-  it('exposes exactly the registry’s groups, and nothing else', () => {
-    const bridge = createBridge(transport())
+  it('reaches every listed channel, sends its wire name and forwards its reply', async () => {
+    for (const channel of invokeChannels) {
+      const [group, method] = splitName(channel)
+      const reply: Result<unknown> = { ok: true, data: { answeredBy: channel } }
+      const fake = transport(reply)
+      const member = memberOf(createBridge(fake), group, method, channel)
+      const request = requests[channel]
 
-    const groups = Object.keys(bridge)
-      .filter((key) => !key.startsWith('on'))
-      .sort()
+      expect(
+        channelContracts[channel].request.safeParse(request).success,
+        `${channel}'s fixture request does not parse`,
+      ).toBe(true)
 
-    expect(groups).toEqual(groupsOf(invokeChannels))
-    for (const group of groups) expect(Object.isFrozen(bridge[group as keyof typeof bridge])).toBe(true)
-    expect(Object.isFrozen(bridge)).toBe(true)
+      const args = request === undefined ? [] : [request]
+      await expect(member(...args), `${group}.${method} did not answer with the wire reply`).resolves.toEqual(reply)
+      // The expected name is rebuilt from the member reached, not taken from
+      // the loop constant, so a member wired to the wrong channel fails.
+      expect(fake.invoke).toHaveBeenCalledWith(`${group}:${method}`, request)
+    }
   })
 
-  it('forwards a setting to its channel and returns the transport’s answer unchanged', async () => {
-    const fake = transport()
-    const bridge = createBridge(fake)
+  it('exposes no member without a channel behind it, and freezes each group and the root', () => {
+    const bridge = createBridge(transport())
+    const listed = new Set<string>(invokeChannels)
+    const tableGroups = new Set(invokeChannels.map((channel) => splitName(channel)[0]))
 
-    await expect(bridge.settings.set({ theme: 'dark' })).resolves.toEqual({ ok: true, data: null })
-    expect(fake.invoke).toHaveBeenCalledWith('settings:set', { theme: 'dark' })
+    for (const [group, value] of Object.entries(bridge)) {
+      if (group === SUBSCRIPTION) continue
+
+      expect(tableGroups.has(group), `${group} is not a group in the table`).toBe(true)
+      expect(Object.isFrozen(value), `${group} is not frozen`).toBe(true)
+      expect(typeof value, `${group} is not a group`).toBe('object')
+
+      const members = Object.entries(value as Record<string, unknown>)
+      expect(members.length, `${group} is a frozen group with no members`).toBeGreaterThan(0)
+
+      for (const [method, member] of members) {
+        expect(listed.has(`${group}:${method}`), `${group}.${method} has no channel behind it`).toBe(true)
+        expect(member, `${group}.${method} is not callable`).toBeTypeOf('function')
+      }
+    }
+
+    expect(Object.isFrozen(bridge)).toBe(true)
   })
 
   it('registers one state subscription at creation and fans it out to every listener', () => {

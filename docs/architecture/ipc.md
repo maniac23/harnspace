@@ -75,7 +75,7 @@ Five rules:
 2. **No `ipcRenderer`, no `webFrame`, no `process`.** The renderer gets this object and nothing else. `contextBridge.exposeInMainWorld('agentHub', …)` with every group frozen.
 3. **Everything is a `Result`.** No function rejects; the one exception is `diagnostics.report`, which is fire-and-forget and returns nothing.
 4. **Subscriptions are registered once**, at preload module scope, and return an unsubscribe. A listener per call would leak one IPC listener per component mount.
-5. **The preload holds no logic.** It wraps, forwards and fans out. It does not validate, derive, cache or retry.
+5. **The preload holds no logic beyond its shape.** It wraps, forwards and fans out, and builds its groups by walking the invoke list; it does not validate, derive a payload, cache or retry.
 
 ## The channels
 
@@ -342,7 +342,7 @@ src/shared/ipc/events.ts         // ScanProgress, WriteProgress, DiagnosticRecor
 src/shared/ipc/derive.ts         // group, method, arguments and reply derived from one channel
 src/shared/ipc/bridge.ts         // the Bridge type, computed from the registry
 src/shared/scan.ts               // ScanResult and its counts-bearing entities
-src/preload/bridge.ts            // the frozen object, built over an injected transport
+src/preload/bridge.ts            // the frozen object, built by walking the invoke list
 src/preload/index.ts             // the three subscriptions, wired to ipcRenderer
 src/main/ipc/guard.ts            // the trusted-sender check
 src/main/ipc/registry.ts         // guard → parse → wrap → handle; one path for every channel
@@ -358,7 +358,7 @@ src/renderer/src/stores/app-state.ts // the one read model
 
 ## Consequences
 
-- **Adding a channel is one registry entry.** A missing schema, a missing handler or a name that breaks `domain:verb` fails the tests rather than review.
+- **Adding a channel edits the channel table, a handler and a call site.** The registry's path, the preload object and the `Bridge` type are built once from `invokeChannels`, so none of them needs a per-channel edit; the handler in `composition.ts` and the renderer's wrapper remain deliberate writes. A missing schema, a missing handler or a name that breaks `domain:verb` fails the tests rather than review.
 - **One read model.** No screen can invent a second shape for the same data, and a new screen needs no IPC change.
 - **The renderer holds the index in memory.** That is the price of per-keystroke filtering and a single state push, and it is bounded by the scan's caps.
 - **Validation has no development mode.** What the dev build checks is what the packaged build checks.
