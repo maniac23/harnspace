@@ -109,3 +109,7 @@ Yes — three overlapping ones, converging fast.
 - VS Code agent plugins — https://code.visualstudio.com/docs/agent-customization/agent-plugins
 - Agent Skills standard — https://agentskills.io/specification
 - Agent Plugins standard — https://agent-plugins.org
+
+## Superseded in part on 2026-11-20
+
+This document was written from vendor documentation. On 2026-11-20 it was held against a real home directory for the first time, and five things above are wrong or missing: Cursor's bundled skills live in `~/.cursor/skills-cursor`, not `~/.cursor/skills`; Codex's plugin manifest sits five levels below `~/.codex/plugins/cache`, not three; `~/.codex/skills` is a Codex skills directory this document does not list; `.DS_Store` is inside real skill trees; and an empty config file is a shape that exists. The evidence, the dump and the reasoning are in [`agent-directories-census.md`](agent-directories-census.md) — kept there rather than here so the line numbers this document's citations depend on do not move.
