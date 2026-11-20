@@ -339,7 +339,8 @@ src/shared/ipc/channels.ts       // the registry: channel → { request, success
 src/shared/ipc/envelope.ts       // Result, IpcError, IpcErrorCode
 src/shared/ipc/state.ts          // AppState, Settings, BackupSummary, InstallationRef
 src/shared/ipc/events.ts         // ScanProgress, WriteProgress, DiagnosticRecord
-src/shared/ipc/bridge.ts         // the Bridge type, derived from the registry
+src/shared/ipc/derive.ts         // group, method, arguments and reply derived from one channel
+src/shared/ipc/bridge.ts         // the Bridge type, computed from the registry
 src/shared/scan.ts               // ScanResult and its counts-bearing entities
 src/preload/bridge.ts            // the frozen object, built over an injected transport
 src/preload/index.ts             // the three subscriptions, wired to ipcRenderer
