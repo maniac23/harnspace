@@ -7,11 +7,33 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { openIndexDatabase } from '../../src/main/db/database'
 import { createLogSink } from '../../src/main/diagnostics/log'
-import { createSettingsStore } from '../../src/main/settings/store'
-import { createAppStateSource } from '../../src/main/state/app-state'
+import { createSettingsStore, type SettingsStore, type StoredSettings } from '../../src/main/settings/store'
+import { StateCompositionError, createAppStateSource } from '../../src/main/state/app-state'
+import { AppStateSchema, type Theme } from '../../src/shared/ipc/state'
 
 const migrationsFolder = join(process.cwd(), 'drizzle')
 const temporary: string[] = []
+
+/** A source over a given store, for the shapes a real store cannot be made to return. */
+const sourceOver = (settings: SettingsStore): ReturnType<typeof createAppStateSource> =>
+  createAppStateSource({ settings, appVersion: '1.2.3' })
+
+/** A store whose reads are the test's; the composer never writes, so `patch` is unreachable. */
+const fakeStore = (read: SettingsStore['read']): SettingsStore => ({
+  read,
+  patch: () => {
+    throw new Error('the composition does not write settings')
+  },
+})
+
+const thrownBy = (action: () => unknown): unknown => {
+  try {
+    action()
+    return null
+  } catch (error) {
+    return error
+  }
+}
 
 const openSource = (): { db: Database; source: ReturnType<typeof createAppStateSource> } => {
   const directory = mkdtempSync(join(tmpdir(), 'agent-hub-state-'))
@@ -35,7 +57,7 @@ describe('the app state main composes', () => {
   it('is revision 0 with no scan until the first import', () => {
     const { db, source } = openSource()
 
-    expect(source.current()).toEqual({
+    expect(AppStateSchema.parse(source.current())).toEqual({
       revision: 0,
       appVersion: '1.2.3',
       setupCompleted: false,
@@ -51,8 +73,8 @@ describe('the app state main composes', () => {
   it('bumps the revision for each settings change and returns the whole state', () => {
     const { db, source } = openSource()
 
-    const themed = source.applySettingsPatch({ theme: 'dark' })
-    const selected = source.applySettingsPatch({ agentSelection: ['codex'] })
+    const themed = AppStateSchema.parse(source.applySettingsPatch({ theme: 'dark' }))
+    const selected = AppStateSchema.parse(source.applySettingsPatch({ agentSelection: ['codex'] }))
 
     expect(themed.revision).toBe(1)
     expect(selected.revision).toBe(2)
@@ -67,5 +89,50 @@ describe('the app state main composes', () => {
     expect(source.applySettingsPatch({}).revision).toBe(1)
     expect(source.current().revision).toBe(1)
     db.close()
+  })
+
+  it('composes exactly the schema’s fields, so an extra property on the store’s value cannot ride along', () => {
+    const store = fakeStore(
+      () =>
+        ({
+          setupCompleted: false,
+          settings: { theme: 'system', agentSelection: ['codex'] },
+          reticle: true,
+        }) as StoredSettings,
+    )
+
+    const state = sourceOver(store).current()
+
+    expect(Object.keys(state).sort()).toEqual(['appVersion', 'revision', 'scan', 'settings', 'setupCompleted'])
+    expect(state).not.toHaveProperty('reticle')
+    expect(AppStateSchema.safeParse(state).success).toBe(true)
+  })
+
+  it('refuses a value outside a field’s union, carrying the offending path', () => {
+    const store = fakeStore(() => ({
+      setupCompleted: false,
+      settings: { theme: 'sepia' as unknown as Theme, agentSelection: ['codex'] },
+    }))
+
+    const thrown = thrownBy(() => sourceOver(store).current())
+
+    expect(thrown).toBeInstanceOf(StateCompositionError)
+    expect((thrown as StateCompositionError).issues).toContain('settings.theme')
+  })
+
+  it('refuses a value that turns bad after a patch, not only at the boot read', () => {
+    let theme: Theme = 'system'
+    const store: SettingsStore = {
+      read: () => ({ setupCompleted: false, settings: { theme, agentSelection: ['codex'] } }),
+      patch: () => {
+        theme = 'sepia' as unknown as Theme
+        return { setupCompleted: false, settings: { theme, agentSelection: ['codex'] } }
+      },
+    }
+
+    const thrown = thrownBy(() => sourceOver(store).applySettingsPatch({ theme: 'dark' }))
+
+    expect(thrown).toBeInstanceOf(StateCompositionError)
+    expect((thrown as StateCompositionError).issues).toContain('settings.theme')
   })
 })
