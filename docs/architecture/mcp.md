@@ -58,7 +58,7 @@ Six rules make this shape load-bearing:
 2. **The wire type is the model.** These are the types `AppState` carries and the schemas in `src/shared/` parse; there is no second representation for display and no re-read at render time.
 3. **Masked at normalisation, once.** The mask is applied by the normaliser in main, so the index, the wire and the clipboard all hold the same masked value. Nothing unmasks anything, anywhere.
 4. **`name` is the map key.** It is the key the file used, trimmed. Grouping and display spelling follow [`discovery.md`](discovery.md)'s name normalisation, so a row's spelling is the first agent's in registry order.
-5. **No entry is invented.** An entry missing from the file produces no entry; the source is absent, not empty, and the row shows the agent as absent rather than configured.
+5. **No entry is invented.** An entry missing from the file produces no entry; the source is absent, not empty, and the row shows the agent as absent rather than configured. A file that exists and holds nothing — zero bytes, or whitespace — declares no entries and produces **no problem**: `parse-error` is for content that is present and does not parse ([ADR-0011](../adr/0011-an-empty-config-file-is-an-empty-source.md)).
 6. **JSON-shaped, always.** No functions, dates or class instances, per [`ipc.md`](ipc.md)'s wire rules.
 
 `enablement` is required because it is three-valued — see [Enablement](#enablement). Every other field is optional because no agent populates them all.
@@ -205,4 +205,5 @@ Against a fixture home, `HOME` overridden (`AGENT_HUB_HOME`; [ADR-0007](../adr/0
 - `env_vars`, `bearer_token_env_var`, `env_http_headers`, `tools` and `scopes` survive unmasked by key, while `extra.oauth.client_secret` is masked;
 - a schema test asserts no `string` can appear where a `McpValue` is expected, so nothing unmasked can cross the bridge;
 - Copy as JSON produces a one-entry map, two-space indented, newline-terminated, with `<hidden>` for every masked value and references verbatim;
+- a zero-byte config file and a whitespace-only one each yield no entries and no problem, while a truncated file yields `kind-unavailable` with `parse-error` — the same fixture, one character apart;
 - two sources naming one server produce one entry per agent, the higher-precedence source's, and a shadowed record.

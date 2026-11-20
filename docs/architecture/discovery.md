@@ -73,7 +73,7 @@ The only hashing the scan performs is for managed baselines. A content-equality 
 `Managed` and `Drifted` describe a relationship between disk and a record; neither is visible on the filesystem alone. The scan therefore takes the baseline as an argument — minimum `{ path, agentId, treeHash }` — and the rest of the managed record (`installedAt`, origin, the backup that made it) belongs to #5 and [`data.md`](data.md).
 
 - **Matching ignores the source id.** A managed installation is matched by (agent, resolved path), so a descriptor change cannot orphan a record.
-- **The tree hash covers relative paths, file contents and symlink targets**, not modes or timestamps. The exact canonicalisation is in [`backup-format.md`](backup-format.md#the-tree-hash) and must be reproduced identically here, since the baseline and the backup describe the same tree. It is recomputed for managed installations only; Detected ones have no baseline, and hashing every skill on every scan would spend the whole 3-second budget for nothing.
+- **The tree hash covers relative paths, file contents and symlink targets**, not modes or timestamps. `.DS_Store` and `Thumbs.db` are not part of a resource: they are excluded from the entry set, from a resource's file list and from discovery, so browsing a skill in Finder cannot make it Drifted ([ADR-0010](../adr/0010-finder-junk-is-not-part-of-a-skill.md)). The exact canonicalisation is in [`backup-format.md`](backup-format.md#the-tree-hash) and must be reproduced identically here, since the baseline and the backup describe the same tree. It is recomputed for managed installations only; Detected ones have no baseline, and hashing every skill on every scan would spend the whole 3-second budget for nothing.
 - **Broken outranks Drifted.** A hand-edited `SKILL.md` that no longer parses is the state the user must act on.
 - **A vanished path is gone, not drifted.** The managed path produces no Installation; the importer reconciles the removal ([`data.md`](data.md)).
 
@@ -164,5 +164,6 @@ Against a fixture home, `HOME` overridden (`AGENT_HUB_HOME`; [ADR-0007](../adr/0
 - the shadowed copy is recorded with `shadowedBy`, excluded from counts, and still removable;
 - a managed install whose file changes is Drifted; whose `SKILL.md` breaks is Broken; whose directory is deleted produces no installation;
 - resetting the index preserves statuses; deleting the database degrades them to Detected;
+- a `.DS_Store` written into a Managed skill after the scan, and no other change, leaves it Managed on the next scan, and a `.DS_Store` created before the scan never appears in the resource's file list;
 - two scans of an unchanged home are identical apart from generation, timestamps and counters;
 - a cancelled scan returns no result at all.

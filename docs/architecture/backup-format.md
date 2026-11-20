@@ -58,14 +58,14 @@ Backups are **copies**, never moves: the target is untouched until the write's o
 | `targetExisted`                       | false when the write was creating something new — the backup then holds an empty tree and exists so the journal always has an undo             |
 | `status`                              | the Installation's status at backup time                                                                                                       |
 | `treeHash`                            | the tree hash of what was copied, canonicalised below                                                                                          |
-| `entries`                             | every file, directory and symlink, **sorted by `path` in byte order**, with `""` naming the target root                                        |
+| `entries`                             | every file, directory and symlink except `.DS_Store` and `Thumbs.db`, **sorted by `path` in byte order**, with `""` naming the target root     |
 | `previousRecord`                      | only for backups taken during a `restore`: the managed record the backup itself was made from, so restoring rewrites identity as well as files |
 
 `mode` is the POSIX permission bits as an integer; `size` is bytes; `hash` is `sha256:<hex>` of the file's contents. A symlink entry carries `symlinkTarget` instead of `hash` and `size`.
 
 ## Fidelity
 
-Preserved: **bytes**, **POSIX permission bits** (executable bits included), and **symlink structure** (the link, never its referent). A restore reproduces the tree as it was, not a re-creation of it.
+Preserved: **bytes**, **POSIX permission bits** (executable bits included), and **symlink structure** (the link, never its referent). A restore reproduces the tree as it was, not a re-creation of it — with one stated exception: a `.DS_Store` or `Thumbs.db` was never copied, so a restore does not recreate one.
 
 Not preserved, and said so rather than implied: timestamps (`mtime`, `atime`), extended attributes including macOS quarantine flags and resource forks, ACLs beyond the mode bits, hardlink identity (copies become independent files), and owner/group beyond what the restoring user already has.
 
@@ -84,6 +84,7 @@ treeHash = "sha256:" + hex(sha256(
 
 - `type` is `file`, `dir` or `symlink`; paths are relative, `/`-separated, UTF-8, with `""` for the root.
 - `dir` entries contribute an empty third field — which is why empty directories are recorded, and why a directory appearing or vanishing changes the hash.
+- `.DS_Store` and `Thumbs.db` are not entries at all, in a backup or in the managed baseline, so the same content hashes the same on both sides ([ADR-0010](../adr/0010-finder-junk-is-not-part-of-a-skill.md)).
 - **Modes and timestamps are not part of the hash.** A `chmod` alone does not make an Installation Drifted; that is deliberate, because agents do not read modes and macOS rewrites them freely.
 
 ## Reading a backup
