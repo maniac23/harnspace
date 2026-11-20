@@ -12,15 +12,24 @@ const ZERO_COUNTS: Record<ResourceKind, number> = { skill: 0, plugin: 0, mcp: 0 
 
 /**
  * The one read model. Every push is parsed through the registry's own success
- * schema before it is applied, and the store only moves forward, so a late
- * arrival cannot undo a newer state. Everything else — counts, availability,
- * attention — is derived here, never in main.
+ * schema before it is applied; the boot value arrives already parsed by the
+ * bridge client. The store only moves forward, so a late arrival cannot undo a
+ * newer state. Everything else — counts, availability, attention — is derived
+ * here, never in main.
  */
 export const useAppStateStore = defineStore('appState', () => {
   const state = ref<AppState | null>(null)
   let isStarted = false
 
-  /** Applies a whole state, and reports it rather than trusting it. */
+  /** Applies a state that has already crossed the wire schema: revision rule and assignment only. */
+  const applyState = (next: AppState): boolean => {
+    if (state.value !== null && next.revision <= state.value.revision) return false
+
+    state.value = next
+    return true
+  }
+
+  /** The validating door for an unknown payload: refuse and report before applying. */
   const ingest = (raw: unknown, channel: IpcChannel = 'app:state-changed'): boolean => {
     // `app:state-changed` has no registry row, so its payload is parsed with
     // `app:state`'s success schema. That gap is recorded, not closed, here: a
@@ -31,10 +40,7 @@ export const useAppStateStore = defineStore('appState', () => {
       return false
     }
 
-    if (state.value !== null && parsed.data.revision <= state.value.revision) return false
-
-    state.value = parsed.data
-    return true
+    return applyState(parsed.data)
   }
 
   /** The boot read, then the push stream. Subscribed before the read so no push is missed. */
@@ -45,7 +51,7 @@ export const useAppStateStore = defineStore('appState', () => {
     subscribeToState((pushed) => ingest(pushed))
 
     const boot = await readAppState()
-    if (boot.ok) ingest(boot.data, 'app:state')
+    if (boot.ok) applyState(boot.data)
   }
 
   const counts = computed<Record<ResourceKind, number>>(() => {
@@ -63,5 +69,5 @@ export const useAppStateStore = defineStore('appState', () => {
   const appVersion = computed(() => state.value?.appVersion ?? null)
   const theme = computed<Theme>(() => state.value?.settings.theme ?? 'system')
 
-  return { state, ingest, start, counts, availableAgentCount, appVersion, theme }
+  return { state, applyState, ingest, start, counts, availableAgentCount, appVersion, theme }
 })

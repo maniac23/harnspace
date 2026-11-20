@@ -44,6 +44,14 @@ describe('the renderer store', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
   })
 
+  it('applies a value the bridge client already validated, without reporting a violation', () => {
+    const store = useAppStateStore()
+
+    expect(store.applyState(stateAt(1))).toBe(true)
+    expect(store.state).toEqual(stateAt(1))
+    expect(console.error).not.toHaveBeenCalled()
+  })
+
   it('applies a push whose revision is greater', () => {
     const store = useAppStateStore()
 
@@ -107,11 +115,13 @@ describe('the renderer store', () => {
 
     await store.start()
     await store.start()
+    expect(store.state?.revision).toBe(1)
     listeners[0]?.(stateAt(2))
 
     expect(stateReads).toBe(1)
     expect(listeners).toHaveLength(1)
     expect(store.state?.revision).toBe(2)
+    expect(console.error).not.toHaveBeenCalled()
     vi.unstubAllGlobals()
   })
 })
