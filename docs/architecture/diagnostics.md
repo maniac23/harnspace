@@ -115,6 +115,7 @@ Closed. An unlisted event does not type-check, and adding one is a deliberate ch
 | `untrusted-sender`        | warn  | channel, origin, sender id                                                          |
 | `invalid-request`         | warn  | channel, issue paths                                                                |
 | `handler-error`           | error | channel, code, message, stack                                                       |
+| `state-invalid`           | error | issue paths                                                                         |
 | `contract-violation`      | error | channel, issue paths                                                                |
 | `csp-violation`           | error | directive, blocked URI, source, line, column, disposition                           |
 | `renderer-error`          | error | name, message, stack                                                                |
@@ -123,10 +124,11 @@ Closed. An unlisted event does not type-check, and adding one is a deliberate ch
 | `renderer-gone`           | error | reason, exit code                                                                   |
 | `did-fail-load`           | error | error code, description, is main frame                                              |
 
-Three rules the table implies:
+Four rules the table implies:
 
 - **The level is per event, not per call.** `info` is the normal lifecycle, `warn` is degraded but handled (a stale generation, a pruned backup, a rejected sender), `error` is something that failed. `renderer-gone` with reason `clean-exit` — a reload, a quit — is `info`; the other seven reasons are `error`.
 - **`handler-error` is the one place a free string appears**, because a thrown message is the only description of an unexpected bug. It is single-line, capped like every string, and scrubbed; `ipc.md`'s rule that the same text is a log detail and never rendered still holds.
+- **`state-invalid` carries issue paths and nothing else.** No channel, because there is one state channel with one producer; no revision, because the state is broken for every revision until a code change lands; no message, because the paths name the bug. They are the same path strings `invalid-request` writes, so a field name greps across both.
 - **The renderer's four record kinds map onto four events.** A `DiagnosticRecord` is structured precisely so this mapping is a rename, not a parse.
 
 **Never written**, in any event, at any level: file contents, `SKILL.md` text, frontmatter or descriptions, plugin manifests, MCP `env` or `headers` values (not even masks or digests), a whole `ScanResult`, a whole `WritePlan`, clipboard contents, or any path outside the home directory.
@@ -234,6 +236,7 @@ Written when application code exists; #13 owns when.
 6. **Suppression** — 101 reports in 10 seconds write one `diagnostic-suppressed` with the count and nothing further for that kind.
 7. **Snapshot** — it contains an injected secret nowhere, includes no `committed` journal row, trims to 512 KB at a line boundary, and resolves `internal` when the clipboard rejects.
 8. **Sink isolation** — the diagnostics module imports only `node:fs`, `node:path` and its own types; no `net`, `http`, `https`, `dns` or `shell`.
+9. **Refused composition** — a handler throwing the composer's error resolves `internal` and writes exactly one `state-invalid` carrying the same path strings `invalid-request` writes, with no `handler-error`; any other throw writes one `handler-error` and no `state-invalid`.
 
 ## Deferrals
 

@@ -43,6 +43,7 @@ export interface EventFields {
   'app-meta-unreadable': { readonly key: string; readonly code: string }
   'untrusted-sender': { readonly channel: string; readonly origin: string; readonly senderId: number }
   'invalid-request': { readonly channel: string; readonly issues: readonly string[] }
+  'state-invalid': { readonly issues: readonly string[] }
   'handler-error': {
     readonly channel: string
     readonly code: string
@@ -72,6 +73,7 @@ export const EVENT_LEVELS: Readonly<Record<LogEventName, LogLevel>> = {
   'app-meta-unreadable': 'warn',
   'untrusted-sender': 'warn',
   'invalid-request': 'warn',
+  'state-invalid': 'error',
   'handler-error': 'error',
   'unhandled-rejection': 'error',
   'renderer-gone': 'error',

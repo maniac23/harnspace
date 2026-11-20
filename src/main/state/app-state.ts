@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import { AppStateSchema, type AppState, type SettingsPatch } from '../../shared/ipc/state'
+import { issuePaths } from '../issue-paths'
 import type { SettingsStore } from '../settings/store'
 
 export interface AppStateSource {
@@ -16,14 +17,14 @@ export interface AppStateSourceOptions {
 /**
  * A state main built and will not hand out. Main-local: it never crosses the
  * bridge, so it is not part of the shared contract. It carries the issue paths
- * in the format the log speaks (`invalid-request` names them the same way);
- * #64 makes the invoker's catch recognise it as `state-invalid`.
+ * in the format the log speaks (`invalid-request` names them the same way), and
+ * the invoker's catch recognises it as `state-invalid`.
  */
 export class StateCompositionError extends Error {
   readonly issues: readonly string[]
 
   constructor(error: z.ZodError) {
-    const issues = error.issues.map((issue) => issue.path.map(String).join('.'))
+    const issues = issuePaths(error)
     super(`the composed app state failed its schema: ${issues.join(', ')}`, { cause: error })
     this.name = StateCompositionError.name
     this.issues = issues

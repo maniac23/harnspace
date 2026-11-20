@@ -3,9 +3,10 @@ import { describe, expect, it, vi } from 'vitest'
 import type { LogSink } from '../../src/main/diagnostics/log'
 import type { SenderFacts } from '../../src/main/ipc/guard'
 import { createInvoker, type ChannelHandlers } from '../../src/main/ipc/registry'
+import { StateCompositionError } from '../../src/main/state/app-state'
 import { channelContracts } from '../../src/shared/ipc/channels'
 import { invokeChannels } from '../../src/shared/ipc/names'
-import type { AppState } from '../../src/shared/ipc/state'
+import { AppStateSchema, type AppState } from '../../src/shared/ipc/state'
 
 const trusted: SenderFacts = { isTrusted: true, origin: 'app://agent-hub', senderId: 1 }
 const untrusted: SenderFacts = { isTrusted: false, origin: 'https://example.com', senderId: 2 }
@@ -46,6 +47,16 @@ const createHarness = (overrides: Partial<ChannelHandlers> = {}) => {
 
 const groupsOf = (channels: readonly string[]): string[] =>
   [...new Set(channels.map((channel) => channel.split(':')[0] ?? channel))].sort()
+
+/** A composed state outside its union: the composer's own throw, caught at composition. */
+const stateOutsideTheUnion = (): StateCompositionError => {
+  const parsed = AppStateSchema.safeParse({
+    ...BOOT_STATE,
+    settings: { theme: 'sepia', agentSelection: [] },
+  })
+  if (parsed.success) throw new Error('the fixture was supposed to be refused')
+  return new StateCompositionError(parsed.error)
+}
 
 describe('the channel registry', () => {
   it('names every channel domain:verb, with one prefix per group', () => {
@@ -127,6 +138,27 @@ describe('the channel registry', () => {
       'handler-error',
       expect.objectContaining({ channel: 'app:state', code: 'internal' }),
     )
+    expect(harness.log.emit).not.toHaveBeenCalledWith('state-invalid', expect.anything())
+  })
+
+  it('names a refused composition once, in the paths invalid-request writes, and puts nothing else on the wire', async () => {
+    const harness = createHarness({
+      'app:state': () => {
+        throw stateOutsideTheUnion()
+      },
+    })
+
+    const result = await harness.invoke('app:state', undefined, trusted)
+
+    expect(result).toEqual({ ok: false, error: { code: 'internal' } })
+    expect(JSON.stringify(result)).not.toContain('sepia')
+    expect(harness.log.emit).toHaveBeenCalledTimes(1)
+    expect(harness.log.emit).toHaveBeenCalledWith('state-invalid', { issues: ['settings.theme'] })
+
+    // The same failure at the request boundary spells its path the same way, so
+    // one field name greps across both events.
+    await harness.invoke('settings:set', { theme: 'sepia' }, trusted)
+    expect(harness.log.emit).toHaveBeenCalledWith('invalid-request', { channel: 'settings:set', issues: ['theme'] })
   })
 
   it('passes a valid request through unchanged and wraps the answer in the envelope', async () => {

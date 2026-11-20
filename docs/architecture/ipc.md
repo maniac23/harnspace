@@ -138,7 +138,7 @@ type IpcError = { code: IpcErrorCode; message?: string }
 **A call with nothing to return resolves `Result<null>`.** `undefined` cannot cross the wire, and an absent `data` key would be a second envelope shape.
 
 - **Nothing rejects.** Electron serialises an error thrown through `ipcMain.handle` down to its `message` and drops every custom property, so a rejection cannot carry a closed code. It is also easy to forget, whereas a union must be narrowed before `data` is reachable.
-- **A handler never throws out.** The registration wrapper catches, logs with the stack (sink [`diagnostics.md`](diagnostics.md)), and returns `internal`.
+- **A handler never throws out.** The registration wrapper catches, logs with the stack (sink [`diagnostics.md`](diagnostics.md)), and returns `internal`. The one exception is the state composer's refusal, which has its own name: `state-invalid` with the issue paths, and no stack.
 - **`message` is a log detail.** The renderer never renders it; its copy comes from a `code` → copy map, owned by the still-open empty-and-error-copy decision, exactly as `Problem.message` works in [`adapters.md`](adapters.md). No stack crosses the bridge, ever, in either direction.
 
 ### Codes

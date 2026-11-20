@@ -2,6 +2,8 @@ import { channelContracts, type RequestOf, type SuccessOf } from '../../shared/i
 import type { InvokeChannel } from '../../shared/ipc/names'
 import type { Result } from '../../shared/ipc/envelope'
 import type { LogSink } from '../diagnostics/log'
+import { issuePaths } from '../issue-paths'
+import { StateCompositionError } from '../state/app-state'
 import type { SenderFacts } from './guard'
 
 export type ChannelHandlers = {
@@ -41,7 +43,7 @@ export const createInvoker = (options: InvokerOptions): Invoker => ({
     if (!parsed.success) {
       options.log.emit('invalid-request', {
         channel,
-        issues: parsed.error.issues.map((issue) => issue.path.map(String).join('.')),
+        issues: issuePaths(parsed.error),
       })
       return { ok: false, error: { code: 'invalid-request' } }
     }
@@ -51,12 +53,18 @@ export const createInvoker = (options: InvokerOptions): Invoker => ({
       const data = await handler(parsed.data as RequestOf<C>)
       return { ok: true, data }
     } catch (error) {
-      options.log.emit('handler-error', {
-        channel,
-        code: 'internal',
-        message: error instanceof Error ? error.message : 'unknown',
-        stack: error instanceof Error ? error.stack : undefined,
-      })
+      // The composer's refusal is a bug with a name: its own event, its paths,
+      // and one line — everything else is a handler that blew up.
+      if (error instanceof StateCompositionError) {
+        options.log.emit('state-invalid', { issues: error.issues })
+      } else {
+        options.log.emit('handler-error', {
+          channel,
+          code: 'internal',
+          message: error instanceof Error ? error.message : 'unknown',
+          stack: error instanceof Error ? error.stack : undefined,
+        })
+      }
       return { ok: false, error: { code: 'internal' } }
     }
   },
