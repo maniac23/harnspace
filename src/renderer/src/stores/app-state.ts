@@ -69,5 +69,5 @@ export const useAppStateStore = defineStore('appState', () => {
   const appVersion = computed(() => state.value?.appVersion ?? null)
   const theme = computed<Theme>(() => state.value?.settings.theme ?? 'system')
 
-  return { state, applyState, ingest, start, counts, availableAgentCount, appVersion, theme }
+  return { state, ingest, start, counts, availableAgentCount, appVersion, theme }
 })

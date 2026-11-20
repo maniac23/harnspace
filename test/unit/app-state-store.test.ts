@@ -44,14 +44,6 @@ describe('the renderer store', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
   })
 
-  it('applies a value the bridge client already validated, without reporting a violation', () => {
-    const store = useAppStateStore()
-
-    expect(store.applyState(stateAt(1))).toBe(true)
-    expect(store.state).toEqual(stateAt(1))
-    expect(console.error).not.toHaveBeenCalled()
-  })
-
   it('applies a push whose revision is greater', () => {
     const store = useAppStateStore()
 
@@ -122,6 +114,25 @@ describe('the renderer store', () => {
     expect(listeners).toHaveLength(1)
     expect(store.state?.revision).toBe(2)
     expect(console.error).not.toHaveBeenCalled()
+    vi.unstubAllGlobals()
+  })
+
+  it('refuses a malformed boot reply, reports it, and leaves the store empty', async () => {
+    const store = useAppStateStore()
+
+    vi.stubGlobal('agentHub', {
+      app: { state: async () => ({ ok: true, data: { revision: 2, appVersion: '1.2.3' } }) },
+      settings: { set: async () => ({ ok: true, data: null }) },
+      onStateChanged: () => () => {},
+    })
+
+    await store.start()
+
+    expect(store.state).toBeNull()
+    expect(console.error).toHaveBeenCalledWith(
+      expect.stringContaining('app:state'),
+      expect.arrayContaining([expect.objectContaining({ path: 'settings' })]),
+    )
     vi.unstubAllGlobals()
   })
 })
