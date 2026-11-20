@@ -1,24 +1,29 @@
-import { z } from 'zod'
+import { z, type ZodType } from 'zod'
 
-import { IPC_CHANNELS } from './names'
+import type { InvokeChannel } from './names'
 import { AppStateSchema, SettingsPatchSchema } from './state'
 
+/** The pair `docs/architecture/ipc.md` describes: main parses the request strictly, the renderer the response. */
+export interface ChannelContract<I = unknown, O = unknown> {
+  readonly request: ZodType<I>
+  readonly success: ZodType<O>
+}
+
 /**
- * One schema pair per channel. Main parses the request strictly; the renderer
- * parses the response. There is no development-only branch.
+ * One schema pair per channel, keyed by the wire string. `satisfies` checks the
+ * pair against the invoke list in both directions: a listed channel with no pair
+ * is a missing property, and a pair with no channel is an excess one.
  */
 export const channelContracts = {
-  [IPC_CHANNELS.appState]: {
+  'app:state': {
     request: z.undefined(),
     success: AppStateSchema,
   },
-  [IPC_CHANNELS.settingsSet]: {
+  'settings:set': {
     request: SettingsPatchSchema,
     success: z.null(),
   },
-} as const
+} satisfies Record<InvokeChannel, ChannelContract>
 
-export type Channel = keyof typeof channelContracts
-
-export type RequestOf<C extends Channel> = z.infer<(typeof channelContracts)[C]['request']>
-export type SuccessOf<C extends Channel> = z.infer<(typeof channelContracts)[C]['success']>
+export type RequestOf<C extends InvokeChannel> = z.infer<(typeof channelContracts)[C]['request']>
+export type SuccessOf<C extends InvokeChannel> = z.infer<(typeof channelContracts)[C]['success']>

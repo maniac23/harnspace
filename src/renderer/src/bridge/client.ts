@@ -1,9 +1,9 @@
 import type { ZodType } from 'zod'
 
 import type { Bridge } from '../../../shared/ipc/bridge'
-import { channelContracts, type Channel } from '../../../shared/ipc/channels'
+import { channelContracts } from '../../../shared/ipc/channels'
 import type { Result } from '../../../shared/ipc/envelope'
-import { IPC_CHANNELS } from '../../../shared/ipc/names'
+import type { InvokeChannel } from '../../../shared/ipc/names'
 import type { AppState, SettingsPatch } from '../../../shared/ipc/state'
 import { issuesOf, reportBridgeFailure, reportContractViolation } from '../diagnostics/report'
 
@@ -16,7 +16,7 @@ const bridgeOf = (): Bridge | undefined => (globalThis as { agentHub?: Bridge })
  * `contract-violation` and mutates nothing.
  */
 const invoke = async <T>(
-  channel: Channel,
+  channel: InvokeChannel,
   success: ZodType<T>,
   call: (bridge: Bridge) => Promise<Result<unknown>>,
 ): Promise<Result<T>> => {
@@ -46,12 +46,10 @@ const invoke = async <T>(
 }
 
 export const readAppState = (): Promise<Result<AppState>> =>
-  invoke(IPC_CHANNELS.appState, channelContracts[IPC_CHANNELS.appState].success, (bridge) => bridge.app.state())
+  invoke('app:state', channelContracts['app:state'].success, (bridge) => bridge.app.state())
 
 export const writeSettings = (patch: SettingsPatch): Promise<Result<null>> =>
-  invoke(IPC_CHANNELS.settingsSet, channelContracts[IPC_CHANNELS.settingsSet].success, (bridge) =>
-    bridge.settings.set(patch),
-  )
+  invoke('settings:set', channelContracts['settings:set'].success, (bridge) => bridge.settings.set(patch))
 
 /** Registered once, at the store's start; a push is parsed by the store, not here. */
 export const subscribeToState = (listener: (state: unknown) => void): (() => void) => {

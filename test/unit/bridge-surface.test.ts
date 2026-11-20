@@ -1,8 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { createBridge, type BridgeTransport } from '../../src/preload/bridge'
-import { channelContracts } from '../../src/shared/ipc/channels'
-import { IPC_CHANNELS } from '../../src/shared/ipc/names'
+import { eventChannels, invokeChannels } from '../../src/shared/ipc/names'
 import type { AppState } from '../../src/shared/ipc/state'
 
 const state: AppState = {
@@ -35,7 +34,7 @@ describe('the exposed bridge', () => {
       .filter((key) => !key.startsWith('on'))
       .sort()
 
-    expect(groups).toEqual(groupsOf(Object.keys(channelContracts)))
+    expect(groups).toEqual(groupsOf(invokeChannels))
     for (const group of groups) expect(Object.isFrozen(bridge[group as keyof typeof bridge])).toBe(true)
     expect(Object.isFrozen(bridge)).toBe(true)
   })
@@ -45,7 +44,7 @@ describe('the exposed bridge', () => {
     const bridge = createBridge(fake)
 
     await expect(bridge.settings.set({ theme: 'dark' })).resolves.toEqual({ ok: true, data: null })
-    expect(fake.invoke).toHaveBeenCalledWith(IPC_CHANNELS.settingsSet, { theme: 'dark' })
+    expect(fake.invoke).toHaveBeenCalledWith('settings:set', { theme: 'dark' })
   })
 
   it('registers one state subscription at creation and fans it out to every listener', () => {
@@ -56,7 +55,7 @@ describe('the exposed bridge', () => {
 
     bridge.onStateChanged(first)
     bridge.onStateChanged(second)
-    fake.listeners.get(IPC_CHANNELS.stateChanged)?.(state)
+    fake.listeners.get(eventChannels['app:state-changed'])?.(state)
 
     expect(fake.on).toHaveBeenCalledTimes(1)
     expect(first).toHaveBeenCalledWith(state)
@@ -70,7 +69,7 @@ describe('the exposed bridge', () => {
 
     const unsubscribe = bridge.onStateChanged(listener)
     unsubscribe()
-    fake.listeners.get(IPC_CHANNELS.stateChanged)?.(state)
+    fake.listeners.get(eventChannels['app:state-changed'])?.(state)
 
     expect(listener).not.toHaveBeenCalled()
   })

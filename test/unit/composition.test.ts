@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { IPC_CHANNELS } from '../../src/shared/ipc/names'
 import type { AppState } from '../../src/shared/ipc/state'
 import { TRUSTED_SENDER, createCompositionFixture } from '../support/composition'
 
@@ -12,10 +11,10 @@ describe('the app composition', () => {
     try {
       const { invoke } = fixture.open(push)
 
-      const boot = await invoke(IPC_CHANNELS.appState, undefined, TRUSTED_SENDER)
+      const boot = await invoke('app:state', undefined, TRUSTED_SENDER)
       if (!boot.ok) throw new Error(`boot state refused: ${boot.error.code}`)
 
-      const written = await invoke(IPC_CHANNELS.settingsSet, { theme: 'dark' }, TRUSTED_SENDER)
+      const written = await invoke('settings:set', { theme: 'dark' }, TRUSTED_SENDER)
       expect(written).toEqual({ ok: true, data: null })
 
       expect(push).toHaveBeenCalledTimes(1)

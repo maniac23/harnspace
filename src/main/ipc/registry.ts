@@ -1,14 +1,15 @@
-import { channelContracts, type Channel, type RequestOf, type SuccessOf } from '../../shared/ipc/channels'
+import { channelContracts, type RequestOf, type SuccessOf } from '../../shared/ipc/channels'
+import type { InvokeChannel } from '../../shared/ipc/names'
 import type { Result } from '../../shared/ipc/envelope'
 import type { LogSink } from '../diagnostics/log'
 import type { SenderFacts } from './guard'
 
 export type ChannelHandlers = {
-  readonly [C in Channel]: (request: RequestOf<C>) => SuccessOf<C> | Promise<SuccessOf<C>>
+  readonly [C in InvokeChannel]: (request: RequestOf<C>) => SuccessOf<C> | Promise<SuccessOf<C>>
 }
 
 export interface Invoker {
-  invoke<C extends Channel>(channel: C, raw: unknown, sender: SenderFacts): Promise<Result<SuccessOf<C>>>
+  invoke<C extends InvokeChannel>(channel: C, raw: unknown, sender: SenderFacts): Promise<Result<SuccessOf<C>>>
 }
 
 export interface InvokerOptions {
@@ -22,7 +23,11 @@ export interface InvokerOptions {
  * narrow a rejected promise.
  */
 export const createInvoker = (options: InvokerOptions): Invoker => ({
-  invoke: async <C extends Channel>(channel: C, raw: unknown, sender: SenderFacts): Promise<Result<SuccessOf<C>>> => {
+  invoke: async <C extends InvokeChannel>(
+    channel: C,
+    raw: unknown,
+    sender: SenderFacts,
+  ): Promise<Result<SuccessOf<C>>> => {
     if (!sender.isTrusted) {
       options.log.emit('untrusted-sender', {
         channel,

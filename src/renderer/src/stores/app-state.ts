@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 
 import { channelContracts } from '../../../shared/ipc/channels'
-import { IPC_CHANNELS, type IpcChannel } from '../../../shared/ipc/names'
+import type { IpcChannel } from '../../../shared/ipc/names'
 import type { AppState, Theme } from '../../../shared/ipc/state'
 import { RESOURCE_KINDS, type ResourceKind } from '../../../shared/scan'
 import { readAppState, subscribeToState } from '../bridge/client'
@@ -21,8 +21,8 @@ export const useAppStateStore = defineStore('appState', () => {
   let isStarted = false
 
   /** Applies a whole state, and reports it rather than trusting it. */
-  const ingest = (raw: unknown, channel: IpcChannel = IPC_CHANNELS.stateChanged): boolean => {
-    const parsed = channelContracts[IPC_CHANNELS.appState].success.safeParse(raw)
+  const ingest = (raw: unknown, channel: IpcChannel = 'app:state-changed'): boolean => {
+    const parsed = channelContracts['app:state'].success.safeParse(raw)
     if (!parsed.success) {
       reportContractViolation(channel, issuesOf(parsed.error))
       return false
@@ -42,7 +42,7 @@ export const useAppStateStore = defineStore('appState', () => {
     subscribeToState((pushed) => ingest(pushed))
 
     const boot = await readAppState()
-    if (boot.ok) ingest(boot.data, IPC_CHANNELS.appState)
+    if (boot.ok) ingest(boot.data, 'app:state')
   }
 
   const counts = computed<Record<ResourceKind, number>>(() => {

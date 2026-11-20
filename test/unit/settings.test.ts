@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
 import type { SenderFacts } from '../../src/main/ipc/guard'
-import { IPC_CHANNELS } from '../../src/shared/ipc/names'
 import { APP_VERSION, TRUSTED_SENDER, createCompositionFixture } from '../support/composition'
 
 const untrusted: SenderFacts = { isTrusted: false, origin: 'https://example.com', senderId: 2 }
@@ -12,17 +11,13 @@ describe('the settings bridge', () => {
 
     try {
       const first = fixture.open()
-      const written = await first.invoke(
-        IPC_CHANNELS.settingsSet,
-        { theme: 'dark', agentSelection: ['codex'] },
-        TRUSTED_SENDER,
-      )
+      const written = await first.invoke('settings:set', { theme: 'dark', agentSelection: ['codex'] }, TRUSTED_SENDER)
       expect(written).toEqual({ ok: true, data: null })
       first.db.close()
 
       // Relaunch: a new connection, a new composition, the same file.
       const second = fixture.open()
-      const state = await second.invoke(IPC_CHANNELS.appState, undefined, TRUSTED_SENDER)
+      const state = await second.invoke('app:state', undefined, TRUSTED_SENDER)
 
       expect(state.ok).toBe(true)
       if (!state.ok) return
@@ -44,8 +39,8 @@ describe('the settings bridge', () => {
     try {
       const { db, invoke } = fixture.open()
 
-      const unknownKey = await invoke(IPC_CHANNELS.settingsSet, { theme: 'dark', reticle: true }, TRUSTED_SENDER)
-      const badValue = await invoke(IPC_CHANNELS.settingsSet, { theme: 'sepia' }, TRUSTED_SENDER)
+      const unknownKey = await invoke('settings:set', { theme: 'dark', reticle: true }, TRUSTED_SENDER)
+      const badValue = await invoke('settings:set', { theme: 'sepia' }, TRUSTED_SENDER)
 
       expect(unknownKey).toEqual({ ok: false, error: { code: 'invalid-request' } })
       expect(badValue).toEqual({ ok: false, error: { code: 'invalid-request' } })
@@ -63,7 +58,7 @@ describe('the settings bridge', () => {
     try {
       const { db, invoke } = fixture.open()
 
-      const refused = await invoke(IPC_CHANNELS.settingsSet, { theme: 'light' }, untrusted)
+      const refused = await invoke('settings:set', { theme: 'light' }, untrusted)
       expect(refused).toEqual({ ok: false, error: { code: 'untrusted-sender' } })
 
       const stored = db.prepare('SELECT COUNT(*) AS count FROM app_meta').get() as { count: number }
@@ -79,7 +74,7 @@ describe('the settings bridge', () => {
     try {
       const { invoke } = fixture.open()
 
-      const state = await invoke(IPC_CHANNELS.appState, undefined, TRUSTED_SENDER)
+      const state = await invoke('app:state', undefined, TRUSTED_SENDER)
       expect(state).toEqual({
         ok: true,
         data: {

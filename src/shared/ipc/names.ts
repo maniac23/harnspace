@@ -1,11 +1,20 @@
 /**
  * Channel names, and nothing else: the preload imports this module, so it must
  * stay dependency-free and free of Zod. No name crosses the bridge as data.
+ *
+ * `invokeChannels` lists each invoke name once, in the form it is sent, and is
+ * what the preload walks. `eventChannels` is the other direction: it is keyed by
+ * the wire string so the one push site names it the way it is sent.
  */
-export const IPC_CHANNELS = {
-  appState: 'app:state',
-  settingsSet: 'settings:set',
-  stateChanged: 'app:state-changed',
+export const invokeChannels = ['app:state', 'settings:set'] as const
+
+export type InvokeChannel = (typeof invokeChannels)[number]
+
+export const eventChannels = {
+  'app:state-changed': 'app:state-changed',
 } as const
 
-export type IpcChannel = (typeof IPC_CHANNELS)[keyof typeof IPC_CHANNELS]
+export type EventChannel = (typeof eventChannels)[keyof typeof eventChannels]
+
+/** Both directions, for the one consumer that names a channel without knowing its direction. */
+export type IpcChannel = InvokeChannel | EventChannel

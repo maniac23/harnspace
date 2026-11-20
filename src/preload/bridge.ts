@@ -1,6 +1,6 @@
 import type { Bridge } from '../shared/ipc/bridge'
 import type { Result } from '../shared/ipc/envelope'
-import { IPC_CHANNELS } from '../shared/ipc/names'
+import { eventChannels } from '../shared/ipc/names'
 import type { AppState, SettingsPatch } from '../shared/ipc/state'
 
 /**
@@ -21,7 +21,7 @@ export interface BridgeTransport {
 export const createBridge = (transport: BridgeTransport): Bridge => {
   const stateListeners = new Set<(state: AppState) => void>()
 
-  transport.on(IPC_CHANNELS.stateChanged, (state) => {
+  transport.on(eventChannels['app:state-changed'], (state) => {
     for (const listener of stateListeners) listener(state)
   })
 
@@ -29,11 +29,11 @@ export const createBridge = (transport: BridgeTransport): Bridge => {
     app: Object.freeze({
       // The wire's payload types are the registry's; the transport cannot know
       // them, so the two casts live here rather than at every call site.
-      state: (): Promise<Result<AppState>> => transport.invoke(IPC_CHANNELS.appState) as Promise<Result<AppState>>,
+      state: (): Promise<Result<AppState>> => transport.invoke('app:state') as Promise<Result<AppState>>,
     }),
     settings: Object.freeze({
       set: (patch: SettingsPatch): Promise<Result<null>> =>
-        transport.invoke(IPC_CHANNELS.settingsSet, patch) as Promise<Result<null>>,
+        transport.invoke('settings:set', patch) as Promise<Result<null>>,
     }),
     onStateChanged: (listener: (state: AppState) => void): (() => void) => {
       stateListeners.add(listener)

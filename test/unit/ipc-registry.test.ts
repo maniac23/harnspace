@@ -3,8 +3,9 @@ import { describe, expect, it, vi } from 'vitest'
 import type { LogSink } from '../../src/main/diagnostics/log'
 import type { SenderFacts } from '../../src/main/ipc/guard'
 import { createInvoker, type ChannelHandlers } from '../../src/main/ipc/registry'
-import { channelContracts, type Channel } from '../../src/shared/ipc/channels'
-import { IPC_CHANNELS } from '../../src/shared/ipc/names'
+import { channelContracts } from '../../src/shared/ipc/channels'
+import { invokeChannels } from '../../src/shared/ipc/names'
+import type { AppState } from '../../src/shared/ipc/state'
 
 const trusted: SenderFacts = { isTrusted: true, origin: 'app://agent-hub', senderId: 1 }
 const untrusted: SenderFacts = { isTrusted: false, origin: 'https://example.com', senderId: 2 }
@@ -17,23 +18,25 @@ const fakeLog = (): LogSink => ({
   sessionId: 'ses_test',
 })
 
+const BOOT_STATE: AppState = {
+  revision: 0,
+  appVersion: '0.0.0',
+  setupCompleted: false,
+  settings: { theme: 'system', agentSelection: [] },
+  scan: null,
+}
+
 /**
  * Synthetic handlers for the registry seam; the app's own handlers are composed
  * in `src/main/composition.ts` and crossed through `createComposition` in the
- * composition and settings tests.
+ * composition and settings tests. Annotated, not cast, so a channel added to the
+ * list fails the compiler by name until it has a fixture here.
  */
-const handlersFor = (overrides: Partial<ChannelHandlers> = {}): ChannelHandlers =>
-  ({
-    [IPC_CHANNELS.appState]: vi.fn(() => ({
-      revision: 0,
-      appVersion: '0.0.0',
-      setupCompleted: false,
-      settings: { theme: 'system', agentSelection: [] },
-      scan: null,
-    })),
-    [IPC_CHANNELS.settingsSet]: vi.fn(() => null),
-    ...overrides,
-  }) as ChannelHandlers
+const handlersFor = (overrides: Partial<ChannelHandlers> = {}): ChannelHandlers => ({
+  'app:state': vi.fn(() => BOOT_STATE),
+  'settings:set': vi.fn(() => null),
+  ...overrides,
+})
 
 const createHarness = (overrides: Partial<ChannelHandlers> = {}) => {
   const log = fakeLog()
@@ -41,32 +44,35 @@ const createHarness = (overrides: Partial<ChannelHandlers> = {}) => {
   return { log, handlers, invoke: createInvoker({ handlers, log }).invoke }
 }
 
-const channels = Object.keys(channelContracts) as Channel[]
+const groupsOf = (channels: readonly string[]): string[] =>
+  [...new Set(channels.map((channel) => channel.split(':')[0] ?? channel))].sort()
 
 describe('the channel registry', () => {
   it('names every channel domain:verb, with one prefix per group', () => {
-    const groups = [...new Set(channels.map((channel) => channel.split(':')[0]))]
-
-    for (const channel of channels) {
+    for (const channel of invokeChannels) {
       expect(channel).toMatch(/^[a-z]+:[a-z][a-zA-Z]*$/)
     }
-    expect(groups.sort()).toEqual(['app', 'settings'])
+    expect(groupsOf(invokeChannels)).toEqual(groupsOf(Object.keys(channelContracts)))
   })
 
   it('resolves an envelope for every channel instead of rejecting', async () => {
     const harness = createHarness()
 
-    for (const channel of channels) {
+    for (const channel of invokeChannels) {
       const result = await harness.invoke(channel, {}, trusted)
       expect(result.ok).toBeTypeOf('boolean')
     }
+
+    // A channel with no handler used to slip through as `internal`; the list is
+    // what the harness answers for, so an omission is named rather than wrapped.
+    expect(harness.log.emit).not.toHaveBeenCalledWith('handler-error', expect.anything())
   })
 
   it('rejects an unknown key and never calls the handler, so main ignores nothing', async () => {
     const set = vi.fn(() => null)
-    const harness = createHarness({ [IPC_CHANNELS.settingsSet]: set })
+    const harness = createHarness({ 'settings:set': set })
 
-    const result = await harness.invoke(IPC_CHANNELS.settingsSet, { theme: 'dark', reticle: true }, trusted)
+    const result = await harness.invoke('settings:set', { theme: 'dark', reticle: true }, trusted)
 
     expect(result).toEqual({ ok: false, error: { code: 'invalid-request' } })
     expect(set).not.toHaveBeenCalled()
@@ -74,9 +80,9 @@ describe('the channel registry', () => {
 
   it('rejects a request whose value is outside the union before the handler runs', async () => {
     const set = vi.fn(() => null)
-    const harness = createHarness({ [IPC_CHANNELS.settingsSet]: set })
+    const harness = createHarness({ 'settings:set': set })
 
-    const result = await harness.invoke(IPC_CHANNELS.settingsSet, { theme: 'sepia' }, trusted)
+    const result = await harness.invoke('settings:set', { theme: 'sepia' }, trusted)
 
     expect(result).toEqual({ ok: false, error: { code: 'invalid-request' } })
     expect(set).not.toHaveBeenCalled()
@@ -84,9 +90,9 @@ describe('the channel registry', () => {
 
   it('rejects an absent request where one is required, before the handler runs', async () => {
     const set = vi.fn(() => null)
-    const harness = createHarness({ [IPC_CHANNELS.settingsSet]: set })
+    const harness = createHarness({ 'settings:set': set })
 
-    const result = await harness.invoke(IPC_CHANNELS.settingsSet, null, trusted)
+    const result = await harness.invoke('settings:set', null, trusted)
 
     expect(result).toEqual({ ok: false, error: { code: 'invalid-request' } })
     expect(set).not.toHaveBeenCalled()
@@ -94,39 +100,39 @@ describe('the channel registry', () => {
 
   it('refuses an untrusted sender before parsing, so no disk is touched', async () => {
     const set = vi.fn(() => null)
-    const harness = createHarness({ [IPC_CHANNELS.settingsSet]: set })
+    const harness = createHarness({ 'settings:set': set })
 
-    const result = await harness.invoke(IPC_CHANNELS.settingsSet, { theme: 'dark' }, untrusted)
+    const result = await harness.invoke('settings:set', { theme: 'dark' }, untrusted)
 
     expect(result).toEqual({ ok: false, error: { code: 'untrusted-sender' } })
     expect(set).not.toHaveBeenCalled()
     expect(harness.log.emit).toHaveBeenCalledWith(
       'untrusted-sender',
-      expect.objectContaining({ channel: IPC_CHANNELS.settingsSet }),
+      expect.objectContaining({ channel: 'settings:set' }),
     )
   })
 
   it('turns a thrown handler into internal, logs the stack and puts none on the wire', async () => {
     const harness = createHarness({
-      [IPC_CHANNELS.appState]: () => {
+      'app:state': () => {
         throw new Error('the index is on fire')
       },
     })
 
-    const result = await harness.invoke(IPC_CHANNELS.appState, undefined, trusted)
+    const result = await harness.invoke('app:state', undefined, trusted)
 
     expect(result).toEqual({ ok: false, error: { code: 'internal' } })
     expect(JSON.stringify(result)).not.toContain('index is on fire')
     expect(harness.log.emit).toHaveBeenCalledWith(
       'handler-error',
-      expect.objectContaining({ channel: IPC_CHANNELS.appState, code: 'internal' }),
+      expect.objectContaining({ channel: 'app:state', code: 'internal' }),
     )
   })
 
   it('passes a valid request through unchanged and wraps the answer in the envelope', async () => {
     const harness = createHarness()
 
-    const result = await harness.invoke(IPC_CHANNELS.settingsSet, { theme: 'dark' }, trusted)
+    const result = await harness.invoke('settings:set', { theme: 'dark' }, trusted)
 
     expect(result).toEqual({ ok: true, data: null })
   })

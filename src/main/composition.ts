@@ -1,6 +1,5 @@
 import type { Database } from 'better-sqlite3'
 
-import { IPC_CHANNELS } from '../shared/ipc/names'
 import type { AppState } from '../shared/ipc/state'
 import type { LogSink } from './diagnostics/log'
 import { createInvoker, type ChannelHandlers, type Invoker } from './ipc/registry'
@@ -26,8 +25,8 @@ export const createComposition = (options: CompositionOptions): Invoker => {
   const state = createAppStateSource({ settings, appVersion: options.appVersion })
 
   const handlers: ChannelHandlers = {
-    [IPC_CHANNELS.appState]: () => state.current(),
-    [IPC_CHANNELS.settingsSet]: (patch) => {
+    'app:state': () => state.current(),
+    'settings:set': (patch) => {
       options.push(state.applySettingsPatch(patch))
       return null
     },
