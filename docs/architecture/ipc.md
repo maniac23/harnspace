@@ -173,14 +173,15 @@ type ChannelContract<I, O> = { request: ZodType<I>; success: ZodType<O> }
 
 Types come from the schemas via `z.infer`; there is no hand-written duplicate to drift. The domain types are wire types: `AppState` embeds `ScanResult`, `Installation`, `ParsedResource`, `Problem` and `AdapterDescriptor`, and `WritePlan` is reused verbatim. Their schemas live in `src/shared/`, and discovery, adapters and the write path import them rather than declaring a second copy — the same refusal of duplicate representations that the CSP string and theme tokens already follow.
 
-| Side     | Parses                                             | On failure                                      |
-| -------- | -------------------------------------------------- | ----------------------------------------------- |
-| main     | the request, **strict**                            | `invalid-request`; nothing else runs            |
-| renderer | the response's `data`, before it reaches the store | `contract-violation`, reported, store untouched |
+| Side     | Parses                                                            | On failure                                                             |
+| -------- | ----------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| main     | the request, **strict**                                           | `invalid-request`; nothing else runs                                   |
+| main     | the state it composes, **strict**, before returning or pushing it | `state-invalid` with issue paths, logged; the call resolves `internal` |
+| renderer | the response's `data`, before it reaches the store                | `contract-violation`, reported, store untouched                        |
 
 Strict means an unknown key is rejected, not stripped: a field main silently ignores is contract drift, and this is the only place it can be caught.
 
-**Main does not parse its own output.** The renderer's check is the outbound one, so validation behaves identically in development and in a packaged app — the same reason production ignores `ELECTRON_RENDERER_URL`. There is no dev-only `parse`.
+**Main parses what it composes, once, at composition; the renderer parses what it receives.** The state is the one outbound value main builds rather than forwards, so the composer parses it before returning or pushing it: a composition that fails is refused, logged as its own event naming the offending paths, and resolved as `internal`, rather than surfacing as a renderer that quietly stops updating ([ADR-0008](../adr/0008-parse-the-state-where-it-is-composed.md)). Handler output that main only forwards is not parsed again — the renderer's inbound check is its boundary. Validation therefore behaves identically in development and in a packaged app, the same reason production ignores `ELECTRON_RENDERER_URL`, and there is no dev-only `parse`.
 
 ## The app state
 
@@ -379,3 +380,4 @@ Written when application code exists; #13 owns when.
 8. **Progress cannot strand** — a scan that is cancelled emits no further progress and no state push; the next state push ends any progress display.
 9. **Surface** — the exposed bridge keys equal the registry's groups, and `ipcRenderer`, `process` and `require` are absent from the renderer's global.
 10. **Boot** — the Playwright `_electron` test's first paint already shows Dashboard counts, which is the only place the pre-mount `app:state` call can be observed.
+11. **Composition refused** — a state that fails its own schema is refused where it is composed: the call resolves `internal`, exactly one `state-invalid` event carrying the offending paths is logged, no stack reaches the wire and nothing is pushed.
