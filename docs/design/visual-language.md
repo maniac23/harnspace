@@ -71,7 +71,7 @@ System families only, because the app is offline by acceptance criterion: `--fon
 | `caption` 11                 | status chips, uppercase section labels      |
 | `mono` 12                    | paths, hashes, file sizes                   |
 
-Weights are 400, 500 and 600 only; 600 is reserved for titles and section headers, never for a row. Numbers that a user compares — counts, file sizes, hashes — use `font-variant-numeric: tabular-nums`. Uppercase captions carry `letter-spacing: 0.06em`; nothing else is letter-spaced.
+Weights are 400, 500 and 600 only; 600 is reserved for titles and section headers, never for a row. Numbers that a user compares — counts, file sizes, hashes — use `font-variant-numeric: tabular-nums`. Uppercase captions carry `tracking-overline`; nothing else is letter-spaced.
 
 ## Space, size, radius
 

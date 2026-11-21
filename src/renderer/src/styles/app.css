@@ -94,6 +94,8 @@
   --text-mono--line-height: var(--ah-type-mono-line-height);
   --text-mono--font-weight: var(--ah-type-mono-weight);
 
+  --tracking-overline: var(--ah-tracking-overline);
+
   /* space and size */
   --spacing-1: var(--ah-space-1);
   --spacing-2: var(--ah-space-2);

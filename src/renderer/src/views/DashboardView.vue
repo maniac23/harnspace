@@ -25,7 +25,7 @@
           :key="kind"
           class="flex flex-col gap-(--ah-space-2) rounded-lg border border-border bg-surface p-(--ah-space-6)"
         >
-          <dt class="text-caption uppercase tracking-[0.06em] text-text-muted">{{ RESOURCE_KIND_PLURALS[kind] }}</dt>
+          <dt class="text-caption uppercase tracking-overline text-text-muted">{{ RESOURCE_KIND_PLURALS[kind] }}</dt>
           <dd class="font-mono text-display tabular-nums text-text" :data-testid="`dashboard-count-${kind}`">
             {{ store.counts[kind] }}
           </dd>
@@ -33,7 +33,7 @@
         </div>
 
         <div class="flex flex-col gap-(--ah-space-2) rounded-lg border border-border bg-surface p-(--ah-space-6)">
-          <dt class="text-caption uppercase tracking-[0.06em] text-text-muted">Agents available</dt>
+          <dt class="text-caption uppercase tracking-overline text-text-muted">Agents available</dt>
           <dd class="font-mono text-display tabular-nums text-text" data-testid="dashboard-agents-available">
             {{ store.agents.summary.available }}
           </dd>

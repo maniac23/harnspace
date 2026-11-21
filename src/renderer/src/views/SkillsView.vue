@@ -15,7 +15,7 @@
           data-testid="skill-row"
         >
           <span class="flex min-w-0 flex-1 items-baseline gap-(--ah-space-4)">
-            <span class="max-w-[60%] truncate text-base-medium text-text" data-testid="skill-name">
+            <span class="max-w-3/5 truncate text-base-medium text-text" data-testid="skill-name">
               {{ row.name }}
             </span>
             <span

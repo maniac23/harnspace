@@ -71,6 +71,11 @@ const structuralBlock = () => {
     lines.push(`  --ah-type-${name}: ${step.weight} ${px(step.size)}/${px(step.lineHeight)} ${family};`)
   }
 
+  lines.push('', '  /* tracking */')
+  for (const [key, value] of Object.entries(tokens.type.tracking)) {
+    lines.push(`  --ah-tracking-${key}: ${value}em;`)
+  }
+
   lines.push('', '  /* space */')
   for (const [key, value] of Object.entries(tokens.space)) {
     lines.push(`  --ah-space-${key}: ${px(value)};`)

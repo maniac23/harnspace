@@ -91,7 +91,7 @@
               :data-testid="`agent-kind-${group.kind}`"
             >
               <div class="mb-(--ah-space-2) flex items-baseline gap-(--ah-space-3)">
-                <span class="text-caption uppercase tracking-[0.06em] text-text-muted">{{ group.plural }}</span>
+                <span class="text-caption uppercase tracking-overline text-text-muted">{{ group.plural }}</span>
                 <span class="text-small tabular-nums text-text-subtle">
                   {{ group.count }} {{ group.count === 1 ? 'installation' : 'installations' }}
                 </span>
