@@ -16,6 +16,10 @@ Single-context: `GLOSSARY.md` at the root, decisions in `docs/adr/`. See `docs/a
 
 `docs/architecture/*.md` are normative over issue summaries. Before touching a table, channel, log event, or launch step, read its owner doc and that doc's "tests this document requires" list.
 
+### Verification
+
+Green is `pnpm check`: format, lint, typecheck, unit and packaged e2e. The pre-commit hook and CI run the same pieces, so run the one command rather than assembling a subset of them.
+
 ### UI components
 
 Every `components/ui` component comes from the shadcn-vue registry and is patched to this repo's rules. Read `docs/design/components.md` before adding or editing one.
