@@ -2,10 +2,18 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 
 import { channelContracts } from '../../../shared/ipc/channels'
+import type { Result } from '../../../shared/ipc/envelope'
+import { ScanProgressSchema, type ScanProgress } from '../../../shared/ipc/events'
 import type { IpcChannel } from '../../../shared/ipc/names'
 import type { AppState, Theme } from '../../../shared/ipc/state'
 import { RESOURCE_KINDS, type ResourceKind } from '../../../shared/scan'
-import { readAppState, subscribeToState } from '../bridge/client'
+import {
+  cancelScan as requestCancelScan,
+  readAppState,
+  startScan as requestStartScan,
+  subscribeToScanProgress,
+  subscribeToState,
+} from '../bridge/client'
 import { deriveAttentionSurface, type AttentionSurface } from '../derive/attention'
 import { deriveSkillsSurface, type SkillsSurface } from '../derive/skills'
 import { issuesOf, reportContractViolation } from '../diagnostics/report'
@@ -18,9 +26,15 @@ const ZERO_COUNTS: Record<ResourceKind, number> = { skill: 0, plugin: 0, mcp: 0 
  * bridge client. The store only moves forward, so a late arrival cannot undo a
  * newer state. Everything else — counts, availability, attention — is derived
  * here, never in main.
+ *
+ * Scan progress is not state: it is advisory, lossy and terminal-free. It is
+ * kept only to drive a progress display, an event for an older generation is
+ * dropped, and every applied state push clears it — that is what ends it, not a
+ * final event (`docs/architecture/ipc.md`).
  */
 export const useAppStateStore = defineStore('appState', () => {
   const state = ref<AppState | null>(null)
+  const scanProgress = ref<ScanProgress | null>(null)
   let isStarted = false
 
   /** Applies a state that has already crossed the wire schema: revision rule and assignment only. */
@@ -28,6 +42,7 @@ export const useAppStateStore = defineStore('appState', () => {
     if (state.value !== null && next.revision <= state.value.revision) return false
 
     state.value = next
+    scanProgress.value = null
     return true
   }
 
@@ -45,15 +60,43 @@ export const useAppStateStore = defineStore('appState', () => {
     return applyState(parsed.data)
   }
 
-  /** The boot read, then the push stream. Subscribed before the read so no push is missed. */
+  /**
+   * The same door for progress: it is parsed before it can reach a view, and a
+   * generation at or below the stored scan's cannot be a newer pass, so it is
+   * ignored rather than shown as if it were current.
+   */
+  const ingestProgress = (raw: unknown): boolean => {
+    const parsed = ScanProgressSchema.safeParse(raw)
+    if (!parsed.success) {
+      reportContractViolation('scan:progress', issuesOf(parsed.error))
+      return false
+    }
+
+    const storedGeneration = state.value?.scan?.generation
+    if (storedGeneration !== undefined && parsed.data.generation <= storedGeneration) return false
+    if (scanProgress.value !== null && parsed.data.generation < scanProgress.value.generation) return false
+
+    scanProgress.value = parsed.data
+    return true
+  }
+
+  /** The boot read, then the push streams. Subscribed before the read so no push is missed. */
   const start = async (): Promise<void> => {
     if (isStarted) return
     isStarted = true
 
     subscribeToState((pushed) => ingest(pushed))
+    subscribeToScanProgress((progress) => ingestProgress(progress))
 
     const boot = await readAppState()
     if (boot.ok) applyState(boot.data)
+  }
+
+  /** The resolved cancel is what clears the display, because no further event arrives. */
+  const cancelScan = async (): Promise<Result<null>> => {
+    const reply = await requestCancelScan()
+    if (reply.ok) scanProgress.value = null
+    return reply
   }
 
   const counts = computed<Record<ResourceKind, number>>(() => {
@@ -70,6 +113,7 @@ export const useAppStateStore = defineStore('appState', () => {
 
   const appVersion = computed(() => state.value?.appVersion ?? null)
   const theme = computed<Theme>(() => state.value?.settings.theme ?? 'system')
+  const isScanning = computed(() => scanProgress.value !== null)
 
   /** The Skills list, derived once from the pushed state (no per-row channel). */
   const skills = computed<SkillsSurface>(() =>
@@ -81,5 +125,20 @@ export const useAppStateStore = defineStore('appState', () => {
     deriveAttentionSurface(state.value?.scan ?? null, state.value?.adapters ?? []),
   )
 
-  return { state, ingest, start, counts, availableAgentCount, appVersion, theme, skills, attention }
+  return {
+    state,
+    scanProgress,
+    isScanning,
+    ingest,
+    ingestProgress,
+    start,
+    startScan: requestStartScan,
+    cancelScan,
+    counts,
+    availableAgentCount,
+    appVersion,
+    theme,
+    skills,
+    attention,
+  }
 })

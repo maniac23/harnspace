@@ -48,6 +48,15 @@ const invoke = async <T>(
 export const readAppState = (): Promise<Result<AppState>> =>
   invoke('app:state', channelContracts['app:state'].success, (bridge) => bridge.app.state())
 
+export const completeSetup = (): Promise<Result<null>> =>
+  invoke('app:completeSetup', channelContracts['app:completeSetup'].success, (bridge) => bridge.app.completeSetup())
+
+export const startScan = (): Promise<Result<null>> =>
+  invoke('scan:start', channelContracts['scan:start'].success, (bridge) => bridge.scan.start())
+
+export const cancelScan = (): Promise<Result<null>> =>
+  invoke('scan:cancel', channelContracts['scan:cancel'].success, (bridge) => bridge.scan.cancel())
+
 export const writeSettings = (patch: SettingsPatch): Promise<Result<null>> =>
   invoke('settings:set', channelContracts['settings:set'].success, (bridge) => bridge.settings.set(patch))
 
@@ -60,4 +69,11 @@ export const subscribeToState = (listener: (state: unknown) => void): (() => voi
   const bridge = bridgeOf()
   if (bridge === undefined) return () => {}
   return bridge.onStateChanged(listener)
+}
+
+/** Advisory progress: the store parses it and a state push ends the display. */
+export const subscribeToScanProgress = (listener: (progress: unknown) => void): (() => void) => {
+  const bridge = bridgeOf()
+  if (bridge === undefined) return () => {}
+  return bridge.onScanProgress(listener)
 }

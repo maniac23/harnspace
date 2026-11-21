@@ -1,5 +1,7 @@
 import type { Database } from 'better-sqlite3'
 
+import type { AgentId } from '../shared/agents'
+import type { ScanProgress } from '../shared/ipc/events'
 import type { AppState } from '../shared/ipc/state'
 import { adapters } from './adapters/registry'
 import { clearIndex, readIndex } from './db/importer'
@@ -8,7 +10,7 @@ import { IpcRefusal } from './ipc/refusal'
 import { createInvoker, type ChannelHandlers, type Invoker } from './ipc/registry'
 import type { HomeRoot } from './paths'
 import { resolveRevealPath } from './reveal'
-import { runScan } from './scan/run'
+import { createScanService } from './scan/run'
 import { createSettingsStore } from './settings/store'
 import { createAppStateSource } from './state/app-state'
 
@@ -16,13 +18,17 @@ export interface CompositionOptions {
   readonly db: Database
   readonly log: LogSink
   readonly appVersion: string
-  /** The injected agent tree; the launch scan resolves every source inside it. */
+  /** The injected agent tree; every scan resolves every source inside it. */
   readonly home: HomeRoot
   /** `shell.showItemInFolder` in the app, a spy in a test. */
   readonly reveal: (path: string) => void
   readonly push: (state: AppState) => void
+  /** `scan:progress` to the registered windows; a spy in a test. */
+  readonly pushProgress: (progress: ScanProgress) => void
   /** Injected so a fixture's scan timestamps are deterministic. */
   readonly now?: () => Date
+  /** The await between scan checkpoints; a test holds it open to cancel mid-run. */
+  readonly turn?: () => Promise<void>
 }
 
 /**
@@ -37,39 +43,84 @@ export interface CompositionOptions {
  * `discovery.md` starts a scan at launch and the first paint must already carry
  * its rows. A window does not exist yet, so it pushes nothing; `app:state` is
  * the read that delivers it.
+ *
+ * Main owns the schedule (`ipc.md`): launch, Setup's completion, a selection
+ * change after Setup, a reset, and the two scan channels. An on-demand pass
+ * settles on its own: `scan:start` replies "started", and the state push or the
+ * resolved cancel is what ends its display.
  */
 export const createComposition = (options: CompositionOptions): Invoker => {
   const settings = createSettingsStore({ db: options.db, log: options.log })
-  const scanNow = () =>
-    runScan({
-      db: options.db,
-      home: options.home,
-      selection: settings.read().settings.agentSelection,
-      now: options.now,
-    })
-
-  const launch = scanNow()
 
   const state = createAppStateSource({
     settings,
     appVersion: options.appVersion,
     adapters: adapters.map((adapter) => adapter.descriptor),
     readScan: () => readIndex(options.db),
-    initialRevision: launch.imported ? 1 : 0,
   })
+
+  const scans = createScanService({
+    db: options.db,
+    home: options.home,
+    log: options.log,
+    selection: () => settings.read().settings.agentSelection,
+    onProgress: options.pushProgress,
+    onImported: () => options.push(state.markChanged()),
+    onFailed: () => options.push(state.markChanged()),
+    now: options.now,
+    turn: options.turn,
+  })
+
+  // One import, so the boot state is one revision in (`ipc.md`). No window
+  // exists yet, so the launch pushes nothing; `app:state` delivers it.
+  const launch = scans.runNow()
+  if (launch.imported) state.markChanged()
 
   const handlers: ChannelHandlers = {
     'app:state': () => state.current(),
-    'app:resetIndex': () => {
-      // Derived data only: the baseline, journal, settings and backups are what
-      // make statuses survive the rebuild (`data.md`).
-      clearIndex(options.db)
-      scanNow()
+    'app:completeSetup': async () => {
+      settings.completeSetup()
       options.push(state.markChanged())
+      // Setup's own fourth step is the initial scan; a scan that already
+      // finished (the launch's) is not repeated (`ipc.md`).
+      if (readIndex(options.db) === null && !scans.isRunning()) await scans.start()
       return null
     },
-    'settings:set': (patch) => {
-      options.push(state.applySettingsPatch(patch))
+    'app:resetIndex': async () => {
+      // Derived data only: the baseline, journal, settings and backups are what
+      // make statuses survive the rebuild (`data.md`). The reset is explicit, so
+      // it supersedes a pass in flight rather than refusing, and it answers
+      // once the rebuild's own pass has settled.
+      await scans.cancel()
+      clearIndex(options.db)
+      options.push(state.markChanged())
+      await scans.start({ supersede: true })
+      await scans.whenSettled()
+      return null
+    },
+    'scan:start': async () => {
+      await scans.start()
+      return null
+    },
+    'scan:cancel': async () => {
+      await scans.cancel()
+      return null
+    },
+    'settings:set': async (patch) => {
+      const before = settings.read().settings.agentSelection
+      const next = state.applySettingsPatch(patch)
+      options.push(next)
+
+      // A selection change after Setup scopes the next pass: deselected agents
+      // are never read, so they cannot leak into a count (`discovery.md`). A
+      // pass already running would still hold the old selection, so it is
+      // cancelled rather than allowed to import stale counts. The write does
+      // not wait for the pass: `ipc.md` starts a scan, it does not block on one.
+      if (hasSelectionChanged(before, next.settings.agentSelection) && settings.read().setupCompleted) {
+        // A pass failure is logged and pushed by the service, so there is
+        // nothing left for this call site to report.
+        void scans.start({ supersede: true }).catch(() => {})
+      }
       return null
     },
     'system:reveal': (target) => {
@@ -82,3 +133,7 @@ export const createComposition = (options: CompositionOptions): Invoker => {
 
   return createInvoker({ handlers, log: options.log })
 }
+
+/** Order is not meaning: the selection is a set of agents. */
+const hasSelectionChanged = (before: readonly AgentId[], after: readonly AgentId[]): boolean =>
+  before.length !== after.length || after.some((agentId) => !before.includes(agentId))

@@ -1,5 +1,6 @@
 import type { Bridge } from '../shared/ipc/bridge'
 import type { Result } from '../shared/ipc/envelope'
+import type { ScanProgress } from '../shared/ipc/events'
 import { eventChannels, invokeChannels } from '../shared/ipc/names'
 import type { AppState } from '../shared/ipc/state'
 
@@ -10,10 +11,11 @@ import type { AppState } from '../shared/ipc/state'
  */
 export interface BridgeTransport {
   invoke(channel: string, request?: unknown): Promise<Result<unknown>>
-  on(channel: string, listener: (payload: AppState) => void): void
+  on(channel: string, listener: (payload: unknown) => void): void
 }
 
 type Member = (request?: unknown) => Promise<Result<unknown>>
+type Unsubscribe = () => void
 
 /** `'settings:set'` splits into its group and its verb; `domain:verb` is the naming rule. */
 const splitChannel = (channel: string): readonly [group: string, method: string] => {
@@ -22,19 +24,32 @@ const splitChannel = (channel: string): readonly [group: string, method: string]
 }
 
 /**
- * The one subscription is registered here, at bridge creation — which is
- * preload module scope — so a component never owns an IPC listener. The
- * preload wraps and forwards; it does not validate, cache or retry.
- *
+ * One subscription per event channel, registered here at bridge creation —
+ * which is preload module scope — so a component never owns an IPC listener.
+ * The preload wraps and forwards; it does not validate, cache or retry.
+ */
+const fanOut = <T>(transport: BridgeTransport, channel: string) => {
+  const listeners = new Set<(payload: T) => void>()
+
+  transport.on(channel, (payload) => {
+    for (const listener of listeners) listener(payload as T)
+  })
+
+  return (listener: (payload: T) => void): Unsubscribe => {
+    listeners.add(listener)
+    return () => {
+      listeners.delete(listener)
+    }
+  }
+}
+
+/**
  * The groups and methods are built by walking `invokeChannels`, so a channel
  * cannot be listed and then forgotten here. The object's shape is the table's.
  */
 export const createBridge = (transport: BridgeTransport): Bridge => {
-  const stateListeners = new Set<(state: AppState) => void>()
-
-  transport.on(eventChannels['app:state-changed'], (state) => {
-    for (const listener of stateListeners) listener(state)
-  })
+  const subscribeToState = fanOut<AppState>(transport, eventChannels['app:state-changed'])
+  const subscribeToScanProgress = fanOut<ScanProgress>(transport, eventChannels['scan:progress'])
 
   const groups = new Map<string, Record<string, Member>>()
   for (const channel of invokeChannels) {
@@ -52,11 +67,7 @@ export const createBridge = (transport: BridgeTransport): Bridge => {
   // to the table; `bridge-type.test.ts` proves the derived type.
   return Object.freeze({
     ...frozenGroups,
-    onStateChanged: (listener: (state: AppState) => void): (() => void) => {
-      stateListeners.add(listener)
-      return () => {
-        stateListeners.delete(listener)
-      }
-    },
+    onStateChanged: subscribeToState,
+    onScanProgress: subscribeToScanProgress,
   }) as unknown as Bridge
 }

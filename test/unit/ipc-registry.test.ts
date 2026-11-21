@@ -36,7 +36,10 @@ const BOOT_STATE: AppState = {
  */
 const handlersFor = (overrides: Partial<ChannelHandlers> = {}): ChannelHandlers => ({
   'app:state': vi.fn(() => BOOT_STATE),
+  'app:completeSetup': vi.fn(() => null),
   'app:resetIndex': vi.fn(() => null),
+  'scan:start': vi.fn(() => null),
+  'scan:cancel': vi.fn(() => null),
   'settings:set': vi.fn(() => null),
   'system:reveal': vi.fn(() => null),
   ...overrides,

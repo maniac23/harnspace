@@ -26,6 +26,8 @@ export interface StoredSettings {
 export interface SettingsStore {
   read(): StoredSettings
   patch(patch: SettingsPatch): StoredSettings
+  /** Setup's completion is a stored fact, never optimistically applied. */
+  completeSetup(): StoredSettings
 }
 
 export interface SettingsStoreOptions {
@@ -66,6 +68,11 @@ export const createSettingsStore = (options: SettingsStoreOptions): SettingsStor
       }
 
       stored = { ...stored, settings }
+      return stored
+    },
+    completeSetup: () => {
+      writeValue(options.db, KEYS.setupCompleted, true)
+      stored = { ...stored, setupCompleted: true }
       return stored
     },
   }

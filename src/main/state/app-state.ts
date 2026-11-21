@@ -10,9 +10,9 @@ export interface AppStateSource {
   current(): AppState
   applySettingsPatch(patch: SettingsPatch): AppState
   /**
-   * Main changed durable state outside the settings store — an index reset and
-   * its scan — so the next whole state is one revision newer. The caller pushes
-   * the result; composing never pushes.
+   * Main changed durable state outside the settings store — an import, an
+   * index reset, a failed pass — so the next whole state is one revision newer.
+   * The caller pushes the result; composing never pushes.
    */
   markChanged(): AppState
 }
@@ -24,11 +24,6 @@ export interface AppStateSourceOptions {
   readonly adapters: readonly AdapterDescriptor[]
   /** The imported index; null before the first import. */
   readonly readScan: () => ScanResult | null
-  /**
-   * The mutations that happened before this source existed — the launch scan.
-   * `ipc.md` counts every import, so a boot state after one is revision 1.
-   */
-  readonly initialRevision?: number
 }
 
 /**
@@ -59,7 +54,7 @@ export class StateCompositionError extends Error {
  * returned: a value the types cannot see stops here, not at the renderer.
  */
 export const createAppStateSource = (options: AppStateSourceOptions): AppStateSource => {
-  let revision = options.initialRevision ?? 0
+  let revision = 0
 
   const compose = (): AppState => {
     const stored = options.settings.read()

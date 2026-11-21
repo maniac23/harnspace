@@ -18,11 +18,14 @@ const temporary: string[] = []
 const sourceOver = (settings: SettingsStore): ReturnType<typeof createAppStateSource> =>
   createAppStateSource({ settings, appVersion: '1.2.3', adapters: [], readScan: () => null })
 
-/** A store whose reads are the test's; the composer never writes, so `patch` is unreachable. */
+/** A store whose reads are the test's; the composer never writes, so the writes are unreachable. */
 const fakeStore = (read: SettingsStore['read']): SettingsStore => ({
   read,
   patch: () => {
     throw new Error('the composition does not write settings')
+  },
+  completeSetup: () => {
+    throw new Error('the composition does not complete Setup')
   },
 })
 
@@ -139,6 +142,7 @@ describe('the app state main composes', () => {
         theme = 'sepia' as unknown as Theme
         return { setupCompleted: false, settings: { theme, agentSelection: ['codex'] } }
       },
+      completeSetup: () => ({ setupCompleted: true, settings: { theme, agentSelection: ['codex'] } }),
     }
 
     const thrown = thrownBy(() => sourceOver(store).applySettingsPatch({ theme: 'dark' }))

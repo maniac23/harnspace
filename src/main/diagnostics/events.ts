@@ -1,3 +1,6 @@
+import type { AgentId } from '../../shared/agents'
+import type { InstallationStatus, ResourceKind } from '../../shared/scan'
+
 /**
  * The closed event catalogue from `docs/architecture/diagnostics.md`, limited
  * to the events M0 can produce. An event that is not in this table does not
@@ -41,6 +44,17 @@ export interface EventFields {
   'db-version-skew': { readonly appSchema: number; readonly fileVersion: number }
   'db-quarantine': { readonly path: string }
   'app-meta-unreadable': { readonly key: string; readonly code: string }
+  'scan-start': { readonly generation: number; readonly agents: readonly AgentId[] }
+  'scan-complete': {
+    readonly generation: number
+    readonly durationMs: number
+    readonly counts: Readonly<Record<ResourceKind, number>>
+    readonly statuses: Readonly<Record<InstallationStatus, number>>
+    readonly problems: number
+  }
+  'scan-cancel': { readonly generation: number }
+  'import-stale-generation': { readonly generation: number; readonly stored: number }
+
   'untrusted-sender': { readonly channel: string; readonly origin: string; readonly senderId: number }
   'invalid-request': { readonly channel: string; readonly issues: readonly string[] }
   'state-invalid': { readonly issues: readonly string[] }
@@ -71,6 +85,11 @@ export const EVENT_LEVELS: Readonly<Record<LogEventName, LogLevel>> = {
   'db-version-skew': 'error',
   'db-quarantine': 'error',
   'app-meta-unreadable': 'warn',
+  'scan-start': 'info',
+  'scan-complete': 'info',
+  'scan-cancel': 'info',
+  'import-stale-generation': 'warn',
+
   'untrusted-sender': 'warn',
   'invalid-request': 'warn',
   'state-invalid': 'error',

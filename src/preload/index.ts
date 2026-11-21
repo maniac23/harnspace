@@ -1,6 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
 
-import type { AppState } from '../shared/ipc/state'
 import { createBridge } from './bridge'
 
 /**
@@ -11,7 +10,7 @@ import { createBridge } from './bridge'
 const bridge = createBridge({
   invoke: (channel, request) => ipcRenderer.invoke(channel, request),
   on: (channel, listener) => {
-    ipcRenderer.on(channel, (_event, payload: AppState) => listener(payload))
+    ipcRenderer.on(channel, (_event, payload: unknown) => listener(payload))
   },
 })
 

@@ -18,12 +18,12 @@ const state: AppState = {
 
 const transport = (
   reply: Result<unknown> = { ok: true, data: null },
-): BridgeTransport & { readonly listeners: Map<string, (payload: AppState) => void> } => {
-  const listeners = new Map<string, (payload: AppState) => void>()
+): BridgeTransport & { readonly listeners: Map<string, (payload: unknown) => void> } => {
+  const listeners = new Map<string, (payload: unknown) => void>()
   return {
     listeners,
     invoke: vi.fn(async () => reply),
-    on: vi.fn((channel: string, listener: (payload: AppState) => void) => {
+    on: vi.fn((channel: string, listener: (payload: unknown) => void) => {
       listeners.set(channel, listener)
     }),
   }
@@ -44,7 +44,10 @@ const splitName = (channel: string): readonly [group: string, method: string] =>
  */
 const requests: Record<InvokeChannel, unknown> = {
   'app:state': undefined,
+  'app:completeSetup': undefined,
   'app:resetIndex': undefined,
+  'scan:start': undefined,
+  'scan:cancel': undefined,
   'settings:set': { theme: 'dark' },
   'system:reveal': { kind: 'source', agentId: 'claude-code', sourceId: 'skills-native' },
 }
@@ -60,8 +63,8 @@ const memberOf = (bridge: Bridge, group: string, method: string, channel: string
   return member as Member
 }
 
-/** The one member that is not a group: the subscription is composed beside the table. */
-const SUBSCRIPTION = 'onStateChanged'
+/** The members that are not groups: the subscriptions are composed beside the table. */
+const SUBSCRIPTIONS = ['onStateChanged', 'onScanProgress']
 
 describe('the exposed bridge', () => {
   it('reaches every listed channel, sends its wire name and forwards its reply', async () => {
@@ -91,7 +94,7 @@ describe('the exposed bridge', () => {
     const tableGroups = new Set(invokeChannels.map((channel) => splitName(channel)[0]))
 
     for (const [group, value] of Object.entries(bridge)) {
-      if (group === SUBSCRIPTION) continue
+      if (SUBSCRIPTIONS.includes(group)) continue
 
       expect(tableGroups.has(group), `${group} is not a group in the table`).toBe(true)
       expect(Object.isFrozen(value), `${group} is not frozen`).toBe(true)
@@ -109,7 +112,7 @@ describe('the exposed bridge', () => {
     expect(Object.isFrozen(bridge)).toBe(true)
   })
 
-  it('registers one state subscription at creation and fans it out to every listener', () => {
+  it('registers one subscription per event channel at creation and fans the state out', () => {
     const fake = transport()
     const bridge = createBridge(fake)
     const first = vi.fn()
@@ -119,9 +122,23 @@ describe('the exposed bridge', () => {
     bridge.onStateChanged(second)
     fake.listeners.get(eventChannels['app:state-changed'])?.(state)
 
-    expect(fake.on).toHaveBeenCalledTimes(1)
+    expect(fake.on).toHaveBeenCalledTimes(2)
+    expect(fake.on).toHaveBeenCalledWith('app:state-changed', expect.any(Function))
+    expect(fake.on).toHaveBeenCalledWith('scan:progress', expect.any(Function))
     expect(first).toHaveBeenCalledWith(state)
     expect(second).toHaveBeenCalledWith(state)
+  })
+
+  it('delivers scan progress on its own subscription', () => {
+    const fake = transport()
+    const bridge = createBridge(fake)
+    const listener = vi.fn()
+    const progress = { generation: 2, agentId: 'codex', sourceId: 'skills-native', index: 1, total: 3 }
+
+    bridge.onScanProgress(listener)
+    fake.listeners.get(eventChannels['scan:progress'])?.(progress)
+
+    expect(listener).toHaveBeenCalledWith(progress)
   })
 
   it('stops calling a listener once it unsubscribes', () => {

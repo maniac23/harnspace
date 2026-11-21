@@ -11,13 +11,9 @@ import { EVENT_LEVELS, type LogLevel } from '../../src/main/diagnostics/events'
  * here, and a new row in the document fails this test until it is classified.
  */
 const DEFERRED_EVENTS = [
-  'scan-start',
-  'scan-complete',
-  'scan-cancel',
   'scan-source-error',
   'scan-problem',
   'scan-problems-truncated',
-  'import-stale-generation',
   'write-previewed',
   'write-step',
   'write-committed',

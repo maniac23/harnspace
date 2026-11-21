@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -9,6 +9,7 @@ import { openIndexDatabase } from '../../src/main/db/database'
 import { createLogSink } from '../../src/main/diagnostics/log'
 import type { SenderFacts } from '../../src/main/ipc/guard'
 import type { Invoker } from '../../src/main/ipc/registry'
+import type { ScanProgress } from '../../src/shared/ipc/events'
 import type { AppState } from '../../src/shared/ipc/state'
 import { createFixtureHome, type FixtureHome } from './fixture-home'
 
@@ -29,23 +30,47 @@ export interface CompositionFixtureOptions {
   readonly reveal?: (path: string) => void
   /** Fixed clock, so a fixture's scan timestamps are predictable. */
   readonly now?: () => Date
+  /** The scan's checkpoint await; a test holds it open to cancel mid-run. */
+  readonly turn?: () => Promise<void>
 }
 
 export interface CompositionFixture {
   /** The index file every `open` shares. */
   readonly file: string
+  /** The log the composition writes; a test reads the closed events it emitted. */
+  readonly logFile: string
   /** The agent tree every launch scans; nothing outside it can be read. */
   readonly home: FixtureHome
   /** Build the composition over the same file; call again to relaunch. */
-  open(push?: (state: AppState) => void): CompositionHarness
+  open(push?: (state: AppState) => void, pushProgress?: (progress: ScanProgress) => void): CompositionHarness
   /** Close every connection still open and remove the directory; safe to call twice. */
   dispose(): void
 }
 
+export interface LogRecord {
+  readonly event: string
+  readonly [field: string]: unknown
+}
+
+/** The parsed log lines, oldest first; an absent file reads as no lines. */
+export const logEvents = (file: string): LogRecord[] => {
+  let text: string
+  try {
+    text = readFileSync(file, 'utf8')
+  } catch {
+    return []
+  }
+  return text
+    .split('\n')
+    .filter((line) => line.length > 0)
+    .map((line) => JSON.parse(line) as LogRecord)
+}
+
 /**
  * The app's real wiring over a throwaway index, log and home, so a test enters
- * the same interface the launch does. The push is injectable because a test that
- * asserts the reply leaves it idle and the composition's test supplies a spy.
+ * the same interface the launch does. The pushes are injectable because a test
+ * that asserts the reply leaves them idle and a composition's test supplies
+ * spies.
  */
 export const createCompositionFixture = (
   prefix: string,
@@ -53,19 +78,21 @@ export const createCompositionFixture = (
 ): CompositionFixture => {
   const directory = mkdtempSync(join(tmpdir(), prefix))
   const file = join(directory, 'index.sqlite')
+  const logFile = join(directory, 'logs', 'main.log')
   const connections: Database[] = []
   const home = options.home ?? createFixtureHome()
   const shouldDisposeHome = options.home === undefined
 
   return {
     file,
+    logFile,
     home,
-    open: (push = () => {}) => {
+    open: (push = () => {}, pushProgress = () => {}) => {
       const opened = openIndexDatabase({ file, migrationsFolder: join(process.cwd(), 'drizzle') })
       if (opened.kind !== 'ready') throw new Error(`database did not open: ${opened.kind}`)
       connections.push(opened.db)
 
-      const log = createLogSink({ file: join(directory, 'logs', 'main.log'), sessionId: 'ses_test' })
+      const log = createLogSink({ file: logFile, sessionId: 'ses_test' })
       const { invoke } = createComposition({
         db: opened.db,
         log,
@@ -73,7 +100,9 @@ export const createCompositionFixture = (
         home: home.home,
         reveal: options.reveal ?? (() => {}),
         push,
+        pushProgress,
         now: options.now,
+        turn: options.turn,
       })
 
       return { db: opened.db, invoke }

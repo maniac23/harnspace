@@ -6,12 +6,21 @@
  * what the preload walks. `eventChannels` is the other direction: it is keyed by
  * the wire string so the one push site names it the way it is sent.
  */
-export const invokeChannels = ['app:state', 'app:resetIndex', 'settings:set', 'system:reveal'] as const
+export const invokeChannels = [
+  'app:state',
+  'app:completeSetup',
+  'app:resetIndex',
+  'scan:start',
+  'scan:cancel',
+  'settings:set',
+  'system:reveal',
+] as const
 
 export type InvokeChannel = (typeof invokeChannels)[number]
 
 export const eventChannels = {
   'app:state-changed': 'app:state-changed',
+  'scan:progress': 'scan:progress',
 } as const
 
 export type EventChannel = (typeof eventChannels)[keyof typeof eventChannels]

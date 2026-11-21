@@ -1,6 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { readAppState, revealInFinder, writeSettings } from '../../src/renderer/src/bridge/client'
+import {
+  cancelScan,
+  readAppState,
+  revealInFinder,
+  startScan,
+  subscribeToScanProgress,
+  writeSettings,
+} from '../../src/renderer/src/bridge/client'
 import type { Bridge } from '../../src/shared/ipc/bridge'
 import type { AppState } from '../../src/shared/ipc/state'
 
@@ -16,10 +23,18 @@ const state: AppState = {
 /** A bridge whose replies are deliberately allowed to break the contract. */
 const bridgeWith = (overrides: Record<string, unknown> = {}): Bridge =>
   ({
-    app: { state: async () => ({ ok: true, data: state }) },
+    app: {
+      state: async () => ({ ok: true, data: state }),
+      completeSetup: async () => ({ ok: true, data: null }),
+    },
+    scan: {
+      start: async () => ({ ok: true, data: null }),
+      cancel: async () => ({ ok: true, data: null }),
+    },
     settings: { set: async () => ({ ok: true, data: null }) },
     system: { reveal: async () => ({ ok: true, data: null }) },
     onStateChanged: () => () => {},
+    onScanProgress: () => () => {},
     ...overrides,
   }) as unknown as Bridge
 
@@ -84,5 +99,26 @@ describe('the renderer’s bridge client', () => {
       ok: false,
       error: { code: 'contract-violation' },
     })
+  })
+
+  it('starts and cancels a scan through their channels', async () => {
+    const start = vi.fn(async () => ({ ok: true, data: null }))
+    const cancel = vi.fn(async () => ({ ok: true, data: null }))
+    vi.stubGlobal('agentHub', bridgeWith({ scan: { start, cancel } }))
+
+    await expect(startScan()).resolves.toEqual({ ok: true, data: null })
+    await expect(cancelScan()).resolves.toEqual({ ok: true, data: null })
+    expect(start).toHaveBeenCalledTimes(1)
+    expect(cancel).toHaveBeenCalledTimes(1)
+  })
+
+  it('forwards scan progress through its subscription', () => {
+    const listener = vi.fn()
+    const unsubscribe = vi.fn()
+    const onScanProgress = vi.fn(() => unsubscribe)
+    vi.stubGlobal('agentHub', bridgeWith({ onScanProgress }))
+
+    expect(subscribeToScanProgress(listener)).toBe(unsubscribe)
+    expect(onScanProgress).toHaveBeenCalledWith(listener)
   })
 })

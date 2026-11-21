@@ -1,4 +1,5 @@
 import type { DerivedGroups } from './derive'
+import type { ScanProgress } from './events'
 import type { AppState } from './state'
 
 /**
@@ -11,8 +12,9 @@ import type { AppState } from './state'
  * the table in both directions to prove the object matches it;
  * `bridge-type.test.ts` keeps the derived signature honest. The derived groups
  * cover the invoke table only; a member without a schema pair — the
- * subscription here — is composed beside it.
+ * subscriptions here — is composed beside it.
  */
 export type Bridge = DerivedGroups & {
   onStateChanged(listener: (state: AppState) => void): () => void
+  onScanProgress(listener: (progress: ScanProgress) => void): () => void
 }

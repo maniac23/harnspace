@@ -19,7 +19,19 @@ export const channelContracts = {
     request: z.undefined(),
     success: AppStateSchema,
   },
+  'app:completeSetup': {
+    request: z.undefined(),
+    success: z.null(),
+  },
   'app:resetIndex': {
+    request: z.undefined(),
+    success: z.null(),
+  },
+  'scan:start': {
+    request: z.undefined(),
+    success: z.null(),
+  },
+  'scan:cancel': {
     request: z.undefined(),
     success: z.null(),
   },

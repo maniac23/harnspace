@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 
 import type { AppState } from '../../src/shared/ipc/state'
@@ -130,6 +130,7 @@ describe('the renderer store', () => {
         listeners.push(listener)
         return () => {}
       },
+      onScanProgress: () => () => {},
     })
 
     await store.start()
@@ -151,6 +152,7 @@ describe('the renderer store', () => {
       app: { state: async () => ({ ok: true, data: { revision: 2, appVersion: '1.2.3' } }) },
       settings: { set: async () => ({ ok: true, data: null }) },
       onStateChanged: () => () => {},
+      onScanProgress: () => () => {},
     })
 
     await store.start()
@@ -161,5 +163,91 @@ describe('the renderer store', () => {
       expect.arrayContaining([expect.objectContaining({ path: 'settings' })]),
     )
     vi.unstubAllGlobals()
+  })
+})
+
+describe('the renderer store’s scan progress', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  const progress = (overrides: Record<string, unknown> = {}) => ({
+    generation: 2,
+    agentId: 'codex',
+    sourceId: 'skills-native',
+    index: 1,
+    total: 3,
+    ...overrides,
+  })
+
+  it('holds advisory progress and drops an event no newer than the stored scan', () => {
+    const store = useAppStateStore()
+    store.ingest(stateAt(1))
+
+    expect(store.ingestProgress(progress())).toBe(true)
+    expect(store.scanProgress).toMatchObject({ generation: 2, sourceId: 'skills-native' })
+    expect(store.isScanning).toBe(true)
+
+    // Older than what it already shows.
+    expect(store.ingestProgress(progress({ generation: 2, index: 2 }))).toBe(true)
+    expect(store.scanProgress).toMatchObject({ index: 2 })
+
+    // At or below the scan the state already carries: not a newer pass.
+    expect(store.ingestProgress(progress({ generation: 1, index: 1 }))).toBe(false)
+    expect(store.scanProgress).toMatchObject({ generation: 2, index: 2 })
+  })
+
+  it('ends the display on an applied state push, and not on one it refused', () => {
+    const store = useAppStateStore()
+    store.ingest(stateAt(2))
+    store.ingestProgress(progress({ generation: 3 }))
+
+    expect(store.ingest(stateAt(2))).toBe(false)
+    expect(store.isScanning).toBe(true)
+
+    expect(store.ingest(stateAt(3))).toBe(true)
+    expect(store.scanProgress).toBeNull()
+    expect(store.isScanning).toBe(false)
+  })
+
+  it('refuses malformed progress and reports it', () => {
+    const store = useAppStateStore()
+
+    expect(store.ingestProgress({ generation: 2, agentId: 'codex' })).toBe(false)
+    expect(store.scanProgress).toBeNull()
+    expect(console.error).toHaveBeenCalledWith(
+      expect.stringContaining('scan:progress'),
+      expect.arrayContaining([expect.objectContaining({ path: 'sourceId' })]),
+    )
+  })
+
+  it('clears the display when the cancel resolves, because no further event will', async () => {
+    const store = useAppStateStore()
+    store.ingest(stateAt(1))
+    store.ingestProgress(progress())
+
+    vi.stubGlobal('agentHub', {
+      scan: { cancel: async () => ({ ok: true, data: null }) },
+      onScanProgress: () => () => {},
+    })
+
+    await expect(store.cancelScan()).resolves.toEqual({ ok: true, data: null })
+    expect(store.scanProgress).toBeNull()
+  })
+
+  it('passes a conflict from startScan through unchanged', async () => {
+    const store = useAppStateStore()
+
+    vi.stubGlobal('agentHub', {
+      scan: { start: async () => ({ ok: false, error: { code: 'conflict' } }) },
+      onScanProgress: () => () => {},
+    })
+
+    await expect(store.startScan()).resolves.toEqual({ ok: false, error: { code: 'conflict' } })
   })
 })

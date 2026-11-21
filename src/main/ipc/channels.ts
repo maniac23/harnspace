@@ -1,7 +1,8 @@
 import type { IpcMain, WebContents } from 'electron'
 
+import type { ScanProgress } from '../../shared/ipc/events'
 import type { AppState } from '../../shared/ipc/state'
-import { eventChannels, invokeChannels } from '../../shared/ipc/names'
+import { eventChannels, invokeChannels, type EventChannel } from '../../shared/ipc/names'
 import { checkTrustedSender, guardEventOf } from './guard'
 import type { Invoker } from './registry'
 
@@ -30,9 +31,15 @@ export const registerChannels = (options: RegisterChannelsOptions): void => {
   }
 }
 
-/** A whole state push, to the windows this app created and no other. */
-export const pushState = (state: AppState): void => {
+/** One send per registered window; nothing ever reaches `webContents.getAllWebContents()`. */
+const broadcast = (channel: EventChannel, payload: unknown): void => {
   for (const contents of windows.values()) {
-    if (!contents.isDestroyed()) contents.send(eventChannels['app:state-changed'], state)
+    if (!contents.isDestroyed()) contents.send(channel, payload)
   }
 }
+
+/** A whole state push, to the windows this app created and no other. */
+export const pushState = (state: AppState): void => broadcast(eventChannels['app:state-changed'], state)
+
+/** Advisory and lossy: no terminal message, because the state push ends the display. */
+export const pushScanProgress = (progress: ScanProgress): void => broadcast(eventChannels['scan:progress'], progress)

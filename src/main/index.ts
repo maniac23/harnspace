@@ -10,7 +10,7 @@ import { SCHEMA_VERSION } from './db/schema-version'
 import { createLogSink, type LogSink } from './diagnostics/log'
 import { logPath } from './diagnostics/paths'
 import { resolveTheme } from './design-tokens'
-import { pushState, registerChannels } from './ipc/channels'
+import { pushScanProgress, pushState, registerChannels } from './ipc/channels'
 import { handleAppScheme, registerAppSchemePrivileges, RENDERER_ORIGIN } from './renderer-host/scheme'
 import { createMainWindow, type MainWindowOptions } from './window'
 
@@ -128,6 +128,7 @@ const startApplication = (paths: AppPaths, log: LogSink): void => {
       home: paths.home,
       reveal: (path) => shell.showItemInFolder(path),
       push: pushState,
+      pushProgress: pushScanProgress,
     }),
     allowedOrigins: devUrl === undefined ? [RENDERER_ORIGIN] : [new URL(devUrl).origin, RENDERER_ORIGIN],
   })
