@@ -1,7 +1,7 @@
 import type { AdapterDescriptor } from '../../../shared/adapters/types'
-import { AGENT_IDS, type AgentId } from '../../../shared/agents'
+import { agentRank, type AgentId } from '../../../shared/agents'
 import {
-  INSTALLATION_STATUSES,
+  installationStatusRank,
   normaliseResourceName,
   type HomePath,
   type InstallationStatus,
@@ -60,13 +60,9 @@ export const STATUS_LABELS: Readonly<Record<InstallationStatus, string>> = {
   broken: 'Broken',
 }
 
-/** The tuple is ordered Broken > Drifted > Managed > Detected, so its index is the rank. */
-const statusRank = (status: InstallationStatus): number => INSTALLATION_STATUSES.indexOf(status)
-
-const agentRank = (agentId: AgentId): number => AGENT_IDS.indexOf(agentId)
-
+/** The tuple orders Detected < Managed < Drifted < Broken, so its index is the rank. */
 const worse = (left: InstallationStatus, right: InstallationStatus): InstallationStatus =>
-  statusRank(right) > statusRank(left) ? right : left
+  installationStatusRank(right) > installationStatusRank(left) ? right : left
 
 const skillSourcesOf = (scan: ScanResult, adapters: readonly AdapterDescriptor[]): SkillSource[] => {
   const sources: SkillSource[] = []

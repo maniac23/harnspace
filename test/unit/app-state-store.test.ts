@@ -2,7 +2,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 
 import type { AppState } from '../../src/shared/ipc/state'
+import type { Installation } from '../../src/shared/scan'
 import { useAppStateStore } from '../../src/renderer/src/stores/app-state'
+import { installation } from '../support/scan-fixtures'
 
 const stateAt = (revision: number): AppState => ({
   revision,
@@ -41,6 +43,12 @@ const stateAt = (revision: number): AppState => ({
     },
   },
 })
+
+const withInstallations = (revision: number, installations: Installation[]): AppState => {
+  const state = stateAt(revision)
+  if (state.scan === null) throw new Error('the fixture state always has a scan')
+  return { ...state, scan: { ...state.scan, installations } }
+}
 
 describe('the renderer store', () => {
   beforeEach(() => {
@@ -88,6 +96,21 @@ describe('the renderer store', () => {
     expect(store.counts).toEqual({ skill: 2, plugin: 0, mcp: 1 })
     expect(store.availableAgentCount).toBe(1)
     expect(store.appVersion).toBe('1.2.3')
+  })
+
+  it('derives attention from the scan, from no-scan through clear to conditions', () => {
+    const store = useAppStateStore()
+
+    expect(store.attention).toEqual({ kind: 'no-scan' })
+
+    store.ingest(stateAt(1))
+    expect(store.attention).toEqual({ kind: 'clear' })
+
+    expect(store.ingest(withInstallations(2, [installation({ agentId: 'codex', status: 'drifted' })]))).toBe(true)
+    expect(store.attention).toEqual({
+      kind: 'conditions',
+      rows: [expect.objectContaining({ name: 'deploy', status: 'drifted', agentName: 'codex' })],
+    })
   })
 
   it('subscribes once, reads the boot state, then follows pushes', async () => {

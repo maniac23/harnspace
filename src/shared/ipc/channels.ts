@@ -19,6 +19,10 @@ export const channelContracts = {
     request: z.undefined(),
     success: AppStateSchema,
   },
+  'app:resetIndex': {
+    request: z.undefined(),
+    success: z.null(),
+  },
   'settings:set': {
     request: SettingsPatchSchema,
     success: z.null(),

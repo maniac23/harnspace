@@ -23,6 +23,9 @@ export const INSTALLATION_STATUSES = ['detected', 'managed', 'drifted', 'broken'
 
 export type InstallationStatus = (typeof INSTALLATION_STATUSES)[number]
 
+/** Rank by precedence: Detected 0, Managed 1, Drifted 2, Broken 3. */
+export const installationStatusRank = (status: InstallationStatus): number => INSTALLATION_STATUSES.indexOf(status)
+
 export const SOURCE_ROLES = ['native', 'compat'] as const
 
 export type SourceRole = (typeof SOURCE_ROLES)[number]

@@ -1,0 +1,126 @@
+import { describe, expect, it } from 'vitest'
+
+import { claudeCodeDescriptor } from '../../src/main/adapters/claude-code/descriptor'
+import { codexDescriptor } from '../../src/main/adapters/codex/descriptor'
+import type { AdapterDescriptor } from '../../src/shared/adapters/types'
+import type { ScanResult } from '../../src/shared/scan'
+import { deriveAttentionSurface } from '../../src/renderer/src/derive/attention'
+import { installation } from '../support/scan-fixtures'
+
+const scanOf = (installations: ScanResult['installations']): ScanResult => ({
+  generation: 1,
+  startedAt: '2026-11-21T10:00:00.000Z',
+  completedAt: '2026-11-21T10:00:01.000Z',
+  agents: [],
+  resources: [],
+  installations,
+  problems: [],
+  counters: {
+    filesRead: 0,
+    sourcesRead: 0,
+    sourcesAbsent: 0,
+    sourcesUnreadable: 0,
+    installationsProduced: installations.length,
+    shadowed: 0,
+  },
+})
+
+const adapters: readonly AdapterDescriptor[] = [claudeCodeDescriptor, codexDescriptor]
+
+describe('the attention list', () => {
+  it('is the no-scan state until the first import lands', () => {
+    expect(deriveAttentionSurface(null, adapters)).toEqual({ kind: 'no-scan' })
+  })
+
+  it('is clear when every Installation is Detected or Managed', () => {
+    const scan = scanOf([
+      installation({ status: 'detected' }),
+      installation({ name: 'review', resourcePath: '~/.claude/skills/review', status: 'managed' }),
+    ])
+
+    expect(deriveAttentionSurface(scan, adapters)).toEqual({ kind: 'clear' })
+  })
+
+  it('carries only Broken and Drifted live Installations, Broken first', () => {
+    const scan = scanOf([
+      installation({ name: 'review', resourcePath: '~/.claude/skills/review', status: 'drifted' }),
+      installation({
+        agentId: 'codex',
+        sourceId: 'skills-native',
+        name: 'deploy',
+        resourcePath: '~/.agents/skills/deploy',
+        resolvedPath: '/fixture/.agents/skills/deploy',
+        status: 'broken',
+        problem: {
+          code: 'parse-error',
+          severity: 'resource-broken',
+          path: '~/.agents/skills/deploy/SKILL.md',
+          message: 'the file has no YAML frontmatter',
+        },
+      }),
+      installation({ name: 'shadowed', status: 'broken', shadowedBy: 'skills-compat' }),
+      installation({ name: 'ordinary', status: 'managed' }),
+    ])
+
+    expect(deriveAttentionSurface(scan, adapters)).toEqual({
+      kind: 'conditions',
+      rows: [
+        {
+          key: 'codex\0skills-native\0skill\0deploy\0~/.agents/skills/deploy',
+          agentId: 'codex',
+          agentName: 'Codex',
+          sourceId: 'skills-native',
+          kind: 'skill',
+          kindLabel: 'Skill',
+          name: 'deploy',
+          status: 'broken',
+          path: '~/.agents/skills/deploy',
+          problemMessage: 'the file has no YAML frontmatter',
+        },
+        {
+          key: 'claude-code\0skills-native\0skill\0review\0~/.claude/skills/review',
+          agentId: 'claude-code',
+          agentName: 'Claude Code',
+          sourceId: 'skills-native',
+          kind: 'skill',
+          kindLabel: 'Skill',
+          name: 'review',
+          status: 'drifted',
+          path: '~/.claude/skills/review',
+        },
+      ],
+    })
+  })
+
+  it('names the kind and agent so a plugin or MCP entry is not mistaken for a skill', () => {
+    const scan = scanOf([
+      installation({
+        kind: 'plugin',
+        name: 'build-tools',
+        resourcePath: '~/.claude/plugins/build-tools',
+        status: 'broken',
+        problem: {
+          code: 'missing-manifest',
+          severity: 'resource-broken',
+          path: '~/.claude/plugins/build-tools/.claude-plugin/plugin.json',
+          message: 'the plugin has no manifest',
+        },
+      }),
+      installation({
+        kind: 'mcp',
+        name: 'linear',
+        resourcePath: '~/.claude.json',
+        status: 'drifted',
+      }),
+    ])
+
+    const surface = deriveAttentionSurface(scan, adapters)
+    expect(surface.kind).toBe('conditions')
+    if (surface.kind !== 'conditions') return
+
+    expect(surface.rows.map((row) => [row.name, row.kindLabel, row.status])).toEqual([
+      ['build-tools', 'Plugin', 'broken'],
+      ['linear', 'MCP server', 'drifted'],
+    ])
+  })
+})

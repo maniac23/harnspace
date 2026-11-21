@@ -6,6 +6,7 @@ import type { IpcChannel } from '../../../shared/ipc/names'
 import type { AppState, Theme } from '../../../shared/ipc/state'
 import { RESOURCE_KINDS, type ResourceKind } from '../../../shared/scan'
 import { readAppState, subscribeToState } from '../bridge/client'
+import { deriveAttentionSurface, type AttentionSurface } from '../derive/attention'
 import { deriveSkillsSurface, type SkillsSurface } from '../derive/skills'
 import { issuesOf, reportContractViolation } from '../diagnostics/report'
 
@@ -75,5 +76,10 @@ export const useAppStateStore = defineStore('appState', () => {
     deriveSkillsSurface(state.value?.scan ?? null, state.value?.adapters ?? []),
   )
 
-  return { state, ingest, start, counts, availableAgentCount, appVersion, theme, skills }
+  /** Broken and Drifted live Installations, for the Dashboard's attention list. */
+  const attention = computed<AttentionSurface>(() =>
+    deriveAttentionSurface(state.value?.scan ?? null, state.value?.adapters ?? []),
+  )
+
+  return { state, ingest, start, counts, availableAgentCount, appVersion, theme, skills, attention }
 })

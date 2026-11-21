@@ -2,7 +2,7 @@ import type { Database } from 'better-sqlite3'
 
 import type { AppState } from '../shared/ipc/state'
 import { adapters } from './adapters/registry'
-import { readIndex } from './db/importer'
+import { clearIndex, readIndex } from './db/importer'
 import type { LogSink } from './diagnostics/log'
 import { IpcRefusal } from './ipc/refusal'
 import { createInvoker, type ChannelHandlers, type Invoker } from './ipc/registry'
@@ -40,13 +40,15 @@ export interface CompositionOptions {
  */
 export const createComposition = (options: CompositionOptions): Invoker => {
   const settings = createSettingsStore({ db: options.db, log: options.log })
+  const scanNow = () =>
+    runScan({
+      db: options.db,
+      home: options.home,
+      selection: settings.read().settings.agentSelection,
+      now: options.now,
+    })
 
-  const launch = runScan({
-    db: options.db,
-    home: options.home,
-    selection: settings.read().settings.agentSelection,
-    now: options.now,
-  })
+  const launch = scanNow()
 
   const state = createAppStateSource({
     settings,
@@ -58,6 +60,14 @@ export const createComposition = (options: CompositionOptions): Invoker => {
 
   const handlers: ChannelHandlers = {
     'app:state': () => state.current(),
+    'app:resetIndex': () => {
+      // Derived data only: the baseline, journal, settings and backups are what
+      // make statuses survive the rebuild (`data.md`).
+      clearIndex(options.db)
+      scanNow()
+      options.push(state.markChanged())
+      return null
+    },
     'settings:set': (patch) => {
       options.push(state.applySettingsPatch(patch))
       return null

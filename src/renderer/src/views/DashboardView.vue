@@ -13,7 +13,7 @@
 
     <dl class="mt-(--ah-space-7) flex gap-(--ah-space-9)" data-testid="dashboard-counts">
       <div v-for="kind in RESOURCE_KINDS" :key="kind">
-        <dt class="text-base text-text-muted">{{ KIND_LABELS[kind] }}</dt>
+        <dt class="text-base text-text-muted">{{ RESOURCE_KIND_PLURALS[kind] }}</dt>
         <dd class="font-mono text-title-2 text-text" :data-testid="`dashboard-count-${kind}`">
           {{ store.counts[kind] }}
         </dd>
@@ -29,20 +29,22 @@
     <p v-if="store.state?.scan === null" class="mt-(--ah-space-5) text-base text-text-subtle">
       Counts arrive with the first scan.
     </p>
+
+    <section class="mt-(--ah-space-9) flex max-w-2xl flex-col gap-(--ah-space-4)" data-testid="dashboard-attention">
+      <h2 class="text-title-3 text-text">Needs attention</h2>
+      <AttentionList :surface="store.attention" />
+    </section>
   </main>
 </template>
 
 <script setup lang="ts">
-import { RESOURCE_KINDS, type ResourceKind } from '../../../shared/scan'
+import { RESOURCE_KINDS } from '../../../shared/scan'
+import AttentionList from '../components/AttentionList/AttentionList.vue'
+import { RESOURCE_KIND_PLURALS } from '../derive/resource-kinds'
 import { useAppStateStore } from '../stores/app-state'
 
-// The Dashboard composition is #26's. This shell exists so the counts have one
-// renderer reading them from a pushed state, and every count is derived there.
-const KIND_LABELS: Record<ResourceKind, string> = {
-  skill: 'Skills',
-  plugin: 'Plugins',
-  mcp: 'MCP servers',
-}
-
+// The Dashboard composition is #26's. This shell exists so the counts and the
+// attention list have one renderer reading them from a pushed state, and every
+// count is derived there.
 const store = useAppStateStore()
 </script>

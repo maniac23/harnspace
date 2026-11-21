@@ -44,6 +44,7 @@ const splitName = (channel: string): readonly [group: string, method: string] =>
  */
 const requests: Record<InvokeChannel, unknown> = {
   'app:state': undefined,
+  'app:resetIndex': undefined,
   'settings:set': { theme: 'dark' },
   'system:reveal': { kind: 'source', agentId: 'claude-code', sourceId: 'skills-native' },
 }

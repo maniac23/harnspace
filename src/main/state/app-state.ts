@@ -9,6 +9,12 @@ import type { SettingsStore } from '../settings/store'
 export interface AppStateSource {
   current(): AppState
   applySettingsPatch(patch: SettingsPatch): AppState
+  /**
+   * Main changed durable state outside the settings store — an index reset and
+   * its scan — so the next whole state is one revision newer. The caller pushes
+   * the result; composing never pushes.
+   */
+  markChanged(): AppState
 }
 
 export interface AppStateSourceOptions {
@@ -76,6 +82,10 @@ export const createAppStateSource = (options: AppStateSourceOptions): AppStateSo
     current: compose,
     applySettingsPatch: (patch) => {
       options.settings.patch(patch)
+      revision += 1
+      return compose()
+    },
+    markChanged: () => {
       revision += 1
       return compose()
     },
