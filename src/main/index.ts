@@ -2,6 +2,7 @@ import { join } from 'node:path'
 
 import { app, BrowserWindow, dialog, ipcMain, session, shell } from 'electron'
 
+import { resolveAppPaths, type AppPaths } from './app-paths'
 import { createComposition } from './composition'
 import { developmentContentSecurityPolicy } from './csp'
 import { openIndexDatabase, pruneCommittedJournal } from './db/database'
@@ -10,7 +11,6 @@ import { createLogSink, type LogSink } from './diagnostics/log'
 import { logPath } from './diagnostics/paths'
 import { resolveTheme } from './design-tokens'
 import { pushState, registerChannels } from './ipc/channels'
-import { resolveAppPaths, type AppPaths } from './paths'
 import { handleAppScheme, registerAppSchemePrivileges, RENDERER_ORIGIN } from './renderer-host/scheme'
 import { createMainWindow, type MainWindowOptions } from './window'
 

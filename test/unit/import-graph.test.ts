@@ -49,6 +49,15 @@ const readSource = (): { file: string; lines: string[] }[] =>
   listFiles('.').map((file) => ({ file, lines: readFileSync(file, 'utf8').split('\n') }))
 
 describe('the real-home ban', () => {
+  it('keeps the fixture-home path module loadable without Electron', () => {
+    // Electron's index auto-downloads its binary when the module is required
+    // without one. Parallel test workers then race on the same `Electron.app`,
+    // which is exactly how a plain scan test failed on CI. The pure half must
+    // not import it; only `app-paths.ts` may.
+    const source = readFileSync(join(process.cwd(), OWNER), 'utf8')
+    expect(source).not.toMatch(/from ['"]electron['"]/)
+  })
+
   it('finds no real-home API outside the module that owns the root', () => {
     const offenders: string[] = []
     const sources = readSource()

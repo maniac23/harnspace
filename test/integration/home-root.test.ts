@@ -4,7 +4,13 @@ import { join } from 'node:path'
 
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { createHomeRoot, HOME_ROOT_OVERRIDE, resolveHomeRoot, TEST_RUN_MARKER } from '../../src/main/paths'
+import {
+  createHomeRoot,
+  HOME_ROOT_OVERRIDE,
+  resolveDataDirOverride,
+  resolveHomeRoot,
+  TEST_RUN_MARKER,
+} from '../../src/main/paths'
 import { createFixtureHome, type FixtureHome } from '../support/fixture-home'
 
 const fixtures: FixtureHome[] = []
@@ -66,5 +72,11 @@ describe('the home root', () => {
     )
     // The suite's own environment: no override, the test marker set by vitest.
     expect(() => resolveHomeRoot()).toThrow(/required under test/)
+  })
+
+  it('takes the data directory override only when it names something', () => {
+    expect(resolveDataDirOverride({ AGENT_HUB_DATA_DIR: '/tmp/agent-hub-data' })).toBe('/tmp/agent-hub-data')
+    expect(resolveDataDirOverride({ AGENT_HUB_DATA_DIR: '' })).toBeUndefined()
+    expect(resolveDataDirOverride({})).toBeUndefined()
   })
 })
