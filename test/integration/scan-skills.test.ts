@@ -120,7 +120,7 @@ describe('a scan of one agent and one kind', () => {
     expect(result.problems).toEqual([])
     expect(result.counters).toMatchObject({
       sourcesRead: 1,
-      sourcesAbsent: 0,
+      sourcesAbsent: 2,
       sourcesUnreadable: 0,
       installationsProduced: 2,
       shadowed: 0,
@@ -153,7 +153,7 @@ describe('a scan of one agent and one kind', () => {
     expect(result.agents[0]).toMatchObject({ available: true, kinds: { skill: 'empty' }, counts: { skill: 0 } })
     expect(result.installations).toEqual([])
     expect(result.problems).toEqual([])
-    expect(result.counters.sourcesAbsent).toBe(1)
+    expect(result.counters.sourcesAbsent).toBe(3)
   })
 
   it('yields a per-kind problem when the source is unreadable', () => {

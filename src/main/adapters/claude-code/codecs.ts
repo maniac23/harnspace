@@ -1,5 +1,9 @@
-import type { ReadSource } from '../types'
-import { readSkillDirectorySource } from '../skill-source'
+import { readSourceWith } from '../source'
 
-/** Claude Code uses the shared `skill-dir` layout unchanged. */
-export const readClaudeCodeSource: ReadSource = (source, environment) => readSkillDirectorySource(source, environment)
+/** Claude Code requires no frontmatter field and accepts any folder name. */
+export const readClaudeCodeSource = readSourceWith({
+  requiredName: false,
+  requiredDescription: false,
+  nameMatchesDirectory: false,
+  nameLowercaseAndShort: false,
+})

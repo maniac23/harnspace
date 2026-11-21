@@ -63,6 +63,22 @@ const SourceDescriptorSchema = z
   })
   .strict()
   .superRefine((source, context) => {
+    if (source.kind === 'skill' && source.shape !== 'dir') {
+      context.addIssue({ code: 'custom', path: ['shape'], message: 'a skill source is a directory' })
+    }
+    if (source.kind === 'plugin' && source.shape !== 'dir') {
+      context.addIssue({ code: 'custom', path: ['shape'], message: 'a plugin source is a directory' })
+    }
+    if (source.kind === 'mcp' && source.shape !== 'file') {
+      context.addIssue({ code: 'custom', path: ['shape'], message: 'an MCP source is a file' })
+    }
+    if (source.kind === 'mcp' && source.slice === undefined) {
+      context.addIssue({
+        code: 'custom',
+        path: ['slice'],
+        message: 'an MCP source needs the slice holding its server map',
+      })
+    }
     if (source.kind !== 'skill' && source.layout !== undefined) {
       context.addIssue({
         code: 'custom',

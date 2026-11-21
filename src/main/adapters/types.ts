@@ -1,6 +1,7 @@
 import type { AgentId } from '../../shared/agents'
 import type { AdapterDescriptor, SourceDescriptor, SourceReadResult } from '../../shared/adapters/types'
 import type { HomeRoot } from '../paths'
+import type { Caps } from '../scan/caps'
 
 /**
  * The code half of `adapters.md`: reads one Source into parsed resources,
@@ -10,6 +11,8 @@ import type { HomeRoot } from '../paths'
 export interface CodecEnvironment {
   readonly agentId: AgentId
   readonly home: HomeRoot
+  /** Injected so a cap test costs a fixture, not ten thousand entries. */
+  readonly caps: Caps
 }
 
 export type ReadSource = (source: SourceDescriptor, environment: CodecEnvironment) => SourceReadResult

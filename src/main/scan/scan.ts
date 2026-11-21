@@ -16,6 +16,7 @@ import { adapters } from '../adapters/registry'
 import { resolveHomePath } from '../adapters/home-path'
 import { compareBytes } from '../fs/naming'
 import type { HomeRoot } from '../paths'
+import { DEFAULT_CAPS, type Caps } from './caps'
 import { treeHash } from './tree-hash'
 
 /**
@@ -37,6 +38,8 @@ export interface ScanOptions {
   readonly baseline: readonly ManagedBaseline[]
   readonly generation: number
   readonly now?: () => Date
+  /** The starting values are `discovery.md`'s; a test injects a smaller set. */
+  readonly caps?: Caps
 }
 
 interface SourceRead {
@@ -86,6 +89,7 @@ const statusOf = (options: {
   readonly problem: Problem | undefined
   readonly baseline: ReadonlyMap<string, ManagedBaseline>
   readonly hashes: Map<string, string | null>
+  readonly caps: Caps
 }): Installation['status'] => {
   if (options.problem !== undefined) return 'broken'
 
@@ -95,7 +99,7 @@ const statusOf = (options: {
 
   let hash = options.hashes.get(options.installation.resolvedPath)
   if (hash === undefined) {
-    hash = treeHash(options.installation.resolvedPath)
+    hash = treeHash(options.installation.resolvedPath, options.caps.maxFiles)
     options.hashes.set(options.installation.resolvedPath, hash)
   }
 
@@ -104,6 +108,7 @@ const statusOf = (options: {
 
 export const scan = (options: ScanOptions): ScanResult => {
   const now = options.now ?? (() => new Date())
+  const caps = options.caps ?? DEFAULT_CAPS
   const startedAt = now().toISOString()
   const selected = new Set(options.selection)
 
@@ -127,6 +132,7 @@ export const scan = (options: ScanOptions): ScanResult => {
         const result = adapter.hooks.readSource(source, {
           agentId: adapter.descriptor.agentId,
           home: options.home,
+          caps,
         })
 
         switch (result.status) {
@@ -144,7 +150,11 @@ export const scan = (options: ScanOptions): ScanResult => {
             filesRead += result.resources.reduce((total, resource) => total + (resource.files?.length ?? 0), 0)
             if (result.problems.some((problem) => problem.severity === 'kind-partial')) {
               mergeKindState(kinds, source.kind, 'partial')
-            } else if (result.resources.length > 0) {
+            }
+            if (result.problems.some((problem) => problem.severity === 'kind-unavailable')) {
+              mergeKindState(kinds, source.kind, 'unreadable')
+            }
+            if (result.resources.length > 0) {
               mergeKindState(kinds, source.kind, 'ok')
             }
             reads.push({ agentId: adapter.descriptor.agentId, source, result })
@@ -162,12 +172,19 @@ export const scan = (options: ScanOptions): ScanResult => {
   }
 
   // Attribution is a post-pass, after every read has finished: read-completion
-  // order never decides precedence. One resolved path is one parsed resource.
-  const resourcesByPath = new Map<string, ParsedResource>()
+  // order never decides precedence. A skill or plugin is one parsed resource
+  // per resolved path; an MCP config file holds many entries, so its key also
+  // carries the entry's name.
+  const resourcesByKey = new Map<string, ParsedResource>()
+  const resourceKey = (resource: ParsedResource, resolvedPath: string): string =>
+    resource.kind === 'mcp'
+      ? `${resolvedPath}\0${resource.kind}\0${normaliseResourceName(resource.name)}`
+      : `${resolvedPath}\0${resource.kind}`
   for (const read of reads) {
     for (const resource of read.result.resources) {
       const resolvedPath = resolveHomePath(options.home, resource.path)
-      if (!resourcesByPath.has(resolvedPath)) resourcesByPath.set(resolvedPath, resource)
+      const key = resourceKey(resource, resolvedPath)
+      if (!resourcesByKey.has(key)) resourcesByKey.set(key, resource)
     }
   }
 
@@ -195,7 +212,7 @@ export const scan = (options: ScanOptions): ScanResult => {
 
       installations.push({
         ...installation,
-        status: statusOf({ installation, problem, baseline, hashes }),
+        status: statusOf({ installation, problem, baseline, hashes, caps }),
         ...(problem === undefined ? {} : { problem }),
       })
     }
@@ -249,9 +266,12 @@ export const scan = (options: ScanOptions): ScanResult => {
       compareBytes(left.message, right.message),
   )
 
-  const resources = [...resourcesByPath.entries()]
-    .sort(([left], [right]) => compareBytes(left, right))
-    .map(([, resource]) => resource)
+  const resources = [...resourcesByKey.values()].sort(
+    (left, right) =>
+      compareBytes(left.path, right.path) ||
+      compareBytes(left.kind, right.kind) ||
+      compareBytes(normaliseResourceName(left.name), normaliseResourceName(right.name)),
+  )
 
   return {
     generation: options.generation,

@@ -86,9 +86,27 @@ export const ProblemSchema = z
 export type Problem = z.infer<typeof ProblemSchema>
 
 /**
+ * The three manifest fields the plugin inventory shows (`adapters.md`). A
+ * plugin without a manifest is still a resource, so this is optional on the
+ * resource and never on a manifest that was read.
+ */
+export const PluginManifestSchema = z
+  .object({
+    name: z.string().min(1),
+    version: z.string().optional(),
+    description: z.string().optional(),
+  })
+  .strict()
+
+export type PluginManifest = z.infer<typeof PluginManifestSchema>
+
+/**
  * One parsed unit of disk, shared by every Installation that arrived through
  * the same resolved path. `files` is the skill's own listing, not a scan of the
  * source, so a preview can count what a write would copy.
+ *
+ * MCP is the exception to "one resource per path": one config file holds many
+ * entries, so its resources are keyed by (path, kind, name) instead.
  */
 export const ParsedResourceSchema = z
   .object({
@@ -101,6 +119,7 @@ export const ParsedResourceSchema = z
     description: z.string().optional(),
     path: HomePathSchema,
     files: z.array(HomePathSchema).optional(),
+    manifest: PluginManifestSchema.optional(),
   })
   .strict()
 

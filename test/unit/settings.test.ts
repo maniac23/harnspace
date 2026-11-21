@@ -89,7 +89,13 @@ describe('the settings bridge', () => {
           agentSelection: ['claude-code', 'codex', 'opencode', 'cursor', 'copilot-vscode'],
         },
       })
-      expect(state.data.adapters.map((descriptor) => descriptor.agentId)).toEqual(['claude-code'])
+      expect(state.data.adapters.map((descriptor) => descriptor.agentId)).toEqual([
+        'claude-code',
+        'codex',
+        'opencode',
+        'cursor',
+        'copilot-vscode',
+      ])
       expect(state.data.scan).toMatchObject({ generation: 1, installations: [], problems: [] })
     } finally {
       fixture.dispose()

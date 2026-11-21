@@ -2,11 +2,42 @@ import { describe, expect, it } from 'vitest'
 
 import { AdapterDescriptorSchema } from '../../src/shared/adapters/schema'
 import type { AdapterDescriptor } from '../../src/shared/adapters/types'
+import { AGENT_IDS } from '../../src/shared/agents'
+import { resolveHomePath } from '../../src/main/adapters/home-path'
 import { adapters } from '../../src/main/adapters/registry'
+import { createFixtureHome } from '../support/fixture-home'
 
 const descriptor = (): AdapterDescriptor => adapters[0]?.descriptor as AdapterDescriptor
 
 describe('the adapter descriptor', () => {
+  it('ships one descriptor per agent, in display order', () => {
+    expect(adapters.map((adapter) => adapter.descriptor.agentId)).toEqual([...AGENT_IDS])
+  })
+
+  it('resolves every root and source inside the injected fixture home', () => {
+    const fixture = createFixtureHome()
+
+    try {
+      for (const adapter of adapters) {
+        expect(adapter.descriptor.rootPath.length).toBeGreaterThan(0)
+
+        for (const path of adapter.descriptor.rootPath) {
+          const resolved = resolveHomePath(fixture.home, path)
+          expect(fixture.home.isWithin(resolved)).toBe(true)
+          expect(resolved.startsWith(fixture.root)).toBe(true)
+        }
+
+        for (const source of adapter.descriptor.sources) {
+          const resolved = resolveHomePath(fixture.home, source.path)
+          expect(fixture.home.isWithin(resolved)).toBe(true)
+          expect(resolved.startsWith(fixture.root)).toBe(true)
+        }
+      }
+    } finally {
+      fixture.dispose()
+    }
+  })
+
   it('accepts the shipped registry', () => {
     for (const adapter of adapters) {
       expect(() => AdapterDescriptorSchema.parse(adapter.descriptor)).not.toThrow()
