@@ -14,6 +14,13 @@ describe('the adapter descriptor', () => {
     expect(adapters.map((adapter) => adapter.descriptor.agentId)).toEqual([...AGENT_IDS])
   })
 
+  it('declares a normaliser exactly when it reads MCP', () => {
+    for (const adapter of adapters) {
+      const hasMcp = adapter.descriptor.sources.some((source) => source.kind === 'mcp')
+      expect(typeof adapter.hooks.normaliseMcpEntry === 'function').toBe(hasMcp)
+    }
+  })
+
   it('resolves every root and source inside the injected fixture home', () => {
     const fixture = createFixtureHome()
 

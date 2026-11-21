@@ -9,14 +9,7 @@ import type { Capabilities } from './types'
  * a capability, so including it would let this table contradict the matrix.
  */
 
-export const AFFORDANCES = [
-  'install-skill',
-  'remove-skill',
-  'plugin-detail',
-  'plugin-manifest',
-  'mcp-snippet',
-  'mcp-copy-json',
-] as const
+export const AFFORDANCES = ['install-skill', 'remove-skill', 'plugin-detail', 'mcp-snippet', 'mcp-copy-json'] as const
 
 export type Affordance = (typeof AFFORDANCES)[number]
 
@@ -27,10 +20,6 @@ export const admits = (capabilities: Capabilities, affordance: Affordance): bool
       return capabilities.skill === 'read+write'
     case 'plugin-detail':
       return capabilities.plugin === 'read'
-    // A full manifest shows name, version and description; summary shows name
-    // and location only, which is why this is a separate affordance.
-    case 'plugin-manifest':
-      return capabilities.pluginDetail === 'full'
     case 'mcp-snippet':
     case 'mcp-copy-json':
       return capabilities.mcpView === 'snippet'

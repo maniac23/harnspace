@@ -12,6 +12,7 @@ import type {
   ScanResult,
 } from '../../shared/scan'
 import { normaliseResourceName, RESOURCE_KINDS } from '../../shared/scan'
+import { createReadCache } from '../adapters/read-cache'
 import { adapters } from '../adapters/registry'
 import { resolveHomePath } from '../adapters/home-path'
 import { compareBytes } from '../fs/naming'
@@ -89,7 +90,6 @@ const statusOf = (options: {
   readonly problem: Problem | undefined
   readonly baseline: ReadonlyMap<string, ManagedBaseline>
   readonly hashes: Map<string, string | null>
-  readonly caps: Caps
 }): Installation['status'] => {
   if (options.problem !== undefined) return 'broken'
 
@@ -99,7 +99,7 @@ const statusOf = (options: {
 
   let hash = options.hashes.get(options.installation.resolvedPath)
   if (hash === undefined) {
-    hash = treeHash(options.installation.resolvedPath, options.caps.maxFiles)
+    hash = treeHash(options.installation.resolvedPath)
     options.hashes.set(options.installation.resolvedPath, hash)
   }
 
@@ -109,12 +109,13 @@ const statusOf = (options: {
 export const scan = (options: ScanOptions): ScanResult => {
   const now = options.now ?? (() => new Date())
   const caps = options.caps ?? DEFAULT_CAPS
+  const cache = createReadCache()
   const startedAt = now().toISOString()
   const selected = new Set(options.selection)
 
   const reads: SourceRead[] = []
   const problems: Problem[] = []
-  let filesRead = 0
+  const filePaths = new Set<string>()
   let sourcesRead = 0
   let sourcesAbsent = 0
   let sourcesUnreadable = 0
@@ -133,6 +134,7 @@ export const scan = (options: ScanOptions): ScanResult => {
           agentId: adapter.descriptor.agentId,
           home: options.home,
           caps,
+          cache,
         })
 
         switch (result.status) {
@@ -147,13 +149,20 @@ export const scan = (options: ScanOptions): ScanResult => {
           case 'read':
             sourcesRead += 1
             problems.push(...result.problems)
-            filesRead += result.resources.reduce((total, resource) => total + (resource.files?.length ?? 0), 0)
-            if (result.problems.some((problem) => problem.severity === 'kind-partial')) {
-              mergeKindState(kinds, source.kind, 'partial')
+            for (const resource of result.resources) {
+              for (const file of resource.files ?? []) filePaths.add(file)
             }
-            if (result.problems.some((problem) => problem.severity === 'kind-unavailable')) {
-              mergeKindState(kinds, source.kind, 'unreadable')
-            }
+            const problemState = result.problems.reduce<KindState | undefined>((worst, problem) => {
+              const state: KindState | undefined =
+                problem.severity === 'kind-partial'
+                  ? 'partial'
+                  : problem.severity === 'kind-unavailable'
+                    ? 'unreadable'
+                    : undefined
+              if (state === undefined) return worst
+              return worst === undefined || KIND_RANK[state] > KIND_RANK[worst] ? state : worst
+            }, undefined)
+            if (problemState !== undefined) mergeKindState(kinds, source.kind, problemState)
             if (result.resources.length > 0) {
               mergeKindState(kinds, source.kind, 'ok')
             }
@@ -172,19 +181,15 @@ export const scan = (options: ScanOptions): ScanResult => {
   }
 
   // Attribution is a post-pass, after every read has finished: read-completion
-  // order never decides precedence. A skill or plugin is one parsed resource
-  // per resolved path; an MCP config file holds many entries, so its key also
-  // carries the entry's name.
+  // order never decides precedence. The key carries the name because one MCP
+  // or plugin-list file holds many resources; the later source wins, exactly as
+  // its Installation does.
   const resourcesByKey = new Map<string, ParsedResource>()
-  const resourceKey = (resource: ParsedResource, resolvedPath: string): string =>
-    resource.kind === 'mcp'
-      ? `${resolvedPath}\0${resource.kind}\0${normaliseResourceName(resource.name)}`
-      : `${resolvedPath}\0${resource.kind}`
   for (const read of reads) {
     for (const resource of read.result.resources) {
       const resolvedPath = resolveHomePath(options.home, resource.path)
-      const key = resourceKey(resource, resolvedPath)
-      if (!resourcesByKey.has(key)) resourcesByKey.set(key, resource)
+      const key = `${resolvedPath}\0${resource.kind}\0${normaliseResourceName(resource.name)}`
+      resourcesByKey.set(key, resource)
     }
   }
 
@@ -212,7 +217,7 @@ export const scan = (options: ScanOptions): ScanResult => {
 
       installations.push({
         ...installation,
-        status: statusOf({ installation, problem, baseline, hashes, caps }),
+        status: statusOf({ installation, problem, baseline, hashes }),
         ...(problem === undefined ? {} : { problem }),
       })
     }
@@ -282,7 +287,7 @@ export const scan = (options: ScanOptions): ScanResult => {
     installations,
     problems,
     counters: {
-      filesRead,
+      filesRead: filePaths.size,
       sourcesRead,
       sourcesAbsent,
       sourcesUnreadable,

@@ -52,7 +52,11 @@ export interface SourceDescriptor {
   readonly format: SourceFormat
   readonly layout?: SkillLayout
   readonly pluginRoot?: PluginRoot
+  /** For a plugin list held in a config file: the key path to its array. */
+  readonly pluginList?: string
   readonly slice?: string
+  /** Keys at the slice that are containers, not entries. MCP only. */
+  readonly exclude?: readonly string[]
 }
 
 export interface AdapterDescriptor {

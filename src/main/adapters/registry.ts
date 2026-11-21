@@ -1,14 +1,14 @@
 import { AdapterDescriptorSchema } from '../../shared/adapters/schema'
 import { claudeCodeDescriptor } from './claude-code/descriptor'
-import { readClaudeCodeSource } from './claude-code/codecs'
+import { normaliseClaudeCodeMcp, readClaudeCodeSource } from './claude-code/codecs'
 import { codexDescriptor } from './codex/descriptor'
-import { readCodexSource } from './codex/codecs'
+import { normaliseCodexMcp, readCodexSource } from './codex/codecs'
 import { copilotVscodeDescriptor } from './copilot-vscode/descriptor'
-import { readCopilotVscodeSource } from './copilot-vscode/codecs'
+import { normaliseCopilotVscodeMcp, readCopilotVscodeSource } from './copilot-vscode/codecs'
 import { cursorDescriptor } from './cursor/descriptor'
-import { readCursorSource } from './cursor/codecs'
+import { normaliseCursorMcp, readCursorSource } from './cursor/codecs'
 import { opencodeDescriptor } from './opencode/descriptor'
-import { readOpencodeSource } from './opencode/codecs'
+import { normaliseOpencodeMcp, readOpencodeSource } from './opencode/codecs'
 import type { Adapter } from './types'
 
 /**
@@ -22,28 +22,34 @@ const defineAdapter = (adapter: Adapter): Adapter => {
     throw new Error(`${adapter.descriptor.agentId} declares no readSource`)
   }
 
+  const hasMcpSource = adapter.descriptor.sources.some((source) => source.kind === 'mcp')
+  const hasMcpNormaliser = typeof adapter.hooks.normaliseMcpEntry === 'function'
+  if (hasMcpSource !== hasMcpNormaliser) {
+    throw new Error(`${adapter.descriptor.agentId} must have a normaliseMcpEntry exactly when it reads MCP`)
+  }
+
   return Object.freeze(adapter)
 }
 
 export const adapters: readonly Adapter[] = Object.freeze([
   defineAdapter({
     descriptor: claudeCodeDescriptor,
-    hooks: { readSource: readClaudeCodeSource },
+    hooks: { readSource: readClaudeCodeSource, normaliseMcpEntry: normaliseClaudeCodeMcp },
   }),
   defineAdapter({
     descriptor: codexDescriptor,
-    hooks: { readSource: readCodexSource },
+    hooks: { readSource: readCodexSource, normaliseMcpEntry: normaliseCodexMcp },
   }),
   defineAdapter({
     descriptor: opencodeDescriptor,
-    hooks: { readSource: readOpencodeSource },
+    hooks: { readSource: readOpencodeSource, normaliseMcpEntry: normaliseOpencodeMcp },
   }),
   defineAdapter({
     descriptor: cursorDescriptor,
-    hooks: { readSource: readCursorSource },
+    hooks: { readSource: readCursorSource, normaliseMcpEntry: normaliseCursorMcp },
   }),
   defineAdapter({
     descriptor: copilotVscodeDescriptor,
-    hooks: { readSource: readCopilotVscodeSource },
+    hooks: { readSource: readCopilotVscodeSource, normaliseMcpEntry: normaliseCopilotVscodeMcp },
   }),
 ])

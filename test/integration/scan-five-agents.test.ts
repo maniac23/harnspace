@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { scan, type ScanOptions } from '../../src/main/scan/scan'
-import { treeHash } from '../../src/main/scan/tree-hash'
+import { ScanResultSchema } from '../../src/shared/scan'
 import { createFixtureHome, type FixtureHome } from '../support/fixture-home'
 
 const fixtures: FixtureHome[] = []
@@ -153,6 +153,7 @@ describe('five agents, three kinds', () => {
     expect(has('copilot-vscode', 'mcp', 'mcp-native-portable', 'copilot-server')).toBe(true)
 
     expect(result.problems).toEqual([])
+    expect(() => ScanResultSchema.parse(result)).not.toThrow()
     expect(result.resources.find((resource) => resource.name === 'claude-plugin')?.manifest).toEqual({
       name: 'claude-plugin',
       version: '1.0.0',
@@ -192,6 +193,7 @@ describe('five agents, three kinds', () => {
       '~/.agents/skills/deploy/SKILL.md',
       '~/.agents/skills/deploy/scripts/run.sh',
     ])
+    expect(result.counters.filesRead).toBe(2)
   })
 
   it('records the lower-precedence copy as shadowed, excludes it from counts, and keeps it reachable', () => {
@@ -260,10 +262,6 @@ describe('five agents, three kinds', () => {
     expect(result.installations).toHaveLength(1)
     expect(result.installations[0]).toMatchObject({ name: 'vendored', status: 'broken' })
     expect(result.problems).toEqual([expect.objectContaining({ code: 'too-large', severity: 'resource-broken' })])
-
-    const resolved = fixture.home.resolve('.claude/skills/vendored')
-    expect(treeHash(resolved, 2)).toBeNull()
-    expect(treeHash(resolved, 3)).not.toBeNull()
   })
 
   it('applies each agent’s documented frontmatter rules to the same skill', () => {
@@ -361,6 +359,50 @@ describe('five agents, three kinds', () => {
 
     expect(result.agents[0]).toMatchObject({ kinds: { mcp: 'empty' }, counts: { mcp: 0 } })
     expect(result.problems).toEqual([])
+  })
+
+  it('reads OpenCode plugins named in the config list as well as its module directory', () => {
+    const fixture = fixtureHome()
+    makeAvailable(fixture, '.config/opencode')
+    fixture.write('.config/opencode/plugins/module.ts', 'export default {}\n')
+    fixture.write(
+      '.config/opencode/opencode.json',
+      JSON.stringify({ plugins: ['@scope/from-config', './plugins/local.ts'] }),
+    )
+
+    const result = scanFixture(fixture, { selection: ['opencode'] })
+
+    expect(result.agents[0]).toMatchObject({ kinds: { plugin: 'ok' }, counts: { plugin: 3 } })
+    expect(
+      result.installations
+        .filter((row) => row.kind === 'plugin')
+        .map((row) => row.name)
+        .sort(),
+    ).toEqual(['./plugins/local.ts', '@scope/from-config', 'module'])
+    expect(result.problems).toEqual([])
+  })
+
+  it('lets the current OpenCode MCP shape outrank the deprecated one of the same name', () => {
+    const fixture = fixtureHome()
+    makeAvailable(fixture, '.config/opencode')
+    fixture.write(
+      '.config/opencode/opencode.json',
+      JSON.stringify({
+        mcp: {
+          'shared-server': { type: 'local', command: ['legacy'] },
+          servers: { 'shared-server': { type: 'local', command: ['current'] } },
+        },
+      }),
+    )
+
+    const result = scanFixture(fixture, { selection: ['opencode'] })
+    const rows = result.installations.filter((row) => row.kind === 'mcp')
+
+    expect(rows).toHaveLength(2)
+    expect(rows.find((row) => row.sourceId === 'mcp-native-legacy-json')?.shadowedBy).toBe('mcp-native-json')
+    expect(rows.find((row) => row.sourceId === 'mcp-native-json')?.shadowedBy).toBeUndefined()
+    expect(result.agents[0]?.counts.mcp).toBe(1)
+    expect(result.resources.find((resource) => resource.name === 'shared-server')?.mcp?.command).toBe('current')
   })
 
   it('scopes a malformed config to its own kind and leaves the agent’s other kinds alone', () => {

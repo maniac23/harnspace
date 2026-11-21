@@ -59,15 +59,27 @@ const SourceDescriptorSchema = z
     format: z.enum(SOURCE_FORMATS),
     layout: z.enum(SKILL_LAYOUTS).optional(),
     pluginRoot: PluginRootSchema.optional(),
+    pluginList: z.string().min(1).optional(),
     slice: z.string().min(1).optional(),
+    exclude: z.array(z.string().min(1)).readonly().optional(),
   })
   .strict()
   .superRefine((source, context) => {
     if (source.kind === 'skill' && source.shape !== 'dir') {
       context.addIssue({ code: 'custom', path: ['shape'], message: 'a skill source is a directory' })
     }
-    if (source.kind === 'plugin' && source.shape !== 'dir') {
-      context.addIssue({ code: 'custom', path: ['shape'], message: 'a plugin source is a directory' })
+    if (source.kind === 'plugin' && source.shape === 'file' && source.pluginList === undefined) {
+      context.addIssue({
+        code: 'custom',
+        path: ['pluginList'],
+        message: 'a plugin file needs the key path to its list',
+      })
+    }
+    if (source.kind === 'plugin' && source.shape === 'dir' && source.pluginList !== undefined) {
+      context.addIssue({ code: 'custom', path: ['pluginList'], message: 'pluginList belongs to a plugin file' })
+    }
+    if (source.kind === 'plugin' && source.shape === 'file' && source.format !== 'json' && source.format !== 'jsonc') {
+      context.addIssue({ code: 'custom', path: ['format'], message: 'a plugin list is JSON or JSONC' })
     }
     if (source.kind === 'mcp' && source.shape !== 'file') {
       context.addIssue({ code: 'custom', path: ['shape'], message: 'an MCP source is a file' })
@@ -78,6 +90,9 @@ const SourceDescriptorSchema = z
         path: ['slice'],
         message: 'an MCP source needs the slice holding its server map',
       })
+    }
+    if (source.kind !== 'mcp' && source.exclude !== undefined) {
+      context.addIssue({ code: 'custom', path: ['exclude'], message: 'exclude belongs to an MCP source' })
     }
     if (source.kind !== 'skill' && source.layout !== undefined) {
       context.addIssue({
@@ -97,6 +112,13 @@ const SourceDescriptorSchema = z
         code: 'custom',
         path: ['pluginRoot'],
         message: 'pluginRoot belongs to a plugin source',
+      })
+    }
+    if (source.kind !== 'plugin' && source.pluginList !== undefined) {
+      context.addIssue({
+        code: 'custom',
+        path: ['pluginList'],
+        message: 'pluginList belongs to a plugin source',
       })
     }
     if (source.pluginRoot !== undefined && source.shape !== 'dir') {

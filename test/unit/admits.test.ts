@@ -28,13 +28,6 @@ describe('the capability function', () => {
     expect(admits({ skill: 'none', plugin: 'none', mcp: 'none' }, 'plugin-detail')).toBe(false)
   })
 
-  it('shows manifest fields only for a full detail level', () => {
-    expect(admits({ skill: 'none', plugin: 'read', pluginDetail: 'full', mcp: 'none' }, 'plugin-manifest')).toBe(true)
-    expect(admits({ skill: 'none', plugin: 'read', pluginDetail: 'summary', mcp: 'none' }, 'plugin-manifest')).toBe(
-      false,
-    )
-  })
-
   it('gates the MCP snippet and Copy as JSON on the MCP view', () => {
     expect(admits({ skill: 'none', plugin: 'none', mcp: 'read', mcpView: 'snippet' }, 'mcp-snippet')).toBe(true)
     expect(admits({ skill: 'none', plugin: 'none', mcp: 'read', mcpView: 'snippet' }, 'mcp-copy-json')).toBe(true)
@@ -51,7 +44,6 @@ describe('the capability function', () => {
       expect(admits(capabilities, 'remove-skill')).toBe(false)
 
       expect(admits(capabilities, 'plugin-detail')).toBe(true)
-      expect(admits(capabilities, 'plugin-manifest')).toBe(adapter.descriptor.agentId !== 'opencode')
       expect(admits(capabilities, 'mcp-snippet')).toBe(true)
       expect(admits(capabilities, 'mcp-copy-json')).toBe(true)
     }

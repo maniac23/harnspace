@@ -58,6 +58,15 @@ export const opencodeDescriptor: AdapterDescriptor = {
       format: 'json',
     },
     {
+      id: 'plugins-config',
+      kind: 'plugin',
+      path: '~/.config/opencode/opencode.json',
+      role: 'native',
+      shape: 'file',
+      format: 'json',
+      pluginList: 'plugins',
+    },
+    {
       id: 'mcp-native-legacy-json',
       kind: 'mcp',
       path: '~/.config/opencode/opencode.json',
@@ -65,6 +74,7 @@ export const opencodeDescriptor: AdapterDescriptor = {
       shape: 'file',
       format: 'json',
       slice: 'mcp',
+      exclude: ['servers'],
     },
     {
       id: 'mcp-native-legacy-jsonc',
@@ -74,6 +84,7 @@ export const opencodeDescriptor: AdapterDescriptor = {
       shape: 'file',
       format: 'jsonc',
       slice: 'mcp',
+      exclude: ['servers'],
     },
     {
       id: 'mcp-native-json',

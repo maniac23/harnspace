@@ -1,149 +1,96 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { readdirSync, statSync } from 'node:fs'
 import type { Dirent } from 'node:fs'
 import { basename, join, relative, sep } from 'node:path'
 
 import type { SourceDescriptor, SourceReadResult } from '../../shared/adapters/types'
 import type { HomePath, ParsedResource, PluginManifest, Problem } from '../../shared/scan'
 import { compareBytes, isFinderJunk } from '../fs/naming'
+import { errorCode, messageOf } from '../fs/errors'
+import { isCommentsOnlyJsonc, isPlainObject, parseConfig, readKeyPath } from './config-parse'
 import { displayHomePath, resolveHomePath } from './home-path'
+import { truncatedListing } from './problems'
+import { readTextFile } from './read-text'
 import type { CodecEnvironment } from './types'
 
 /**
  * The plugin reader. A bundle is a directory reached `pluginRoot.depth` levels
  * below the source and described by its manifest; a module is one entry in a
  * directory, with no manifest to read — OpenCode's JS/TS plugins, which are
- * `summary` detail only (`adapters.md`, footnote 7).
+ * `summary` detail only. A plugin list is a key path in a config file, which is
+ * where OpenCode also names packages (`adapters.md`, footnote 7).
  *
  * A plugin without its manifest is Broken and still listed: a Broken
  * Installation the user cannot see is one they cannot remove.
  */
 
-const MODULE_EXTENSIONS = new Set(['.js', '.ts', '.mjs', '.cjs', '.mts', '.cts'])
+const MODULE_EXTENSIONS: ReadonlySet<string> = new Set(['.js', '.ts', '.mjs', '.cjs', '.mts', '.cts'])
 
-const errorCode = (error: unknown): string | undefined => {
-  if (typeof error === 'object' && error !== null && 'code' in error) {
-    const { code } = error as { code?: unknown }
-    if (typeof code === 'string') return code
-  }
-  return undefined
+const isMissing = (error: unknown): boolean => errorCode(error) === 'ENOENT'
+
+interface Failure {
+  readonly code: Problem['code']
+  readonly message: string
 }
 
-const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error))
+interface Listing {
+  readonly entries: readonly Dirent[]
+  readonly failure?: Failure
+}
+
+const readdir = (directory: string): Dirent[] =>
+  readdirSync(directory, { withFileTypes: true }).sort((left, right) => compareBytes(left.name, right.name))
+
+const list = (directory: string, environment: CodecEnvironment): Listing =>
+  environment.cache.read(`plugin-dir:${directory}`, () => {
+    try {
+      return { entries: readdir(directory) }
+    } catch (error) {
+      return {
+        entries: [],
+        ...(isMissing(error) ? {} : { failure: { code: 'source-unreadable', message: messageOf(error) } }),
+      }
+    }
+  })
 
 interface ManifestRead {
   readonly manifest?: PluginManifest
-  readonly problem?: Problem
+  readonly failure?: Failure
 }
 
 const readManifest = (manifestPath: string, environment: CodecEnvironment): ManifestRead => {
-  const display = displayHomePath(environment.home, manifestPath)
+  const textRead = environment.cache.read(`text:${manifestPath}`, () =>
+    readTextFile(manifestPath, environment.caps.maxFileBytes),
+  )
+  if (!textRead.isOk) return { failure: textRead.failure }
 
-  let stat
-  try {
-    stat = statSync(manifestPath)
-  } catch (error) {
-    return {
-      problem: {
-        code: errorCode(error) === 'ENOENT' ? 'missing-manifest' : 'unclassified',
-        severity: 'resource-broken',
-        path: display,
-        message: messageOf(error),
-      },
-    }
+  const parsed = environment.cache.read(`config:${manifestPath}`, () => parseConfig(textRead.text, 'json'))
+  if (!parsed.isValid) return { failure: { code: 'parse-error', message: parsed.message } }
+  if (!isPlainObject(parsed.value)) {
+    return { failure: { code: 'parse-error', message: 'the plugin manifest is not an object' } }
   }
 
-  if (!stat.isFile()) {
-    return {
-      problem: {
-        code: 'missing-manifest',
-        severity: 'resource-broken',
-        path: display,
-        message: 'the plugin manifest is not a file',
-      },
-    }
-  }
-
-  if (stat.size > environment.caps.maxFileBytes) {
-    return {
-      problem: {
-        code: 'too-large',
-        severity: 'resource-broken',
-        path: display,
-        message: `the plugin manifest is larger than ${environment.caps.maxFileBytes} bytes`,
-      },
-    }
-  }
-
-  let text: string
-  try {
-    text = new TextDecoder('utf-8', { fatal: true }).decode(readFileSync(manifestPath))
-  } catch (error) {
-    return {
-      problem: {
-        code: 'encoding-invalid',
-        severity: 'resource-broken',
-        path: display,
-        message: messageOf(error),
-      },
-    }
-  }
-
-  let data: unknown
-  try {
-    data = JSON.parse(text)
-  } catch (error) {
-    return {
-      problem: { code: 'parse-error', severity: 'resource-broken', path: display, message: messageOf(error) },
-    }
-  }
-
-  if (typeof data !== 'object' || data === null || Array.isArray(data)) {
-    return {
-      problem: {
-        code: 'parse-error',
-        severity: 'resource-broken',
-        path: display,
-        message: 'the plugin manifest is not an object',
-      },
-    }
-  }
-
-  const fields = data as Record<string, unknown>
+  const fields = parsed.value
   for (const field of ['name', 'version', 'description'] as const) {
     if (fields[field] !== undefined && typeof fields[field] !== 'string') {
-      return {
-        problem: {
-          code: 'parse-error',
-          severity: 'resource-broken',
-          path: display,
-          message: `manifest ${field} is not a string`,
-        },
-      }
+      return { failure: { code: 'parse-error', message: `manifest ${field} is not a string` } }
     }
   }
 
   const name = typeof fields.name === 'string' ? fields.name.trim() : ''
   if (name === '') {
-    return {
-      problem: {
-        code: 'missing-required-field',
-        severity: 'resource-broken',
-        path: display,
-        message: 'the plugin manifest has no name',
-      },
-    }
+    return { failure: { code: 'missing-required-field', message: 'the plugin manifest has no name' } }
   }
 
   const version = typeof fields.version === 'string' ? fields.version.trim() : undefined
   const description = typeof fields.description === 'string' ? fields.description.trim() : undefined
 
-  const manifest: PluginManifest = {
-    name,
-    ...(version === undefined || version === '' ? {} : { version }),
-    ...(description === undefined || description === '' ? {} : { description }),
+  return {
+    manifest: {
+      name,
+      ...(version === undefined || version === '' ? {} : { version }),
+      ...(description === undefined || description === '' ? {} : { description }),
+    },
   }
-
-  return { manifest }
 }
 
 const pluginResource = (
@@ -163,32 +110,6 @@ const pluginResource = (
   ...(manifest === undefined ? {} : { manifest }),
 })
 
-interface Listing {
-  readonly entries: readonly Dirent[]
-  readonly problem?: Problem
-}
-
-const list = (directory: string, environment: CodecEnvironment, path: HomePath): Listing => {
-  try {
-    return {
-      entries: readdirSync(directory, { withFileTypes: true }).sort((left, right) =>
-        compareBytes(left.name, right.name),
-      ),
-    }
-  } catch (error) {
-    if (errorCode(error) === 'ENOENT') return { entries: [] }
-    return {
-      entries: [],
-      problem: {
-        code: 'source-unreadable',
-        severity: 'kind-unavailable',
-        path,
-        message: messageOf(error),
-      },
-    }
-  }
-}
-
 const readBundles = (source: SourceDescriptor, environment: CodecEnvironment, sourceRoot: string): SourceReadResult => {
   const pluginRoot = source.pluginRoot
   if (pluginRoot === undefined) throw new Error('a bundle source needs pluginRoot')
@@ -203,9 +124,11 @@ const readBundles = (source: SourceDescriptor, environment: CodecEnvironment, so
     const next: string[] = []
 
     for (const directory of level) {
+      const listing = list(directory, environment)
       const directoryHome = displayHomePath(environment.home, directory)
-      const listing = list(directory, environment, directoryHome)
-      if (listing.problem !== undefined) problems.push(listing.problem)
+      if (listing.failure !== undefined) {
+        problems.push({ ...listing.failure, severity: 'kind-unavailable', path: directoryHome })
+      }
 
       for (const entry of listing.entries) {
         if (isFinderJunk(entry.name) || !entry.isDirectory()) continue
@@ -223,19 +146,15 @@ const readBundles = (source: SourceDescriptor, environment: CodecEnvironment, so
     if (isTruncated) break
   }
 
-  if (isTruncated) {
-    problems.push({
-      code: 'truncated-listing',
-      severity: 'kind-partial',
-      path: source.path,
-      message: `more than ${environment.caps.maxEntries} entries; the rest were not listed`,
-    })
-  }
+  if (isTruncated) problems.push(truncatedListing(source.path, environment.caps.maxEntries))
 
   for (const pluginDirectory of level) {
     const manifestPath = join(pluginDirectory, pluginRoot.manifest)
-    const manifest = readManifest(manifestPath, environment)
-    if (manifest.problem !== undefined) problems.push(manifest.problem)
+    const manifestHome = displayHomePath(environment.home, manifestPath)
+    const read = readManifest(manifestPath, environment)
+    if (read.failure !== undefined) {
+      problems.push({ ...read.failure, severity: 'resource-broken', path: manifestHome })
+    }
 
     const id = relative(sourceRoot, pluginDirectory).split(sep).join('/')
     const fallbackName = basename(pluginDirectory)
@@ -244,9 +163,9 @@ const readBundles = (source: SourceDescriptor, environment: CodecEnvironment, so
         environment,
         source,
         id,
-        manifest.manifest?.name ?? fallbackName,
+        read.manifest?.name ?? fallbackName,
         displayHomePath(environment.home, pluginDirectory),
-        manifest.manifest,
+        read.manifest,
       ),
     )
   }
@@ -255,8 +174,9 @@ const readBundles = (source: SourceDescriptor, environment: CodecEnvironment, so
 }
 
 const readModules = (source: SourceDescriptor, environment: CodecEnvironment, sourceRoot: string): SourceReadResult => {
-  const listing = list(sourceRoot, environment, source.path)
-  const problems: Problem[] = listing.problem === undefined ? [] : [listing.problem]
+  const listing = list(sourceRoot, environment)
+  const problems: Problem[] =
+    listing.failure === undefined ? [] : [{ ...listing.failure, severity: 'kind-unavailable', path: source.path }]
   const resources: ParsedResource[] = []
   let isTruncated = false
 
@@ -282,22 +202,91 @@ const readModules = (source: SourceDescriptor, environment: CodecEnvironment, so
     resources.push(pluginResource(environment, source, entry.name, name, pathHome, undefined))
   }
 
-  if (isTruncated) {
-    problems.push({
-      code: 'truncated-listing',
-      severity: 'kind-partial',
-      path: source.path,
-      message: `more than ${environment.caps.maxEntries} entries; the rest were not listed`,
-    })
+  if (isTruncated) problems.push(truncatedListing(source.path, environment.caps.maxEntries))
+
+  return { sourceId: source.id, status: 'read', resources, problems }
+}
+
+const readPluginList = (
+  source: SourceDescriptor,
+  environment: CodecEnvironment,
+  absolute: string,
+): SourceReadResult => {
+  const pluginList = source.pluginList
+  if (pluginList === undefined) throw new Error('a plugin list source needs pluginList')
+
+  const textRead = environment.cache.read(`text:${absolute}`, () =>
+    readTextFile(absolute, environment.caps.maxFileBytes),
+  )
+  if (!textRead.isOk) {
+    return {
+      sourceId: source.id,
+      status: 'unreadable',
+      resources: [],
+      problems: [
+        {
+          code: textRead.failure.code,
+          severity: 'kind-unavailable',
+          path: source.path,
+          message: textRead.failure.message,
+        },
+      ],
+    }
   }
+
+  const { text } = textRead
+  if (text.trim() === '') return { sourceId: source.id, status: 'read', resources: [], problems: [] }
+  if (source.format === 'jsonc' && isCommentsOnlyJsonc(text)) {
+    return { sourceId: source.id, status: 'read', resources: [], problems: [] }
+  }
+
+  const parsed = environment.cache.read(`config:${absolute}`, () => parseConfig(text, source.format))
+  if (!parsed.isValid) {
+    return {
+      sourceId: source.id,
+      status: 'unreadable',
+      resources: [],
+      problems: [{ code: 'parse-error', severity: 'kind-unavailable', path: source.path, message: parsed.message }],
+    }
+  }
+
+  const keyPath = readKeyPath(parsed.value, pluginList)
+  if (keyPath.kind === 'absent') return { sourceId: source.id, status: 'read', resources: [], problems: [] }
+  if (keyPath.kind === 'invalid' || !Array.isArray(keyPath.value)) {
+    return {
+      sourceId: source.id,
+      status: 'unreadable',
+      resources: [],
+      problems: [
+        {
+          code: 'parse-error',
+          severity: 'kind-unavailable',
+          path: source.path,
+          message: keyPath.kind === 'invalid' ? keyPath.message : `"${pluginList}" is not a list`,
+        },
+      ],
+    }
+  }
+
+  const pathHome = displayHomePath(environment.home, absolute)
+  const names = keyPath.value.filter((entry): entry is string => typeof entry === 'string' && entry.trim() !== '')
+  const problems: Problem[] =
+    names.length > environment.caps.maxEntries ? [truncatedListing(source.path, environment.caps.maxEntries)] : []
+
+  const resources = names.slice(0, environment.caps.maxEntries).map((name): ParsedResource => ({
+    agentId: environment.agentId,
+    kind: 'plugin',
+    sourceId: source.id,
+    id: name,
+    name: name.trim(),
+    path: pathHome,
+  }))
 
   return { sourceId: source.id, status: 'read', resources, problems }
 }
 
 export const readPluginSource = (source: SourceDescriptor, environment: CodecEnvironment): SourceReadResult => {
-  if (source.kind !== 'plugin' || source.shape !== 'dir') {
-    throw new Error(`a plugin reader was given a ${source.kind}/${source.shape} source`)
-  }
+  if (source.kind !== 'plugin') throw new Error(`a plugin reader was given a ${source.kind} source`)
 
   const sourceRoot = resolveHomePath(environment.home, source.path)
 
@@ -305,7 +294,7 @@ export const readPluginSource = (source: SourceDescriptor, environment: CodecEnv
   try {
     stat = statSync(sourceRoot)
   } catch (error) {
-    if (errorCode(error) === 'ENOENT') return { sourceId: source.id, status: 'absent', resources: [], problems: [] }
+    if (isMissing(error)) return { sourceId: source.id, status: 'absent', resources: [], problems: [] }
     return {
       sourceId: source.id,
       status: 'unreadable',
@@ -314,6 +303,25 @@ export const readPluginSource = (source: SourceDescriptor, environment: CodecEnv
         { code: 'source-unreadable', severity: 'kind-unavailable', path: source.path, message: messageOf(error) },
       ],
     }
+  }
+
+  if (source.shape === 'file') {
+    if (!stat.isFile()) {
+      return {
+        sourceId: source.id,
+        status: 'unreadable',
+        resources: [],
+        problems: [
+          {
+            code: 'source-unreadable',
+            severity: 'kind-unavailable',
+            path: source.path,
+            message: 'the plugin source is not a file',
+          },
+        ],
+      }
+    }
+    return readPluginList(source, environment, sourceRoot)
   }
 
   if (!stat.isDirectory()) {

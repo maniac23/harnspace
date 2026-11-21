@@ -53,7 +53,9 @@ type SourceDescriptor = {
   format: 'skill-md' | 'json' | 'jsonc' | 'toml'
   layout?: 'skill-dir' | 'flat-or-nested' // skill, shape dir
   pluginRoot?: { depth: number; manifest: string } // plugin, shape dir
+  pluginList?: string // plugin, shape file: key path to a list in a config
   slice?: string // mcp, shape file
+  exclude?: readonly string[] // mcp: keys at the slice that hold containers, not entries
 }
 ```
 
@@ -81,7 +83,7 @@ The descriptor is validated with Zod when the registry module is imported, invar
 
 `slice` is data because the extraction is mechanical: one shared extractor walks the key path for every JSON, JSONC and TOML file, and the only per-agent code is entry normalisation. `layout` and `pluginRoot` are data for the same reason — they describe shape, not meaning.
 
-Each kind-specific field is legal on its own kind and nowhere else: `layout` requires `kind: 'skill'` and `shape: 'dir'`; `pluginRoot` requires `kind: 'plugin'` and `shape: 'dir'`, with `depth ≥ 1`; `slice` requires `kind: 'mcp'` and `shape: 'file'`. The schema rejects an unused field rather than ignoring it, so a source cannot look like it says more than it does.
+Each kind-specific field is legal on its own kind and nowhere else: `layout` requires `kind: 'skill'` and `shape: 'dir'`; `pluginRoot` requires `kind: 'plugin'` and `shape: 'dir'`, with `depth ≥ 1`; `pluginList` requires `kind: 'plugin'` and `shape: 'file'` (OpenCode's `plugins` array); `slice` requires `kind: 'mcp'` and `shape: 'file'`, and `exclude` requires `kind: 'mcp'` (the one key at that slice which is a container rather than an entry — OpenCode's deprecated `mcp` shape holding `servers`). The schema rejects an unused field rather than ignoring it, so a source cannot look like it says more than it does.
 
 **One directory can serve four agents.** `~/.claude/skills` is Claude Code's native source and a compatibility source for OpenCode, Cursor and Copilot; `~/.agents/skills` is Codex's native source and a compatibility source for OpenCode, Cursor and Copilot. Installing into either therefore yields several Installations over one set of files, and removing the Managed one deletes files other agents were reading. Which agent owns which Installation, and how a shared directory counts each reader, is #4's attribution rule; the source list is what makes that rule expressible, and the removal preview naming every path and every other reader is what makes it safe. Why compatibility locations are sources at all: [ADR-0001](../adr/0001-compatibility-sources-count.md).
 
@@ -90,13 +92,13 @@ Each kind-specific field is legal on its own kind and nowhere else: `layout` req
 ```ts
 type AdapterHooks = {
   readSource(source: SourceDescriptor, env: CodecEnvironment): Promise<SourceReadResult>
-  normaliseMcpEntry?(raw: unknown): McpServerEntry
+  normaliseMcpEntry?(name: string, raw: unknown): McpServerEntry
   validateSkill?(candidate: SkillCandidate): SkillValidation
   installSkill?(input: InstallInput): Promise<InstallResult>
 }
 ```
 
-`readSource` is required for every source the descriptor declares. `normaliseMcpEntry` is required when any source has `kind: 'mcp'`, because transport vocabularies differ (`local`/`remote`, `type`, `url` versus `command`). `validateSkill` and `installSkill` are required exactly when `capabilities.skill === 'read+write'`. The registry asserts both directions, so a descriptor cannot claim a capability its code does not implement.
+`readSource` is required for every source the descriptor declares. `normaliseMcpEntry` is required when any source has `kind: 'mcp'`, because transport vocabularies differ (`local`/`remote`, `type`, `url` versus `command`). Its first argument is the map key, which is the entry's name and lives outside the entry's own value. `validateSkill` and `installSkill` are required exactly when `capabilities.skill === 'read+write'`. The registry asserts both directions, so a descriptor cannot claim a capability its code does not implement.
 
 **There is no `serialize`, and that is deliberate.** No kind is writable except skills, and installing a skill copies a directory — it does not compose a manifest. Adding a serializer now would specify a contract no code implements. When a plugin or MCP kind becomes writable, `serialize` is added without touching the descriptor: every write target is already a source.
 

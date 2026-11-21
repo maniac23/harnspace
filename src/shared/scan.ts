@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import { AGENT_IDS } from './agents'
+import { McpServerEntrySchema } from './mcp'
 
 /**
  * `discovery.md`'s `ScanResult` and the values it carries. Everything here
@@ -120,6 +121,7 @@ export const ParsedResourceSchema = z
     path: HomePathSchema,
     files: z.array(HomePathSchema).optional(),
     manifest: PluginManifestSchema.optional(),
+    mcp: McpServerEntrySchema.optional(),
   })
   .strict()
 

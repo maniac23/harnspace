@@ -1,4 +1,4 @@
-import { lstatSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs'
+import { lstatSync, readdirSync, realpathSync, statSync } from 'node:fs'
 import type { Dirent } from 'node:fs'
 import { basename, join, sep } from 'node:path'
 
@@ -7,7 +7,10 @@ import { parse as parseYaml } from 'yaml'
 import type { SourceDescriptor, SourceReadResult } from '../../shared/adapters/types'
 import type { HomePath, ParsedResource, Problem } from '../../shared/scan'
 import { compareBytes, isFinderJunk } from '../fs/naming'
+import { errorCode, messageOf } from '../fs/errors'
 import { displayHomePath, resolveHomePath } from './home-path'
+import { truncatedListing } from './problems'
+import { readTextFile } from './read-text'
 import type { CodecEnvironment } from './types'
 
 /**
@@ -25,29 +28,44 @@ import type { CodecEnvironment } from './types'
 const MANIFEST = 'SKILL.md'
 const FLAT = '.md'
 const MAX_NESTING = 6
+const MAX_COPILOT_NAME_LENGTH = 64
 
 /** What each agent requires of a manifest and a directory name (`adapters.md`). */
 export interface SkillRules {
-  readonly requiredName: boolean
-  readonly requiredDescription: boolean
+  readonly isNameRequired: boolean
+  readonly isDescriptionRequired: boolean
   /** Cursor and Copilot require frontmatter `name` to equal the folder. */
-  readonly nameMatchesDirectory: boolean
+  readonly isNameMatchedToDirectory: boolean
   /** Copilot additionally requires lowercase and at most 64 characters. */
-  readonly nameLowercaseAndShort: boolean
+  readonly isNameLowercaseAndShort: boolean
+}
+
+interface SkillContext {
+  readonly source: SourceDescriptor
+  readonly environment: CodecEnvironment
+  readonly rules: SkillRules
 }
 
 const isWithinDirectory = (candidate: string, root: string): boolean =>
   candidate === root || candidate.startsWith(`${root}${sep}`)
 
-const errorCode = (error: unknown): string | undefined => {
-  if (typeof error === 'object' && error !== null && 'code' in error) {
-    const { code } = error as { code?: unknown }
-    if (typeof code === 'string') return code
-  }
-  return undefined
-}
+type ListingRead =
+  | { readonly kind: 'entries'; readonly entries: readonly Dirent[] }
+  | { readonly kind: 'absent' }
+  | { readonly kind: 'unreadable'; readonly message: string }
 
-const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error))
+const readListing = (root: string, environment: CodecEnvironment): ListingRead =>
+  environment.cache.read(`skill-list:${root}`, () => {
+    try {
+      return {
+        kind: 'entries',
+        entries: readdirSync(root, { withFileTypes: true }).sort((left, right) => compareBytes(left.name, right.name)),
+      }
+    } catch (error) {
+      if (errorCode(error) === 'ENOENT') return { kind: 'absent' }
+      return { kind: 'unreadable', message: messageOf(error) }
+    }
+  })
 
 interface WalkResult {
   readonly files: readonly HomePath[]
@@ -57,93 +75,60 @@ interface WalkResult {
 /**
  * Every file under one skill, as display paths. Symlinks are followed only when
  * they stay inside the source; a cycle or an escape is a Broken resource, not a
- * hang.
+ * hang. The walk is memoised per scan: four agents over one directory share it.
  */
 const walkFiles = (
   directory: string,
   directoryHome: HomePath,
   sourceRoot: string,
   environment: CodecEnvironment,
-): WalkResult => {
-  const files: HomePath[] = []
-  const problems: Problem[] = []
-  const visited = new Set<string>()
+): WalkResult =>
+  environment.cache.read(`walk:${sourceRoot}:${directory}`, () => {
+    const files: HomePath[] = []
+    const problems: Problem[] = []
+    const visited = new Set<string>()
 
-  const walk = (absolute: string, display: HomePath): boolean => {
-    let signature: string
-    try {
-      signature = realpathSync(absolute)
-    } catch {
-      return true
-    }
-    if (visited.has(signature)) return true
-    visited.add(signature)
-
-    let entries: string[]
-    try {
-      entries = readdirSync(absolute).sort(compareBytes)
-    } catch (error) {
-      problems.push({
-        code: 'unclassified',
-        severity: 'resource-broken',
-        path: display,
-        message: messageOf(error),
-      })
-      return true
-    }
-
-    for (const name of entries) {
-      if (isFinderJunk(name)) continue
-      if (files.length >= environment.caps.maxFiles) {
-        problems.push({
-          code: 'too-large',
-          severity: 'resource-broken',
-          path: display,
-          message: `more than ${environment.caps.maxFiles} files`,
-        })
-        return false
-      }
-
-      const child = join(absolute, name)
-      const childDisplay = displayHomePath(environment.home, child)
-
-      let stat
+    const walk = (absolute: string, display: HomePath): boolean => {
+      let signature: string
       try {
-        stat = lstatSync(child)
+        signature = realpathSync(absolute)
+      } catch {
+        return true
+      }
+      if (visited.has(signature)) return true
+      visited.add(signature)
+
+      let entries: string[]
+      try {
+        entries = readdirSync(absolute).sort(compareBytes)
       } catch (error) {
         problems.push({
           code: 'unclassified',
           severity: 'resource-broken',
-          path: childDisplay,
+          path: display,
           message: messageOf(error),
         })
-        continue
+        return true
       }
 
-      if (stat.isSymbolicLink()) {
-        let target: string
-        try {
-          target = realpathSync(child)
-        } catch (error) {
+      for (const name of entries) {
+        if (isFinderJunk(name)) continue
+        if (files.length >= environment.caps.maxFiles) {
           problems.push({
-            code: 'escaping-symlink',
+            code: 'too-large',
             severity: 'resource-broken',
-            path: childDisplay,
-            message: messageOf(error),
+            path: display,
+            message: `more than ${environment.caps.maxFiles} files`,
           })
-          continue
+          return false
         }
-        if (!isWithinDirectory(target, sourceRoot)) {
-          problems.push({
-            code: 'escaping-symlink',
-            severity: 'resource-broken',
-            path: childDisplay,
-            message: `resolves outside the source: ${target}`,
-          })
-          continue
-        }
+
+        const child = join(absolute, name)
+        const childDisplay = displayHomePath(environment.home, child)
+
+        let stat
         try {
-          stat = statSync(child)
+          stat = lstatSync(child)
         } catch (error) {
           problems.push({
             code: 'unclassified',
@@ -153,22 +138,56 @@ const walkFiles = (
           })
           continue
         }
+
+        if (stat.isSymbolicLink()) {
+          let target: string
+          try {
+            target = realpathSync(child)
+          } catch (error) {
+            problems.push({
+              code: 'escaping-symlink',
+              severity: 'resource-broken',
+              path: childDisplay,
+              message: messageOf(error),
+            })
+            continue
+          }
+          if (!isWithinDirectory(target, sourceRoot)) {
+            problems.push({
+              code: 'escaping-symlink',
+              severity: 'resource-broken',
+              path: childDisplay,
+              message: `resolves outside the source: ${target}`,
+            })
+            continue
+          }
+          try {
+            stat = statSync(child)
+          } catch (error) {
+            problems.push({
+              code: 'unclassified',
+              severity: 'resource-broken',
+              path: childDisplay,
+              message: messageOf(error),
+            })
+            continue
+          }
+        }
+
+        if (stat.isDirectory()) {
+          if (!walk(child, childDisplay)) return false
+          continue
+        }
+
+        files.push(childDisplay)
       }
 
-      if (stat.isDirectory()) {
-        if (!walk(child, childDisplay)) return false
-        continue
-      }
-
-      files.push(childDisplay)
+      return true
     }
 
-    return true
-  }
-
-  walk(directory, directoryHome)
-  return { files, problems }
-}
+    walk(directory, directoryHome)
+    return { files, problems }
+  })
 
 interface ManifestRead {
   readonly name: string
@@ -177,29 +196,36 @@ interface ManifestRead {
 }
 
 type FrontmatterRead =
-  { readonly ok: true; readonly data: Record<string, unknown> } | { readonly ok: false; readonly message: string }
+  { readonly isOk: true; readonly data: Record<string, unknown> } | { readonly isOk: false; readonly message: string }
 
 const FRONTMATTER = /^---\r?\n(?:([\s\S]*?)\r?\n)?---(?:\r?\n|$)/
 
 const readFrontmatter = (text: string): FrontmatterRead => {
   const match = FRONTMATTER.exec(text)
-  if (match === null) return { ok: false, message: 'the file has no YAML frontmatter' }
+  if (match === null) return { isOk: false, message: 'the file has no YAML frontmatter' }
 
   const body = match[1] ?? ''
   let parsed: unknown
   try {
     parsed = parseYaml(body)
   } catch (error) {
-    return { ok: false, message: messageOf(error) }
+    return { isOk: false, message: messageOf(error) }
   }
 
-  if (parsed === null) return { ok: true, data: {} }
+  if (parsed === null) return { isOk: true, data: {} }
   if (typeof parsed !== 'object' || Array.isArray(parsed)) {
-    return { ok: false, message: 'frontmatter is not a mapping' }
+    return { isOk: false, message: 'frontmatter is not a mapping' }
   }
 
-  return { ok: true, data: parsed as Record<string, unknown> }
+  return { isOk: true, data: parsed as Record<string, unknown> }
 }
+
+const fieldProblem = (path: HomePath, field: 'name' | 'description', label: string): Problem => ({
+  code: 'missing-required-field',
+  severity: 'resource-broken',
+  path,
+  message: `${label} has no ${field}`,
+})
 
 /**
  * Read one manifest. Parsing failures are Broken resources; the per-agent field
@@ -209,10 +235,10 @@ const readFrontmatter = (text: string): FrontmatterRead => {
 const readManifestAt = (
   manifestPath: string,
   entryName: string,
-  environment: CodecEnvironment,
-  rules: SkillRules,
+  context: SkillContext,
   label = MANIFEST,
 ): ManifestRead => {
+  const { environment, rules } = context
   const manifestHome = displayHomePath(environment.home, manifestPath)
 
   let stat
@@ -242,50 +268,23 @@ const readManifestAt = (
     }
   }
 
-  if (stat.size > environment.caps.maxFileBytes) {
+  const textRead = environment.cache.read(`text:${manifestPath}`, () =>
+    readTextFile(manifestPath, environment.caps.maxFileBytes),
+  )
+  if (!textRead.isOk) {
     return {
       name: entryName,
       problem: {
-        code: 'too-large',
+        code: textRead.failure.code,
         severity: 'resource-broken',
         path: manifestHome,
-        message: `${label} is larger than ${environment.caps.maxFileBytes} bytes`,
+        message: textRead.failure.message,
       },
     }
   }
 
-  let buffer: Buffer
-  try {
-    buffer = readFileSync(manifestPath)
-  } catch (error) {
-    return {
-      name: entryName,
-      problem: {
-        code: 'unclassified',
-        severity: 'resource-broken',
-        path: manifestHome,
-        message: messageOf(error),
-      },
-    }
-  }
-
-  let text: string
-  try {
-    text = new TextDecoder('utf-8', { fatal: true }).decode(buffer)
-  } catch (error) {
-    return {
-      name: entryName,
-      problem: {
-        code: 'encoding-invalid',
-        severity: 'resource-broken',
-        path: manifestHome,
-        message: messageOf(error),
-      },
-    }
-  }
-
-  const frontmatter = readFrontmatter(text)
-  if (!frontmatter.ok) {
+  const frontmatter = readFrontmatter(textRead.text)
+  if (!frontmatter.isOk) {
     return {
       name: entryName,
       problem: {
@@ -325,13 +324,11 @@ const readManifestAt = (
   const description = typeof data.description === 'string' ? data.description.trim() : undefined
   const name = declared !== '' ? declared : entryName
 
-  if (rules.requiredName && declared === '') {
-    return { name, problem: fieldProblem(manifestHome, 'name', label) }
-  }
-  if (rules.requiredDescription && (description === undefined || description === '')) {
+  if (rules.isNameRequired && declared === '') return { name, problem: fieldProblem(manifestHome, 'name', label) }
+  if (rules.isDescriptionRequired && (description === undefined || description === '')) {
     return { name, problem: fieldProblem(manifestHome, 'description', label) }
   }
-  if (rules.nameMatchesDirectory && declared !== '' && declared !== entryName) {
+  if (rules.isNameMatchedToDirectory && declared !== '' && declared !== entryName) {
     return {
       name,
       problem: {
@@ -343,9 +340,9 @@ const readManifestAt = (
     }
   }
   if (
-    rules.nameLowercaseAndShort &&
+    rules.isNameLowercaseAndShort &&
     declared !== '' &&
-    (declared !== declared.toLowerCase() || [...declared].length > 64)
+    (declared !== declared.toLowerCase() || [...declared].length > MAX_COPILOT_NAME_LENGTH)
   ) {
     return {
       name,
@@ -361,16 +358,8 @@ const readManifestAt = (
   return description === undefined ? { name } : { name, description }
 }
 
-const fieldProblem = (path: HomePath, field: 'name' | 'description', label: string): Problem => ({
-  code: 'missing-required-field',
-  severity: 'resource-broken',
-  path,
-  message: `${label} has no ${field}`,
-})
-
 const skillResource = (
-  environment: CodecEnvironment,
-  source: SourceDescriptor,
+  context: SkillContext,
   id: string,
   name: string,
   path: HomePath,
@@ -378,9 +367,9 @@ const skillResource = (
   description?: string,
 ): ParsedResource => {
   const resource: ParsedResource = {
-    agentId: environment.agentId,
+    agentId: context.environment.agentId,
     kind: 'skill',
-    sourceId: source.id,
+    sourceId: context.source.id,
     id,
     name,
     path,
@@ -389,53 +378,37 @@ const skillResource = (
   return description === undefined ? resource : { ...resource, description }
 }
 
-const readListing = (
-  root: string,
-  source: SourceDescriptor,
-): { readonly status: 'absent' | 'unreadable'; readonly result: SourceReadResult } | { readonly entries: Dirent[] } => {
-  let entries
-  try {
-    entries = readdirSync(root, { withFileTypes: true }).sort((left, right) => compareBytes(left.name, right.name))
-  } catch (error) {
-    if (errorCode(error) === 'ENOENT') {
-      return {
-        status: 'absent',
-        result: { sourceId: source.id, status: 'absent', resources: [], problems: [] },
-      }
-    }
+const listingResult = (context: SkillContext, listing: ListingRead): SourceReadResult | undefined => {
+  if (listing.kind === 'absent') {
+    return { sourceId: context.source.id, status: 'absent', resources: [], problems: [] }
+  }
+  if (listing.kind === 'unreadable') {
     return {
+      sourceId: context.source.id,
       status: 'unreadable',
-      result: {
-        sourceId: source.id,
-        status: 'unreadable',
-        resources: [],
-        problems: [
-          { code: 'source-unreadable', severity: 'kind-unavailable', path: source.path, message: messageOf(error) },
-        ],
-      },
+      resources: [],
+      problems: [
+        {
+          code: 'source-unreadable',
+          severity: 'kind-unavailable',
+          path: context.source.path,
+          message: listing.message,
+        },
+      ],
     }
   }
-
-  return { entries }
+  return undefined
 }
 
-const truncation = (source: SourceDescriptor, limit: number): Problem => ({
-  code: 'truncated-listing',
-  severity: 'kind-partial',
-  path: source.path,
-  message: `more than ${limit} entries; the rest were not listed`,
-})
-
-const readSkillDirectorySource = (
-  source: SourceDescriptor,
-  environment: CodecEnvironment,
-  rules: SkillRules,
-): SourceReadResult => {
+const readSkillDirectorySource = (context: SkillContext): SourceReadResult => {
+  const { environment, source } = context
   const sourceRoot = resolveHomePath(environment.home, source.path)
-  const listing = readListing(sourceRoot, source)
-  if ('result' in listing) return listing.result
+  const listing = readListing(sourceRoot, environment)
+  const early = listingResult(context, listing)
+  if (early !== undefined) return early
+  if (listing.kind !== 'entries') throw new Error('a listing result must carry entries')
 
-  let entries = listing.entries
+  let entries = [...listing.entries]
   let realSourceRoot = sourceRoot
   try {
     realSourceRoot = realpathSync(sourceRoot)
@@ -446,7 +419,7 @@ const readSkillDirectorySource = (
   const problems: Problem[] = []
   if (entries.length > environment.caps.maxEntries) {
     entries = entries.slice(0, environment.caps.maxEntries)
-    problems.push(truncation(source, environment.caps.maxEntries))
+    problems.push(truncatedListing(source.path, environment.caps.maxEntries))
   }
 
   const resources: ParsedResource[] = []
@@ -473,7 +446,7 @@ const readSkillDirectorySource = (
             path: directoryHome,
             message: messageOf(error),
           })
-          resources.push(skillResource(environment, source, entry.name, entry.name, directoryHome, []))
+          resources.push(skillResource(context, entry.name, entry.name, directoryHome, []))
           continue
         }
         if (!isWithinDirectory(target, realSourceRoot)) {
@@ -483,21 +456,19 @@ const readSkillDirectorySource = (
             path: directoryHome,
             message: `resolves outside the source: ${target}`,
           })
-          resources.push(skillResource(environment, source, entry.name, entry.name, directoryHome, []))
+          resources.push(skillResource(context, entry.name, entry.name, directoryHome, []))
           continue
         }
       }
     }
     if (!isDirectory) continue
 
-    const manifest = readManifestAt(join(directory, MANIFEST), entry.name, environment, rules)
+    const manifest = readManifestAt(join(directory, MANIFEST), entry.name, context)
     const walk = walkFiles(directory, directoryHome, realSourceRoot, environment)
     problems.push(...walk.problems)
     if (manifest.problem !== undefined) problems.push(manifest.problem)
 
-    resources.push(
-      skillResource(environment, source, entry.name, manifest.name, directoryHome, walk.files, manifest.description),
-    )
+    resources.push(skillResource(context, entry.name, manifest.name, directoryHome, walk.files, manifest.description))
   }
 
   return { sourceId: source.id, status: 'read', resources, problems }
@@ -505,7 +476,7 @@ const readSkillDirectorySource = (
 
 interface Budget {
   entries: number
-  truncated: boolean
+  isTruncated: boolean
 }
 
 /**
@@ -513,14 +484,13 @@ interface Budget {
  * nested up to six levels. A directory without `SKILL.md` is an organisational
  * folder, not a Broken skill, so this reader never reports `missing-manifest`.
  */
-const readFlatOrNestedSkillSource = (
-  source: SourceDescriptor,
-  environment: CodecEnvironment,
-  rules: SkillRules,
-): SourceReadResult => {
+const readFlatOrNestedSkillSource = (context: SkillContext): SourceReadResult => {
+  const { environment, source } = context
   const sourceRoot = resolveHomePath(environment.home, source.path)
-  const listing = readListing(sourceRoot, source)
-  if ('result' in listing) return listing.result
+  const listing = readListing(sourceRoot, environment)
+  const early = listingResult(context, listing)
+  if (early !== undefined) return early
+  if (listing.kind !== 'entries') throw new Error('a listing result must carry entries')
 
   let realSourceRoot = sourceRoot
   try {
@@ -531,12 +501,12 @@ const readFlatOrNestedSkillSource = (
 
   const resources: ParsedResource[] = []
   const problems: Problem[] = []
-  const budget: Budget = { entries: 0, truncated: false }
+  const budget: Budget = { entries: 0, isTruncated: false }
 
   const take = <T>(items: T[]): T[] => {
     const remaining = environment.caps.maxEntries - budget.entries
     if (items.length > remaining) {
-      budget.truncated = true
+      budget.isTruncated = true
       items = items.slice(0, Math.max(remaining, 0))
     }
     budget.entries += items.length
@@ -555,34 +525,28 @@ const readFlatOrNestedSkillSource = (
 
     if (manifestStat?.isFile() === true) {
       const entryName = basename(directory)
-      const manifest = readManifestAt(join(directory, MANIFEST), entryName, environment, rules)
+      const manifest = readManifestAt(join(directory, MANIFEST), entryName, context)
       const walk = walkFiles(directory, directoryHome, realSourceRoot, environment)
       problems.push(...walk.problems)
       if (manifest.problem !== undefined) problems.push(manifest.problem)
-      resources.push(
-        skillResource(environment, source, entryName, manifest.name, directoryHome, walk.files, manifest.description),
-      )
+      resources.push(skillResource(context, entryName, manifest.name, directoryHome, walk.files, manifest.description))
       return
     }
 
     if (depth >= MAX_NESTING) return
 
-    let entries
-    try {
-      entries = readdirSync(directory, { withFileTypes: true }).sort((left, right) =>
-        compareBytes(left.name, right.name),
-      )
-    } catch (error) {
+    const listing = readListing(directory, environment)
+    if (listing.kind !== 'entries') {
       problems.push({
-        code: 'source-unreadable',
-        severity: 'kind-unavailable',
+        code: 'unclassified',
+        severity: 'resource-broken',
         path: directoryHome,
-        message: messageOf(error),
+        message: listing.kind === 'unreadable' ? listing.message : 'the directory vanished',
       })
       return
     }
 
-    for (const entry of take(entries)) {
+    for (const entry of take([...listing.entries])) {
       if (isFinderJunk(entry.name)) continue
       if (!entry.isDirectory()) continue
 
@@ -613,23 +577,23 @@ const readFlatOrNestedSkillSource = (
   }
 
   // Flat files live at the source root only; nested skills live in a directory.
-  for (const entry of take(listing.entries)) {
+  for (const entry of take([...listing.entries])) {
     if (isFinderJunk(entry.name)) continue
     const path = join(sourceRoot, entry.name)
     const pathHome = displayHomePath(environment.home, path)
 
     if (entry.isFile() && entry.name.endsWith(FLAT)) {
       const id = entry.name.slice(0, -FLAT.length)
-      const manifest = readManifestAt(path, id, environment, rules, entry.name)
+      const manifest = readManifestAt(path, id, context, entry.name)
       if (manifest.problem !== undefined) problems.push(manifest.problem)
-      resources.push(skillResource(environment, source, id, manifest.name, pathHome, [pathHome], manifest.description))
+      resources.push(skillResource(context, id, manifest.name, pathHome, [pathHome], manifest.description))
       continue
     }
 
     if (entry.isDirectory()) visitSkillDirectory(path, 1)
   }
 
-  if (budget.truncated) problems.push(truncation(source, environment.caps.maxEntries))
+  if (budget.isTruncated) problems.push(truncatedListing(source.path, environment.caps.maxEntries))
 
   return { sourceId: source.id, status: 'read', resources, problems }
 }
@@ -641,11 +605,13 @@ export const readSkillSource = (
 ): SourceReadResult => {
   if (source.kind !== 'skill') throw new Error(`a skill reader was given a ${source.kind} source`)
 
+  const context: SkillContext = { source, environment, rules }
+
   switch (source.layout) {
     case 'skill-dir':
-      return readSkillDirectorySource(source, environment, rules)
+      return readSkillDirectorySource(context)
     case 'flat-or-nested':
-      return readFlatOrNestedSkillSource(source, environment, rules)
+      return readFlatOrNestedSkillSource(context)
     default:
       // The descriptor is data, not disk: a layout this reader cannot implement
       // is a programming error, never a silent empty source.

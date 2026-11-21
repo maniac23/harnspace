@@ -1,106 +1,25 @@
-import { readFileSync, statSync } from 'node:fs'
-
-import { parse as parseJsonc, printParseErrorCode, type ParseError } from 'jsonc-parser'
-import { parse as parseToml } from 'smol-toml'
+import { statSync } from 'node:fs'
 
 import type { SourceDescriptor, SourceReadResult } from '../../shared/adapters/types'
 import type { HomePath, ParsedResource, Problem } from '../../shared/scan'
 import { compareBytes } from '../fs/naming'
+import { errorCode, messageOf } from '../fs/errors'
+import { isCommentsOnlyJsonc, isPlainObject, parseConfig, readKeyPath } from './config-parse'
 import { displayHomePath, resolveHomePath } from './home-path'
+import type { NormaliseMcpEntry } from './mcp-normaliser'
+import { truncatedListing } from './problems'
+import { readTextFile } from './read-text'
 import type { CodecEnvironment } from './types'
 
 /**
  * The MCP reader. A config file is a source, its `slice` is the key path to the
- * server map, and every key under it is one entry. The entry's own normalised
- * shape — transport, masking, labels — is [`mcp.md`]'s and lands with #29; this
- * reader only establishes which names exist and where they were read from.
+ * server map, and every key under it is one entry. Each entry goes through the
+ * agent's own normaliser, so the transport and every masked value are decided
+ * once, before the resource enters the scan result.
  *
  * A configured file that holds nothing declares no entries and no problem
  * (ADR-0011); content that does not parse is the kind being unavailable.
  */
-
-type SliceRead =
-  | { readonly kind: 'absent' }
-  | { readonly kind: 'invalid'; readonly message: string }
-  | { readonly kind: 'entries'; readonly entries: Record<string, unknown> }
-
-const errorCode = (error: unknown): string | undefined => {
-  if (typeof error === 'object' && error !== null && 'code' in error) {
-    const { code } = error as { code?: unknown }
-    if (typeof code === 'string') return code
-  }
-  return undefined
-}
-
-const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error))
-
-interface ParseOutcome {
-  readonly ok: boolean
-  readonly value?: unknown
-  readonly message?: string
-}
-
-const parseConfig = (text: string, format: SourceDescriptor['format']): ParseOutcome => {
-  try {
-    switch (format) {
-      case 'json':
-        return { ok: true, value: JSON.parse(text) }
-      case 'jsonc': {
-        const errors: ParseError[] = []
-        const value: unknown = parseJsonc(text, errors, { allowTrailingComma: true })
-        if (errors.length > 0) {
-          const [first] = errors
-          return { ok: false, message: first === undefined ? 'invalid JSONC' : printParseErrorCode(first.error) }
-        }
-        return { ok: true, value }
-      }
-      case 'toml':
-        return { ok: true, value: parseToml(text) }
-      case 'skill-md':
-        return { ok: false, message: `a skill format cannot hold MCP entries` }
-    }
-  } catch (error) {
-    return { ok: false, message: messageOf(error) }
-  }
-}
-
-const isPlainObject = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-
-const stripJsonComments = (text: string): string => text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '')
-
-/**
- * Walk a dotted slice. A missing key is empty — `~/.claude.json` exists on this
- * machine without `mcpServers` and that is not a problem. An unreadable parent
- * is: the file says something none of its entries can be trusted against.
- */
-const walkSlice = (value: unknown, slice: string): SliceRead => {
-  let current = value
-  for (const key of slice.split('.')) {
-    if (!isPlainObject(current)) {
-      return { kind: 'invalid', message: `"${slice}" is not a map` }
-    }
-    if (!(key in current)) return { kind: 'absent' }
-    current = current[key]
-  }
-
-  if (!isPlainObject(current)) {
-    return { kind: 'invalid', message: `"${slice}" does not hold a server map` }
-  }
-
-  /**
-   * OpenCode keeps the deprecated shape directly under `mcp`, beside the
-   * current `mcp.servers`. The `servers` key is a container, not a server; the
-   * four sources are ordered so a current entry outranks a deprecated one.
-   */
-  if (slice === 'mcp' && isPlainObject(current.servers)) {
-    const legacy = { ...current }
-    delete legacy.servers
-    return { kind: 'entries', entries: legacy }
-  }
-
-  return { kind: 'entries', entries: current }
-}
 
 const fileProblem = (
   path: HomePath,
@@ -109,16 +28,26 @@ const fileProblem = (
   message: string,
 ): Problem => ({ code, severity, path, message })
 
-export const readMcpSource = (source: SourceDescriptor, environment: CodecEnvironment): SourceReadResult => {
+export const readMcpSource = (
+  source: SourceDescriptor,
+  environment: CodecEnvironment,
+  normalise: NormaliseMcpEntry,
+): SourceReadResult => {
   if (source.kind !== 'mcp' || source.shape !== 'file' || source.slice === undefined) {
     throw new Error(`an MCP reader was given a ${source.kind}/${source.shape} source`)
   }
 
   const absolute = resolveHomePath(environment.home, source.path)
 
-  let stat
   try {
-    stat = statSync(absolute)
+    if (!statSync(absolute).isFile()) {
+      return {
+        sourceId: source.id,
+        status: 'unreadable',
+        resources: [],
+        problems: [fileProblem(source.path, 'source-unreadable', 'kind-unavailable', 'the MCP source is not a file')],
+      }
+    }
   } catch (error) {
     if (errorCode(error) === 'ENOENT') return { sourceId: source.id, status: 'absent', resources: [], problems: [] }
     return {
@@ -129,94 +58,82 @@ export const readMcpSource = (source: SourceDescriptor, environment: CodecEnviro
     }
   }
 
-  if (!stat.isFile() || stat.size > environment.caps.maxFileBytes) {
+  const textRead = environment.cache.read(`text:${absolute}`, () =>
+    readTextFile(absolute, environment.caps.maxFileBytes),
+  )
+  if (!textRead.isOk) {
+    const severity =
+      textRead.failure.code === 'too-large' || textRead.failure.code === 'encoding-invalid'
+        ? 'resource-broken'
+        : 'kind-unavailable'
+    return {
+      sourceId: source.id,
+      status: 'unreadable',
+      resources: [],
+      problems: [fileProblem(source.path, textRead.failure.code, severity, textRead.failure.message)],
+    }
+  }
+
+  const { text } = textRead
+  if (text.trim() === '') return { sourceId: source.id, status: 'read', resources: [], problems: [] }
+  if (source.format === 'jsonc' && isCommentsOnlyJsonc(text)) {
+    return { sourceId: source.id, status: 'read', resources: [], problems: [] }
+  }
+
+  const parsed = environment.cache.read(`config:${absolute}`, () => parseConfig(text, source.format))
+  if (!parsed.isValid) {
+    return {
+      sourceId: source.id,
+      status: 'unreadable',
+      resources: [],
+      problems: [fileProblem(source.path, 'parse-error', 'kind-unavailable', parsed.message)],
+    }
+  }
+
+  const slice = readKeyPath(parsed.value, source.slice)
+  if (slice.kind === 'absent') return { sourceId: source.id, status: 'read', resources: [], problems: [] }
+  if (slice.kind === 'invalid' || !isPlainObject(slice.value)) {
     return {
       sourceId: source.id,
       status: 'unreadable',
       resources: [],
       problems: [
-        stat.isFile()
-          ? fileProblem(
-              source.path,
-              'too-large',
-              'resource-broken',
-              `larger than ${environment.caps.maxFileBytes} bytes`,
-            )
-          : fileProblem(source.path, 'source-unreadable', 'kind-unavailable', 'the MCP source is not a file'),
+        fileProblem(
+          source.path,
+          'parse-error',
+          'kind-unavailable',
+          slice.kind === 'invalid' ? slice.message : `"${source.slice}" does not hold a server map`,
+        ),
       ],
     }
   }
 
-  let text: string
-  try {
-    text = new TextDecoder('utf-8', { fatal: true }).decode(readFileSync(absolute))
-  } catch (error) {
-    return {
-      sourceId: source.id,
-      status: 'unreadable',
-      resources: [],
-      problems: [fileProblem(source.path, 'encoding-invalid', 'resource-broken', messageOf(error))],
-    }
-  }
-
-  if (text.trim() === '') return { sourceId: source.id, status: 'read', resources: [], problems: [] }
-
-  // ADR-0011: a JSONC file holding only comments declares nothing. Removing
-  // the two comment forms is enough to tell that apart from a file with content.
-  if (source.format === 'jsonc' && stripJsonComments(text).trim() === '') {
-    return { sourceId: source.id, status: 'read', resources: [], problems: [] }
-  }
-
-  const parsed = parseConfig(text, source.format)
-  if (!parsed.ok) {
-    return {
-      sourceId: source.id,
-      status: 'unreadable',
-      resources: [],
-      problems: [fileProblem(source.path, 'parse-error', 'kind-unavailable', parsed.message ?? 'invalid config')],
-    }
-  }
-
-  // A JSONC file holding only comments parses to nothing; ADR-0011 makes that
-  // an empty source, not a parse error.
-  if (parsed.value === undefined || parsed.value === null) {
-    return { sourceId: source.id, status: 'read', resources: [], problems: [] }
-  }
-
-  const slice = walkSlice(parsed.value, source.slice)
-  if (slice.kind === 'absent') return { sourceId: source.id, status: 'read', resources: [], problems: [] }
-  if (slice.kind === 'invalid') {
-    return {
-      sourceId: source.id,
-      status: 'unreadable',
-      resources: [],
-      problems: [fileProblem(source.path, 'parse-error', 'kind-unavailable', slice.message)],
-    }
-  }
+  /**
+   * OpenCode keeps the deprecated shape directly under `mcp`, beside the
+   * current `mcp.servers`. Which keys are containers is the descriptor's data,
+   * not the extractor's knowledge of one agent.
+   */
+  const entries = { ...slice.value }
+  for (const key of source.exclude ?? []) delete entries[key]
 
   const pathHome = displayHomePath(environment.home, absolute)
   const problems: Problem[] = []
   const resources: ParsedResource[] = []
-  const names = Object.keys(slice.entries).sort(compareBytes)
+  const names = Object.keys(entries).sort(compareBytes)
 
   if (names.length > environment.caps.maxEntries) {
-    problems.push({
-      code: 'truncated-listing',
-      severity: 'kind-partial',
-      path: source.path,
-      message: `more than ${environment.caps.maxEntries} entries; the rest were not listed`,
-    })
+    problems.push(truncatedListing(source.path, environment.caps.maxEntries))
   }
 
   for (const key of names.slice(0, environment.caps.maxEntries)) {
-    const name = key.trim() !== '' ? key.trim() : '(unnamed)'
     resources.push({
       agentId: environment.agentId,
       kind: 'mcp',
       sourceId: source.id,
       id: key,
-      name,
+      name: key.trim() !== '' ? key.trim() : '(unnamed)',
       path: pathHome,
+      mcp: normalise(key, entries[key]),
     })
   }
 
