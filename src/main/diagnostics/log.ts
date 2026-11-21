@@ -13,6 +13,7 @@ import {
 import { basename, dirname, extname, join } from 'node:path'
 
 import { EVENT_LEVELS, type EventFields, type LogEnvelope, type LogEventName, type LogLevel } from './events'
+import { scrubText } from './scrub'
 
 const MAX_BYTES = 2 * 1024 * 1024
 const MAX_LINE_BYTES = 8 * 1024
@@ -118,17 +119,31 @@ export const newSessionId = (date: Date): string => {
  * A field over 1 KB is cut and the line carries `truncated: true`. The cap is on
  * the value, so the envelope keys and the event name always survive.
  */
+/**
+ * Scrubbing reaches every string field, because an event's `issues` array and a
+ * stack can quote one. The 1 KB cap stays on a top-level field, as before.
+ */
+const scrubValue = (value: unknown): unknown => {
+  if (typeof value === 'string') return scrubText(value)
+  if (Array.isArray(value)) return value.map(scrubValue)
+  if (typeof value === 'object' && value !== null) {
+    return Object.fromEntries(Object.entries(value).map(([key, child]) => [key, scrubValue(child)]))
+  }
+  return value
+}
+
 const capStrings = (fields: object): { fields: Record<string, unknown>; isTruncated: boolean } => {
   const capped: Record<string, unknown> = {}
   let isTruncated = false
 
   for (const [key, value] of Object.entries(fields)) {
-    if (typeof value === 'string' && value.length > MAX_STRING_LENGTH) {
-      capped[key] = value.slice(0, MAX_STRING_LENGTH)
+    const scrubbed = scrubValue(value)
+    if (typeof scrubbed === 'string' && scrubbed.length > MAX_STRING_LENGTH) {
+      capped[key] = scrubbed.slice(0, MAX_STRING_LENGTH)
       isTruncated = true
       continue
     }
-    capped[key] = value
+    capped[key] = scrubbed
   }
 
   return { fields: capped, isTruncated }

@@ -60,12 +60,17 @@ interface AssemblyOptions {
 const groupKey = (installation: Installation): string =>
   `${installation.agentId}\0${installation.kind}\0${normaliseResourceName(installation.name)}`
 
+/**
+ * A resource-broken problem concerns a resource either by its path or, where
+ * one file holds many resources, by the entry key inside it. The `entry` branch
+ * is what lets one row be Broken while its siblings stay readable.
+ */
 const firstBrokenProblem = (resource: ParsedResource, problems: readonly Problem[]): Problem | undefined =>
-  problems.filter(
-    (problem) =>
-      problem.severity === 'resource-broken' &&
-      (problem.path === resource.path || problem.path.startsWith(`${resource.path}/`)),
-  )[0]
+  problems.find((problem) => {
+    if (problem.severity !== 'resource-broken') return false
+    if (problem.entry !== undefined) return problem.path === resource.path && problem.entry === resource.id
+    return problem.path === resource.path || problem.path.startsWith(`${resource.path}/`)
+  })
 
 /**
  * Status precedence is Broken > Drifted > Managed > Detected. The baseline

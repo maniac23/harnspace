@@ -54,7 +54,7 @@ type ExtraValue = McpValue | number | boolean | null | readonly ExtraValue[] | {
 
 Six rules make this shape load-bearing:
 
-1. **Nothing is dropped.** Everything the normaliser recognises has a field; everything else lives in `extra`, with every string leaf converted to a `McpValue`. `extra.type` does not exist — `rawType` does, because a value masked by `extra`'s own rule would hide the one field that explains a disagreement between agents.
+1. **Nothing is dropped.** Everything the normaliser recognises has a field; everything else lives in `extra`, with every string leaf converted to a `McpValue`. A well-formed `type` never appears in `extra` — `rawType` carries it, because a value masked by `extra`'s own rule would hide the one field that explains a disagreement between agents. A malformed non-string `type` falls through to `extra`, because nothing is dropped.
 2. **The wire type is the model.** These are the types `AppState` carries and the schemas in `src/shared/` parse; there is no second representation for display and no re-read at render time.
 3. **Masked at normalisation, once.** The mask is applied by the normaliser in main, so the index, the wire and the clipboard all hold the same masked value. Nothing unmasks anything, anywhere.
 4. **`name` is the map key.** It is the key the file used, trimmed. Grouping and display spelling follow [`discovery.md`](discovery.md)'s name normalisation, so a row's spelling is the first agent's in registry order.
@@ -78,7 +78,7 @@ Six rules make this shape load-bearing:
 
 `rawType` carries the file's own declaration verbatim whenever it had one, so Cursor's ignored `type: "sse"` and Codex's stray `type = "http"` remain visible instead of being silently normalised away. `transport` is a display class, not a promise: it says how the entry is shaped, never that the server would connect.
 
-**`unknown` always comes with a reason.** Every `unknown` in the table above is a `resource-broken` problem with code `entry-invalid`, which makes the Installation `Broken` and puts it on the Dashboard's attention list. That is the point: an agent that silently skips a server is a worse problem than a drifted skill, and `entry-invalid` is the deliberate addition to the closed taxonomy in [`adapters.md`](adapters.md) — an entry the agent would refuse to load.
+**`unknown` always comes with a reason.** Every `unknown` in the table above is a `resource-broken` problem with code `entry-invalid`, which makes the Installation `Broken` and puts it on the Dashboard's attention list. The problem's `entry` names the map key it concerns, so the other servers in the same file stay read and Detected. That is the point: an agent that silently skips a server is a worse problem than a drifted skill, and `entry-invalid` is the deliberate addition to the closed taxonomy in [`adapters.md`](adapters.md) — an entry the agent would refuse to load.
 
 Where an agent's parser rejects the whole file over one bad entry — Codex hard-errors its entire `config.toml` on `command` plus `url` — the view still reports the other entries as read and marks the offending one. A view that blanks four servers because of a fifth is not a view, and the problem text names the entry, so nothing is hidden.
 
@@ -129,11 +129,11 @@ The model holds no literal secret. That is a structural rule, not a cosmetic one
 
 **Three value states.** A string that is an interpolation reference is `reference` and is shown verbatim, always, in every field: `${VAR}`, `${VAR:-default}`, `$VAR`, `${env:NAME}`, `${userHome}`, `${workspaceFolder}`, `${input:…}`, `${command:…}`, `{env:VAR}`, `{file:path}`. A reference names where a value lives; showing it is the whole point of the view. A string that is anything else, in a masked position, is `masked`. Everything else is `shown`.
 
-**What is masked.** Every value in `env` and every value in `headers`, with no key-name heuristics — `NODE_ENV=production` is masked alongside `GITHUB_TOKEN`, because a rule that guesses from names is wrong in both directions and this screen has no second chance to be right. In `extra`, every string is masked unless its **key** is in a closed allowlist, at any depth: `type`, `command`, `url`, `cwd`, `envFile`, `args`, `env_vars`, `bearer_token_env_var`, `env_http_headers`, `scopes`, `tools`, `enabled_tools`, `disabled_tools`. The first six are structural — they say what the entry does. The last six name a variable, a scope or a tool, which are not secrets and whose masking would misrepresent reachability.
+**What is masked.** Every value in `env` and every value in `headers`, with no key-name heuristics — `NODE_ENV=production` is masked alongside `GITHUB_TOKEN`, because a rule that guesses from names is wrong in both directions and this screen has no second chance to be right. In `extra`, every string is masked unless its **key** is in a closed allowlist, at any depth: `type`, `command`, `url`, `cwd`, `envFile`, `args`, `env_vars`, `bearer_token_env_var`, `env_http_headers`, `scopes`, `tools`, `enabled_tools`, `disabled_tools`. The first six are structural — they say what the entry does. The last seven name a variable, a scope or a tool, which are not secrets and whose masking would misrepresent reachability. For an object-valued key such as `env_http_headers`, the key's direct values inherit its allowance — the header name maps to a variable name — but a nested object starts a new key context and is masked again unless its own key is allowlisted.
 
 **A mask stays comparable.** A masked value carries a short stable digest of the value — four hex characters — so equal values look equal and different values look different across agents. Without it a comparison screen would render four different API keys identically. The digest is a comparison aid, not a secret: a value short enough to guess is a value whose digest confirms the guess, which is an accepted limit rather than a promise.
 
-**Masking also feeds the log's scrub set.** Masking here is where a literal value is last seen by the app, so the normaliser registers every literal it masks, of 8 characters or more, and the log writer redacts any later occurrence of it — an interpolated error message, a stack frame — before a line is written ([`diagnostics.md`](diagnostics.md)). The registry lives for the process and is never persisted; the two gaps below stay gaps, because a value that is shown is never registered.
+**Masking also feeds the log's scrub set.** Masking here is where a literal value is last seen by the app, so the normaliser registers every literal it masks in `env` and `headers`, of 8 characters or more, and the log writer redacts any later occurrence of it — an interpolated error message, a stack frame — before a line is written ([`diagnostics.md`](diagnostics.md)). The registry lives for the process and is never persisted; the gaps below stay gaps, because a value that is shown is never registered.
 
 **Three named gaps**, stated because a silent one would be a lie:
 
@@ -197,12 +197,14 @@ Against a fixture home, `HOME` overridden (`AGENT_HUB_HOME`; [ADR-0007](../adr/0
 - every unrecognised key survives in `extra`, and no test can produce an entry that lost a key;
 - `url` with no `type` yields `transport: 'unknown'` and an `entry-invalid` problem for Claude Code, and `http` for Cursor, from the same fixture text;
 - `command` plus `url` yields `entry-invalid` for Codex and Cursor, and Codex's other entries from the same file are still read;
+- one `entry-invalid` names its offending entry and its siblings in the same file stay Detected, including when the invalid entry is the lower-precedence copy of a name;
+- Copilot's portable shape with `command` and no `type` is `stdio`, while its VS Code `servers` shape with no `type` is `unknown` with `entry-invalid`, from one fixture;
 - `type: "sdk"` yields `unknown` with `entry-invalid`, and `rawType` is `"sdk"`;
 - `sdk` in Cursor's file, or `type = "http"` in Codex's, produces no `entry-invalid` and is visible in `rawType`;
 - `enabled = false` (Codex), `disabled = true` (OpenCode V2) and `enabled = false` (OpenCode legacy) all yield `enablement: 'off'`, and its absence yields `'on'`; Claude Code, Cursor and Copilot yield `'unknown'`;
 - a literal `env` value and a literal `headers` value are `{ kind: 'masked' }` with equal digests for equal inputs and different digests for different inputs, across agents;
-- every interpolation syntax in the reference list round-trips as `{ kind: 'reference' }` in `env`, `headers`, `args` and `url`;
-- `env_vars`, `bearer_token_env_var`, `env_http_headers`, `tools` and `scopes` survive unmasked by key, while `extra.oauth.client_secret` is masked;
+- every interpolation syntax in the reference list round-trips verbatim in `env`, `headers`, `args` and `url`, and is `{ kind: 'reference' }` in the two masked positions;
+- `env_vars`, `bearer_token_env_var`, `env_http_headers`, `tools` and `scopes` survive unmasked by key, while `extra.oauth.client_secret` is masked and an object nested under `tools` is masked again;
 - a schema test asserts no `string` can appear where a `McpValue` is expected, so nothing unmasked can cross the bridge;
 - Copy as JSON produces a one-entry map, two-space indented, newline-terminated, with `<hidden>` for every masked value and references verbatim;
 - a zero-byte config file and a whitespace-only one each yield no entries and no problem, while a truncated file yields `kind-unavailable` with `parse-error` — the same fixture, one character apart;

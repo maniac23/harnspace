@@ -83,6 +83,12 @@ export const ProblemSchema = z
     code: z.enum(PROBLEM_CODES),
     severity: z.enum(PROBLEM_SEVERITIES),
     path: HomePathSchema,
+    /**
+     * The entry a problem concerns inside a file that holds many resources, so
+     * one invalid MCP entry does not make its siblings Broken. `id` on the
+     * resource is the same key; absent for a file-level problem.
+     */
+    entry: z.string().min(1).optional(),
     message: z.string(),
   })
   .strict()

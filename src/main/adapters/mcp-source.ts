@@ -7,7 +7,7 @@ import { errorCode, messageOf } from '../fs/errors'
 import { isCommentsOnlyJsonc, isPlainObject, parseConfig, readKeyPath } from './config-parse'
 import { displayHomePath, resolveHomePath } from './home-path'
 import type { NormaliseMcpEntry } from './mcp-normaliser'
-import { truncatedListing } from './problems'
+import { invalidEntry, truncatedListing } from './problems'
 import { readTextFile } from './read-text'
 import type { CodecEnvironment } from './types'
 
@@ -126,6 +126,9 @@ export const readMcpSource = (
   }
 
   for (const key of names.slice(0, environment.caps.maxEntries)) {
+    const entry = normalise(key, entries[key], source)
+    if (entry.transport === 'unknown') problems.push(invalidEntry(source.path, key, entry.name))
+
     resources.push({
       agentId: environment.agentId,
       kind: 'mcp',
@@ -133,7 +136,7 @@ export const readMcpSource = (
       id: key,
       name: key.trim() !== '' ? key.trim() : '(unnamed)',
       path: pathHome,
-      mcp: normalise(key, entries[key]),
+      mcp: entry,
     })
   }
 

@@ -92,13 +92,13 @@ Each kind-specific field is legal on its own kind and nowhere else: `layout` req
 ```ts
 type AdapterHooks = {
   readSource(source: SourceDescriptor, env: CodecEnvironment): Promise<SourceReadResult>
-  normaliseMcpEntry?(name: string, raw: unknown): McpServerEntry
+  normaliseMcpEntry?(name: string, raw: unknown, source: SourceDescriptor): McpServerEntry
   validateSkill?(candidate: SkillCandidate): SkillValidation
   installSkill?(input: InstallInput): Promise<InstallResult>
 }
 ```
 
-`readSource` is required for every source the descriptor declares. `normaliseMcpEntry` is required when any source has `kind: 'mcp'`, because transport vocabularies differ (`local`/`remote`, `type`, `url` versus `command`). Its first argument is the map key, which is the entry's name and lives outside the entry's own value. `validateSkill` and `installSkill` are required exactly when `capabilities.skill === 'read+write'`. The registry asserts both directions, so a descriptor cannot claim a capability its code does not implement.
+`readSource` is required for every source the descriptor declares. `normaliseMcpEntry` is required when any source has `kind: 'mcp'`, because transport vocabularies differ (`local`/`remote`, `type`, `url` versus `command`). Its arguments are the map key — the entry's name, which lives outside the entry's own value — the entry's value, and the source that was read, because one agent can read two MCP formats with different rules (Copilot's portable `mcpServers` and VS Code's `servers`). `validateSkill` and `installSkill` are required exactly when `capabilities.skill === 'read+write'`. The registry asserts both directions, so a descriptor cannot claim a capability its code does not implement.
 
 **There is no `serialize`, and that is deliberate.** No kind is writable except skills, and installing a skill copies a directory — it does not compose a manifest. Adding a serializer now would specify a contract no code implements. When a plugin or MCP kind becomes writable, `serialize` is added without touching the descriptor: every write target is already a source.
 
@@ -168,7 +168,7 @@ Closed. A new code is a deliberate change to this table, not a local decision in
 | `truncated-listing`      | `kind-partial`                          | a source yielded more entries than the scan will list (10,000). The source is neither unreadable nor fine, so it gets its own severity rather than being forced into one of the two                                                                                                                                                                                                                      |
 | `unclassified`           | `resource-broken`                       | the only catch-all. Carries the raw message                                                                                                                                                                                                                                                                                                                                                              |
 
-`Problem` is `{ code, severity, path, message }`. `message` is the raw detail, for logs ([`diagnostics.md`](diagnostics.md)); the renderer shows the code's own copy, never the raw message.
+`Problem` is `{ code, severity, path, message }`, plus an optional `entry` where one file holds many resources: it names the MCP entry the problem concerns, so one invalid entry does not break its siblings in the same config file. `message` is the raw detail, for logs ([`diagnostics.md`](diagnostics.md)); the renderer shows the code's own copy, never the raw message.
 
 Semantic validation is limited to the required fields each agent documents. Deeper checks — frontmatter it does not parse, `name` uniqueness inside a source, nested `.git`, executable bits — are not the codec's business.
 
@@ -256,6 +256,7 @@ Unit tests run against a fixture home, with `HOME` overridden (`AGENT_HUB_HOME`;
 - a vendor-managed pack yields no Installation for any agent: fixture trees for `~/.cursor/skills-cursor` and `~/.codex/skills` produce zero rows, including no Broken one;
 - a Codex plugin cache laid out as `<marketplace>/<plugin>/<version>/.codex-plugin/plugin.json` yields one plugin per version directory, found at depth 3, and a plugin without that manifest is Broken rather than absent;
 - every capability in the matrix has a matching hook, and every hook has a matching capability;
+- a resource-broken problem that names an MCP `entry` makes only that Installation Broken; its siblings in the same config file stay Detected;
 - the affordance function agrees with the matrix for all five agents, so a disabled control can never come from anywhere else.
 
 ## Deferrals
