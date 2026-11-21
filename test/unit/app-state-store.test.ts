@@ -9,6 +9,7 @@ const stateAt = (revision: number): AppState => ({
   appVersion: '1.2.3',
   setupCompleted: false,
   settings: { theme: 'system', agentSelection: ['codex'] },
+  adapters: [],
   scan: {
     generation: 1,
     startedAt: '2026-11-18T09:00:00.000Z',

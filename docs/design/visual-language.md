@@ -12,7 +12,7 @@ Owned here: colour roles, type scale, spacing, sizing, radii, elevation, motion,
 | --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
 | Screen composition — which surface exists, what a split view contains | [`skills-ux.md`](../product/skills-ux.md) for the Skills section; the remaining screens are unowned |
 | Copy and tone                                                         | map's Not yet specified                                                                             |
-| Icon set                                                              | lucide-vue-next (stack decision)                                                                    |
+| Icon set                                                              | `@lucide/vue` (the maintained package; `lucide-vue-next` is deprecated)                             |
 | Accessibility audit, broader than contrast                            | post-MVP                                                                                            |
 
 ## Principles

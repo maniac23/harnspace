@@ -5,6 +5,7 @@ import type { LogSink } from '../diagnostics/log'
 import { issuePaths } from '../issue-paths'
 import { StateCompositionError } from '../state/app-state'
 import type { SenderFacts } from './guard'
+import { IpcRefusal } from './refusal'
 
 export type ChannelHandlers = {
   readonly [C in InvokeChannel]: (request: RequestOf<C>) => SuccessOf<C> | Promise<SuccessOf<C>>
@@ -53,8 +54,13 @@ export const createInvoker = (options: InvokerOptions): Invoker => ({
       const data = await handler(parsed.data as RequestOf<C>)
       return { ok: true, data }
     } catch (error) {
-      // The composer's refusal is a bug with a name: its own event, its paths,
-      // and one line — everything else is a handler that blew up.
+      // A refusal is an answer, not a bug: its code crosses the wire and no
+      // stack is logged. The composer's refusal is the opposite — a bug with a
+      // name, its own event and its paths.
+      if (error instanceof IpcRefusal) {
+        return { ok: false, error: { code: error.code } }
+      }
+
       if (error instanceof StateCompositionError) {
         options.log.emit('state-invalid', { issues: error.issues })
       } else {

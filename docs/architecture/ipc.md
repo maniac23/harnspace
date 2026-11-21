@@ -128,6 +128,8 @@ type RevealTarget =
 
 `resourceName` is the display identity, never a path: a stale name is `not-found`, which is what makes Reveal safe after a rescan has moved things.
 
+**An absent source reveals its nearest existing ancestor.** A source that does not exist is an empty state, not a missing identity: the folder where the user would create it is the useful place to land, and it is still inside the home root. An unknown source id, an Installation whose files have moved, and a pruned backup remain `not-found`.
+
 ## The envelope
 
 ```ts

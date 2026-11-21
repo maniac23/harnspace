@@ -19,7 +19,7 @@ Owned elsewhere, and not restated:
 | All values and the rules for using them                                                         | [`visual-language.md`](../design/visual-language.md)   |
 | Empty and error copy and tone                                                                   | the map's Not yet specified                            |
 | Dashboard composition, including its attention list                                             | no ticket yet                                          |
-| Icon set                                                                                        | lucide-vue-next, per the settled stack                 |
+| Icon set                                                                                        | `@lucide/vue`, the settled set's maintained package    |
 
 Three things are already fixed and are not reopened here: the route is `/skills` with `/skills/:name` as a child route so the list stays mounted; the filter is in memory; nothing is persisted, including the selection and the scroll position.
 

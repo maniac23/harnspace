@@ -16,7 +16,7 @@ const temporary: string[] = []
 
 /** A source over a given store, for the shapes a real store cannot be made to return. */
 const sourceOver = (settings: SettingsStore): ReturnType<typeof createAppStateSource> =>
-  createAppStateSource({ settings, appVersion: '1.2.3' })
+  createAppStateSource({ settings, appVersion: '1.2.3', adapters: [], readScan: () => null })
 
 /** A store whose reads are the test's; the composer never writes, so `patch` is unreachable. */
 const fakeStore = (read: SettingsStore['read']): SettingsStore => ({
@@ -46,7 +46,10 @@ const openSource = (): { db: Database; source: ReturnType<typeof createAppStateS
   const log = createLogSink({ file: join(directory, 'logs', 'main.log'), sessionId: 'ses_test' })
   const settings = createSettingsStore({ db: opened.db, log })
 
-  return { db: opened.db, source: createAppStateSource({ settings, appVersion: '1.2.3' }) }
+  return {
+    db: opened.db,
+    source: createAppStateSource({ settings, appVersion: '1.2.3', adapters: [], readScan: () => null }),
+  }
 }
 
 afterEach(() => {
@@ -65,6 +68,7 @@ describe('the app state main composes', () => {
         theme: 'system',
         agentSelection: ['claude-code', 'codex', 'opencode', 'cursor', 'copilot-vscode'],
       },
+      adapters: [],
       scan: null,
     })
     db.close()
@@ -103,7 +107,14 @@ describe('the app state main composes', () => {
 
     const state = sourceOver(store).current()
 
-    expect(Object.keys(state).sort()).toEqual(['appVersion', 'revision', 'scan', 'settings', 'setupCompleted'])
+    expect(Object.keys(state).sort()).toEqual([
+      'adapters',
+      'appVersion',
+      'revision',
+      'scan',
+      'settings',
+      'setupCompleted',
+    ])
     expect(state).not.toHaveProperty('reticle')
     expect(AppStateSchema.safeParse(state).success).toBe(true)
   })

@@ -1,7 +1,7 @@
 import { z, type ZodType } from 'zod'
 
 import type { InvokeChannel } from './names'
-import { AppStateSchema, SettingsPatchSchema } from './state'
+import { AppStateSchema, RevealTargetSchema, SettingsPatchSchema } from './state'
 
 /** The pair `docs/architecture/ipc.md` describes: main parses the request strictly, the renderer the response. */
 export interface ChannelContract<I = unknown, O = unknown> {
@@ -21,6 +21,10 @@ export const channelContracts = {
   },
   'settings:set': {
     request: SettingsPatchSchema,
+    success: z.null(),
+  },
+  'system:reveal': {
+    request: RevealTargetSchema,
     success: z.null(),
   },
 } satisfies Record<InvokeChannel, ChannelContract>

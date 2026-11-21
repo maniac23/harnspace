@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
+import { claudeCodeDescriptor } from '../../src/main/adapters/claude-code/descriptor'
 import { AGENT_IDS } from '../../src/shared/agents'
-import { AppStateSchema, type AppState } from '../../src/shared/ipc/state'
+import { AppStateSchema, RevealTargetSchema, type AppState } from '../../src/shared/ipc/state'
 import type { ScanResult } from '../../src/shared/scan'
 
 /** Every kind's count is non-zero somewhere, so a lost field cannot pass. */
@@ -55,6 +56,7 @@ const fixture: AppState = {
   appVersion: '0.0.0',
   setupCompleted: true,
   settings: { theme: 'dark', agentSelection: ['codex', 'opencode'] },
+  adapters: [claudeCodeDescriptor],
   scan,
 }
 
@@ -85,6 +87,23 @@ describe('the wire app state', () => {
         scan: { ...scan, agents: [{ ...scan.agents[0], status: 'ok' }] },
       }).success,
     ).toBe(false)
+  })
+
+  it('carries the registry descriptor a source Reveal needs, even for an absent source', () => {
+    const parsed = AppStateSchema.parse(fixture)
+
+    expect(parsed.adapters[0]?.sources[0]).toMatchObject({ id: 'skills-native', path: '~/.claude/skills' })
+  })
+
+  it('names the three things a Reveal can point at and refuses a fourth', () => {
+    const targets = [
+      { kind: 'installation', agentId: 'claude-code', sourceId: 'skills-native', resourceName: 'deploy' },
+      { kind: 'source', agentId: 'claude-code', sourceId: 'skills-native' },
+      { kind: 'backup', backupId: 'bkp_1' },
+    ]
+
+    for (const target of targets) expect(RevealTargetSchema.safeParse(target).success).toBe(true)
+    expect(RevealTargetSchema.safeParse({ kind: 'path', path: '/etc/passwd' }).success).toBe(false)
   })
 
   it('rejects a count that is not a whole, non-negative number', () => {

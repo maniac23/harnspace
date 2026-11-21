@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 
-import { app, BrowserWindow, dialog, ipcMain, session } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, session, shell } from 'electron'
 
 import { createComposition } from './composition'
 import { developmentContentSecurityPolicy } from './csp'
@@ -125,6 +125,8 @@ const startApplication = (paths: AppPaths, log: LogSink): void => {
       db: opened.db,
       log,
       appVersion: app.getVersion(),
+      home: paths.home,
+      reveal: (path) => shell.showItemInFolder(path),
       push: pushState,
     }),
     allowedOrigins: devUrl === undefined ? [RENDERER_ORIGIN] : [new URL(devUrl).origin, RENDERER_ORIGIN],

@@ -24,6 +24,7 @@ const BOOT_STATE: AppState = {
   appVersion: '0.0.0',
   setupCompleted: false,
   settings: { theme: 'system', agentSelection: [] },
+  adapters: [],
   scan: null,
 }
 
@@ -36,6 +37,7 @@ const BOOT_STATE: AppState = {
 const handlersFor = (overrides: Partial<ChannelHandlers> = {}): ChannelHandlers => ({
   'app:state': vi.fn(() => BOOT_STATE),
   'settings:set': vi.fn(() => null),
+  'system:reveal': vi.fn(() => null),
   ...overrides,
 })
 

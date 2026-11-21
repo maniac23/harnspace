@@ -1,6 +1,8 @@
 import { z } from 'zod'
 
+import type { AdapterDescriptor } from '../../shared/adapters/types'
 import { AppStateSchema, type AppState, type SettingsPatch } from '../../shared/ipc/state'
+import type { ScanResult } from '../../shared/scan'
 import { issuePaths } from '../issue-paths'
 import type { SettingsStore } from '../settings/store'
 
@@ -12,6 +14,15 @@ export interface AppStateSource {
 export interface AppStateSourceOptions {
   readonly settings: SettingsStore
   readonly appVersion: string
+  /** The registry, so a source can be named before it has produced a row. */
+  readonly adapters: readonly AdapterDescriptor[]
+  /** The imported index; null before the first import. */
+  readonly readScan: () => ScanResult | null
+  /**
+   * The mutations that happened before this source existed — the launch scan.
+   * `ipc.md` counts every import, so a boot state after one is revision 1.
+   */
+  readonly initialRevision?: number
 }
 
 /**
@@ -37,12 +48,12 @@ export class StateCompositionError extends Error {
  * deletion — bumps it, and the renderer applies a push only when it is greater.
  * It does not survive a launch, because the renderer holds nothing across one.
  *
- * The five fields are written one at a time, so a field the settings store
- * starts returning cannot be spread in, and the result is parsed before it is
+ * The fields are written one at a time, so a field the settings store starts
+ * returning cannot be spread in, and the result is parsed before it is
  * returned: a value the types cannot see stops here, not at the renderer.
  */
 export const createAppStateSource = (options: AppStateSourceOptions): AppStateSource => {
-  let revision = 0
+  let revision = options.initialRevision ?? 0
 
   const compose = (): AppState => {
     const stored = options.settings.read()
@@ -52,8 +63,8 @@ export const createAppStateSource = (options: AppStateSourceOptions): AppStateSo
       appVersion: options.appVersion,
       setupCompleted: stored.setupCompleted,
       settings: stored.settings,
-      // Null until #21 imports the first scan. The renderer derives zero counts.
-      scan: null,
+      adapters: options.adapters,
+      scan: options.readScan(),
     }
 
     const parsed = AppStateSchema.safeParse(composed)

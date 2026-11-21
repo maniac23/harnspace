@@ -11,7 +11,7 @@ import type {
   ResourceKind,
   ScanResult,
 } from '../../shared/scan'
-import { RESOURCE_KINDS } from '../../shared/scan'
+import { normaliseResourceName, RESOURCE_KINDS } from '../../shared/scan'
 import { adapters } from '../adapters/registry'
 import { resolveHomePath } from '../adapters/home-path'
 import { compareBytes } from '../fs/naming'
@@ -66,10 +66,8 @@ const mergeKindState = (kinds: Record<ResourceKind, KindState>, kind: ResourceKi
 
 const zeroCounts = (): Record<ResourceKind, number> => ({ skill: 0, plugin: 0, mcp: 0 })
 
-const normaliseName = (name: string): string => name.normalize('NFC').trim().toLowerCase()
-
 const groupKey = (installation: Installation): string =>
-  `${installation.agentId}\0${installation.kind}\0${normaliseName(installation.name)}`
+  `${installation.agentId}\0${installation.kind}\0${normaliseResourceName(installation.name)}`
 
 const firstBrokenProblem = (resource: ParsedResource, problems: readonly Problem[]): Problem | undefined =>
   problems.filter(
@@ -229,7 +227,7 @@ export const scan = (options: ScanOptions): ScanResult => {
     (left, right) =>
       compareBytes(left.agentId, right.agentId) ||
       compareBytes(left.kind, right.kind) ||
-      compareBytes(normaliseName(left.name), normaliseName(right.name)) ||
+      compareBytes(normaliseResourceName(left.name), normaliseResourceName(right.name)) ||
       compareBytes(left.resolvedPath, right.resolvedPath),
   )
 

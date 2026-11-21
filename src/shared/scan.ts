@@ -26,16 +26,28 @@ export const SOURCE_ROLES = ['native', 'compat'] as const
 
 export type SourceRole = (typeof SOURCE_ROLES)[number]
 
+/**
+ * The grouping key for one skill across sources and agents: NFC-normalised,
+ * trimmed and casefolded (`discovery.md`). One implementation, because a
+ * grouping key that disagrees with itself shows two rows for one skill.
+ */
+export const normaliseResourceName = (name: string): string => name.normalize('NFC').trim().toLowerCase()
+
 /** The one spelling of a home-relative display path. */
 export const HOME_PREFIX = '~/'
 
 /** A home-relative path in its display form: the `~` prefix never resolves here. */
+export type HomePath = `~/${string}`
+
+/**
+ * Zod checks the prefix at runtime but infers a plain string; the cast carries
+ * the template-literal type the check enforces, so every path that crosses the
+ * bridge is `HomePath` rather than `string` at both ends.
+ */
 export const HomePathSchema = z
   .string()
   .startsWith(HOME_PREFIX, 'a home path starts with ~/')
-  .min(HOME_PREFIX.length + 1, 'a home path names something below the root')
-
-export type HomePath = z.infer<typeof HomePathSchema>
+  .min(HOME_PREFIX.length + 1, 'a home path names something below the root') as unknown as z.ZodType<HomePath>
 
 export const PROBLEM_SEVERITIES = ['absent', 'kind-unavailable', 'kind-partial', 'resource-broken'] as const
 

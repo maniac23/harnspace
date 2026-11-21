@@ -12,6 +12,7 @@ const state: AppState = {
   appVersion: '0.0.0',
   setupCompleted: false,
   settings: { theme: 'system', agentSelection: ['codex'] },
+  adapters: [],
   scan: null,
 }
 
@@ -44,6 +45,7 @@ const splitName = (channel: string): readonly [group: string, method: string] =>
 const requests: Record<InvokeChannel, unknown> = {
   'app:state': undefined,
   'settings:set': { theme: 'dark' },
+  'system:reveal': { kind: 'source', agentId: 'claude-code', sourceId: 'skills-native' },
 }
 
 type Member = (...args: unknown[]) => Promise<Result<unknown>>

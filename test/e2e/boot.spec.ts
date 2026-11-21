@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process'
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -52,6 +52,13 @@ test.beforeAll(async () => {
   if (!existsSync(executablePath)) {
     throw new Error(`No packaged app at ${executablePath}. Run \`pnpm test:e2e\`, which builds first.`)
   }
+
+  // The fixture home the packaged app scans: one skill, so the first paint can
+  // prove a row came from main rather than from a per-row call.
+  const skill = join(homeRoot, '.claude', 'skills', 'deploy')
+  mkdirSync(skill, { recursive: true })
+  writeFileSync(join(skill, 'SKILL.md'), '---\nname: deploy\ndescription: Ship a release.\n---\n\n# deploy\n')
+
   await launchApp()
 })
 
@@ -68,15 +75,15 @@ test('boots the first route from the app scheme', async () => {
   await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible()
 })
 
-test('the first paint already carries the version and zero counts from main', async () => {
+test('the first paint already carries the version, the scan and its counts from main', async () => {
   const version = await app.evaluate(({ app: electronApp }) => electronApp.getVersion())
 
   await expect(page.getByTestId('dashboard-version')).toHaveText(`Version ${version}`)
-  await expect(page.getByTestId('dashboard-count-skill')).toHaveText('0')
+  await expect(page.getByTestId('dashboard-count-skill')).toHaveText('1')
   await expect(page.getByTestId('dashboard-count-plugin')).toHaveText('0')
   await expect(page.getByTestId('dashboard-count-mcp')).toHaveText('0')
-  await expect(page.getByTestId('dashboard-agents-available')).toHaveText('0')
-  await expect(page.getByText('Counts arrive with the first scan.')).toBeVisible()
+  await expect(page.getByTestId('dashboard-agents-available')).toHaveText('1')
+  await expect(page.getByText('Counts arrive with the first scan.')).toHaveCount(0)
 })
 
 test('exposes the bridge and nothing of Electron or Node', async () => {
@@ -173,6 +180,18 @@ test('a pushed state reaches the store, so the push and not the reply changes th
     ).agentHub.settings.set({ theme: 'dark' })
   })
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+})
+
+test('the Skills list renders the scan’s rows from the pushed state', async () => {
+  await app.evaluate(async ({ BrowserWindow }) => {
+    await BrowserWindow.getAllWindows()[0]?.loadURL('app://agent-hub/skills')
+  })
+
+  await expect(page.getByTestId('skills-list')).toBeVisible()
+  await expect(page.getByTestId('skill-row')).toHaveCount(1)
+  await expect(page.getByTestId('skill-name')).toHaveText('deploy')
+  await expect(page.getByTestId('skill-description')).toHaveText('Ship a release.')
+  await expect(page.getByTestId('skill-status')).toHaveText('Detected')
 })
 
 test('a second instance exits without acquiring the lock or touching the index', async () => {

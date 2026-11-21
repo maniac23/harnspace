@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { readAppState, writeSettings } from '../../src/renderer/src/bridge/client'
+import { readAppState, revealInFinder, writeSettings } from '../../src/renderer/src/bridge/client'
 import type { Bridge } from '../../src/shared/ipc/bridge'
 import type { AppState } from '../../src/shared/ipc/state'
 
@@ -9,6 +9,7 @@ const state: AppState = {
   appVersion: '0.0.0',
   setupCompleted: false,
   settings: { theme: 'system', agentSelection: ['codex'] },
+  adapters: [],
   scan: null,
 }
 
@@ -17,6 +18,7 @@ const bridgeWith = (overrides: Record<string, unknown> = {}): Bridge =>
   ({
     app: { state: async () => ({ ok: true, data: state }) },
     settings: { set: async () => ({ ok: true, data: null }) },
+    system: { reveal: async () => ({ ok: true, data: null }) },
     onStateChanged: () => () => {},
     ...overrides,
   }) as unknown as Bridge
@@ -64,6 +66,15 @@ describe('the renderer’s bridge client', () => {
 
     await expect(readAppState()).resolves.toEqual({ ok: false, error: { code: 'internal' } })
     expect(console.error).toHaveBeenCalledWith(expect.stringContaining('not exposed'))
+  })
+
+  it('sends a Reveal as an identity and parses its null success', async () => {
+    const reveal = vi.fn(async () => ({ ok: true, data: null }))
+    vi.stubGlobal('agentHub', bridgeWith({ system: { reveal } }))
+    const target = { kind: 'source' as const, agentId: 'claude-code' as const, sourceId: 'skills-native' }
+
+    await expect(revealInFinder(target)).resolves.toEqual({ ok: true, data: null })
+    expect(reveal).toHaveBeenCalledWith(target)
   })
 
   it('parses a setting write’s success as null', async () => {

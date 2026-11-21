@@ -98,9 +98,9 @@ export const AdapterDescriptorSchema = z
   .object({
     agentId: z.enum(AGENT_IDS),
     displayName: z.string().min(1),
-    rootPath: z.array(HomePathSchema).min(1),
+    rootPath: z.array(HomePathSchema).min(1).readonly(),
     capabilities: CapabilitiesSchema,
-    sources: z.array(SourceDescriptorSchema),
+    sources: z.array(SourceDescriptorSchema).readonly(),
   })
   .strict()
   .superRefine((descriptor, context) => {

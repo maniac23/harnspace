@@ -6,6 +6,7 @@ import type { IpcChannel } from '../../../shared/ipc/names'
 import type { AppState, Theme } from '../../../shared/ipc/state'
 import { RESOURCE_KINDS, type ResourceKind } from '../../../shared/scan'
 import { readAppState, subscribeToState } from '../bridge/client'
+import { deriveSkillsSurface, type SkillsSurface } from '../derive/skills'
 import { issuesOf, reportContractViolation } from '../diagnostics/report'
 
 const ZERO_COUNTS: Record<ResourceKind, number> = { skill: 0, plugin: 0, mcp: 0 }
@@ -69,5 +70,10 @@ export const useAppStateStore = defineStore('appState', () => {
   const appVersion = computed(() => state.value?.appVersion ?? null)
   const theme = computed<Theme>(() => state.value?.settings.theme ?? 'system')
 
-  return { state, ingest, start, counts, availableAgentCount, appVersion, theme }
+  /** The Skills list, derived once from the pushed state (no per-row channel). */
+  const skills = computed<SkillsSurface>(() =>
+    deriveSkillsSurface(state.value?.scan ?? null, state.value?.adapters ?? []),
+  )
+
+  return { state, ingest, start, counts, availableAgentCount, appVersion, theme, skills }
 })

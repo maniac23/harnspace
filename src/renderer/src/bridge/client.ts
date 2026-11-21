@@ -4,7 +4,7 @@ import type { Bridge } from '../../../shared/ipc/bridge'
 import { channelContracts } from '../../../shared/ipc/channels'
 import type { Result } from '../../../shared/ipc/envelope'
 import type { InvokeChannel } from '../../../shared/ipc/names'
-import type { AppState, SettingsPatch } from '../../../shared/ipc/state'
+import type { AppState, RevealTarget, SettingsPatch } from '../../../shared/ipc/state'
 import { issuesOf, reportBridgeFailure, reportContractViolation } from '../diagnostics/report'
 
 const bridgeOf = (): Bridge | undefined => (globalThis as { agentHub?: Bridge }).agentHub
@@ -50,6 +50,10 @@ export const readAppState = (): Promise<Result<AppState>> =>
 
 export const writeSettings = (patch: SettingsPatch): Promise<Result<null>> =>
   invoke('settings:set', channelContracts['settings:set'].success, (bridge) => bridge.settings.set(patch))
+
+/** An identity, never a path: main resolves it and reports `not-found` if stale. */
+export const revealInFinder = (target: RevealTarget): Promise<Result<null>> =>
+  invoke('system:reveal', channelContracts['system:reveal'].success, (bridge) => bridge.system.reveal(target))
 
 /** Registered once, at the store's start; a push is parsed by the store, not here. */
 export const subscribeToState = (listener: (state: unknown) => void): (() => void) => {

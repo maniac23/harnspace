@@ -22,12 +22,14 @@ describe('the settings bridge', () => {
       expect(state.ok).toBe(true)
       if (!state.ok) return
       expect(state.data).toMatchObject({
-        revision: 0,
+        revision: 1,
         appVersion: APP_VERSION,
         setupCompleted: false,
         settings: { theme: 'dark', agentSelection: ['codex'] },
-        scan: null,
       })
+      // The launch scanned again, so the relaunch reads the newer stored result.
+      expect(state.data.scan?.generation).toBeGreaterThan(1)
+      expect(state.data.scan?.installations).toEqual([])
     } finally {
       fixture.dispose()
     }
@@ -75,19 +77,20 @@ describe('the settings bridge', () => {
       const { invoke } = fixture.open()
 
       const state = await invoke('app:state', undefined, TRUSTED_SENDER)
-      expect(state).toEqual({
-        ok: true,
-        data: {
-          revision: 0,
-          appVersion: APP_VERSION,
-          setupCompleted: false,
-          settings: {
-            theme: 'system',
-            agentSelection: ['claude-code', 'codex', 'opencode', 'cursor', 'copilot-vscode'],
-          },
-          scan: null,
+      expect(state.ok).toBe(true)
+      if (!state.ok) return
+
+      expect(state.data).toMatchObject({
+        revision: 1,
+        appVersion: APP_VERSION,
+        setupCompleted: false,
+        settings: {
+          theme: 'system',
+          agentSelection: ['claude-code', 'codex', 'opencode', 'cursor', 'copilot-vscode'],
         },
       })
+      expect(state.data.adapters.map((descriptor) => descriptor.agentId)).toEqual(['claude-code'])
+      expect(state.data.scan).toMatchObject({ generation: 1, installations: [], problems: [] })
     } finally {
       fixture.dispose()
     }
