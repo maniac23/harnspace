@@ -1,0 +1,72 @@
+#!/usr/bin/env node
+// Screenshots of every shipped route, from the packaged app.
+//
+// The agent can drive the app through Playwright but cannot look at a window;
+// without this, a spacing or contrast mistake is only found by a reviewer
+// reading class attributes. `pnpm screens` builds and runs it, and the PNGs
+// land in test-results/screens/ — ignored by git, because the visual language
+// keeps screenshots out of the repository.
+//
+// The app reads a throwaway fixture home, never the developer's own agent
+// directories (`docs/product/plan.md`, R3).
+
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+import { _electron as electron } from '@playwright/test'
+
+const appBundle = join('dist', `mac${process.arch === 'arm64' ? '-arm64' : ''}`, 'Agent Hub.app')
+const executablePath = join(appBundle, 'Contents', 'MacOS', 'Agent Hub')
+const outputDir = join('test-results', 'screens')
+const routes = [
+  ['dashboard', '/dashboard'],
+  ['skills', '/skills'],
+  ['agents', '/agents'],
+]
+
+if (!existsSync(executablePath)) {
+  console.error(`No packaged app at ${executablePath}. Run \`pnpm build:dir\` first.`)
+  process.exit(1)
+}
+
+const dataDir = mkdtempSync(join(tmpdir(), 'agent-hub-screens-'))
+const homeRoot = mkdtempSync(join(tmpdir(), 'agent-hub-screens-home-'))
+
+const skill = (name, contents) => {
+  const directory = join(homeRoot, '.claude', 'skills', name)
+  mkdirSync(directory, { recursive: true })
+  writeFileSync(join(directory, 'SKILL.md'), contents)
+  return directory
+}
+
+skill('deploy', '---\nname: deploy\ndescription: Ship a release.\n---\n\n# deploy\n')
+skill('review', '---\nname: review\ndescription: Review a diff.\n---\n\n# review\n')
+// One Broken Installation, so the Dashboard has an attention row and the
+// Agents screen has a count that is not zero.
+skill('changelog', 'No frontmatter here, so the scan reports this skill as Broken.\n')
+
+mkdirSync(outputDir, { recursive: true })
+
+const app = await electron.launch({
+  executablePath,
+  env: { ...process.env, AGENT_HUB_DATA_DIR: dataDir, AGENT_HUB_HOME: homeRoot },
+})
+
+try {
+  const page = await app.firstWindow()
+  await page.waitForLoadState('domcontentloaded')
+  await page.setViewportSize({ width: 1280, height: 900 })
+
+  for (const [name, route] of routes) {
+    await page.goto(`app://agent-hub${route}`)
+    await page.waitForSelector('main')
+    const file = join(outputDir, `${name}.png`)
+    await page.screenshot({ path: file, fullPage: true })
+    console.log(`${route} -> ${file}`)
+  }
+} finally {
+  await app.close()
+  rmSync(dataDir, { recursive: true, force: true })
+  rmSync(homeRoot, { recursive: true, force: true })
+}

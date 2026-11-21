@@ -19,6 +19,7 @@
     "test": "pnpm tokens && vitest run",
     "test:e2e": "pnpm build:dir && playwright test",
     "test:e2e:only": "playwright test",
+    "screens": "pnpm build:dir && node scripts/screen.mjs",
     "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm test:e2e",
     "prepare": "husky"
   },

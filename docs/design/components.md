@@ -21,7 +21,7 @@ Then, in this order:
 7. **Strip `outline-none` and the `focus-visible:ring-*` classes.** `base.css` draws the focus ring, on `accent-strong`, which is the pair the visual language measures. A component that removes the outline for its own ring also removes it for keyboard users the moment the ring is dropped.
 8. **Check `cn`.** New registries import `cn` from the `cn` package; older ones emit `@/lib/utils`, which is why that file exists as a one-line alias. `lib/utils.ts` is the seam, not a place for logic.
 
-Then `pnpm typecheck`, `pnpm lint`, `pnpm test`, and a look at the screen in `pnpm dev`.
+Then `pnpm check`, and `pnpm screens` when the change is visible: it writes one PNG per route to `test-results/screens/` from the packaged app.
 
 ## Why not run `init`
 
