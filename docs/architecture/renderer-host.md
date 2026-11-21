@@ -157,6 +157,7 @@ The allowlist is one value: the production origin when `app.isPackaged`, and the
 
 Rules that keep the table honest:
 
+- **The implemented subset is one constant.** `src/renderer/src/routes.ts` holds the paths this build registers and the table's routes that no screen has shipped for yet, each with its issue. `router.ts` builds from the first list; a derived link may use the second only while that issue is open.
 - **Params are human-readable.** A skill's identity is its normalised name, and an Installation is `(agent, source, path)`, so the detail query is `?agent=<agentId>&source=<sourceId>` — unique for one name, and readable in a log. No opaque id, and never a filesystem path: a path in a URL is an invitation to deep-link to something that has moved.
 - **Names must round-trip.** Skill and MCP names may contain spaces, `%` or `/`. Both are tested against the param; if vue-router cannot carry a name, those two routes switch to `?name=` rather than growing an id.
 - **NotFound is a screen, not a redirect.** An unknown path and an unknown skill name land on the same screen, which offers the way back to Dashboard. A redirect would erase the evidence that a link was stale.
@@ -196,3 +197,4 @@ Written when application code exists; #13 owns when.
 1. **Policy match** — a unit test asserting the CSP string main ships equals the directive table in this document, so a loosened policy cannot pass review unseen.
 2. **Param round-trip** — skill and MCP names containing `/`, `%` and spaces survive `/skills/:name` and `/mcp/:name`, or fail loudly enough that the `?name=` fallback is taken.
 3. **Packaged load** — one Playwright `_electron` test that the built app reaches `/dashboard` from inside `app.asar` over `app://`. This is the only environment where rule 5's asar read and the scheme registration can be wrong.
+4. **Derived links resolve** — every href the renderer's derive layer emits matches a path in this table or a pending entry in `src/renderer/src/routes.ts`. A dead link fails a test instead of waiting for a review opinion.

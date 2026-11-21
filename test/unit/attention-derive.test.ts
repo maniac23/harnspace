@@ -5,6 +5,7 @@ import { codexDescriptor } from '../../src/main/adapters/codex/descriptor'
 import type { AdapterDescriptor } from '../../src/shared/adapters/types'
 import type { ScanResult } from '../../src/shared/scan'
 import { deriveAttentionSurface } from '../../src/renderer/src/derive/attention'
+import { PENDING_ROUTE_PATHS, SHIPPED_ROUTE_PATHS } from '../../src/renderer/src/routes'
 import { installation } from '../support/scan-fixtures'
 
 const scanOf = (installations: ScanResult['installations']): ScanResult => ({
@@ -26,6 +27,10 @@ const scanOf = (installations: ScanResult['installations']): ScanResult => ({
 })
 
 const adapters: readonly AdapterDescriptor[] = [claudeCodeDescriptor, codexDescriptor]
+
+const routePatterns = [...Object.values(SHIPPED_ROUTE_PATHS), ...Object.values(PENDING_ROUTE_PATHS)]
+const matchesRoute = (pattern: string, path: string): boolean =>
+  new RegExp(`^${pattern.replace(/:[^/]+/g, '[^/]+')}$`).test(path)
 
 describe('the attention list', () => {
   it('is the no-scan state until the first import lands', () => {
@@ -147,5 +152,29 @@ describe('the attention list', () => {
 
     const row = surface.rows[0]
     expect(row?.href).toBe('/skills/deploy%20%2F%20staging?agent=opencode&source=skills-native')
+  })
+
+  it('only links to a route the table owns or a screen has been filed for', () => {
+    const scan = scanOf([
+      installation({ name: 'review', resourcePath: '~/.claude/skills/review', status: 'drifted' }),
+      installation({ kind: 'mcp', name: 'linear', resourcePath: '~/.claude.json', status: 'drifted' }),
+      installation({
+        kind: 'plugin',
+        name: 'build-tools',
+        resourcePath: '~/.claude/plugins/build-tools',
+        status: 'drifted',
+      }),
+    ])
+
+    const surface = deriveAttentionSurface(scan, adapters)
+    expect(surface.kind).toBe('conditions')
+    if (surface.kind !== 'conditions') return
+
+    expect(new Set(surface.rows.map((row) => row.kind))).toEqual(new Set(['skill', 'mcp', 'plugin']))
+    for (const row of surface.rows) {
+      const path = row.href.split('?')[0] ?? ''
+      const isOwned = routePatterns.some((pattern) => matchesRoute(pattern, path))
+      expect(isOwned, `${row.href} matches no route in renderer-host.md`).toBe(true)
+    }
   })
 })
