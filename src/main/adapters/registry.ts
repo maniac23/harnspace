@@ -1,0 +1,25 @@
+import { AdapterDescriptorSchema } from '../../shared/adapters/schema'
+import { claudeCodeDescriptor } from './claude-code/descriptor'
+import { readClaudeCodeSource } from './claude-code/codecs'
+import type { Adapter } from './types'
+
+/**
+ * One frozen array in display order. Importing it validates every descriptor,
+ * so a malformed one fails at module load rather than at a user's filesystem.
+ */
+const defineAdapter = (adapter: Adapter): Adapter => {
+  AdapterDescriptorSchema.parse(adapter.descriptor)
+
+  if (typeof adapter.hooks.readSource !== 'function') {
+    throw new Error(`${adapter.descriptor.agentId} declares no readSource`)
+  }
+
+  return Object.freeze(adapter)
+}
+
+export const adapters: readonly Adapter[] = Object.freeze([
+  defineAdapter({
+    descriptor: claudeCodeDescriptor,
+    hooks: { readSource: readClaudeCodeSource },
+  }),
+])

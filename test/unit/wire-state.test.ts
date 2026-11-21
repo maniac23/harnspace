@@ -15,6 +15,31 @@ const scan: ScanResult = {
     kinds: { skill: 'ok', plugin: 'empty', mcp: 'unreadable' },
     counts: { skill: 2, plugin: 0, mcp: 1 },
   })),
+  resources: [
+    {
+      agentId: 'codex',
+      kind: 'skill',
+      sourceId: 'skills-native',
+      id: 'deploy',
+      name: 'deploy',
+      description: 'Ship a release.',
+      path: '~/.agents/skills/deploy',
+      files: ['~/.agents/skills/deploy/SKILL.md'],
+    },
+  ],
+  installations: [
+    {
+      agentId: 'codex',
+      sourceId: 'skills-native',
+      role: 'native',
+      kind: 'skill',
+      name: 'deploy',
+      resourcePath: '~/.agents/skills/deploy',
+      resolvedPath: '/Users/fixture/.agents/skills/deploy',
+      status: 'detected',
+    },
+  ],
+  problems: [],
   counters: {
     filesRead: 42,
     sourcesRead: 7,

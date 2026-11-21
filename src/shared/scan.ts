@@ -3,10 +3,10 @@ import { z } from 'zod'
 import { AGENT_IDS } from './agents'
 
 /**
- * The counts-bearing half of `discovery.md`'s `ScanResult`: what the Dashboard
- * and Agents screens need before any detail pane exists. Resources,
- * Installations and Problems join it when the scan lands (#21), and extend this
- * schema rather than declare a second representation of the same result.
+ * `discovery.md`'s `ScanResult` and the values it carries. Everything here
+ * crosses the bridge, so it is one schema per shape and the types are inferred
+ * from it rather than declared twice. Resources, Installations and Problems
+ * join the counts-bearing half the Dashboard already reads.
  */
 
 export const RESOURCE_KINDS = ['skill', 'plugin', 'mcp'] as const
@@ -17,6 +17,100 @@ export type ResourceKind = (typeof RESOURCE_KINDS)[number]
 export const KIND_STATES = ['ok', 'empty', 'unavailable', 'unreadable', 'partial'] as const
 
 export type KindState = (typeof KIND_STATES)[number]
+
+export const INSTALLATION_STATUSES = ['detected', 'managed', 'drifted', 'broken'] as const
+
+export type InstallationStatus = (typeof INSTALLATION_STATUSES)[number]
+
+export const SOURCE_ROLES = ['native', 'compat'] as const
+
+export type SourceRole = (typeof SOURCE_ROLES)[number]
+
+/** The one spelling of a home-relative display path. */
+export const HOME_PREFIX = '~/'
+
+/** A home-relative path in its display form: the `~` prefix never resolves here. */
+export const HomePathSchema = z
+  .string()
+  .startsWith(HOME_PREFIX, 'a home path starts with ~/')
+  .min(HOME_PREFIX.length + 1, 'a home path names something below the root')
+
+export type HomePath = z.infer<typeof HomePathSchema>
+
+export const PROBLEM_SEVERITIES = ['absent', 'kind-unavailable', 'kind-partial', 'resource-broken'] as const
+
+export type ProblemSeverity = (typeof PROBLEM_SEVERITIES)[number]
+
+/**
+ * Closed, per `adapters.md`. A new code is a deliberate change to that table,
+ * never a local decision in a codec.
+ */
+export const PROBLEM_CODES = [
+  'source-absent',
+  'source-unreadable',
+  'parse-error',
+  'missing-manifest',
+  'missing-required-field',
+  'name-mismatch',
+  'entry-invalid',
+  'encoding-invalid',
+  'escaping-symlink',
+  'too-large',
+  'truncated-listing',
+  'unclassified',
+] as const
+
+export type ProblemCode = (typeof PROBLEM_CODES)[number]
+
+export const ProblemSchema = z
+  .object({
+    code: z.enum(PROBLEM_CODES),
+    severity: z.enum(PROBLEM_SEVERITIES),
+    path: HomePathSchema,
+    message: z.string(),
+  })
+  .strict()
+
+export type Problem = z.infer<typeof ProblemSchema>
+
+/**
+ * One parsed unit of disk, shared by every Installation that arrived through
+ * the same resolved path. `files` is the skill's own listing, not a scan of the
+ * source, so a preview can count what a write would copy.
+ */
+export const ParsedResourceSchema = z
+  .object({
+    agentId: z.enum(AGENT_IDS),
+    kind: z.enum(RESOURCE_KINDS),
+    sourceId: z.string().min(1),
+    /** Per agent, may be path-derived; never persisted. */
+    id: z.string().min(1),
+    name: z.string().min(1),
+    description: z.string().optional(),
+    path: HomePathSchema,
+    files: z.array(HomePathSchema).optional(),
+  })
+  .strict()
+
+export type ParsedResource = z.infer<typeof ParsedResourceSchema>
+
+export const InstallationSchema = z
+  .object({
+    agentId: z.enum(AGENT_IDS),
+    sourceId: z.string().min(1),
+    role: z.enum(SOURCE_ROLES),
+    kind: z.enum(RESOURCE_KINDS),
+    name: z.string().min(1),
+    /** The `ParsedResource.path` this row points at. */
+    resourcePath: HomePathSchema,
+    resolvedPath: z.string().min(1),
+    status: z.enum(INSTALLATION_STATUSES),
+    shadowedBy: z.string().optional(),
+    problem: ProblemSchema.optional(),
+  })
+  .strict()
+
+export type Installation = z.infer<typeof InstallationSchema>
 
 export const ScanCountersSchema = z
   .object({
@@ -29,6 +123,8 @@ export const ScanCountersSchema = z
   })
   .strict()
 
+export type ScanCounters = z.infer<typeof ScanCountersSchema>
+
 export const AgentObservationSchema = z
   .object({
     agentId: z.enum(AGENT_IDS),
@@ -38,16 +134,19 @@ export const AgentObservationSchema = z
   })
   .strict()
 
+export type AgentObservation = z.infer<typeof AgentObservationSchema>
+
 export const ScanResultSchema = z
   .object({
     generation: z.number().int().nonnegative(),
     startedAt: z.iso.datetime(),
     completedAt: z.iso.datetime(),
     agents: z.array(AgentObservationSchema),
+    resources: z.array(ParsedResourceSchema),
+    installations: z.array(InstallationSchema),
+    problems: z.array(ProblemSchema),
     counters: ScanCountersSchema,
   })
   .strict()
 
-export type ScanCounters = z.infer<typeof ScanCountersSchema>
-export type AgentObservation = z.infer<typeof AgentObservationSchema>
 export type ScanResult = z.infer<typeof ScanResultSchema>

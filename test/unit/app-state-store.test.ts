@@ -27,6 +27,9 @@ const stateAt = (revision: number): AppState => ({
         counts: { skill: 0, plugin: 0, mcp: 0 },
       },
     ],
+    resources: [],
+    installations: [],
+    problems: [],
     counters: {
       filesRead: 12,
       sourcesRead: 3,
