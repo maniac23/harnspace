@@ -194,6 +194,26 @@ test('the Skills list renders the scan’s rows from the pushed state', async ()
   await expect(page.getByTestId('skill-status')).toHaveText('Detected')
 })
 
+test('the Agents screen renders every registry agent with paths, counts, availability and Reveal', async () => {
+  await app.evaluate(async ({ BrowserWindow }) => {
+    await BrowserWindow.getAllWindows()[0]?.loadURL('app://agent-hub/agents')
+  })
+
+  await expect(page.getByTestId('agents')).toBeVisible()
+  await expect(page.getByTestId('agent-row')).toHaveCount(5)
+
+  const claude = page.locator('[data-agent-id="claude-code"]')
+  await expect(claude.getByTestId('agent-name')).toHaveText('Claude Code')
+  await expect(claude.getByTestId('agent-availability')).toHaveText('Available')
+  await expect(claude.getByTestId('agent-count-skill')).toHaveText('1')
+  await expect(claude.getByTestId('agent-path').first()).toHaveText('~/.claude/skills')
+  await expect(claude.getByTestId('agent-reveal').first()).toBeVisible()
+
+  const copilot = page.locator('[data-agent-id="copilot-vscode"]')
+  await expect(copilot.getByTestId('agent-availability')).toHaveText('Not available')
+  await expect(copilot.getByTestId('agent-count-skill')).toHaveText('0')
+})
+
 test('a second instance exits without acquiring the lock or touching the index', async () => {
   const indexBefore = indexFiles()
 

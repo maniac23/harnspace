@@ -15,6 +15,7 @@ import {
   subscribeToState,
 } from '../bridge/client'
 import { deriveAttentionSurface, type AttentionSurface } from '../derive/attention'
+import { deriveAgentsSurface, type AgentsSurface } from '../derive/agents'
 import { deriveSkillsSurface, type SkillsSurface } from '../derive/skills'
 import { issuesOf, reportContractViolation } from '../diagnostics/report'
 
@@ -107,10 +108,6 @@ export const useAppStateStore = defineStore('appState', () => {
     return totals
   })
 
-  const availableAgentCount = computed(
-    () => (state.value?.scan?.agents ?? []).filter((agent) => agent.available).length,
-  )
-
   const appVersion = computed(() => state.value?.appVersion ?? null)
   const theme = computed<Theme>(() => state.value?.settings.theme ?? 'system')
   const isScanning = computed(() => scanProgress.value !== null)
@@ -124,6 +121,22 @@ export const useAppStateStore = defineStore('appState', () => {
   const attention = computed<AttentionSurface>(() =>
     deriveAttentionSurface(state.value?.scan ?? null, state.value?.adapters ?? []),
   )
+
+  /**
+   * Both Dashboard and Agents read this one surface. `adapters` is the registry,
+   * so the list is complete before any scan and unavailable agents can still
+   * show the paths they would read.
+   */
+  const agents = computed<AgentsSurface>(() =>
+    deriveAgentsSurface(
+      state.value?.scan ?? null,
+      state.value?.adapters ?? [],
+      state.value?.settings.agentSelection ?? [],
+    ),
+  )
+
+  /** The same availability the Agents screen shows, asked as one number. */
+  const availableAgentCount = computed(() => agents.value.summary.available)
 
   return {
     state,
@@ -140,5 +153,6 @@ export const useAppStateStore = defineStore('appState', () => {
     theme,
     skills,
     attention,
+    agents,
   }
 })

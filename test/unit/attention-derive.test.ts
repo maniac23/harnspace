@@ -75,6 +75,7 @@ describe('the attention list', () => {
           name: 'deploy',
           status: 'broken',
           path: '~/.agents/skills/deploy',
+          href: '/skills/deploy?agent=codex&source=skills-native',
           problemMessage: 'the file has no YAML frontmatter',
         },
         {
@@ -87,6 +88,7 @@ describe('the attention list', () => {
           name: 'review',
           status: 'drifted',
           path: '~/.claude/skills/review',
+          href: '/skills/review?agent=claude-code&source=skills-native',
         },
       ],
     })
@@ -122,5 +124,28 @@ describe('the attention list', () => {
       ['build-tools', 'Plugin', 'broken'],
       ['linear', 'MCP server', 'drifted'],
     ])
+    expect(surface.rows.map((row) => row.href)).toEqual([
+      '/plugins?agent=claude-code&source=skills-native',
+      '/mcp/linear?agent=claude-code&source=skills-native',
+    ])
+  })
+
+  it('links a skill by its normalised name and the Installation, encoding both', () => {
+    const scan = scanOf([
+      installation({
+        agentId: 'opencode',
+        sourceId: 'skills-native',
+        name: 'Deploy / Staging',
+        resourcePath: '~/.config/opencode/skills/Deploy / Staging',
+        status: 'drifted',
+      }),
+    ])
+
+    const surface = deriveAttentionSurface(scan, adapters)
+    expect(surface.kind).toBe('conditions')
+    if (surface.kind !== 'conditions') return
+
+    const row = surface.rows[0]
+    expect(row?.href).toBe('/skills/deploy%20%2F%20staging?agent=opencode&source=skills-native')
   })
 })

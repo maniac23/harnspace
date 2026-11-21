@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 
+import { codexDescriptor } from '../../src/main/adapters/codex/descriptor'
 import type { AppState } from '../../src/shared/ipc/state'
 import type { Installation } from '../../src/shared/scan'
 import { useAppStateStore } from '../../src/renderer/src/stores/app-state'
@@ -11,7 +12,7 @@ const stateAt = (revision: number): AppState => ({
   appVersion: '1.2.3',
   setupCompleted: false,
   settings: { theme: 'system', agentSelection: ['codex'] },
-  adapters: [],
+  adapters: [codexDescriptor],
   scan: {
     generation: 1,
     startedAt: '2026-11-18T09:00:00.000Z',
@@ -109,7 +110,30 @@ describe('the renderer store', () => {
     expect(store.ingest(withInstallations(2, [installation({ agentId: 'codex', status: 'drifted' })]))).toBe(true)
     expect(store.attention).toEqual({
       kind: 'conditions',
-      rows: [expect.objectContaining({ name: 'deploy', status: 'drifted', agentName: 'codex' })],
+      rows: [expect.objectContaining({ name: 'deploy', status: 'drifted', agentName: 'Codex' })],
+    })
+  })
+
+  it('keeps counts, availability and the Agents rows while a newer scan is running', () => {
+    const store = useAppStateStore()
+    const state = { ...stateAt(1), adapters: [codexDescriptor] }
+
+    store.ingest(state)
+    store.ingestProgress({
+      generation: 2,
+      agentId: 'codex',
+      sourceId: 'skills-native',
+      index: 1,
+      total: 3,
+    })
+
+    expect(store.isScanning).toBe(true)
+    expect(store.counts).toEqual({ skill: 2, plugin: 0, mcp: 1 })
+    expect(store.agents.summary).toEqual({ kind: 'some', total: 1, selected: 1, available: 1 })
+    expect(store.agents.agents[0]).toMatchObject({
+      agentId: 'codex',
+      isAvailable: true,
+      counts: { skill: 2, plugin: 0, mcp: 1 },
     })
   })
 

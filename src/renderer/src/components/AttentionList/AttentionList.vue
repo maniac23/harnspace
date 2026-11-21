@@ -14,32 +14,43 @@
     </p>
   </div>
 
-  <ul v-else class="flex flex-col" data-testid="attention-list">
-    <li
-      v-for="row in surface.rows"
-      :key="row.key"
-      class="flex flex-col gap-(--ah-space-4) border-t border-border py-(--ah-space-3) first:border-t-0 first:pt-0"
-      data-testid="attention-row"
-    >
-      <div class="flex items-baseline gap-(--ah-space-4)">
-        <SkillStatus :status="row.status" />
-        <span class="truncate text-base-medium text-text" data-testid="attention-name">{{ row.name }}</span>
-        <span class="text-small text-text-subtle">{{ row.agentName }} · {{ row.kindLabel }}</span>
-      </div>
-      <p v-if="row.problemMessage !== undefined" class="text-small text-text-muted" data-testid="attention-problem">
-        {{ row.problemMessage }}
-      </p>
-      <p class="truncate font-mono text-mono text-text-subtle" data-testid="attention-path">{{ row.path }}</p>
+  <ul v-else class="flex flex-col overflow-hidden border border-border bg-surface" data-testid="attention-list">
+    <li v-for="row in surface.rows" :key="row.key" class="border-t border-border first:border-t-0">
+      <RouterLink
+        :to="row.href"
+        class="flex flex-col gap-(--ah-space-2) px-(--ah-space-5) py-(--ah-space-4) hover:bg-accent-tint"
+        data-testid="attention-link"
+      >
+        <span class="flex items-baseline gap-(--ah-space-4)">
+          <SkillStatus :status="row.status" />
+          <span class="truncate text-base-medium text-text" data-testid="attention-name">{{ row.name }}</span>
+          <span class="text-small text-text-subtle">{{ row.agentName }} · {{ row.kindLabel }}</span>
+          <span class="ml-auto text-text-subtle" aria-hidden="true">›</span>
+        </span>
+        <span
+          v-if="row.problemMessage !== undefined"
+          class="text-small text-text-muted"
+          data-testid="attention-problem"
+        >
+          {{ row.problemMessage }}
+        </span>
+        <span class="truncate font-mono text-mono text-text-subtle" data-testid="attention-path">{{ row.path }}</span>
+      </RouterLink>
     </li>
   </ul>
 </template>
 
 <script setup lang="ts">
+import { RouterLink } from 'vue-router'
+
 import type { AttentionSurface } from '../../derive/attention'
 import SkillStatus from '../SkillStatus/SkillStatus.vue'
 
 // Only Broken and Drifted reach this list; the derivation owns that rule, so
-// this component never decides what counts as attention.
+// this component never decides what counts as attention. The row is the link,
+// because a condition is only useful if it lands on the Installation that
+// caused it (`docs/product/skills-ux.md`, "Writing down what the Dashboard may
+// link to").
 interface Props {
   surface: AttentionSurface
 }

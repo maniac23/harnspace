@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 
+import AgentsView from './views/AgentsView.vue'
 import DashboardView from './views/DashboardView.vue'
 import NotFoundView from './views/NotFoundView.vue'
 import SkillsView from './views/SkillsView.vue'
@@ -19,6 +20,7 @@ export const router = createRouter({
     { path: '/', redirect: '/dashboard' },
     { path: '/dashboard', name: 'dashboard', component: DashboardView },
     { path: '/skills', name: 'skills', component: SkillsView },
+    { path: '/agents', name: 'agents', component: AgentsView },
     { path: '/:pathMatch(.*)*', name: 'not-found', component: NotFoundView },
   ],
 })

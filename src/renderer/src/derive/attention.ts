@@ -37,8 +37,32 @@ export interface AttentionRow {
   readonly name: string
   readonly status: AttentionStatus
   readonly path: HomePath
+  /** Where the row lands: the skill detail, the MCP drill-down, or the plugin group. */
+  readonly href: string
   /** The Broken condition's own explanation; a Drifted row has none. */
   readonly problemMessage?: string
+}
+
+/**
+ * `skills-ux.md` fixes the link contract: `/skills/<normalised name>` plus
+ * `?agent=&source=` names the exact Installation. MCP uses the same query with
+ * its own drill-down, and plugins have no detail route in the MVP, so their row
+ * lands on the agent's group. The targets are `renderer-host.md`'s route table;
+ * a screen that has not shipped yet resolves to NotFound rather than leaving
+ * the row inert. Names are path segments, so they are encoded.
+ */
+const hrefOf = (installation: Installation): string => {
+  const name = encodeURIComponent(normaliseResourceName(installation.name))
+  const query = `agent=${encodeURIComponent(installation.agentId)}&source=${encodeURIComponent(installation.sourceId)}`
+
+  switch (installation.kind) {
+    case 'skill':
+      return `/skills/${name}?${query}`
+    case 'mcp':
+      return `/mcp/${name}?${query}`
+    case 'plugin':
+      return `/plugins?${query}`
+  }
 }
 
 export type AttentionSurface =
@@ -69,6 +93,7 @@ const rowOf = (
     name: installation.name,
     status: installation.status,
     path: installation.resourcePath,
+    href: hrefOf(installation),
   }
   return installation.problem === undefined ? row : { ...row, problemMessage: installation.problem.message }
 }
