@@ -1,0 +1,129 @@
+# Dashboard and Agents: what I have, and what is being read
+
+The Dashboard answers "what do I have" in one push: counts per kind, availability of the
+selected agents, how old the scan is, and the conditions a person has to look at. The Agents
+screen answers "what is being read": one card per agent, the paths the scanner will read, and
+what the last scan made of them. The prototype they were agreed through is
+[`docs/prototypes/dashboard`](../prototypes/dashboard/index.html).
+
+Vocabulary is in [`GLOSSARY.md`](../../GLOSSARY.md); availability is the directory, not a
+source, which [`adapters.md`](../architecture/adapters.md) owns; statuses and their precedence
+are [`discovery.md`](../architecture/discovery.md)'s; the pushed state and what the renderer
+derives from it are [`ipc.md`](../architecture/ipc.md)'s; routes and their params are
+[`renderer-host.md`](../architecture/renderer-host.md)'s; every colour, type step and duration
+is [`visual-language.md`](../design/visual-language.md)'s, with values in
+[`tokens.json`](../design/tokens.json).
+
+## Scope
+
+Owned here: the Dashboard's composition, the attention list's contents and link contract, the
+Agents screen's composition, and the precedence that decides which absence each screen names.
+
+Owned elsewhere, and not restated:
+
+| Concern                                                          | Owner                                                  |
+| ---------------------------------------------------------------- | ------------------------------------------------------ |
+| Installation statuses, precedence, shadowing, name normalisation | [`discovery.md`](../architecture/discovery.md)         |
+| Availability of an agent, and its descriptor paths               | [`adapters.md`](../architecture/adapters.md)           |
+| The pushed `AppState`, revisions and scan progress               | [`ipc.md`](../architecture/ipc.md)                     |
+| Routes, params, NotFound                                         | [`renderer-host.md`](../architecture/renderer-host.md) |
+| Values, tokens and the ban on restating them                     | [`visual-language.md`](../design/visual-language.md)   |
+| Empty and error copy and tone                                    | the plan's copy-and-tone sweep (M6)                    |
+| Skill detail and MCP drill-down                                  | #27, #28                                               |
+| Plugin detail                                                    | none: the scope gives plugins no drill-down            |
+
+## The Dashboard
+
+- **Three kind counts and an availability card.** Skills, plugins and MCP servers count
+  Installations across the selected agents; the fourth card counts selected agents the last scan
+  observed. A count is only shown as a known number — the notice says which absence it is when
+  it is not.
+- **Zeros carry a reason.** `No scan has finished yet`, `No agents are selected`, `The
+selection changed and the next scan has not covered it yet`, and `None of the selected agents
+were found` are four different facts. Showing `0` without the notice makes absence look like
+  inventory.
+- **Freshness is recomputed, not stamped.** `Scanned 2 minutes ago` is derived from
+  `scan.completedAt` against a clock that ticks; a computed string with no clock would freeze
+  until the next push.
+- **The attention list is renderer-derived.** Main computes the scan; the renderer decides what
+  needs a person's eyes. It holds non-shadowed Installations whose status is Broken or Drifted,
+  Broken first, with the problem message on a Broken row.
+- **Every row names the Installation.** A row is not a status chip on a screen with no next
+  step: it links to the screen that explains that Installation (below).
+
+## The Agents screen
+
+- **One card per agent, in registry order.** Order is display order; no sorting control. A
+  deselected agent stays on the card list and says `Not selected`, because its paths are still
+  what the scanner would read.
+- **Availability is chosen from two facts.** The row carries `isAvailable: boolean | null`;
+  the label distinguishes `Not selected`, `Not scanned yet`, `Available` and `Not available`.
+  Selection and scan coverage never rewrite the availability fact.
+- **Every descriptor path is listed**, including paths for an agent the scan has never
+  observed, with its role (`native` or `compat`) and its own `Reveal`. The screen is where a
+  user learns what the app will read before trusting it.
+- **An unreadable kind degrades that kind alone.** The error sits inside the card, names the
+  kind's source and offers `Reveal in Finder` for that source — not for the agent's first path.
+  `Unreadable` is unknown, not empty: the count beside it is what the scan could read, not a
+  claim that the agent has none of that kind.
+- **Counts are the last scan's, per kind.** They do not reset when the selection changes; only
+  the availability label carries the `unknown`.
+
+## States, in precedence order
+
+The first matching row is the state; a later one never overrides an earlier one.
+
+| #   | State              | When                                                           | Dashboard says                                      | Agents shows                         |
+| --- | ------------------ | -------------------------------------------------------------- | --------------------------------------------------- | ------------------------------------ |
+| 1   | No scan            | `state.scan` is `null`                                         | notice + `availability arrives with the first scan` | zero-state above the cards           |
+| 2   | No agents selected | selection is empty                                             | notice naming Settings → Agents                     | zero-state, `Not selected` labels    |
+| 3   | Some available     | at least one selected agent is observed available              | counts and availability stand; no notice            | cards; `some` is not a zero-state    |
+| 4   | Awaiting scan      | no selected agent is available, and one has no observation yet | notice; availability counts only what was observed  | zero-state, `Not scanned yet` labels |
+| 5   | None available     | every selected agent was observed, none was available          | notice naming the folders and `Rescan`              | zero-state, `Not available` labels   |
+
+- **Unknown is not unavailable.** An agent selected a moment ago has no observation until the
+  next scan lands. Reporting it as `Not available` would state a fact about the directory that
+  nothing has checked (`GLOSSARY.md`).
+- **State 3 wins over state 4.** A scan that covered one selected agent and not another has
+  real counts to show; hiding them behind an "awaiting" notice would throw away the part that
+  is known.
+
+## The attention list's link contract
+
+Each row carries `agentId`, `sourceId`, kind, normalised name and path. The href names the
+Installation, never an opaque id and never a filesystem path:
+
+| Kind   | Href                                               | Destination                   |
+| ------ | -------------------------------------------------- | ----------------------------- |
+| Skill  | `/skills/<normalised name>?agent=<id>&source=<id>` | skill detail, #27             |
+| MCP    | `/mcp/<normalised name>?agent=<id>&source=<id>`    | MCP drill-down, #28           |
+| Plugin | `/plugins?agent=<id>&source=<id>`                  | plugin group; no detail route |
+
+Screens that have not shipped resolve to NotFound, so a stale link leaves evidence. The routes
+this build registers, and the pending ones above, are one constant in
+[`routes.ts`](../../src/renderer/src/routes.ts); the test that each row matches one of them is
+[`renderer-host.md`](../architecture/renderer-host.md) test 4.
+
+## Deferrals
+
+| Deferred                                                | Why not now                                          | Traced to                                    |
+| ------------------------------------------------------- | ---------------------------------------------------- | -------------------------------------------- |
+| Grouping or collapsing the attention list               | One list until a real home shows the need            | —                                            |
+| A condition model beyond Broken and Drifted in the list | The rest need the detail view that explains them     | #27                                          |
+| Per-agent status marks on the Dashboard                 | The Agents screen owns per-agent detail              | this document                                |
+| A "last scan" history or trend                          | Nothing persists scans; the app is a snapshot of now | [`data.md`](../architecture/data.md)         |
+| Revealing a path that does not exist                    | Finder's own error is the honest answer              | [`adapters.md`](../architecture/adapters.md) |
+
+## Interaction tests this implies
+
+Written when the screens existed; the unit matrix is `test/unit/agents-derive.test.ts`.
+
+- Availability is `null`, and the label `Not scanned yet`, for a selected agent with no
+  observation — never `Not available` and never a `none-available` notice.
+- Changing the selection does not rewrite the counts of an agent the last scan observed.
+- A deselected agent keeps its card, its paths and its last counts, and reads `Not selected`.
+- The freshness line advances while the window is open, with no new push.
+- An unreadable kind's Reveal names the source the scan failed to read, not the group's first
+  path.
+- Every attention href matches a route in `renderer-host.md`'s table or a pending entry in
+  `routes.ts`.

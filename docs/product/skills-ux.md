@@ -179,7 +179,7 @@ Eight, all reachable in the prototype through its states bar:
 
 ## Writing down what the Dashboard may link to
 
-A condition in the Dashboard's attention list links to `/skills/<normalised name>`, optionally with `?agent=<agentId>&source=<sourceId>` to name the Installation that caused it. The detail scrolls that Installation into view and gives it a one-time emphasis. The Dashboard's own composition — what the list holds, how many conditions it shows, how they are grouped — is not this document's and not this ticket's.
+A condition in the Dashboard's attention list links to `/skills/<normalised name>`, optionally with `?agent=<agentId>&source=<sourceId>` to name the Installation that caused it. The detail scrolls that Installation into view and gives it a one-time emphasis. The list's contents, and the link shapes for MCP and plugin rows, are [`dashboard-ux.md`](dashboard-ux.md)'s.
 
 ## Deferrals
 
@@ -194,7 +194,7 @@ A condition in the Dashboard's attention list links to `/skills/<normalised name
 | Rendering a skill's Markdown body                                        | New surface, new sanitiser, content written for an agent                                 | [`scope.md`](scope.md)                           |
 | Full-text or ranked search, cross-kind search, search inside the palette | `scope.md` defers all three                                                              | [`scope.md`](scope.md)                           |
 | Editing, renaming or duplicating a skill                                 | Out of scope for the MVP                                                                 | [`scope.md`](scope.md)                           |
-| The Dashboard's attention list itself                                    | No ticket yet; this document only fixes the link contract                                | —                                                |
+| The Dashboard's attention list itself                                    | Composed in [`dashboard-ux.md`](dashboard-ux.md)                                         | #26                                              |
 
 ## The prototype
 

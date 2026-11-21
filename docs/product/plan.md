@@ -40,7 +40,7 @@ The risk register and the build sequence for the MVP. It names the assumptions t
 
 ### T3 — named once, excluded
 
-Chrome and glass on Tahoe (vibrancy, the click-through limit in #1335), empty and error copy and tone, the layout details of screens no ticket owns, keyboard reach, and the icon set. None changes the milestone order or the scope, so none earns a row. The unowned screens are not risks but _inputs_: each owning milestone starts with a throwaway static mock under `docs/prototypes/`, agreed in conversation before its code — Dashboard and Agents in M1, the MCP view in M2, About and Copy diagnostics in M5, copy and tone swept in M6.
+Chrome and glass on Tahoe (vibrancy, the click-through limit in #1335), empty and error copy and tone, the layout details of screens no ticket owns, keyboard reach, and the icon set. None changes the milestone order or the scope, so none earns a row. The unowned screens are not risks but _inputs_: each owning milestone starts with a throwaway static mock under `docs/prototypes/`, agreed in conversation before its code — Dashboard and Agents in M1 (their states are [`dashboard-ux.md`](dashboard-ux.md)'s), the MCP view in M2, About and Copy diagnostics in M5, copy and tone swept in M6. The mock freezes at agreement: it is the agreement, not a preview of the build.
 
 ## Spikes
 
