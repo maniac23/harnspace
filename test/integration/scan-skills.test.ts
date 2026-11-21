@@ -97,10 +97,12 @@ describe('a scan of one agent and one kind', () => {
     expect(result.resources).toHaveLength(2)
     expect(result.resources.map((resource) => resource.name)).toEqual(['deploy', 'review'])
     expect(result.resources[0]?.description).toBe('Ship a release.')
+    expect(result.resources[0]?.frontmatter).toEqual({ name: 'deploy', description: 'Ship a release.' })
     expect(result.resources[0]?.files).toEqual([
-      '~/.claude/skills/deploy/SKILL.md',
-      '~/.claude/skills/deploy/scripts/run.sh',
+      { path: '~/.claude/skills/deploy/SKILL.md', size: expect.any(Number) },
+      { path: '~/.claude/skills/deploy/scripts/run.sh', size: expect.any(Number) },
     ])
+    expect(result.resources[0]?.files?.every((file) => file.size > 0)).toBe(true)
 
     expect(result.installations).toHaveLength(2)
     expect(result.installations).toEqual(
@@ -238,7 +240,15 @@ describe('a scan of one agent and one kind', () => {
     const hash = treeHash(fixture.home.resolve('.claude/skills/deploy'))
     expect(hash).not.toBeNull()
 
-    const baseline = [{ agentId: 'claude-code' as const, path: '.claude/skills/deploy', treeHash: hash ?? '' }]
+    const baseline = [
+      {
+        agentId: 'claude-code' as const,
+        path: '.claude/skills/deploy',
+        treeHash: hash ?? '',
+        installedAt: '2026-11-12T09:14:00.000Z',
+        origin: '/src/deploy',
+      },
+    ]
     const scanWithBaseline = () =>
       scan({
         home: fixture.home,
@@ -250,16 +260,47 @@ describe('a scan of one agent and one kind', () => {
 
     const managed = scanWithBaseline()
     expect(managed.installations[0]?.status).toBe('managed')
+    expect(managed.installations[0]?.managed).toEqual({
+      installedAt: '2026-11-12T09:14:00.000Z',
+      origin: '/src/deploy',
+    })
 
     fixture.write('.claude/skills/deploy/.DS_Store', 'finder junk')
     const afterFinder = scanWithBaseline()
     expect(afterFinder.installations[0]?.status).toBe('managed')
-    expect(afterFinder.resources[0]?.files).not.toContain('~/.claude/skills/deploy/.DS_Store')
+    expect(afterFinder.resources[0]?.files?.map((file) => file.path)).not.toContain('~/.claude/skills/deploy/.DS_Store')
 
     fixture.write('.claude/skills/deploy/SKILL.md', '---\nname: deploy\ndescription: Edited.\n---\n')
     expect(scanWithBaseline().installations[0]?.status).toBe('drifted')
 
     fixture.write('.claude/skills/deploy/SKILL.md', '---\nname: deploy\ndescription: "unterminated\n---\n')
     expect(scanWithBaseline().installations[0]?.status).toBe('broken')
+    expect(scanWithBaseline().installations[0]?.managed).toBeUndefined()
+  })
+
+  it('hashes only a name with more than one copy, so identical content is comparable', () => {
+    const fixture = fixtureHome()
+    fixture.write('.config/opencode/.keep', '')
+    fixture.write('.claude/skills/deploy/SKILL.md', '---\nname: deploy\ndescription: Ship a release.\n---\n')
+    fixture.write('.claude/skills/deploy/notes.md', 'same bytes\n')
+    fixture.write('.config/opencode/skills/deploy/SKILL.md', '---\nname: deploy\ndescription: Ship a release.\n---\n')
+    fixture.write('.config/opencode/skills/deploy/notes.md', 'same bytes\n')
+    writeSkill(fixture, 'review', skill('review', 'Review a diff.'))
+
+    const result = scan({
+      home: fixture.home,
+      selection: ['claude-code', 'opencode'],
+      baseline: [],
+      generation: 1,
+      now: () => new Date('2026-11-21T10:00:00.000Z'),
+    })
+
+    const deployResources = result.resources.filter((resource) => resource.name === 'deploy')
+    const reviewResource = result.resources.find((resource) => resource.name === 'review')
+
+    expect(deployResources).toHaveLength(2)
+    expect(deployResources[0]?.treeHash).toMatch(/^sha256:/)
+    expect(deployResources[0]?.treeHash).toBe(deployResources[1]?.treeHash)
+    expect(reviewResource?.treeHash).toBeUndefined()
   })
 })

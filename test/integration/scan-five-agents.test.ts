@@ -190,8 +190,8 @@ describe('five agents, three kinds', () => {
 
     expect(result.resources).toHaveLength(1)
     expect(result.resources[0]?.files).toEqual([
-      '~/.agents/skills/deploy/SKILL.md',
-      '~/.agents/skills/deploy/scripts/run.sh',
+      { path: '~/.agents/skills/deploy/SKILL.md', size: expect.any(Number) },
+      { path: '~/.agents/skills/deploy/scripts/run.sh', size: expect.any(Number) },
     ])
     expect(result.counters.filesRead).toBe(2)
   })

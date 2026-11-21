@@ -113,9 +113,16 @@ export const useAppStateStore = defineStore('appState', () => {
   const isScanning = computed(() => scanProgress.value !== null)
 
   /** The Skills list, derived once from the pushed state (no per-row channel). */
-  const skills = computed<SkillsSurface>(() =>
-    deriveSkillsSurface(state.value?.scan ?? null, state.value?.adapters ?? []),
-  )
+  const skills = computed<SkillsSurface>(() => {
+    const derived = deriveSkillsSurface(state.value?.scan ?? null, state.value?.adapters ?? [])
+    const selection = state.value?.settings.agentSelection
+    // A selection emptied after the last scan is already known to the renderer;
+    // waiting for the next pass would show rows for agents that are no longer read.
+    if (derived.kind !== 'no-scan' && selection !== undefined && selection.length === 0) {
+      return { kind: 'no-agents' }
+    }
+    return derived
+  })
 
   /** Broken and Drifted live Installations, for the Dashboard's attention list. */
   const attention = computed<AttentionSurface>(() =>

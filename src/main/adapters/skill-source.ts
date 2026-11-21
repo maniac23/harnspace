@@ -5,7 +5,7 @@ import { basename, join, sep } from 'node:path'
 import { parse as parseYaml } from 'yaml'
 
 import type { SourceDescriptor, SourceReadResult } from '../../shared/adapters/types'
-import type { HomePath, ParsedResource, Problem } from '../../shared/scan'
+import type { HomePath, ParsedResource, Problem, ResourceFile } from '../../shared/scan'
 import { compareBytes, isFinderJunk } from '../fs/naming'
 import { errorCode, messageOf } from '../fs/errors'
 import { displayHomePath, resolveHomePath } from './home-path'
@@ -68,7 +68,7 @@ const readListing = (root: string, environment: CodecEnvironment): ListingRead =
   })
 
 interface WalkResult {
-  readonly files: readonly HomePath[]
+  readonly files: readonly ResourceFile[]
   readonly problems: readonly Problem[]
 }
 
@@ -84,7 +84,7 @@ const walkFiles = (
   environment: CodecEnvironment,
 ): WalkResult =>
   environment.cache.read(`walk:${sourceRoot}:${directory}`, () => {
-    const files: HomePath[] = []
+    const files: ResourceFile[] = []
     const problems: Problem[] = []
     const visited = new Set<string>()
 
@@ -179,7 +179,7 @@ const walkFiles = (
           continue
         }
 
-        files.push(childDisplay)
+        files.push({ path: childDisplay, size: stat.size })
       }
 
       return true
@@ -193,6 +193,8 @@ interface ManifestRead {
   readonly name: string
   readonly description?: string
   readonly problem?: Problem
+  /** Top-level keys as the file spells them; `undefined` when it did not parse. */
+  readonly frontmatter?: Readonly<Record<string, string>>
 }
 
 type FrontmatterRead =
@@ -226,6 +228,29 @@ const fieldProblem = (path: HomePath, field: 'name' | 'description', label: stri
   path,
   message: `${label} has no ${field}`,
 })
+
+/**
+ * The detail pane prints keys and values verbatim, so a scalar is its own text
+ * and a composite keeps its structure rather than being flattened away. This is
+ * a display value, never a second parse: the frontmatter rules above already
+ * decided what the codec accepts.
+ */
+const frontmatterOf = (data: Record<string, unknown>): Readonly<Record<string, string>> | undefined => {
+  const entries = Object.entries(data)
+  if (entries.length === 0) return undefined
+
+  const display = (value: unknown): string => {
+    if (typeof value === 'string') return value
+    try {
+      return JSON.stringify(value) ?? String(value)
+    } catch {
+      // A YAML alias can describe a cycle; a display value must never throw.
+      return '[unreadable value]'
+    }
+  }
+
+  return Object.fromEntries(entries.map(([key, value]) => [key, display(value)]))
+}
 
 /**
  * Read one manifest. Parsing failures are Broken resources; the per-agent field
@@ -297,9 +322,13 @@ const readManifestAt = (
   }
 
   const { data } = frontmatter
+  const displayed = frontmatterOf(data)
+  const frontmatterField = displayed === undefined ? {} : { frontmatter: displayed }
+
   if (data.name !== undefined && typeof data.name !== 'string') {
     return {
       name: entryName,
+      ...frontmatterField,
       problem: {
         code: 'parse-error',
         severity: 'resource-broken',
@@ -311,6 +340,7 @@ const readManifestAt = (
   if (data.description !== undefined && typeof data.description !== 'string') {
     return {
       name: entryName,
+      ...frontmatterField,
       problem: {
         code: 'parse-error',
         severity: 'resource-broken',
@@ -324,13 +354,16 @@ const readManifestAt = (
   const description = typeof data.description === 'string' ? data.description.trim() : undefined
   const name = declared !== '' ? declared : entryName
 
-  if (rules.isNameRequired && declared === '') return { name, problem: fieldProblem(manifestHome, 'name', label) }
+  if (rules.isNameRequired && declared === '') {
+    return { name, ...frontmatterField, problem: fieldProblem(manifestHome, 'name', label) }
+  }
   if (rules.isDescriptionRequired && (description === undefined || description === '')) {
-    return { name, problem: fieldProblem(manifestHome, 'description', label) }
+    return { name, ...frontmatterField, problem: fieldProblem(manifestHome, 'description', label) }
   }
   if (rules.isNameMatchedToDirectory && declared !== '' && declared !== entryName) {
     return {
       name,
+      ...frontmatterField,
       problem: {
         code: 'name-mismatch',
         severity: 'resource-broken',
@@ -346,6 +379,7 @@ const readManifestAt = (
   ) {
     return {
       name,
+      ...frontmatterField,
       problem: {
         code: 'name-mismatch',
         severity: 'resource-broken',
@@ -355,7 +389,7 @@ const readManifestAt = (
     }
   }
 
-  return description === undefined ? { name } : { name, description }
+  return description === undefined ? { name, ...frontmatterField } : { name, description, ...frontmatterField }
 }
 
 const skillResource = (
@@ -363,8 +397,9 @@ const skillResource = (
   id: string,
   name: string,
   path: HomePath,
-  files: readonly HomePath[],
+  files: readonly ResourceFile[],
   description?: string,
+  frontmatter?: Readonly<Record<string, string>>,
 ): ParsedResource => {
   const resource: ParsedResource = {
     agentId: context.environment.agentId,
@@ -375,7 +410,11 @@ const skillResource = (
     path,
     files: [...files],
   }
-  return description === undefined ? resource : { ...resource, description }
+  return {
+    ...resource,
+    ...(description === undefined ? {} : { description }),
+    ...(frontmatter === undefined ? {} : { frontmatter }),
+  }
 }
 
 const listingResult = (context: SkillContext, listing: ListingRead): SourceReadResult | undefined => {
@@ -468,7 +507,17 @@ const readSkillDirectorySource = (context: SkillContext): SourceReadResult => {
     problems.push(...walk.problems)
     if (manifest.problem !== undefined) problems.push(manifest.problem)
 
-    resources.push(skillResource(context, entry.name, manifest.name, directoryHome, walk.files, manifest.description))
+    resources.push(
+      skillResource(
+        context,
+        entry.name,
+        manifest.name,
+        directoryHome,
+        walk.files,
+        manifest.description,
+        manifest.frontmatter,
+      ),
+    )
   }
 
   return { sourceId: source.id, status: 'read', resources, problems }
@@ -529,7 +578,17 @@ const readFlatOrNestedSkillSource = (context: SkillContext): SourceReadResult =>
       const walk = walkFiles(directory, directoryHome, realSourceRoot, environment)
       problems.push(...walk.problems)
       if (manifest.problem !== undefined) problems.push(manifest.problem)
-      resources.push(skillResource(context, entryName, manifest.name, directoryHome, walk.files, manifest.description))
+      resources.push(
+        skillResource(
+          context,
+          entryName,
+          manifest.name,
+          directoryHome,
+          walk.files,
+          manifest.description,
+          manifest.frontmatter,
+        ),
+      )
       return
     }
 
@@ -586,7 +645,23 @@ const readFlatOrNestedSkillSource = (context: SkillContext): SourceReadResult =>
       const id = entry.name.slice(0, -FLAT.length)
       const manifest = readManifestAt(path, id, context, entry.name)
       if (manifest.problem !== undefined) problems.push(manifest.problem)
-      resources.push(skillResource(context, id, manifest.name, pathHome, [pathHome], manifest.description))
+      let size = 0
+      try {
+        size = statSync(path).size
+      } catch {
+        // The listing saw it; a vanished file contributes a zero-size entry.
+      }
+      resources.push(
+        skillResource(
+          context,
+          id,
+          manifest.name,
+          pathHome,
+          [{ path: pathHome, size }],
+          manifest.description,
+          manifest.frontmatter,
+        ),
+      )
       continue
     }
 

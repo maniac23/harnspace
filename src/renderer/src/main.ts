@@ -1,9 +1,10 @@
 import { createPinia } from 'pinia'
 import { createApp, watch } from 'vue'
+import { createWebHistory } from 'vue-router'
 
 import type { Theme } from '../../shared/ipc/state'
 import App from './App.vue'
-import { router } from './router'
+import { createAppRouter } from './router'
 import { useAppStateStore } from './stores/app-state'
 import './styles/app.css'
 
@@ -25,7 +26,7 @@ document.addEventListener('securitypolicyviolation', (event) => {
   console.error(`content security policy violation: ${event.violatedDirective} ${event.blockedURI}`)
 })
 
-const app = createApp(App).use(createPinia()).use(router)
+const app = createApp(App).use(createPinia()).use(createAppRouter(createWebHistory()))
 
 /**
  * State is read once, before the first paint, and every later state arrives on

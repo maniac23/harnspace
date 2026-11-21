@@ -66,14 +66,14 @@ Attribution is also why the read memo cannot be a result cache: the same parsed 
 
 **Name normalisation** is the grouping key used by Skills and by the install preview: the name is NFC-normalised, trimmed, and casefolded before comparison, because macOS stores decomposed Unicode and agents disagree about case. The display spelling is the winner's, per agent, and the first agent in registry order wins across agents. Adapter-specific ids — OpenCode's path-derived ones — are never keys.
 
-The only hashing the scan performs is for managed baselines. A content-equality hint is computed on demand for the handful of Installations sharing one name, in the detail view, never across a whole scan.
+The only hashing the scan performs is for managed baselines and for a name that has more than one copy on disk. A content-equality hint is computed for that handful of Installations, never across a whole scan, because the renderer cannot read the filesystem and the detail pane still has to compare them.
 
 ## Managed state and drift
 
-`Managed` and `Drifted` describe a relationship between disk and a record; neither is visible on the filesystem alone. The scan therefore takes the baseline as an argument — minimum `{ path, agentId, treeHash }` — and the rest of the managed record (`installedAt`, origin, the backup that made it) belongs to #5 and [`data.md`](data.md).
+`Managed` and `Drifted` describe a relationship between disk and a record; neither is visible on the filesystem alone. The scan therefore takes the baseline as an argument — minimum `{ path, agentId, treeHash }` — and the rest of the managed record (`installedAt`, origin, the backup that made it) belongs to #5 and [`data.md`](data.md). The baseline may carry `installedAt` and `origin`; a matched Managed or Drifted Installation then reports them as `managed`, which is the only place the detail pane learns where the copy came from.
 
 - **Matching ignores the source id.** A managed installation is matched by (agent, resolved path), so a descriptor change cannot orphan a record.
-- **The tree hash covers relative paths, file contents and symlink targets**, not modes or timestamps. `.DS_Store` and `Thumbs.db` are not part of a resource: they are excluded from the entry set, from a resource's file list and from discovery, so browsing a skill in Finder cannot make it Drifted ([ADR-0010](../adr/0010-finder-junk-is-not-part-of-a-skill.md)). The exact canonicalisation is in [`backup-format.md`](backup-format.md#the-tree-hash) and must be reproduced identically here, since the baseline and the backup describe the same tree. It is recomputed for managed installations only; Detected ones have no baseline, and hashing every skill on every scan would spend the whole 3-second budget for nothing.
+- **The tree hash covers relative paths, file contents and symlink targets**, not modes or timestamps. `.DS_Store` and `Thumbs.db` are not part of a resource: they are excluded from the entry set, from a resource's file list and from discovery, so browsing a skill in Finder cannot make it Drifted ([ADR-0010](../adr/0010-finder-junk-is-not-part-of-a-skill.md)). The exact canonicalisation is in [`backup-format.md`](backup-format.md#the-tree-hash) and must be reproduced identically here, since the baseline and the backup describe the same tree. It is recomputed for managed installations and for the copies of a name that has more than one; hashing every skill on every scan would spend the whole 3-second budget for nothing.
 - **Broken outranks Drifted.** A hand-edited `SKILL.md` that no longer parses is the state the user must act on.
 - **A vanished path is gone, not drifted.** The managed path produces no Installation; the importer reconciles the removal ([`data.md`](data.md)).
 
@@ -125,6 +125,7 @@ type Installation = {
   status: 'detected' | 'managed' | 'drifted' | 'broken'
   shadowedBy?: string
   problem?: Problem
+  managed?: { installedAt: string; origin: string }
 }
 
 type ScanCounters = {
@@ -138,6 +139,8 @@ type ScanCounters = {
 ```
 
 Resources are parsed **once** and shared: frontmatter, description and file list live on `ParsedResource`, and an Installation points at it by `resourcePath`. Four agents over one directory produce four rows and one parsed resource. A resource that failed to parse still appears, so its Broken Installation has something to point at.
+
+`ParsedResource.files` carries each file's display path and size, because the detail pane prints both and the renderer cannot stat the tree. `frontmatter` carries the top-level keys and their display values verbatim, including keys the app does not know. `treeHash` is present only where the content hint needs it: a skill name with more than one copy on disk.
 
 A deselected agent appears nowhere in the result. `Settings → Agents` renders from the registry, which is why selection costs no restart.
 

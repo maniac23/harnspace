@@ -27,6 +27,9 @@ export interface ManagedBaseline {
   /** Home-relative without `~/`, as the durable record stores it. */
   readonly path: string
   readonly treeHash: string
+  /** The managed record's own facts; absent on a baseline built only to match. */
+  readonly installedAt?: string
+  readonly origin?: string
 }
 
 export interface ScanOptions {
@@ -67,19 +70,26 @@ const firstBrokenProblem = (resource: ParsedResource, problems: readonly Problem
 /**
  * Status precedence is Broken > Drifted > Managed > Detected. The baseline
  * matches on (agent, resolved path) and ignores the source, so a descriptor
- * change cannot orphan a record.
+ * change cannot orphan a record. A matched record also contributes the origin
+ * and installation date the detail pane prints; only Managed and Drifted rows
+ * carry them, because a Broken row has already lost the managed relationship.
  */
+interface StatusResult {
+  readonly status: Installation['status']
+  readonly managed?: NonNullable<Installation['managed']>
+}
+
 const statusOf = (options: {
   readonly installation: Installation
   readonly problem: Problem | undefined
   readonly baseline: ReadonlyMap<string, ManagedBaseline>
   readonly hashes: Map<string, string | null>
-}): Installation['status'] => {
-  if (options.problem !== undefined) return 'broken'
+}): StatusResult => {
+  if (options.problem !== undefined) return { status: 'broken' }
 
   const key = `${options.installation.agentId}\0${options.installation.resolvedPath}`
   const stored = options.baseline.get(key)
-  if (stored === undefined) return 'detected'
+  if (stored === undefined) return { status: 'detected' }
 
   let hash = options.hashes.get(options.installation.resolvedPath)
   if (hash === undefined) {
@@ -87,7 +97,15 @@ const statusOf = (options: {
     options.hashes.set(options.installation.resolvedPath, hash)
   }
 
-  return hash === stored.treeHash ? 'managed' : 'drifted'
+  const managed =
+    stored.installedAt === undefined || stored.origin === undefined
+      ? undefined
+      : { installedAt: stored.installedAt, origin: stored.origin }
+
+  return {
+    status: hash === stored.treeHash ? 'managed' : 'drifted',
+    ...(managed === undefined ? {} : { managed }),
+  }
 }
 
 /** Everything after the reads: identity, status, shadowing, ordering, counters. */
@@ -127,9 +145,10 @@ const assemble = (collected: SourceCollection, options: AssemblyOptions): ScanRe
         status: 'detected',
       }
 
+      const status = statusOf({ installation, problem, baseline, hashes })
       installations.push({
         ...installation,
-        status: statusOf({ installation, problem, baseline, hashes }),
+        ...status,
         ...(problem === undefined ? {} : { problem }),
       })
     }
@@ -183,12 +202,47 @@ const assemble = (collected: SourceCollection, options: AssemblyOptions): ScanRe
       compareBytes(left.message, right.message),
   )
 
-  const resources = [...resourcesByKey.values()].sort(
-    (left, right) =>
-      compareBytes(left.path, right.path) ||
-      compareBytes(left.kind, right.kind) ||
-      compareBytes(normaliseResourceName(left.name), normaliseResourceName(right.name)),
-  )
+  /**
+   * A content-equality hint is only meaningful where one name has more than one
+   * copy on disk. Hash those resources — the handful the detail compares — and
+   * leave every other resource without a hash, so this never becomes a pass
+   * over the whole tree (`discovery.md`).
+   */
+  const contentHashes = new Map<string, string>()
+  const copies = new Map<string, Set<string>>()
+  for (const installation of installations) {
+    if (installation.kind !== 'skill') continue
+    const key = normaliseResourceName(installation.name)
+    const paths = copies.get(key) ?? new Set<string>()
+    paths.add(installation.resolvedPath)
+    copies.set(key, paths)
+  }
+  for (const paths of copies.values()) {
+    if (paths.size < 2) continue
+    for (const path of paths) {
+      let hash = hashes.get(path)
+      if (hash === undefined) {
+        hash = treeHash(path)
+        hashes.set(path, hash)
+      }
+      if (hash !== null) contentHashes.set(path, hash)
+    }
+  }
+
+  const resources = [...resourcesByKey.values()]
+    .map((resource) => {
+      if (resource.kind !== 'skill') return resource
+
+      const resolvedPath = resolveHomePath(options.home, resource.path)
+      const hash = contentHashes.get(resolvedPath)
+      return hash === undefined ? resource : { ...resource, treeHash: hash }
+    })
+    .sort(
+      (left, right) =>
+        compareBytes(left.path, right.path) ||
+        compareBytes(left.kind, right.kind) ||
+        compareBytes(normaliseResourceName(left.name), normaliseResourceName(right.name)),
+    )
 
   return {
     generation: options.generation,

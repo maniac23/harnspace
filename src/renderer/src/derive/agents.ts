@@ -73,6 +73,10 @@ export interface AgentsSurface {
 
 const ZERO_COUNTS: Readonly<Record<ResourceKind, number>> = { skill: 0, plugin: 0, mcp: 0 }
 
+/** The display name the registry carries, or the id when it has no descriptor. */
+export const agentDisplayName = (adapters: readonly AdapterDescriptor[], agentId: AgentId): string =>
+  adapters.find((adapter) => adapter.agentId === agentId)?.displayName ?? agentId
+
 const pathsOf = (source: SourceDescriptor, unreadablePaths: ReadonlySet<HomePath>): AgentSourcePath => ({
   sourceId: source.id,
   path: source.path,

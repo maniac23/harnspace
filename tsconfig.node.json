@@ -22,11 +22,6 @@
     "playwright.config.ts",
     "src/main/**/*.ts",
     "src/preload/**/*.ts",
-    "src/shared/**/*.ts",
-    "test/unit/**/*.ts",
-    "test/integration/**/*.ts",
-    "test/support/**/*.ts",
-    "test/setup.ts",
-    "test/e2e/**/*.ts"
+    "src/shared/**/*.ts"
   ]
 }

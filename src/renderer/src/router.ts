@@ -1,27 +1,38 @@
-import { createRouter, createWebHistory } from 'vue-router'
+import { createRouter, type RouteRecordRaw, type RouterHistory } from 'vue-router'
 
 import { SHIPPED_ROUTE_PATHS } from './routes'
 import AgentsView from './views/AgentsView.vue'
 import DashboardView from './views/DashboardView.vue'
 import NotFoundView from './views/NotFoundView.vue'
+import SkillDetailView from './views/SkillDetailView.vue'
+import SkillsPlaceholderView from './views/SkillsPlaceholderView.vue'
 import SkillsView from './views/SkillsView.vue'
+
+/**
+ * The routes this build registers. The skills detail is a child of the section
+ * route, so the toolbar and list stay mounted while the selection changes
+ * (`docs/architecture/renderer-host.md`). Names that do not exist yet are in
+ * `routes.ts`'s pending list and land on NotFound rather than redirecting: a
+ * stale link should leave evidence, not erase it.
+ */
+export const routes: RouteRecordRaw[] = [
+  { path: '/', redirect: SHIPPED_ROUTE_PATHS.dashboard },
+  { path: SHIPPED_ROUTE_PATHS.dashboard, name: 'dashboard', component: DashboardView },
+  {
+    path: SHIPPED_ROUTE_PATHS.skills,
+    component: SkillsView,
+    children: [
+      { path: '', name: 'skills', component: SkillsPlaceholderView },
+      { path: ':name', name: 'skill-detail', component: SkillDetailView },
+    ],
+  },
+  { path: SHIPPED_ROUTE_PATHS.agents, name: 'agents', component: AgentsView },
+  { path: '/:pathMatch(.*)*', name: 'not-found', component: NotFoundView },
+]
 
 /**
  * `createWebHistory` is only honest because the renderer is served from the
  * `app://` scheme; `file://` is not a standard scheme and history routing
- * misbehaves there (ADR-0002).
- *
- * The route table is the one in `docs/architecture/renderer-host.md`. Screens
- * that do not exist yet land on NotFound rather than redirecting: a stale link
- * should leave evidence, not erase it.
+ * misbehaves there (ADR-0002). Tests build the same table over a memory history.
  */
-export const router = createRouter({
-  history: createWebHistory(),
-  routes: [
-    { path: '/', redirect: SHIPPED_ROUTE_PATHS.dashboard },
-    { path: SHIPPED_ROUTE_PATHS.dashboard, name: 'dashboard', component: DashboardView },
-    { path: SHIPPED_ROUTE_PATHS.skills, name: 'skills', component: SkillsView },
-    { path: SHIPPED_ROUTE_PATHS.agents, name: 'agents', component: AgentsView },
-    { path: '/:pathMatch(.*)*', name: 'not-found', component: NotFoundView },
-  ],
-})
+export const createAppRouter = (history: RouterHistory) => createRouter({ history, routes })

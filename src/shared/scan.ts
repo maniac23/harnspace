@@ -105,9 +105,27 @@ export const PluginManifestSchema = z
 export type PluginManifest = z.infer<typeof PluginManifestSchema>
 
 /**
+ * One file of a resource, with the size the detail pane prints. `path` is the
+ * display path; a skill's tree is listed once and shared by every Installation
+ * over it.
+ */
+export const ResourceFileSchema = z
+  .object({
+    path: HomePathSchema,
+    size: z.number().int().nonnegative(),
+  })
+  .strict()
+
+export type ResourceFile = z.infer<typeof ResourceFileSchema>
+
+/**
  * One parsed unit of disk, shared by every Installation that arrived through
  * the same resolved path. `files` is the skill's own listing, not a scan of the
  * source, so a preview can count what a write would copy.
+ *
+ * `frontmatter` and `treeHash` are the detail pane's facts. The hash exists only
+ * for skills whose content is compared (more than one copy of the name); the
+ * body is never read into the result.
  *
  * MCP is the exception to "one resource per path": one config file holds many
  * entries, so its resources are keyed by (path, kind, name) instead.
@@ -122,13 +140,31 @@ export const ParsedResourceSchema = z
     name: z.string().min(1),
     description: z.string().optional(),
     path: HomePathSchema,
-    files: z.array(HomePathSchema).optional(),
+    files: z.array(ResourceFileSchema).optional(),
+    /** Top-level keys and their display values, in file order. */
+    frontmatter: z.record(z.string(), z.string()).optional(),
+    /** `treeHash` of this resource, when a name has more than one copy. */
+    treeHash: z.string().optional(),
     manifest: PluginManifestSchema.optional(),
     mcp: McpServerEntrySchema.optional(),
   })
   .strict()
 
 export type ParsedResource = z.infer<typeof ParsedResourceSchema>
+
+/**
+ * What a recorded install carries into the detail pane. Only Managed and
+ * Drifted Installations have one: the record is what makes them those statuses
+ * (`discovery.md`).
+ */
+export const ManagedInstallationSchema = z
+  .object({
+    installedAt: z.string().min(1),
+    origin: z.string().min(1),
+  })
+  .strict()
+
+export type ManagedInstallation = z.infer<typeof ManagedInstallationSchema>
 
 export const InstallationSchema = z
   .object({
@@ -143,6 +179,7 @@ export const InstallationSchema = z
     status: z.enum(INSTALLATION_STATUSES),
     shadowedBy: z.string().optional(),
     problem: ProblemSchema.optional(),
+    managed: ManagedInstallationSchema.optional(),
   })
   .strict()
 

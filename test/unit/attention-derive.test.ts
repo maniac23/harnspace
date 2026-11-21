@@ -81,7 +81,7 @@ describe('the attention list', () => {
           status: 'broken',
           path: '~/.agents/skills/deploy',
           href: '/skills/deploy?agent=codex&source=skills-native',
-          problemMessage: 'the file has no YAML frontmatter',
+          problemMessage: 'The frontmatter could not be parsed.',
         },
         {
           key: 'claude-code\0skills-native\0skill\0review\0~/.claude/skills/review',

@@ -1,101 +1,272 @@
 <template>
-  <main class="flex min-h-screen flex-col bg-canvas" data-testid="skills">
-    <header class="flex h-(--ah-size-toolbar) shrink-0 items-center border-b border-border px-(--ah-space-6)">
-      <h1 class="text-title-3 text-text">Skills</h1>
+  <main class="flex h-screen flex-col overflow-hidden bg-canvas" data-testid="skills">
+    <header
+      class="flex h-(--ah-size-toolbar) shrink-0 items-center gap-(--ah-space-5) border-b border-border bg-canvas px-(--ah-space-6)"
+    >
+      <h1 class="shrink-0 text-title-3 text-text">Skills</h1>
+      <span class="min-w-(--ah-space-5) flex-1" />
+      <p class="truncate text-small text-text-subtle" data-testid="skills-freshness">{{ freshness }}</p>
+      <input
+        ref="filterInput"
+        v-model="filter"
+        type="search"
+        class="h-(--ah-size-control-md) w-(--ah-size-filter-width) shrink-0 rounded-md border border-border-control bg-surface px-(--ah-space-4) text-base text-text placeholder:text-text-subtle"
+        placeholder="Filter skills"
+        aria-label="Filter skills"
+        autocomplete="off"
+        data-testid="skills-filter"
+      />
     </header>
 
-    <section v-if="store.skills.kind === 'rows'" class="flex flex-1 flex-col bg-surface" aria-label="Skills">
-      <SkillSourceWarnings v-if="warnings.length > 0" :warnings="warnings" />
+    <SkillSourceWarnings v-if="warnings.length > 0" :warnings="warnings" />
 
-      <ul role="list" data-testid="skills-list">
-        <li
-          v-for="row in store.skills.rows"
-          :key="row.key"
-          class="flex h-(--ah-size-row-list) items-center gap-(--ah-space-4) px-(--ah-space-6)"
-          data-testid="skill-row"
-        >
-          <span class="flex min-w-0 flex-1 items-baseline gap-(--ah-space-4)">
-            <span class="max-w-3/5 truncate text-base-medium text-text" data-testid="skill-name">
-              {{ row.name }}
-            </span>
-            <span
-              v-if="row.description !== undefined"
-              class="min-w-0 flex-1 truncate text-small text-text-muted"
-              data-testid="skill-description"
-            >
-              {{ row.description }}
-            </span>
-          </span>
-          <SkillStatus :status="row.status" />
-        </li>
-      </ul>
-    </section>
-
-    <section v-else-if="store.skills.kind === 'empty'" class="flex flex-1 flex-col bg-surface">
-      <SkillSourceWarnings v-if="warnings.length > 0" :warnings="warnings" />
-
-      <div class="px-(--ah-space-9)">
-        <div class="mx-auto flex max-w-xl flex-col gap-(--ah-space-5) py-(--ah-space-12)" data-testid="skills-empty">
-          <h2 class="text-title-3 text-text">No skills found</h2>
-
-          <p v-if="store.skills.sources.length === 0" class="text-body text-text-muted">
-            No agents are selected, so nothing was read.
-          </p>
-          <p v-else class="text-body text-text-muted">
-            No skills were found. These are the skill folders the agents look in on this Mac:
-          </p>
-
-          <div v-if="store.skills.sources.length > 0" class="flex flex-col gap-(--ah-space-4)">
-            <SkillSourceCard v-for="source in store.skills.sources" :key="sourceKey(source)" :source="source" />
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section
-      v-else-if="store.skills.kind === 'error'"
-      class="flex flex-1 flex-col bg-surface"
-      data-testid="skills-error"
-    >
-      <div class="px-(--ah-space-9)">
+    <div class="flex min-h-0 flex-1">
+      <section
+        ref="listPane"
+        class="flex w-(--ah-size-list-width) shrink-0 flex-col overflow-y-auto border-r border-border bg-surface"
+        role="group"
+        aria-label="Skills"
+        tabindex="0"
+        data-testid="skills-list"
+      >
         <div
-          class="mx-auto mt-(--ah-space-9) max-w-xl border-l border-status-broken bg-surface-raised p-(--ah-space-6)"
+          v-if="store.isScanning"
+          class="flex flex-col gap-(--ah-space-4) border-b border-border px-(--ah-space-5) py-(--ah-space-4)"
+          data-testid="skills-scanning"
         >
-          <h2 class="text-base-medium text-text">A skills folder could not be read</h2>
-          <p class="mt-(--ah-space-2) text-small text-text-muted">
-            This list may be missing skills, because one or more agent folders could not be opened.
-          </p>
-          <div class="mt-(--ah-space-5) flex flex-col gap-(--ah-space-4)">
-            <SkillSourceCard v-for="source in store.skills.sources" :key="sourceKey(source)" :source="source" />
-          </div>
+          <span class="text-small text-text-muted">Scanning…</span>
+          <span class="h-(--ah-space-1) w-full animate-pulse rounded-pill bg-accent" aria-hidden="true" />
+          <span class="truncate font-mono text-mono text-text-subtle">{{ progressLabel }}</span>
         </div>
-      </div>
-    </section>
 
-    <section v-else class="flex-1 px-(--ah-space-9)" data-testid="skills-no-scan">
-      <p class="py-(--ah-space-12) text-body text-text-muted">No scan has finished yet, so there is nothing to list.</p>
-    </section>
+        <template v-if="surface.kind === 'rows'">
+          <p
+            v-if="visibleRows.length === 0"
+            class="flex flex-col items-start gap-(--ah-space-4) px-(--ah-space-5) py-(--ah-space-5)"
+            data-testid="skills-no-match"
+          >
+            <span class="text-small text-text-muted">No skills match “{{ filter.trim() }}”.</span>
+            <Button variant="ghost" size="sm" data-testid="skills-clear-filter" @click="clearFilter"
+              >Clear the filter</Button
+            >
+          </p>
+
+          <div v-if="visibleRows.length > 0" role="listbox" aria-label="Skills">
+            <div
+              v-for="row in visibleRows"
+              :key="row.key"
+              role="option"
+              :aria-selected="row.key === selectedKey"
+              class="flex h-(--ah-size-row-list) shrink-0 items-center gap-(--ah-space-4) px-(--ah-space-5) transition-colors hover:bg-accent-tint"
+              :class="{ 'bg-accent-tint': row.key === selectedKey }"
+              data-testid="skill-row"
+              :data-skill-key="row.key"
+              @click="select(row.key)"
+            >
+              <span class="flex min-w-0 flex-1 items-baseline gap-(--ah-space-4)">
+                <span class="max-w-3/5 truncate text-base-medium text-text" data-testid="skill-name">{{
+                  row.name
+                }}</span>
+                <span
+                  v-if="row.description !== undefined"
+                  class="min-w-0 flex-1 truncate text-small text-text-muted"
+                  data-testid="skill-description"
+                >
+                  {{ row.description }}
+                </span>
+              </span>
+              <SkillStatus :status="row.status" />
+            </div>
+          </div>
+        </template>
+
+        <div
+          v-else-if="surface.kind === 'no-scan' && !store.isScanning"
+          class="flex flex-col items-start gap-(--ah-space-4) px-(--ah-space-5) py-(--ah-space-5)"
+          data-testid="skills-no-scan"
+        >
+          <span class="text-small text-text-muted">No scan has finished yet, so there is nothing to list.</span>
+          <Button variant="outline" size="sm" data-testid="skills-rescan" @click="rescan">Rescan</Button>
+        </div>
+
+        <div
+          v-else-if="surface.kind === 'no-agents'"
+          class="flex flex-col items-start gap-(--ah-space-4) px-(--ah-space-5) py-(--ah-space-5)"
+          data-testid="skills-no-agents"
+        >
+          <span class="text-small text-text-muted">
+            No agents are selected, so nothing was read. Select at least one agent in Settings → Agents.
+          </span>
+        </div>
+
+        <div
+          v-else-if="surface.kind === 'empty' || surface.kind === 'error'"
+          class="flex flex-col gap-(--ah-space-5) px-(--ah-space-5) py-(--ah-space-5)"
+          data-testid="skills-empty"
+        >
+          <div class="flex flex-col gap-(--ah-space-3)">
+            <h2 class="text-title-3 text-text">No skills found</h2>
+            <p class="text-small text-text-muted">
+              {{
+                surface.kind === 'error'
+                  ? 'No skill folders could be read, so this list is incomplete.'
+                  : 'No skills were found in the skill folders the selected agents read on this Mac:'
+              }}
+            </p>
+          </div>
+          <div v-if="surface.kind === 'empty'" class="flex flex-col gap-(--ah-space-4)">
+            <SkillSourceCard v-for="source in surface.sources" :key="sourceKey(source)" :source="source" />
+          </div>
+          <Button variant="outline" size="sm" class="self-start" data-testid="skills-rescan" @click="rescan"
+            >Rescan</Button
+          >
+        </div>
+      </section>
+
+      <section
+        ref="detailPane"
+        class="min-w-0 flex-1 overflow-y-auto"
+        tabindex="-1"
+        aria-label="Skill detail"
+        data-testid="skills-detail-pane"
+      >
+        <RouterView />
+      </section>
+    </div>
   </main>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { RouterView, useRoute, useRouter } from 'vue-router'
 
+import { normaliseResourceName } from '../../../shared/scan'
 import SkillSourceCard from '../components/SkillSourceCard/SkillSourceCard.vue'
 import SkillSourceWarnings from '../components/SkillSourceWarnings/SkillSourceWarnings.vue'
 import SkillStatus from '../components/SkillStatus/SkillStatus.vue'
-import type { SkillSource, SkillSourceWarning } from '../derive/skills'
+import Button from '../components/ui/Button/Button.vue'
+import { useScanFreshness } from '../composables/useScanFreshness'
+import { agentDisplayName } from '../derive/agents'
+import type { SkillRow, SkillSource } from '../derive/skills'
 import { useAppStateStore } from '../stores/app-state'
 
-// This ticket's screen is the list alone: the filter, the detail pane and the
-// install flow arrive with the split view (#27). The rows and the four states
-// all come from the one pushed state (`docs/product/skills-ux.md`).
+// The section is a toolbar, a fixed-width list and a detail pane; the route is
+// the selection, the filter is view state, and neither pane scrolls the other
+// (`docs/product/skills-ux.md`). Install and remove arrive with the write-path
+// tickets; this milestone is the read surface, so the toolbar has no dead action.
 const store = useAppStateStore()
+const route = useRoute()
+const router = useRouter()
+const freshness = useScanFreshness()
 
-const warnings = computed<readonly SkillSourceWarning[]>(() => {
-  const surface = store.skills
-  return surface.kind === 'rows' || surface.kind === 'empty' ? surface.warnings : []
+const surface = computed(() => store.skills)
+const warnings = computed(() =>
+  surface.value.kind === 'rows' || surface.value.kind === 'empty' || surface.value.kind === 'error'
+    ? surface.value.warnings
+    : [],
+)
+const rows = computed<readonly SkillRow[]>(() => (surface.value.kind === 'rows' ? surface.value.rows : []))
+
+const filter = ref('')
+const filterInput = ref<HTMLInputElement | null>(null)
+const listPane = ref<HTMLElement | null>(null)
+const detailPane = ref<HTMLElement | null>(null)
+
+const query = computed(() => filter.value.trim().toLowerCase())
+const visibleRows = computed(() => {
+  if (query.value === '') return rows.value
+  return rows.value.filter(
+    (row) =>
+      row.name.toLowerCase().includes(query.value) ||
+      (row.description !== undefined && row.description.toLowerCase().includes(query.value)),
+  )
+})
+
+const selectedKey = computed(() => {
+  const name = route.params.name
+  return typeof name === 'string' && name !== '' ? normaliseResourceName(name) : null
+})
+
+const progressLabel = computed(() => {
+  const progress = store.scanProgress
+  if (progress === null) return ''
+  return `${agentDisplayName(store.state?.adapters ?? [], progress.agentId)} · ${progress.sourceId}`
 })
 
 const sourceKey = (source: SkillSource): string => `${source.agentId}:${source.sourceId}`
+
+const select = (key: string): void => {
+  listPane.value?.focus()
+  void router.replace({ name: 'skill-detail', params: { name: key } })
+}
+
+/** Arrow keys move the selection and replace the route, so history never fills. */
+const moveSelection = (delta: 1 | -1): void => {
+  if (visibleRows.value.length === 0) return
+
+  const current = visibleRows.value.findIndex((row) => row.key === selectedKey.value)
+  if (current === -1) {
+    select(visibleRows.value[delta === 1 ? 0 : visibleRows.value.length - 1]?.key ?? '')
+    return
+  }
+
+  const next = Math.min(Math.max(current + delta, 0), visibleRows.value.length - 1)
+  select(visibleRows.value[next]?.key ?? '')
+}
+
+const clearFilter = (): void => {
+  filter.value = ''
+  filterInput.value?.blur()
+}
+
+const rescan = (): void => {
+  void store.startScan()
+}
+
+const focusDetail = (): void => {
+  detailPane.value?.focus()
+}
+
+const isListTarget = (target: EventTarget | null): boolean =>
+  target instanceof Node && listPane.value !== null && listPane.value.contains(target)
+
+const onKeydown = (event: KeyboardEvent): void => {
+  if (event.metaKey && event.key.toLowerCase() === 'f') {
+    event.preventDefault()
+    filterInput.value?.focus()
+    filterInput.value?.select()
+    return
+  }
+
+  if (event.key === 'Escape') {
+    if (event.target instanceof HTMLElement && event.target === filterInput.value) {
+      event.preventDefault()
+      clearFilter()
+      return
+    }
+    if (selectedKey.value !== null) {
+      event.preventDefault()
+      void router.replace({ name: 'skills' })
+    }
+    return
+  }
+
+  // The arrow keys and Return belong to the list while it holds focus; the
+  // detail pane keeps its own arrow-key scrolling (`skills-ux.md`).
+  if (!isListTarget(event.target)) return
+
+  if (event.key === 'Enter') {
+    event.preventDefault()
+    focusDetail()
+    return
+  }
+
+  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    event.preventDefault()
+    moveSelection(event.key === 'ArrowDown' ? 1 : -1)
+  }
+}
+
+onMounted(() => window.addEventListener('keydown', onKeydown))
+onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 </script>

@@ -150,7 +150,7 @@ export const collectSources = function* (options: CollectOptions): Generator<Sca
           sourcesRead += 1
           problems.push(...result.problems)
           for (const resource of result.resources) {
-            for (const file of resource.files ?? []) filePaths.add(file)
+            for (const file of resource.files ?? []) filePaths.add(file.path)
           }
           const problemState = problemStateOf(result.problems)
           if (problemState !== undefined) mergeKindState(observation.kinds, source.kind, problemState)

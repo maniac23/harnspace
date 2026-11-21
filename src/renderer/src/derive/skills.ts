@@ -4,10 +4,16 @@ import {
   installationStatusRank,
   normaliseResourceName,
   type HomePath,
+  type Installation as ScanInstallation,
   type InstallationStatus,
   type KindState,
+  type ManagedInstallation,
+  type ParsedResource,
+  type Problem,
   type ScanResult,
+  type SourceRole,
 } from '../../../shared/scan'
+import { agentDisplayName } from './agents'
 
 /**
  * The Skills list's own derivation, kept out of the store and the view so it
@@ -45,13 +51,18 @@ export interface SkillSourceWarning {
 
 export type SkillsSurface =
   | { readonly kind: 'no-scan' }
+  | { readonly kind: 'no-agents' }
   | { readonly kind: 'rows'; readonly rows: readonly SkillRow[]; readonly warnings: readonly SkillSourceWarning[] }
   | {
       readonly kind: 'empty'
       readonly sources: readonly SkillSource[]
       readonly warnings: readonly SkillSourceWarning[]
     }
-  | { readonly kind: 'error'; readonly sources: readonly SkillSource[] }
+  | {
+      readonly kind: 'error'
+      readonly sources: readonly SkillSource[]
+      readonly warnings: readonly SkillSourceWarning[]
+    }
 
 export const STATUS_LABELS: Readonly<Record<InstallationStatus, string>> = {
   detected: 'Detected',
@@ -63,6 +74,8 @@ export const STATUS_LABELS: Readonly<Record<InstallationStatus, string>> = {
 /** The tuple orders Detected < Managed < Drifted < Broken, so its index is the rank. */
 const worse = (left: InstallationStatus, right: InstallationStatus): InstallationStatus =>
   installationStatusRank(right) > installationStatusRank(left) ? right : left
+
+const byPath = (left: string, right: string): number => (left < right ? -1 : left > right ? 1 : 0)
 
 const skillSourcesOf = (scan: ScanResult, adapters: readonly AdapterDescriptor[]): SkillSource[] => {
   const sources: SkillSource[] = []
@@ -92,6 +105,25 @@ const isWarningState = (state: KindState): state is SkillSourceWarning['reason']
 const warningsOf = (sources: readonly SkillSource[]): SkillSourceWarning[] =>
   sources.flatMap((source) => (isWarningState(source.kindState) ? [{ source, reason: source.kindState }] : []))
 
+/**
+ * Skill Installations grouped by normalised name, in the scan's own order. Rows
+ * and the detail both start here, so a row and its pane cannot disagree about
+ * which Installations make up one skill.
+ */
+const skillGroups = (scan: ScanResult): ReadonlyMap<string, readonly ScanInstallation[]> => {
+  const groups = new Map<string, ScanInstallation[]>()
+
+  for (const installation of scan.installations) {
+    if (installation.kind !== 'skill') continue
+    const key = normaliseResourceName(installation.name)
+    const group = groups.get(key)
+    if (group === undefined) groups.set(key, [installation])
+    else group.push(installation)
+  }
+
+  return groups
+}
+
 export const deriveSkillRows = (scan: ScanResult | null): SkillRow[] => {
   if (scan === null) return []
 
@@ -102,31 +134,11 @@ export const deriveSkillRows = (scan: ScanResult | null): SkillRow[] => {
     }
   }
 
-  interface Installation {
-    readonly name: string
-    readonly agentId: AgentId
-    readonly resourcePath: HomePath
-    readonly status: InstallationStatus
-  }
-
-  const groups = new Map<string, Installation[]>()
-  for (const installation of scan.installations) {
-    if (installation.kind !== 'skill' || installation.shadowedBy !== undefined) continue
-
-    const key = normaliseResourceName(installation.name)
-    const group = groups.get(key) ?? []
-    group.push({
-      name: installation.name,
-      agentId: installation.agentId,
-      resourcePath: installation.resourcePath,
-      status: installation.status,
-    })
-    groups.set(key, group)
-  }
-
   const rows: SkillRow[] = []
-  for (const [key, group] of groups) {
-    const ordered = [...group].sort((left, right) => agentRank(left.agentId) - agentRank(right.agentId))
+  for (const [key, group] of skillGroups(scan)) {
+    const ordered = group
+      .filter((installation) => installation.shadowedBy === undefined)
+      .sort((left, right) => agentRank(left.agentId) - agentRank(right.agentId))
     const winner = ordered[0]
     if (winner === undefined) continue
 
@@ -144,11 +156,140 @@ export const deriveSkillRows = (scan: ScanResult | null): SkillRow[] => {
     })
   }
 
-  return rows.sort((left, right) => (left.key < right.key ? -1 : left.key > right.key ? 1 : 0))
+  return rows.sort((left, right) => byPath(left.key, right.key))
+}
+
+export interface SkillFileEntry {
+  /** Relative to the skill directory, or the file itself for a flat skill. */
+  readonly path: string
+  readonly size: number
+}
+
+export interface SkillFrontmatterEntry {
+  readonly key: string
+  readonly value: string
+}
+
+export interface SkillInstallationView {
+  /** Stable for the selected skill within one scan. */
+  readonly key: string
+  readonly agentId: AgentId
+  readonly agentName: string
+  readonly sourceId: string
+  readonly role: SourceRole
+  readonly path: HomePath
+  readonly status: InstallationStatus
+  readonly isShadowed: boolean
+  /** The first earlier copy with equal content and a different path. */
+  readonly identicalTo?: string
+  readonly managed?: ManagedInstallation
+}
+
+export interface SkillDetail {
+  readonly key: string
+  readonly name: string
+  readonly description?: string
+  /** Non-shadowed Installations; the skill's own count. */
+  readonly agents: number
+  readonly primaryPath: HomePath
+  readonly files: readonly SkillFileEntry[]
+  readonly frontmatter: readonly SkillFrontmatterEntry[]
+  readonly installations: readonly SkillInstallationView[]
+  /** The first live `resource-broken` problem, which the notice explains. */
+  readonly problem?: Problem
+}
+
+const relativeToSkill = (path: HomePath, root: HomePath): string => {
+  if (path === root) return path.split('/').slice(-1)[0] ?? path
+  const prefix = `${root}/`
+  return path.startsWith(prefix) ? path.slice(prefix.length) : path
+}
+
+/**
+ * One skill's detail, derived from the same pushed scan as its row. Installation
+ * order is the scan's own rule — agents in registry order, then resolved path —
+ * and the identical caption is evidence only: it never merges or reorders rows
+ * (`docs/product/skills-ux.md`).
+ */
+export const deriveSkillDetail = (
+  scan: ScanResult | null,
+  key: string,
+  adapters: readonly AdapterDescriptor[],
+): SkillDetail | undefined => {
+  if (scan === null) return undefined
+
+  const group = skillGroups(scan).get(key)
+  if (group === undefined) return undefined
+
+  const installations = [...group].sort(
+    (left, right) =>
+      agentRank(left.agentId) - agentRank(right.agentId) || byPath(left.resolvedPath, right.resolvedPath),
+  )
+  if (installations.length === 0) return undefined
+
+  const resources = new Map<HomePath, ParsedResource>()
+  for (const resource of scan.resources) {
+    if (resource.kind === 'skill') resources.set(resource.path, resource)
+  }
+
+  const live = installations.filter((installation) => installation.shadowedBy === undefined)
+  if (live.length === 0) return undefined
+
+  const primary = live[0] ?? installations[0]
+  if (primary === undefined) return undefined
+  const resource = resources.get(primary.resourcePath)
+  if (resource === undefined) return undefined
+
+  const views: SkillInstallationView[] = installations.map((installation, index) => {
+    const hash = resources.get(installation.resourcePath)?.treeHash
+    const identicalTo = installations.slice(0, index).find((candidate) => {
+      const candidateHash = resources.get(candidate.resourcePath)?.treeHash
+      return (
+        candidate.resourcePath !== installation.resourcePath &&
+        hash !== undefined &&
+        candidateHash !== undefined &&
+        candidateHash === hash
+      )
+    })
+
+    const managed =
+      installation.managed === undefined || (installation.status !== 'managed' && installation.status !== 'drifted')
+        ? undefined
+        : installation.managed
+
+    return {
+      key: `${installation.agentId}:${installation.sourceId}:${installation.resourcePath}`,
+      agentId: installation.agentId,
+      agentName: agentDisplayName(adapters, installation.agentId),
+      sourceId: installation.sourceId,
+      role: installation.role,
+      path: installation.resourcePath,
+      status: installation.status,
+      isShadowed: installation.shadowedBy !== undefined,
+      ...(identicalTo === undefined ? {} : { identicalTo: agentDisplayName(adapters, identicalTo.agentId) }),
+      ...(managed === undefined ? {} : { managed }),
+    }
+  })
+
+  const problem = [...live, ...installations].find((installation) => installation.problem !== undefined)?.problem
+
+  return {
+    key,
+    name: primary.name,
+    ...(resource.description === undefined || resource.description === '' ? {} : { description: resource.description }),
+    agents: live.length,
+    primaryPath: primary.resourcePath,
+    files: (resource.files ?? []).map((file) => ({ path: relativeToSkill(file.path, resource.path), size: file.size })),
+    frontmatter: Object.entries(resource.frontmatter ?? {}).map(([entryKey, value]) => ({ key: entryKey, value })),
+    installations: views,
+    ...(problem === undefined ? {} : { problem }),
+  }
 }
 
 export const deriveSkillsSurface = (scan: ScanResult | null, adapters: readonly AdapterDescriptor[]): SkillsSurface => {
   if (scan === null) return { kind: 'no-scan' }
+
+  if (scan.agents.length === 0) return { kind: 'no-agents' }
 
   const rows = deriveSkillRows(scan)
   const sources = skillSourcesOf(scan, adapters)
@@ -157,7 +298,7 @@ export const deriveSkillsSurface = (scan: ScanResult | null, adapters: readonly 
   if (rows.length > 0) return { kind: 'rows', rows, warnings }
 
   const unreadable = sources.filter((source) => source.kindState === 'unreadable')
-  if (unreadable.length > 0) return { kind: 'error', sources: unreadable }
+  if (unreadable.length > 0) return { kind: 'error', sources: unreadable, warnings }
 
   return { kind: 'empty', sources, warnings }
 }

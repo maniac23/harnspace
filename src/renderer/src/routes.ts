@@ -10,6 +10,7 @@
 export const SHIPPED_ROUTE_PATHS = {
   dashboard: '/dashboard',
   skills: '/skills',
+  skillDetail: '/skills/:name',
   agents: '/agents',
 } as const
 
@@ -19,7 +20,6 @@ export const SHIPPED_ROUTE_PATHS = {
  * explicit decision that otherwise happens in a review comment.
  */
 export const PENDING_ROUTE_PATHS = {
-  skillDetail: '/skills/:name', // #27
   mcpDetail: '/mcp/:name', // #28
   plugins: '/plugins', // #30
 } as const

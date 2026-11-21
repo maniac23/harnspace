@@ -117,7 +117,9 @@ type ParsedResource = {
   id: string // per agent, may be path-derived, never persisted
   name: string // display identity, from frontmatter or manifest
   path: HomePath
-  files?: readonly HomePath[] // skills: every file, so previews can count
+  files?: readonly { path: HomePath; size: number }[] // skills: every file, so previews can count
+  frontmatter?: Readonly<Record<string, string>> // skills: top-level keys and display values
+  treeHash?: string // skills: only where more than one copy of the name exists
   manifest?: PluginManifest // plugins: { name, version?, description? }
   mcp?: McpServerEntry // mcp
 }
@@ -131,7 +133,7 @@ Three rules on outcomes:
 
 **Skill identity.** The adapter reports both `id` and `name`. `id` exists because OpenCode derives ids from paths, case-sensitively, and treats frontmatter `name` as a label only (research line 56); it is never persisted and never used as a key. `name` is the identity consumers group by, and grouping rules — duplicate names across sources, precedence between them — belong to #4. The glossary's rule that a skill is normally a directory containing `SKILL.md`, and occasionally a single Markdown file, is by design: **installs always write a directory containing `SKILL.md`**, which every writable agent accepts, so the flat form is something Agent Hub reads and removes but never creates.
 
-`files` exists so that a preview can report a file count before a write, and so that removing a flat-file skill deletes a file rather than a directory. It is not a recursive listing of the source.
+`files` exists so that a preview can report a file count before a write, so that the detail pane can print a path and a size, and so that removing a flat-file skill deletes a file rather than a directory. It is not a recursive listing of the source.
 
 **Normalised MCP entry.** `McpServerEntry` and the `McpValue` type that carries its masked values are defined in [`mcp.md`](mcp.md), which owns the shape, the per-agent mapping, the transport union and the masking rule. Two things are this document's business: `normaliseMcpEntry` returns one entry per server in the source, and it masks as it normalises, so no literal `env` or `headers` value ever enters the scan result. Interpolation — `${VAR}`, `${env:NAME}`, `{env:VAR}`, `${input:…}` — is preserved verbatim and never resolved: this is a viewing surface, and secrets handling is out of scope.
 

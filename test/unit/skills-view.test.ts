@@ -1,0 +1,510 @@
+// @vitest-environment happy-dom
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createMemoryHistory, createRouter, type Router } from 'vue-router'
+
+import { claudeCodeDescriptor } from '../../src/main/adapters/claude-code/descriptor'
+import { codexDescriptor } from '../../src/main/adapters/codex/descriptor'
+import { opencodeDescriptor } from '../../src/main/adapters/opencode/descriptor'
+import type { AppState } from '../../src/shared/ipc/state'
+import type {
+  AgentObservation,
+  HomePath,
+  Installation,
+  ParsedResource,
+  Problem,
+  ResourceFile,
+  ScanResult,
+} from '../../src/shared/scan'
+import App from '../../src/renderer/src/App.vue'
+import { routes } from '../../src/renderer/src/router'
+import { useAppStateStore } from '../../src/renderer/src/stores/app-state'
+
+/**
+ * The browse half of `docs/product/skills-ux.md`'s interaction list, mounted
+ * against the renderer store. The store is fed one pushed state; no channel is
+ * mocked, because the section must not need one.
+ */
+
+const adapters = [claudeCodeDescriptor, codexDescriptor, opencodeDescriptor]
+
+const observation = (agentId: AgentObservation['agentId']): AgentObservation => ({
+  agentId,
+  available: true,
+  kinds: { skill: 'ok', plugin: 'empty', mcp: 'empty' },
+  counts: { skill: 0, plugin: 0, mcp: 0 },
+})
+
+const installation = (overrides: Partial<Installation> = {}): Installation => ({
+  agentId: 'claude-code',
+  sourceId: 'skills-native',
+  role: 'native',
+  kind: 'skill',
+  name: 'deploy',
+  resourcePath: '~/.claude/skills/deploy',
+  resolvedPath: '/fixture/.claude/skills/deploy',
+  status: 'detected',
+  ...overrides,
+})
+
+const resource = (overrides: Partial<ParsedResource> = {}): ParsedResource => ({
+  agentId: 'claude-code',
+  kind: 'skill',
+  sourceId: 'skills-native',
+  id: 'deploy',
+  name: 'deploy',
+  description: 'Ship a release.',
+  path: '~/.claude/skills/deploy',
+  files: [{ path: '~/.claude/skills/deploy/SKILL.md', size: 320 }],
+  frontmatter: { name: 'deploy', description: 'Ship a release.' },
+  ...overrides,
+})
+
+const brokenProblem: Problem = {
+  code: 'missing-required-field',
+  severity: 'resource-broken',
+  path: '~/.claude/skills/release-notes/SKILL.md',
+  message: 'description is required, and this SKILL.md has none',
+}
+
+const files = (directory: HomePath, count: number): ResourceFile[] =>
+  Array.from({ length: count }, (_, index) => ({
+    path: `${directory}/file-${String(index + 1).padStart(3, '0')}.md`,
+    size: 1024 + index,
+  }))
+
+const scanOf = (overrides: Partial<ScanResult> = {}): ScanResult => ({
+  generation: 1,
+  startedAt: '2026-11-21T10:00:00.000Z',
+  completedAt: '2026-11-21T10:00:01.000Z',
+  agents: [observation('claude-code'), observation('codex'), observation('opencode')],
+  resources: [],
+  installations: [],
+  problems: [],
+  counters: {
+    filesRead: 0,
+    sourcesRead: 3,
+    sourcesAbsent: 0,
+    sourcesUnreadable: 0,
+    installationsProduced: 0,
+    shadowed: 0,
+  },
+  ...overrides,
+})
+
+const appState = (scan: ScanResult): AppState => ({
+  revision: 1,
+  appVersion: '0.0.0',
+  setupCompleted: true,
+  settings: { theme: 'system', agentSelection: ['claude-code', 'codex', 'opencode'] },
+  adapters,
+  scan,
+})
+
+const baseScan = (): ScanResult =>
+  scanOf({
+    resources: [
+      resource(),
+      resource({
+        name: 'Review',
+        id: 'review',
+        path: '~/.claude/skills/review',
+        description: 'Review a diff.',
+        files: [{ path: '~/.claude/skills/review/SKILL.md', size: 128 }],
+        frontmatter: { name: 'Review' },
+      }),
+      resource({
+        name: 'release-notes',
+        id: 'release-notes',
+        path: '~/.claude/skills/release-notes',
+        description: undefined,
+        frontmatter: { name: 'release-notes', version: '0.9.0' },
+        files: [{ path: '~/.claude/skills/release-notes/SKILL.md', size: 64 }],
+      }),
+      resource({
+        name: 'deploy / staging',
+        id: 'deploy-staging',
+        path: '~/.agents/skills/deploy-staging',
+        description: 'A staging-only variant kept beside the main deploy skill, with a longer description.',
+        files: [{ path: '~/.agents/skills/deploy-staging/SKILL.md', size: 64 }],
+        frontmatter: { name: 'deploy / staging' },
+      }),
+      resource({
+        agentId: 'opencode',
+        sourceId: 'skills-native',
+        id: 'figma-to-code',
+        name: 'figma-to-code',
+        path: '~/.config/opencode/skills/figma-to-code',
+        description: 'Generates a Vue component from a Figma frame.',
+        files: files('~/.config/opencode/skills/figma-to-code', 140),
+        frontmatter: { name: 'figma-to-code' },
+      }),
+    ],
+    installations: [
+      installation({
+        status: 'managed',
+        managed: { installedAt: '2026-11-12T09:14:00.000Z', origin: '/src/deploy' },
+      }),
+      installation({
+        name: 'Review',
+        resourcePath: '~/.claude/skills/review',
+        resolvedPath: '/fixture/.claude/skills/review',
+      }),
+      installation({
+        name: 'release-notes',
+        resourcePath: '~/.claude/skills/release-notes',
+        resolvedPath: '/fixture/.claude/skills/release-notes',
+        status: 'broken',
+        problem: brokenProblem,
+      }),
+      installation({
+        agentId: 'codex',
+        sourceId: 'skills-native',
+        name: 'deploy / staging',
+        resourcePath: '~/.agents/skills/deploy-staging',
+        resolvedPath: '/fixture/.agents/skills/deploy-staging',
+      }),
+      installation({
+        agentId: 'opencode',
+        sourceId: 'skills-native',
+        name: 'figma-to-code',
+        resourcePath: '~/.config/opencode/skills/figma-to-code',
+        resolvedPath: '/fixture/.config/opencode/skills/figma-to-code',
+      }),
+    ],
+  })
+
+interface Mounted {
+  readonly wrapper: VueWrapper
+  readonly router: Router
+}
+
+const mounted: VueWrapper[] = []
+
+const mountSkills = async (scan: ScanResult, path = '/skills'): Promise<Mounted> => {
+  const pinia = createPinia()
+  setActivePinia(pinia)
+  // Seeded through the store's validating door, exactly as a push would be.
+  expect(useAppStateStore().ingest(appState(scan))).toBe(true)
+
+  const router = createRouter({ history: createMemoryHistory(), routes })
+  await router.push(path)
+  await router.isReady()
+
+  const wrapper = mount(App, { attachTo: document.body, global: { plugins: [pinia, router] } })
+  mounted.push(wrapper)
+  await flushPromises()
+
+  return { wrapper, router }
+}
+
+const keydown = (target: EventTarget, key: string, init: KeyboardEventInit = {}): void => {
+  target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init }))
+}
+
+afterEach(() => {
+  for (const wrapper of mounted.splice(0)) wrapper.unmount()
+})
+
+describe('the Skills split view', () => {
+  it('shows a placeholder at /skills and never auto-selects', async () => {
+    const { wrapper, router } = await mountSkills(baseScan())
+
+    expect(router.currentRoute.value.fullPath).toBe('/skills')
+    expect(wrapper.find('[data-testid="skills-placeholder"]').text()).toContain('No skill selected')
+    expect(wrapper.find('[data-testid="skill-detail"]').exists()).toBe(false)
+    expect(wrapper.findAll('[role="option"][aria-selected="true"]')).toHaveLength(0)
+  })
+
+  it('filters case-insensitively over name and description on every keystroke', async () => {
+    const { wrapper } = await mountSkills(baseScan())
+    const filter = wrapper.get('[data-testid="skills-filter"]')
+
+    await filter.setValue('DEPLOY')
+    expect(wrapper.findAll('[data-testid="skill-row"]').map((row) => row.attributes('data-skill-key'))).toEqual([
+      'deploy',
+      'deploy / staging',
+    ])
+
+    await filter.setValue('staging-only')
+    expect(wrapper.findAll('[data-testid="skill-row"]').map((row) => row.attributes('data-skill-key'))).toEqual([
+      'deploy / staging',
+    ])
+
+    await filter.setValue('review a diff')
+    expect(wrapper.findAll('[data-testid="skill-row"]').map((row) => row.attributes('data-skill-key'))).toEqual([
+      'review',
+    ])
+  })
+
+  it('says the query is empty rather than the section, and clears the filter from the row', async () => {
+    const { wrapper } = await mountSkills(baseScan())
+
+    await wrapper.get('[data-testid="skills-filter"]').setValue('nothing-matches')
+    expect(wrapper.find('[data-testid="skills-no-match"]').text()).toContain('No skills match “nothing-matches”')
+    expect(wrapper.find('[data-testid="skills-empty"]').exists()).toBe(false)
+
+    await wrapper.get('[data-testid="skills-clear-filter"]').trigger('click')
+    expect((wrapper.get('[data-testid="skills-filter"]').element as HTMLInputElement).value).toBe('')
+    expect(wrapper.findAll('[data-testid="skill-row"]')).toHaveLength(5)
+  })
+
+  it('keeps the detail pane and the route when the filter hides the selected skill', async () => {
+    const { wrapper, router } = await mountSkills(baseScan(), '/skills/deploy')
+
+    await wrapper.get('[data-testid="skills-filter"]').setValue('no-such-skill')
+    await flushPromises()
+
+    expect(router.currentRoute.value.fullPath).toBe('/skills/deploy')
+    expect(wrapper.find('[data-testid="skill-detail-name"]').text()).toBe('deploy')
+    expect(wrapper.findAll('[data-testid="skill-row"]')).toHaveLength(0)
+  })
+
+  it('moves the selection with the arrow keys, replacing history and starting at the first row', async () => {
+    const { wrapper, router } = await mountSkills(baseScan())
+    const list = wrapper.get('[data-testid="skills-list"]')
+    const replace = vi.spyOn(router, 'replace')
+    const push = vi.spyOn(router, 'push')
+
+    ;(list.element as HTMLElement).focus()
+    keydown(list.element, 'ArrowDown')
+    await flushPromises()
+
+    expect(router.currentRoute.value.params.name).toBe('deploy')
+    expect(replace).toHaveBeenCalledTimes(1)
+    expect(push).not.toHaveBeenCalled()
+
+    keydown(list.element, 'ArrowDown')
+    await flushPromises()
+
+    expect(router.currentRoute.value.params.name).toBe('deploy / staging')
+    expect(replace).toHaveBeenCalledTimes(2)
+    expect(push).not.toHaveBeenCalled()
+  })
+
+  it('focuses and selects the filter with ⌘F, and Esc clears it before the selection', async () => {
+    const { wrapper, router } = await mountSkills(baseScan(), '/skills/deploy')
+    const filter = wrapper.get('[data-testid="skills-filter"]')
+    const input = filter.element as HTMLInputElement
+    await filter.setValue('deploy')
+
+    keydown(document.body, 'f', { metaKey: true })
+    expect(document.activeElement).toBe(input)
+    expect(input.selectionStart).toBe(0)
+    expect(input.selectionEnd).toBe('deploy'.length)
+
+    keydown(input, 'Escape')
+    await flushPromises()
+
+    expect(input.value).toBe('')
+    expect(document.activeElement).not.toBe(input)
+    expect(router.currentRoute.value.fullPath).toBe('/skills/deploy')
+
+    keydown(wrapper.get('[data-testid="skills-list"]').element, 'Escape')
+    await flushPromises()
+
+    expect(router.currentRoute.value.fullPath).toBe('/skills')
+  })
+
+  it('moves focus to the detail pane on Return from the list', async () => {
+    const { wrapper } = await mountSkills(baseScan(), '/skills/deploy')
+    const list = wrapper.get('[data-testid="skills-list"]')
+    ;(list.element as HTMLElement).focus()
+
+    keydown(list.element, 'Enter')
+    await flushPromises()
+
+    expect(document.activeElement).toBe(wrapper.get('[data-testid="skills-detail-pane"]').element)
+  })
+
+  it('leaves arrow keys to the detail pane while it is focused', async () => {
+    const { wrapper, router } = await mountSkills(baseScan(), '/skills/review')
+    const detail = wrapper.get('[data-testid="skills-detail-pane"]')
+    ;(detail.element as HTMLElement).focus()
+
+    keydown(detail.element, 'ArrowDown')
+    await flushPromises()
+
+    expect(router.currentRoute.value.fullPath).toBe('/skills/review')
+    expect(document.activeElement).toBe(detail.element)
+  })
+
+  it('shows the unreadable-source strip whenever a selected source failed, and never otherwise', async () => {
+    const ready = await mountSkills(baseScan())
+    expect(ready.wrapper.find('[data-testid="skills-source-warning"]').exists()).toBe(false)
+    ready.wrapper.unmount()
+
+    const unreadable = baseScan()
+    unreadable.agents = unreadable.agents.map((agent) =>
+      agent.agentId === 'codex' ? { ...agent, kinds: { ...agent.kinds, skill: 'unreadable' } } : agent,
+    )
+    const { wrapper } = await mountSkills(unreadable)
+
+    expect(wrapper.get('[data-testid="skills-source-warning"]').text()).toContain(
+      'Codex’s skills folder could not be read',
+    )
+    expect(wrapper.find('[data-testid="skills-source-warning"] button').exists()).toBe(true)
+  })
+
+  it('renders the detail header, collapsed frontmatter and every Installation with its captions', async () => {
+    const scan = baseScan()
+    scan.resources = [
+      resource({
+        treeHash: 'sha256:same',
+        frontmatter: { name: 'deploy', description: 'Ship a release.', version: '1.4.0' },
+      }),
+      resource({
+        agentId: 'opencode',
+        sourceId: 'skills-native',
+        path: '~/.config/opencode/skills/deploy',
+        files: [{ path: '~/.config/opencode/skills/deploy/SKILL.md', size: 320 }],
+        treeHash: 'sha256:same',
+      }),
+      ...scan.resources.slice(1),
+    ]
+    scan.installations = [
+      installation({
+        status: 'managed',
+        managed: { installedAt: '2026-11-12T09:14:00.000Z', origin: '/src/deploy' },
+      }),
+      installation({
+        agentId: 'codex',
+        sourceId: 'skills-compat-claude',
+        role: 'compat',
+        shadowedBy: 'skills-native',
+      }),
+      installation({
+        agentId: 'opencode',
+        sourceId: 'skills-native',
+        resourcePath: '~/.config/opencode/skills/deploy',
+        resolvedPath: '/fixture/.config/opencode/skills/deploy',
+      }),
+      ...scan.installations.slice(1),
+    ]
+
+    const { wrapper } = await mountSkills(scan, '/skills/deploy')
+
+    expect(wrapper.get('[data-testid="skill-detail-name"]').text()).toBe('deploy')
+    expect(wrapper.get('[data-testid="skill-detail-meta"]').text()).toContain('2 agents')
+    expect(wrapper.get('[data-testid="skill-detail-meta"]').text()).toContain('1 file')
+    expect(wrapper.get('[data-testid="skill-detail-meta"]').text()).toContain('~/.claude/skills/deploy')
+    expect(wrapper.get('[data-testid="skill-detail-description"]').text()).toBe('Ship a release.')
+
+    expect(wrapper.findAll('[data-testid="installation"]')).toHaveLength(3)
+    expect(wrapper.get('[data-testid="installation-caption-shadowed"]').text()).toBe(
+      'Not loaded — a later source holds this name',
+    )
+    expect(wrapper.get('[data-testid="installation-caption-identical"]').text()).toBe(
+      'Identical to the Claude Code copy',
+    )
+    expect(wrapper.get('[data-testid="installation-caption-origin"]').text()).toContain('Installed from')
+    expect(wrapper.get('[data-testid="installation-caption-origin"]').text()).toContain('/src/deploy')
+    expect(wrapper.get('[data-testid="installation-caption-origin"]').text()).toContain('12 Nov 2026')
+
+    const frontmatter = wrapper.get('[data-testid="skill-frontmatter"]')
+    expect((frontmatter.element as HTMLDetailsElement).open).toBe(false)
+    await frontmatter.get('summary').trigger('click')
+    expect((frontmatter.element as HTMLDetailsElement).open).toBe(true)
+    expect(frontmatter.text()).toContain('version')
+    expect(frontmatter.text()).toContain('1.4.0')
+  })
+
+  it('caps the file list at 100', async () => {
+    const { wrapper } = await mountSkills(baseScan(), '/skills/figma-to-code')
+
+    expect(wrapper.findAll('[data-testid="skill-file"]')).toHaveLength(100)
+    expect(wrapper.get('[data-testid="skill-files-more"]').text()).toBe('and 40 more')
+    expect(wrapper.get('[data-testid="skill-detail-meta"]').text()).toContain('140 files')
+  })
+
+  it('draws every Installation uncapped', async () => {
+    const scan = baseScan()
+    const crowd = Array.from({ length: 120 }, (_, index) => {
+      const path: HomePath = `~/.claude/skills/deploy-${index}`
+      return installation({
+        sourceId: `skills-native-${index}`,
+        resourcePath: path,
+        resolvedPath: `/fixture/.claude/skills/deploy-${index}`,
+      })
+    })
+    scan.installations = crowd
+    scan.resources = [
+      resource({
+        path: '~/.claude/skills/deploy-0',
+        files: [{ path: '~/.claude/skills/deploy-0/SKILL.md', size: 1 }],
+      }),
+    ]
+
+    const { wrapper } = await mountSkills(scan, '/skills/deploy')
+
+    expect(wrapper.findAll('[data-testid="installation"]')).toHaveLength(120)
+  })
+
+  it('explains a Broken Installation and never renders a Markdown body', async () => {
+    const { wrapper } = await mountSkills(baseScan(), '/skills/release-notes')
+
+    expect(wrapper.get('[data-testid="skill-broken-notice"]').text()).toContain(
+      'A required frontmatter field is missing.',
+    )
+    expect(wrapper.get('[data-testid="skill-broken-notice"]').text()).not.toContain(brokenProblem.message)
+    expect(wrapper.find('[data-testid="skill-detail-description"]').exists()).toBe(false)
+    const detailHtml = wrapper.get('[data-testid="skill-detail"]').html()
+    expect(detailHtml).not.toContain('# release-notes')
+    expect(detailHtml).not.toContain('<h1')
+  })
+
+  it('keeps a name with a slash and spaces intact in the route and the pane', async () => {
+    const { wrapper, router } = await mountSkills(baseScan())
+
+    await wrapper.get('[data-skill-key="deploy / staging"]').trigger('click')
+    await flushPromises()
+
+    expect(router.currentRoute.value.fullPath).toBe('/skills/deploy%20%2F%20staging')
+    expect(router.currentRoute.value.params.name).toBe('deploy / staging')
+    expect(wrapper.get('[data-testid="skill-detail-name"]').text()).toBe('deploy / staging')
+  })
+
+  it('keeps a percent sign in a name intact in the route and the pane', async () => {
+    const scan = baseScan()
+    scan.resources = [
+      ...scan.resources,
+      resource({
+        name: '100% coverage',
+        id: '100%-coverage',
+        path: '~/.claude/skills/100-percent-coverage',
+        description: 'Checks coverage.',
+        files: [{ path: '~/.claude/skills/100-percent-coverage/SKILL.md', size: 1 }],
+      }),
+    ]
+    scan.installations = [
+      ...scan.installations,
+      installation({
+        name: '100% coverage',
+        resourcePath: '~/.claude/skills/100-percent-coverage',
+        resolvedPath: '/fixture/.claude/skills/100-percent-coverage',
+      }),
+    ]
+
+    const { wrapper, router } = await mountSkills(scan)
+
+    await wrapper.get('[data-skill-key="100% coverage"]').trigger('click')
+    await flushPromises()
+
+    expect(router.currentRoute.value.fullPath).toBe('/skills/100%25%20coverage')
+    expect(router.currentRoute.value.params.name).toBe('100% coverage')
+    expect(wrapper.get('[data-testid="skill-detail-name"]').text()).toBe('100% coverage')
+  })
+
+  it('shows the no-agents state as its own absence', async () => {
+    const scan = baseScan()
+    scan.agents = []
+    scan.installations = []
+    scan.resources = []
+
+    const { wrapper } = await mountSkills(scan)
+
+    expect(wrapper.get('[data-testid="skills-no-agents"]').text()).toContain('No agents are selected')
+    expect(wrapper.find('[data-testid="skills-empty"]').exists()).toBe(false)
+  })
+})

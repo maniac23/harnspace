@@ -9,6 +9,8 @@ import {
   type ResourceKind,
   type ScanResult,
 } from '../../../shared/scan'
+import { agentDisplayName } from './agents'
+import { problemCopy } from './problem-copy'
 import { RESOURCE_KIND_LABELS } from './resource-kinds'
 
 /**
@@ -82,11 +84,10 @@ const rowOf = (
   installation: Installation & { readonly status: AttentionStatus },
   adapters: readonly AdapterDescriptor[],
 ) => {
-  const descriptor = adapters.find((candidate) => candidate.agentId === installation.agentId)
   const row: AttentionRow = {
     key: `${installation.agentId}\0${installation.sourceId}\0${installation.kind}\0${normaliseResourceName(installation.name)}\0${installation.resourcePath}`,
     agentId: installation.agentId,
-    agentName: descriptor?.displayName ?? installation.agentId,
+    agentName: agentDisplayName(adapters, installation.agentId),
     sourceId: installation.sourceId,
     kind: installation.kind,
     kindLabel: RESOURCE_KIND_LABELS[installation.kind],
@@ -95,7 +96,7 @@ const rowOf = (
     path: installation.resourcePath,
     href: hrefOf(installation),
   }
-  return installation.problem === undefined ? row : { ...row, problemMessage: installation.problem.message }
+  return installation.problem === undefined ? row : { ...row, problemMessage: problemCopy(installation.problem) }
 }
 
 export const deriveAttentionSurface = (

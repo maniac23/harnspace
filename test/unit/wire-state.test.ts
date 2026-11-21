@@ -25,7 +25,7 @@ const scan: ScanResult = {
       name: 'deploy',
       description: 'Ship a release.',
       path: '~/.agents/skills/deploy',
-      files: ['~/.agents/skills/deploy/SKILL.md'],
+      files: [{ path: '~/.agents/skills/deploy/SKILL.md', size: 320 }],
     },
   ],
   installations: [

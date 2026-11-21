@@ -194,6 +194,31 @@ test('the Skills list renders the scan’s rows from the pushed state', async ()
   await expect(page.getByTestId('skill-status')).toHaveText('Detected')
 })
 
+test('the Skills route selects the detail and the filter leaves it mounted', async () => {
+  await page.getByTestId('skill-row').click()
+
+  await expect(page).toHaveURL('app://agent-hub/skills/deploy')
+  await expect(page.getByTestId('skill-detail')).toBeVisible()
+  await expect(page.getByTestId('skill-detail-name')).toHaveText('deploy')
+  await expect(page.getByTestId('skill-detail-meta')).toContainText('1 agent')
+  await expect(page.getByTestId('installation')).toHaveCount(1)
+  await expect(page.getByTestId('installation-path')).toHaveText('~/.claude/skills/deploy')
+
+  const frontmatter = page.getByTestId('skill-frontmatter')
+  expect(await frontmatter.evaluate((element) => (element as HTMLDetailsElement).open)).toBe(false)
+  await frontmatter.getByText('Frontmatter').click()
+  expect(await frontmatter.evaluate((element) => (element as HTMLDetailsElement).open)).toBe(true)
+  await expect(frontmatter.getByText('description', { exact: true })).toBeVisible()
+  await expect(page.getByTestId('skill-detail')).not.toContainText('Markdown')
+
+  await page.getByTestId('skills-filter').fill('no-such-skill')
+  await expect(page).toHaveURL('app://agent-hub/skills/deploy')
+  await expect(page.getByTestId('skill-detail')).toBeVisible()
+  await expect(page.getByTestId('skills-no-match')).toBeVisible()
+  await page.getByTestId('skills-clear-filter').click()
+  await expect(page.getByTestId('skill-row')).toHaveCount(1)
+})
+
 test('the Agents screen renders every registry agent with paths, counts, availability and Reveal', async () => {
   await app.evaluate(async ({ BrowserWindow }) => {
     await BrowserWindow.getAllWindows()[0]?.loadURL('app://agent-hub/agents')

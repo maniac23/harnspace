@@ -100,7 +100,7 @@ Order, top to bottom:
 
 - **Same files** — one path, several agents: several Installation rows sharing a path. No merging, no note.
 - **Same skill** — the shadowed row with its caption. It stays actionable: removing it is a legitimate cleanup.
-- **Same content** — the `Identical to the … copy` caption. Evidence only; it never merges rows or reorders them, and it is computed on demand for the handful of Installations sharing a name, never during a scan.
+- **Same content** — the `Identical to the … copy` caption. Evidence only; it never merges rows or reorders them, and it is computed for the handful of Installations sharing a name when the name has more than one copy on disk, never across a whole scan.
 - **Shadowed** — the condition, not a status. It is the sharp case: the files are untouched and the status does not move, so without the caption a user would never learn their installation stopped mattering.
 
 ## Install
@@ -220,7 +220,7 @@ Two honest gaps, marked in the page: the folder picker is skipped between the ag
 
 ## Interaction tests this implies
 
-Written when the section exists; #13 owns the sequence.
+The browse half — filter, selection, route and the unreadable-source strip — lives in `test/unit/skills-view.test.ts`; the sheet rows are written with the write-path milestone (#36–#40). #13 owns the sequence.
 
 - `⌘F` focuses the filter from anywhere in the section; `Esc` clears the filter before it clears the selection.
 - Arrow keys replace history entries rather than pushing them, and the first `↓` from an empty selection selects the first row.
