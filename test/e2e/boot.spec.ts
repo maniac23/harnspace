@@ -53,11 +53,18 @@ test.beforeAll(async () => {
     throw new Error(`No packaged app at ${executablePath}. Run \`pnpm test:e2e\`, which builds first.`)
   }
 
-  // The fixture home the packaged app scans: one skill, so the first paint can
-  // prove a row came from main rather than from a per-row call.
+  // The fixture home the packaged app scans: one skill and one plugin, so the
+  // first paint can prove a row came from main rather than from a per-row call.
   const skill = join(homeRoot, '.claude', 'skills', 'deploy')
   mkdirSync(skill, { recursive: true })
   writeFileSync(join(skill, 'SKILL.md'), '---\nname: deploy\ndescription: Ship a release.\n---\n\n# deploy\n')
+
+  const plugin = join(homeRoot, '.claude', 'plugins', 'build-tools', '.claude-plugin')
+  mkdirSync(plugin, { recursive: true })
+  writeFileSync(
+    join(plugin, 'plugin.json'),
+    JSON.stringify({ name: 'build-tools', version: '1.2.0', description: 'Lint and bundle a release.' }),
+  )
 
   await launchApp()
 })
@@ -80,7 +87,7 @@ test('the first paint already carries the version, the scan and its counts from 
 
   await expect(page.getByTestId('dashboard-version')).toHaveText(`Version ${version}`)
   await expect(page.getByTestId('dashboard-count-skill')).toHaveText('1')
-  await expect(page.getByTestId('dashboard-count-plugin')).toHaveText('0')
+  await expect(page.getByTestId('dashboard-count-plugin')).toHaveText('1')
   await expect(page.getByTestId('dashboard-count-mcp')).toHaveText('0')
   await expect(page.getByTestId('dashboard-agents-available')).toHaveText('1')
   await expect(page.getByText('Counts arrive with the first scan.')).toHaveCount(0)
@@ -237,6 +244,23 @@ test('the Agents screen renders every registry agent with paths, counts, availab
   const copilot = page.locator('[data-agent-id="copilot-vscode"]')
   await expect(copilot.getByTestId('agent-availability')).toHaveText('Not available')
   await expect(copilot.getByTestId('agent-count-skill')).toHaveText('0')
+})
+
+test('the Plugins screen groups by agent with the manifest facts and Reveal', async () => {
+  await app.evaluate(async ({ BrowserWindow }) => {
+    await BrowserWindow.getAllWindows()[0]?.loadURL('app://agent-hub/plugins')
+  })
+
+  await expect(page.getByTestId('plugins')).toBeVisible()
+  await expect(page.getByTestId('plugin-group')).toHaveCount(1)
+
+  const claude = page.locator('[data-plugin-agent="claude-code"]')
+  await expect(claude.getByTestId('plugin-name')).toHaveText('build-tools')
+  await expect(claude.getByTestId('plugin-version')).toHaveText('1.2.0')
+  await expect(claude.getByTestId('plugin-description')).toHaveText('Lint and bundle a release.')
+  await expect(claude.getByTestId('plugin-path')).toHaveText('~/.claude/plugins/build-tools')
+  await expect(claude.getByTestId('plugin-reveal')).toBeVisible()
+  await expect(page.getByRole('button', { name: /enable|disable|install|remove/i })).toHaveCount(0)
 })
 
 test('a second instance exits without acquiring the lock or touching the index', async () => {

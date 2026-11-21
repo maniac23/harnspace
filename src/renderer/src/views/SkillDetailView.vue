@@ -172,11 +172,12 @@
 
 <script setup lang="ts">
 import { ChevronRight, TriangleAlert } from '@lucide/vue'
-import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
 import { normaliseResourceName } from '../../../shared/scan'
 import SkillStatus from '../components/SkillStatus/SkillStatus.vue'
+import { useHighlight } from '../composables/useHighlight'
 import { deriveSkillDetail } from '../derive/skills'
 import { problemCopy } from '../derive/problem-copy'
 import { useAppStateStore } from '../stores/app-state'
@@ -223,8 +224,7 @@ const installedOn = (iso: string): string => {
 // An attention link names the Installation that caused it: scroll it into view
 // once and give it a brief emphasis. The query is evidence, not state.
 const installationsSection = ref<HTMLElement | null>(null)
-const emphasized = ref<string | null>(null)
-let emphasisTimer: ReturnType<typeof setTimeout> | undefined
+const { highlighted: emphasized, highlight } = useHighlight()
 
 const emphasizeInstallation = async (): Promise<void> => {
   const agentId = route.query.agent
@@ -240,21 +240,9 @@ const emphasizeInstallation = async (): Promise<void> => {
   if (installation === undefined) return
 
   await nextTick()
-  const row = installationsSection.value?.querySelector<HTMLElement>(`[data-installation-index="${index}"]`)
-  emphasized.value = installation.key
-  if (row !== null && row !== undefined && typeof row.scrollIntoView === 'function') {
-    row.scrollIntoView({ block: 'nearest' })
-  }
-
-  if (emphasisTimer !== undefined) clearTimeout(emphasisTimer)
-  emphasisTimer = setTimeout(() => {
-    emphasized.value = null
-  }, 1600)
+  const row = installationsSection.value?.querySelector<HTMLElement>(`[data-installation-index="${index}"]`) ?? null
+  highlight(installation.key, row)
 }
 
 watch(() => [route.query.agent, route.query.source, detail.value?.key], emphasizeInstallation, { immediate: true })
-
-onUnmounted(() => {
-  if (emphasisTimer !== undefined) clearTimeout(emphasisTimer)
-})
 </script>

@@ -4,6 +4,7 @@ import { SHIPPED_ROUTE_PATHS } from './routes'
 import AgentsView from './views/AgentsView.vue'
 import DashboardView from './views/DashboardView.vue'
 import NotFoundView from './views/NotFoundView.vue'
+import PluginsView from './views/PluginsView.vue'
 import SkillDetailView from './views/SkillDetailView.vue'
 import SkillsPlaceholderView from './views/SkillsPlaceholderView.vue'
 import SkillsView from './views/SkillsView.vue'
@@ -27,6 +28,7 @@ export const routes: RouteRecordRaw[] = [
     ],
   },
   { path: SHIPPED_ROUTE_PATHS.agents, name: 'agents', component: AgentsView },
+  { path: SHIPPED_ROUTE_PATHS.plugins, name: 'plugins', component: PluginsView },
   { path: '/:pathMatch(.*)*', name: 'not-found', component: NotFoundView },
 ]
 

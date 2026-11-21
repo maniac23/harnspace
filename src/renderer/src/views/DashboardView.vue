@@ -10,6 +10,13 @@
       </p>
       <p class="text-small text-text-subtle" data-testid="dashboard-freshness">{{ freshness }}</p>
       <RouterLink
+        to="/plugins"
+        class="text-base-medium text-accent-strong hover:underline"
+        data-testid="dashboard-plugins-link"
+      >
+        Plugins
+      </RouterLink>
+      <RouterLink
         to="/agents"
         class="text-base-medium text-accent-strong hover:underline"
         data-testid="dashboard-agents-link"

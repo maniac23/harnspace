@@ -22,6 +22,7 @@ const outputDir = join('test-results', 'screens')
 const routes = [
   ['dashboard', '/dashboard'],
   ['skills', '/skills'],
+  ['plugins', '/plugins'],
   ['agents', '/agents'],
 ]
 
@@ -45,6 +46,14 @@ skill('review', '---\nname: review\ndescription: Review a diff.\n---\n\n# review
 // One Broken Installation, so the Dashboard has an attention row and the
 // Agents screen has a count that is not zero.
 skill('changelog', 'No frontmatter here, so the scan reports this skill as Broken.\n')
+
+// A plugin bundle, so the Plugins screen has a group with full detail.
+const plugin = join(homeRoot, '.claude', 'plugins', 'build-tools', '.claude-plugin')
+mkdirSync(plugin, { recursive: true })
+writeFileSync(
+  join(plugin, 'plugin.json'),
+  JSON.stringify({ name: 'build-tools', version: '1.2.0', description: 'Lint and bundle a release.' }),
+)
 
 mkdirSync(outputDir, { recursive: true })
 

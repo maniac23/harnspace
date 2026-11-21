@@ -96,7 +96,9 @@ const rowOf = (
     path: installation.resourcePath,
     href: hrefOf(installation),
   }
-  return installation.problem === undefined ? row : { ...row, problemMessage: problemCopy(installation.problem) }
+  return installation.problem === undefined
+    ? row
+    : { ...row, problemMessage: problemCopy(installation.problem, installation.kind) }
 }
 
 export const deriveAttentionSurface = (

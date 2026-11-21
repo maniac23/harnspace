@@ -16,6 +16,7 @@ import {
 } from '../bridge/client'
 import { deriveAttentionSurface, type AttentionSurface } from '../derive/attention'
 import { deriveAgentsSurface, type AgentsSurface } from '../derive/agents'
+import { derivePluginsSurface, type PluginsSurface } from '../derive/plugins'
 import { deriveSkillsSurface, type SkillsSurface } from '../derive/skills'
 import { issuesOf, reportContractViolation } from '../diagnostics/report'
 
@@ -100,6 +101,20 @@ export const useAppStateStore = defineStore('appState', () => {
     return reply
   }
 
+  /**
+   * Both read surfaces share one rule: a selection emptied after the last scan
+   * is already known to the renderer, and waiting for the next pass would show
+   * rows for agents that are no longer read. Everything else is the derives'.
+   */
+  const withEmptySelection = <Surface extends { readonly kind: string }>(
+    surface: Surface,
+  ): Surface | { readonly kind: 'no-agents' } => {
+    if (surface.kind !== 'no-scan' && state.value?.settings.agentSelection.length === 0) {
+      return { kind: 'no-agents' }
+    }
+    return surface
+  }
+
   const counts = computed<Record<ResourceKind, number>>(() => {
     const totals = { ...ZERO_COUNTS }
     for (const agent of state.value?.scan?.agents ?? []) {
@@ -113,20 +128,18 @@ export const useAppStateStore = defineStore('appState', () => {
   const isScanning = computed(() => scanProgress.value !== null)
 
   /** The Skills list, derived once from the pushed state (no per-row channel). */
-  const skills = computed<SkillsSurface>(() => {
-    const derived = deriveSkillsSurface(state.value?.scan ?? null, state.value?.adapters ?? [])
-    const selection = state.value?.settings.agentSelection
-    // A selection emptied after the last scan is already known to the renderer;
-    // waiting for the next pass would show rows for agents that are no longer read.
-    if (derived.kind !== 'no-scan' && selection !== undefined && selection.length === 0) {
-      return { kind: 'no-agents' }
-    }
-    return derived
-  })
+  const skills = computed<SkillsSurface>(() =>
+    withEmptySelection(deriveSkillsSurface(state.value?.scan ?? null, state.value?.adapters ?? [])),
+  )
 
   /** Broken and Drifted live Installations, for the Dashboard's attention list. */
   const attention = computed<AttentionSurface>(() =>
     deriveAttentionSurface(state.value?.scan ?? null, state.value?.adapters ?? []),
+  )
+
+  /** The read-only plugin inventory, grouped by agent, from the same one scan. */
+  const plugins = computed<PluginsSurface>(() =>
+    withEmptySelection(derivePluginsSurface(state.value?.scan ?? null, state.value?.adapters ?? [])),
   )
 
   /**
@@ -159,6 +172,7 @@ export const useAppStateStore = defineStore('appState', () => {
     appVersion,
     theme,
     skills,
+    plugins,
     attention,
     agents,
   }
