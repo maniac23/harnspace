@@ -66,6 +66,21 @@ test.beforeAll(async () => {
     JSON.stringify({ name: 'build-tools', version: '1.2.0', description: 'Lint and bundle a release.' }),
   )
 
+  // One MCP entry with a literal secret, so the drill-down proves main masked
+  // it before the value ever crossed the bridge.
+  writeFileSync(
+    join(homeRoot, '.claude.json'),
+    JSON.stringify({
+      mcpServers: {
+        github: {
+          command: 'npx',
+          args: ['-y', '@modelcontextprotocol/server-github'],
+          env: { GITHUB_TOKEN: 'literal-e2e-secret' },
+        },
+      },
+    }),
+  )
+
   await launchApp()
 })
 
@@ -88,7 +103,7 @@ test('the first paint already carries the version, the scan and its counts from 
   await expect(page.getByTestId('dashboard-version')).toHaveText(`Version ${version}`)
   await expect(page.getByTestId('dashboard-count-skill')).toHaveText('1')
   await expect(page.getByTestId('dashboard-count-plugin')).toHaveText('1')
-  await expect(page.getByTestId('dashboard-count-mcp')).toHaveText('0')
+  await expect(page.getByTestId('dashboard-count-mcp')).toHaveText('1')
   await expect(page.getByTestId('dashboard-agents-available')).toHaveText('1')
   await expect(page.getByText('Counts arrive with the first scan.')).toHaveCount(0)
 })
@@ -261,6 +276,26 @@ test('the Plugins screen groups by agent with the manifest facts and Reveal', as
   await expect(claude.getByTestId('plugin-path')).toHaveText('~/.claude/plugins/build-tools')
   await expect(claude.getByTestId('plugin-reveal')).toBeVisible()
   await expect(page.getByRole('button', { name: /enable|disable|install|remove/i })).toHaveCount(0)
+})
+
+test('the MCP table and drill-down render masked entries from the pushed state', async () => {
+  await app.evaluate(async ({ BrowserWindow }) => {
+    await BrowserWindow.getAllWindows()[0]?.loadURL('app://agent-hub/mcp')
+  })
+
+  await expect(page.getByTestId('mcp')).toBeVisible()
+  await expect(page.getByTestId('mcp-row')).toHaveCount(1)
+  await expect(page.getByTestId('mcp-name')).toHaveText('github')
+  await expect(page.locator('[data-mcp-key="github"] [data-agent="claude-code"]')).toContainText('stdio')
+
+  await page.getByTestId('mcp-name').click()
+
+  await expect(page).toHaveURL('app://agent-hub/mcp/github')
+  await expect(page.getByTestId('mcp-detail-name')).toHaveText('github')
+  await expect(page.getByTestId('mcp-entry')).toHaveCount(1)
+  await expect(page.getByTestId('mcp-snippet')).toContainText('"kind": "masked"')
+  await expect(page.getByTestId('mcp-detail')).not.toContainText('literal-e2e-secret')
+  await expect(page.getByRole('button', { name: 'Copy as JSON' })).toBeVisible()
 })
 
 test('a second instance exits without acquiring the lock or touching the index', async () => {

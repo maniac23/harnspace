@@ -10,13 +10,13 @@ Owned here: the entry's wire shape, per-agent normalisation and transport deriva
 
 Owned elsewhere, and not restated:
 
-| Concern                                                                    | Owner                                                                                      |
-| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| Descriptor, source roles, codec interface, codes for a source that fails   | [`adapters.md`](adapters.md) — except the one code this document adds                      |
-| Scan algorithm, attribution, precedence, name normalisation, shadowing     | [`discovery.md`](discovery.md)                                                             |
-| Bridge groups, envelope, `AppState`, gates on a path                       | [`ipc.md`](ipc.md)                                                                         |
-| Screen layout, row and column arrangement, sorting, empty and error states | unowned — #8 covered the Skills section only, in [`skills-ux.md`](../product/skills-ux.md) |
-| Logging of normaliser problems                                             | [`diagnostics.md`](diagnostics.md)                                                         |
+| Concern                                                                    | Owner                                                                 |
+| -------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| Descriptor, source roles, codec interface, codes for a source that fails   | [`adapters.md`](adapters.md) — except the one code this document adds |
+| Scan algorithm, attribution, precedence, name normalisation, shadowing     | [`discovery.md`](discovery.md)                                        |
+| Bridge groups, envelope, `AppState`, gates on a path                       | [`ipc.md`](ipc.md)                                                    |
+| Screen layout, row and column arrangement, sorting, empty and error states | [`mcp-ux.md`](../product/mcp-ux.md)                                   |
+| Logging of normaliser problems                                             | [`diagnostics.md`](diagnostics.md)                                    |
 
 Three consequences of decisions already taken are not revisited: MCP is `read` capability only, so there is no `serialize` and no write path; every entry the file contains is visible, because a read-only view that drops things teaches the user the wrong file contents; and no server identity is persisted, so a row is a name, not a proven server.
 

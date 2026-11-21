@@ -17,6 +17,13 @@
         Plugins
       </RouterLink>
       <RouterLink
+        to="/mcp"
+        class="text-base-medium text-accent-strong hover:underline"
+        data-testid="dashboard-mcp-link"
+      >
+        MCP servers
+      </RouterLink>
+      <RouterLink
         to="/agents"
         class="text-base-medium text-accent-strong hover:underline"
         data-testid="dashboard-agents-link"

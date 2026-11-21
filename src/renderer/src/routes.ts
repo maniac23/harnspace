@@ -12,14 +12,15 @@ export const SHIPPED_ROUTE_PATHS = {
   skills: '/skills',
   skillDetail: '/skills/:name',
   plugins: '/plugins',
+  mcp: '/mcp',
+  mcpDetail: '/mcp/:name',
   agents: '/agents',
 } as const
 
 /**
  * Routes the table names that no screen has shipped for yet. A derived link may
  * point at one of these only while its issue is open; adding one here is the
- * explicit decision that otherwise happens in a review comment.
+ * explicit decision that otherwise happens in a review comment. Empty: every
+ * route the architecture table names is registered in this build.
  */
-export const PENDING_ROUTE_PATHS = {
-  mcpDetail: '/mcp/:name', // #30
-} as const
+export const PENDING_ROUTE_PATHS: Readonly<Record<string, string>> = {}

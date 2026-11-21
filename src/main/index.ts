@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 
-import { app, BrowserWindow, dialog, ipcMain, session, shell } from 'electron'
+import { app, BrowserWindow, clipboard, dialog, ipcMain, session, shell } from 'electron'
 
 import { resolveAppPaths, type AppPaths } from './app-paths'
 import { createComposition } from './composition'
@@ -127,6 +127,7 @@ const startApplication = (paths: AppPaths, log: LogSink): void => {
       appVersion: app.getVersion(),
       home: paths.home,
       reveal: (path) => shell.showItemInFolder(path),
+      writeClipboard: (text) => clipboard.writeText(text),
       push: pushState,
       pushProgress: pushScanProgress,
     }),

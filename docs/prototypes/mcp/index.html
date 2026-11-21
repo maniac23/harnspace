@@ -1,0 +1,535 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MCP servers — cross-agent table and drill-down — prototype</title>
+<!-- The states this prototype agrees through are docs/product/mcp-ux.md; the mock
+     freezes at agreement, so this file is not kept in step with the build. -->
+<link rel="stylesheet" href="tokens.css">
+<style>
+  /* Prototype-only layout. Every value is read from tokens.css, generated from
+     docs/design/tokens.json. Nothing here restates a token. */
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html[data-theme="light"] { color-scheme: light; }
+  html[data-theme="dark"] { color-scheme: dark; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    display: flex; flex-direction: column; overflow: hidden;
+    background: var(--color-canvas); color: var(--color-text);
+    font: var(--type-base); -webkit-font-smoothing: antialiased;
+  }
+
+  /* ---- prototype apparatus: not part of the app ------------------------- */
+  #proto {
+    flex: 0 0 auto; display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-4);
+    padding: var(--space-3) var(--space-5);
+    background: var(--color-surface); border-bottom: 1px solid var(--color-border);
+    font: var(--type-small); color: var(--color-text-muted);
+  }
+  #proto .label { font: var(--type-caption); text-transform: uppercase; letter-spacing: .06em; color: var(--color-text-subtle); }
+  #proto .group { display: flex; gap: var(--space-1); }
+  #proto .spacer { flex: 1; }
+  #proto .pill {
+    height: var(--size-control-sm); padding: 0 var(--space-3);
+    font: var(--type-small); color: var(--color-text-muted);
+    background: transparent; border: 1px solid var(--color-border-control);
+    border-radius: var(--radius-sm); cursor: pointer;
+    transition: background var(--motion-fast) var(--ease-enter);
+  }
+  #proto .pill:hover { background: var(--color-accent-tint); }
+  #proto .pill[aria-pressed="true"] { background: var(--color-accent); border-color: var(--color-accent); color: var(--color-on-accent); }
+  #flash { color: var(--color-accent-strong); }
+
+  /* ---- the window ------------------------------------------------------- */
+  .window { flex: 1; min-height: 0; display: flex; overflow: hidden; }
+  .content { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--color-canvas); }
+
+  .toolbar {
+    flex: 0 0 auto; height: var(--size-toolbar);
+    display: flex; align-items: center; gap: var(--space-5);
+    padding: 0 var(--space-6); border-bottom: 1px solid var(--color-border);
+  }
+  .toolbar h1 { margin: 0; font: var(--type-title-3); }
+  .toolbar .spacer { flex: 1; }
+  .freshness { font: var(--type-small); color: var(--color-text-subtle); }
+  .toolbar a { font: var(--type-base-medium); color: var(--color-accent-strong); text-decoration: none; }
+  .toolbar a:hover { text-decoration: underline; }
+
+  .screen { flex: 1; min-height: 0; overflow: auto; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: var(--space-8) var(--space-9) var(--space-9); display: flex; flex-direction: column; gap: var(--space-6); }
+  .lede { margin: 0; max-width: 72ch; font: var(--type-body); color: var(--color-text-muted); }
+
+  .strip {
+    display: flex; align-items: center; gap: var(--space-4);
+    padding: var(--space-3) var(--space-6);
+    border-bottom: 1px solid var(--color-border);
+    background: var(--color-surface);
+    font: var(--type-small); color: var(--color-text-muted);
+  }
+  .strip svg { flex: 0 0 auto; color: var(--color-status-drifted); }
+  .strip .spacer { flex: 1; }
+
+  /* ---- the table -------------------------------------------------------- */
+  .table-wrap { overflow: hidden; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); }
+  table { width: 100%; border-collapse: collapse; font: var(--type-base); }
+  thead th {
+    padding: var(--space-3) var(--space-4);
+    text-align: left; vertical-align: bottom;
+    font: var(--type-caption); font-weight: 500; text-transform: uppercase; letter-spacing: .06em;
+    color: var(--color-text-muted); border-bottom: 1px solid var(--color-border);
+  }
+  thead th.server { padding-left: var(--space-5); width: 26%; }
+  thead th .kind-note { display: block; margin-top: var(--space-1); font: var(--type-caption); font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--color-status-drifted); }
+  tbody tr { cursor: pointer; }
+  tbody tr:hover { background: var(--color-accent-tint); }
+  tbody td { padding: var(--space-4); border-top: 1px solid var(--color-border); vertical-align: top; }
+  tbody td.server { padding-left: var(--space-5); }
+  tbody tr:first-child td { border-top: 0; }
+  .server-name { font: var(--type-base-medium); }
+  .server-meta { display: block; margin-top: var(--space-1); font: var(--type-caption); color: var(--color-text-subtle); }
+  .transport { font: var(--type-mono); color: var(--color-text); }
+  .transport.absent { color: var(--color-text-subtle); }
+  .transport.unknown { font: var(--type-caption); font-weight: 500; color: var(--color-text-subtle); }
+  .transport.broken { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--color-status-broken); font: var(--type-caption); font-weight: 500; }
+  .transport.broken svg { width: 11px; height: 11px; flex: 0 0 auto; }
+  .cell-note { display: block; margin-top: var(--space-1); font: var(--type-caption); color: var(--color-text-subtle); }
+  .row-problem { display: block; margin-top: var(--space-2); font: var(--type-caption); color: var(--color-status-broken); }
+
+  /* ---- the drill-down --------------------------------------------------- */
+  .back { align-self: flex-start; font: var(--type-small); color: var(--color-accent-strong); text-decoration: none; }
+  .back:hover { text-decoration: underline; }
+  .detail-head { display: flex; flex-direction: column; gap: var(--space-3); }
+  .detail-head h2 { margin: 0; font: var(--type-title-2); }
+  .detail-head .meta { margin: 0; font: var(--type-small); color: var(--color-text-subtle); }
+
+  .entry { border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); overflow: hidden; }
+  .entry-head { display: flex; align-items: center; gap: var(--space-4); padding: var(--space-4) var(--space-5); border-bottom: 1px solid var(--color-border); }
+  .entry-head h3 { margin: 0; font: var(--type-base-medium); }
+  .entry-head .transport { font: var(--type-mono); }
+  .entry-head .enable { font: var(--type-caption); color: var(--color-text-subtle); }
+  .entry-head .spacer { flex: 1; }
+
+  button { font: var(--type-base-medium); color: var(--color-text); background: transparent; border: 1px solid transparent; border-radius: var(--radius-md); cursor: pointer; }
+  button.secondary { height: var(--size-control-md); padding: 0 var(--space-4); background: var(--color-surface); border-color: var(--color-border-control); font: var(--type-small); }
+  button.secondary:hover { background: var(--color-accent-tint); }
+  button:focus-visible, a:focus-visible, tr:focus-visible { outline: 2px solid var(--color-accent-strong); outline-offset: 2px; }
+  .copied { font: var(--type-caption); color: var(--color-accent-strong); }
+
+  .fields { display: flex; flex-direction: column; padding: var(--space-4) var(--space-5) var(--space-2); }
+  .field { display: flex; gap: var(--space-5); padding: var(--space-1) 0; font: var(--type-mono); }
+  .field dt { flex: 0 0 var(--size-key-column-width); color: var(--color-text-subtle); }
+  .field dd { margin: 0; min-width: 0; overflow-wrap: anywhere; color: var(--color-text); }
+  .mask { color: var(--color-text-muted); letter-spacing: .08em; }
+  .mask-tag { margin-left: var(--space-2); font: var(--type-caption); letter-spacing: 0; color: var(--color-text-subtle); }
+
+  details { border-top: 1px solid var(--color-border); }
+  summary { padding: var(--space-3) var(--space-5); cursor: pointer; font: var(--type-caption); text-transform: uppercase; letter-spacing: .06em; color: var(--color-text-subtle); }
+  pre { margin: 0; padding: var(--space-2) var(--space-5) var(--space-5); overflow-x: auto; font: var(--type-mono); color: var(--color-text); }
+
+  .notice {
+    display: flex; gap: var(--space-3); padding: var(--space-4) var(--space-5);
+    border: 1px solid var(--color-border); border-left: 2px solid var(--color-status-drifted);
+    border-radius: var(--radius-md); background: var(--color-surface);
+    font: var(--type-small); color: var(--color-text-muted);
+  }
+  .notice svg { flex: 0 0 auto; margin-top: 1px; color: var(--color-status-drifted); }
+  .notice strong { color: var(--color-text); font-weight: 500; }
+
+  .empty { display: flex; flex-direction: column; gap: var(--space-4); }
+  .empty h2 { margin: 0; font: var(--type-title-3); }
+  .empty p { margin: 0; max-width: 72ch; font: var(--type-small); color: var(--color-text-muted); }
+  .source-list { display: flex; flex-direction: column; gap: var(--space-3); }
+  .source { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-4) var(--space-5); border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface-raised); }
+  .source span { font: var(--type-small); color: var(--color-text-muted); }
+  .source code { font: var(--type-mono); color: var(--color-text-subtle); }
+</style>
+</head>
+<body>
+
+<div id="proto">
+  <span class="label">Prototype</span>
+  <span class="group" role="group" aria-label="Screen">
+    <button class="pill" data-screen="table">All servers</button>
+    <button class="pill" data-screen="detail">Drill-down</button>
+  </span>
+  <span class="group" role="group" aria-label="Environment state">
+    <button class="pill" data-state="ready">Ready</button>
+    <button class="pill" data-state="no-scan">No scan</button>
+    <button class="pill" data-state="none-selected">No agents selected</button>
+    <button class="pill" data-state="empty">Nothing configured</button>
+    <button class="pill" data-state="unreadable">One unreadable</button>
+  </span>
+  <span class="spacer"></span>
+  <span id="flash" role="status"></span>
+  <button class="pill" id="theme-toggle">Dark</button>
+</div>
+
+<div class="window">
+  <div class="content">
+    <div class="toolbar">
+      <h1 id="title">MCP servers</h1>
+      <span class="spacer"></span>
+      <span class="freshness">Scanned 2 minutes ago</span>
+      <a href="#" id="nav">Dashboard</a>
+    </div>
+    <div id="strip-host"></div>
+    <div class="screen" id="screen"></div>
+  </div>
+</div>
+
+<script>
+  'use strict'
+
+  // Fixtures name the facts in #30's acceptance criteria: entries grouped by
+  // trimmed, case-insensitive name; one row per name with per-agent transport;
+  // absent and unknown kept apart; an invalid entry still drawn and marked;
+  // masked values whose equal digests stay equal. Paths are display-only.
+  const AGENTS = [
+    { id: 'claude-code', name: 'Claude Code', file: '~/.claude.json' },
+    { id: 'codex', name: 'Codex', file: '~/.codex/config.toml' },
+    { id: 'opencode', name: 'OpenCode', file: '~/.config/opencode/opencode.json' },
+    { id: 'cursor', name: 'Cursor', file: '~/.cursor/mcp.json' },
+    { id: 'copilot-vscode', name: 'Copilot in VS Code', file: '~/.copilot/mcp-config.json' }
+  ]
+
+  const MASK = (digest) => ({ kind: 'masked', digest })
+  const REF = (value) => ({ kind: 'reference', value })
+  const SHOWN = (value) => ({ kind: 'shown', value })
+
+  // Each entry is that agent's normalised entry (`mcp.md`), in the fixed field
+  // order the snippet and Copy as JSON use.
+  const SERVERS = [
+    {
+      key: 'github',
+      name: 'GitHub',
+      entries: {
+        'claude-code': {
+          name: 'GitHub',
+          transport: 'stdio', enablement: 'unknown', command: 'npx',
+          args: ['-y', '@modelcontextprotocol/server-github'],
+          env: { GITHUB_TOKEN: MASK('7a1c') }
+        },
+        codex: {
+          transport: 'stdio', enablement: 'on', command: 'npx',
+          args: ['-y', '@modelcontextprotocol/server-github'],
+          env: { GITHUB_TOKEN: MASK('7a1c') }
+        },
+        opencode: {
+          transport: 'stdio', enablement: 'on', command: 'npx',
+          args: ['-y', '@modelcontextprotocol/server-github'],
+          environment: { GITHUB_TOKEN: MASK('7a1c') }
+        },
+        cursor: {
+          transport: 'stdio', enablement: 'unknown', command: 'npx',
+          args: ['-y', '@modelcontextprotocol/server-github'],
+          envFile: '~/.cursor/secrets/github.env'
+        }
+      }
+    },
+    {
+      key: 'postgres',
+      name: 'postgres',
+      entries: {
+        'claude-code': { transport: 'stdio', enablement: 'unknown', command: 'npx', args: ['-y', 'server-postgres'] },
+        codex: { transport: 'stdio', enablement: 'off', command: 'npx', args: ['-y', 'server-postgres'] },
+        cursor: { transport: 'stdio', enablement: 'unknown', command: 'npx', args: ['-y', 'server-postgres'] }
+      }
+    },
+    {
+      key: 'sentry',
+      name: 'Sentry',
+      entries: {
+        'claude-code': {
+          name: 'Sentry',
+          transport: 'unknown', enablement: 'unknown', url: 'https://mcp.sentry.dev/sse',
+          problem: 'This agent would skip this entry: a `url` with no `type` is read as stdio, then dropped.'
+        },
+        codex: { transport: 'http', enablement: 'on', url: 'https://mcp.sentry.dev/sse' }
+      }
+    },
+    {
+      key: 'linear',
+      name: 'linear',
+      entries: {
+        'claude-code': { transport: 'ws', enablement: 'unknown', url: 'wss://mcp.linear.app/socket' },
+        'copilot-vscode': { transport: 'http', enablement: 'unknown', url: 'https://mcp.linear.app/mcp' }
+      }
+    },
+    {
+      key: 'stripe',
+      name: 'Stripe',
+      entries: {
+        cursor: {
+          transport: 'http', enablement: 'unknown', url: 'https://mcp.stripe.com',
+          headers: { Authorization: MASK('9f2e') }
+        }
+      }
+    },
+    {
+      key: 'filesystem',
+      name: 'filesystem',
+      entries: {
+        'copilot-vscode': {
+          transport: 'unknown', enablement: 'unknown', command: 'npx', args: ['-y', 'server-filesystem', '~/work'],
+          rawType: 'local',
+          problem: 'This agent would skip this entry: its VS Code `servers` shape requires `stdio`, `http` or `sse`.'
+        }
+      }
+    }
+  ]
+
+  // The label table (`mcp.md`): the drill-down prints each agent's own spelling
+  // so the user can find the same word in their file.
+  const LABELS = {
+    'claude-code': { env: 'env', envFile: '—', cwd: '—', headers: 'headers', enablement: 'projects[*].disabledMcpServers — not read' },
+    codex: { env: 'env', envFile: '—', cwd: 'cwd', headers: 'http_headers', enablement: 'enabled' },
+    opencode: { env: 'environment', envFile: '—', cwd: 'cwd', headers: 'headers', enablement: 'disabled' },
+    cursor: { env: 'env', envFile: 'envFile', cwd: '—', headers: 'headers', enablement: '— not in the file' },
+    'copilot-vscode': { env: 'env', envFile: 'envFile', cwd: 'cwd', headers: 'headers', enablement: '— not in the file' }
+  }
+
+  const view = { screen: 'table', state: 'ready', selected: 'github', theme: 'light', copied: null }
+
+  const $ = (id) => document.getElementById(id)
+
+  const escape = (value) => String(value)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+
+  const triangle = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>'
+
+  const kindState = (agentId) => (view.state === 'unreadable' && agentId === 'cursor' ? 'unreadable' : 'ok')
+
+  const entryOf = (server, agentId) => server.entries[agentId]
+
+  /** A row is present when the entry exists, unknown when the agent could not be read, absent otherwise. */
+  const presenceOf = (server, agentId) => {
+    if (entryOf(server, agentId) !== undefined) return 'present'
+    return kindState(agentId) === 'unreadable' ? 'unknown' : 'absent'
+  }
+
+  const presentCount = (server) => AGENTS.filter((agent) => presenceOf(server, agent.id) === 'present').length
+
+  const isEmpty = () => view.state === 'empty'
+  const isReady = () => view.state !== 'no-scan' && view.state !== 'none-selected' && !isEmpty()
+
+  const renderCell = (server, agent) => {
+    const presence = presenceOf(server, agent.id)
+    if (presence === 'unknown') return '<span class="transport unknown">Unknown</span><span class="cell-note">Could not read</span>'
+    if (presence === 'absent') return '<span class="transport absent">—</span><span class="cell-note" hidden>Absent</span>'
+    const entry = entryOf(server, agent.id)
+    if (entry.problem !== undefined) return `<span class="transport broken">${triangle}Broken</span><span class="cell-note">${escape(entry.transport)}</span>`
+    return `<span class="transport">${escape(entry.transport)}</span><span class="cell-note" hidden>Present</span>`
+  }
+
+  const renderTable = () => {
+    if (view.state === 'no-scan') {
+      return `<div class="wrap"><div class="empty" data-state="no-scan">
+        <h2>No scan has finished yet</h2>
+        <p>MCP servers arrive with the first scan. Nothing is read until one finishes.</p>
+        <button class="secondary" style="align-self:flex-start" data-rescan>Rescan</button>
+      </div></div>`
+    }
+    if (view.state === 'none-selected') {
+      return `<div class="wrap"><div class="empty" data-state="none-selected">
+        <h2>No agents are selected</h2>
+        <p>Agent Hub reads only the agents you select, so no MCP configuration was looked at. Select at least one agent in Settings → Agents.</p>
+      </div></div>`
+    }
+    if (isEmpty()) {
+      return `<div class="wrap"><div class="empty" data-state="empty">
+        <h2>No MCP servers found</h2>
+        <p>The scan checked these configuration files and found no servers:</p>
+        <div class="source-list">
+          ${AGENTS.map((agent) => `<div class="source" data-source><span>${agent.name}</span><code>${agent.file}</code></div>`).join('')}
+        </div>
+      </div></div>`
+    }
+
+    return `<div class="wrap">
+      <p class="lede">Every MCP server name any selected agent configures, with how each one reaches it. A name is a label, not an identity: Agent Hub does not prove two entries reach the same server.</p>
+      <div class="table-wrap">
+        <table data-table>
+          <thead><tr>
+            <th class="server">Server</th>
+            ${AGENTS.map((agent) => `<th>${agent.name}${kindState(agent.id) === 'unreadable' ? '<span class="kind-note">Unreadable</span>' : ''}</th>`).join('')}
+          </tr></thead>
+          <tbody>
+            ${SERVERS.map((server) => `<tr tabindex="0" data-server="${server.key}">
+              <td class="server">
+                <span class="server-name">${server.name}</span>
+                <span class="server-meta">${presentCount(server)} of ${AGENTS.length} agents · ${server.key}</span>
+                ${Object.entries(server.entries).filter(([, entry]) => entry.problem !== undefined).map(([agentId, entry]) => `<span class="row-problem">${AGENTS.find((agent) => agent.id === agentId).name}: ${escape(entry.problem)}</span>`).join('')}
+              </td>
+              ${AGENTS.map((agent) => `<td data-presence="${presenceOf(server, agent.id)}">${renderCell(server, agent)}</td>`).join('')}
+            </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>`
+  }
+
+  const snippetOf = (entry) => {
+    const { name, problem, ...rest } = entry
+    return rest
+  }
+
+  const wireOf = (value) => {
+    if (Array.isArray(value)) return value.map(wireOf)
+    if (value !== null && typeof value === 'object') {
+      return Object.fromEntries(Object.entries(value).map(([key, child]) => [key, wireOf(child)]))
+    }
+    return value
+  }
+
+  const valueOf = (value) => {
+    if (value === null || typeof value !== 'object') return escape(value)
+    if (value.kind === 'masked') return `<span class="mask">•••• ${escape(value.digest)}</span><span class="mask-tag">hidden</span>`
+    if (value.kind === 'reference') return escape(value.value)
+    if (value.kind === 'shown') return escape(value.value)
+    if (Array.isArray(value)) return value.map(valueOf).join(', ')
+    return Object.entries(value).map(([key, child]) => `${escape(key)}=${valueOf(child)}`).join(', ')
+  }
+
+  const fieldLabel = (agentId, field) => {
+    const labels = LABELS[agentId]
+    if (field === 'transport') return 'transport'
+    if (field === 'rawType') return 'rawType'
+    if (field === 'extra') return 'extra'
+    return labels[field] ?? field
+  }
+
+  const fieldOrder = ['transport', 'rawType', 'enablement', 'command', 'args', 'cwd', 'url', 'env', 'envFile', 'headers', 'extra']
+
+  const renderEntry = (server, agent, entry) => {
+    const fields = fieldOrder
+      .filter((field) => entry[field] !== undefined)
+      .filter((field) => !(Array.isArray(entry[field]) && entry[field].length === 0))
+      .filter((field) => !(entry[field] !== null && typeof entry[field] === 'object' && !Array.isArray(entry[field]) && entry[field].kind === undefined && Object.keys(entry[field]).length === 0))
+      .map((field) => `<div class="field"><dt>${escape(fieldLabel(agent.id, field))}</dt><dd>${valueOf(entry[field])}</dd></div>`)
+      .join('')
+
+    const snippet = JSON.stringify({ [entry.name ?? server.key]: wireOf(snippetOf(entry)) }, null, 2)
+
+    return `<section class="entry" data-entry="${agent.id}">
+      <div class="entry-head">
+        <h3>${agent.name}</h3>
+        <span class="transport ${entry.problem !== undefined ? 'broken' : ''}">${entry.problem !== undefined ? triangle + 'Broken · ' : ''}${escape(entry.transport)}</span>
+        <span class="enable">${entry.enablement === 'unknown' ? 'Enablement not read' : entry.enablement === 'on' ? 'Enabled' : 'Disabled'}</span>
+        <span class="spacer"></span>
+        ${view.copied === agent.id ? '<span class="copied">Copied — values masked</span>' : ''}
+        <button class="secondary" data-reveal>Reveal</button>
+        <button class="secondary" data-copy="${agent.id}">Copy as JSON</button>
+      </div>
+      ${entry.problem !== undefined ? `<div class="notice" style="margin:var(--space-4) var(--space-5) 0">${triangle}<span><strong>Broken.</strong> ${escape(entry.problem)}</span></div>` : ''}
+      <dl class="fields">${fields}</dl>
+      <details open>
+        <summary>JSON snippet</summary>
+        <pre>${escape(snippet)}</pre>
+      </details>
+    </section>`
+  }
+
+  const renderDetail = () => {
+    if (!isReady()) {
+      return `<div class="wrap"><a class="back" href="#" data-screen="table">‹ All servers</a><div class="empty">
+        <h2>Nothing to drill into</h2>
+        <p>The drill-down reads the same scan as the table; when there is no inventory there is no entry to show.</p>
+      </div></div>`
+    }
+
+    const server = SERVERS.find((candidate) => candidate.key === view.selected) ?? SERVERS[0]
+    const entries = AGENTS.filter((agent) => entryOf(server, agent.id) !== undefined)
+    const total = AGENTS.length
+
+    return `<div class="wrap">
+      <a class="back" href="#" data-screen="table">‹ All servers</a>
+      <div class="detail-head">
+        <h2 data-detail-name>${server.name}</h2>
+        <p class="meta">${entries.length} of ${total} agents configure this name · ${server.key}</p>
+        <p class="lede">${entries.length === 1 ? 'One agent defines this name, so it stands alone rather than matching another agent’s entry.' : 'Each entry below is that agent’s own. Masks keep equal values equal across agents; no field-level difference is claimed.'}</p>
+      </div>
+      ${entries.map((agent) => renderEntry(server, agent, entryOf(server, agent.id))).join('')}
+    </div>`
+  }
+
+  function stripHTML() {
+    if (view.state === 'unreadable') {
+      return `<div class="strip" data-strip>
+        ${triangle}
+        <span>Cursor’s MCP configuration could not be read, so its column is unknown rather than empty.</span>
+        <span class="spacer"></span>
+        <button class="secondary" data-reveal>Reveal in Finder</button>
+      </div>`
+    }
+    return ''
+  }
+
+  const render = () => {
+    $('title').textContent = view.screen === 'table' ? 'MCP servers' : 'MCP drill-down'
+    $('nav').textContent = 'Dashboard'
+    $('strip-host').innerHTML = view.screen === 'table' && isReady() ? stripHTML() : ''
+    $('screen').innerHTML = view.screen === 'table' ? renderTable() : renderDetail()
+    document.querySelectorAll('#proto [data-screen]').forEach((button) => {
+      button.setAttribute('aria-pressed', String(button.dataset.screen === view.screen))
+    })
+    document.querySelectorAll('#proto [data-state]').forEach((button) => {
+      button.setAttribute('aria-pressed', String(button.dataset.state === view.state))
+    })
+    $('theme-toggle').textContent = view.theme === 'light' ? 'Dark' : 'Light'
+  }
+
+  document.addEventListener('click', (event) => {
+    const screen = event.target.closest('[data-screen]')
+    if (screen) { event.preventDefault(); view.screen = screen.dataset.screen; render(); return }
+
+    const state = event.target.closest('[data-state]')
+    if (state) { view.state = state.dataset.state; view.copied = null; render(); return }
+
+    const row = event.target.closest('[data-server]')
+    if (row) { view.selected = row.dataset.server; view.screen = 'detail'; view.copied = null; render(); return }
+
+    const copy = event.target.closest('[data-copy]')
+    if (copy) {
+      view.copied = copy.dataset.copy
+      $('flash').textContent = 'Clipboard gets the same masks as the screen'
+      render()
+      return
+    }
+
+    if (event.target.closest('[data-reveal]')) {
+      $('flash').textContent = 'Reveal in Finder is a no-op in this prototype'
+      return
+    }
+
+    if (event.target.closest('[data-rescan]')) {
+      $('flash').textContent = 'A rescan is a no-op in this prototype'
+      return
+    }
+
+    if (event.target.closest('#theme-toggle')) {
+      view.theme = view.theme === 'light' ? 'dark' : 'light'
+      document.documentElement.dataset.theme = view.theme
+      render()
+      return
+    }
+
+    if (event.target.closest('#nav')) {
+      event.preventDefault()
+      $('flash').textContent = 'The Dashboard is another screen in this prototype'
+    }
+  })
+
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && event.target.matches('[data-server]')) {
+      view.selected = event.target.dataset.server
+      view.screen = 'detail'
+      render()
+    }
+  })
+
+  render()
+</script>
+</body>
+</html>

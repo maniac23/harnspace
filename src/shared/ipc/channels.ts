@@ -1,5 +1,6 @@
 import { z, type ZodType } from 'zod'
 
+import { McpCopyRequestSchema } from '../mcp'
 import type { InvokeChannel } from './names'
 import { AppStateSchema, RevealTargetSchema, SettingsPatchSchema } from './state'
 
@@ -41,6 +42,10 @@ export const channelContracts = {
   },
   'system:reveal': {
     request: RevealTargetSchema,
+    success: z.null(),
+  },
+  'mcp:copyJson': {
+    request: McpCopyRequestSchema,
     success: z.null(),
   },
 } satisfies Record<InvokeChannel, ChannelContract>

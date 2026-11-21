@@ -3,6 +3,8 @@ import type { Database } from 'better-sqlite3'
 import type { AgentId } from '../shared/agents'
 import type { ScanProgress } from '../shared/ipc/events'
 import type { AppState } from '../shared/ipc/state'
+import { mcpClipboardJson } from '../shared/mcp'
+import { findMcpEntry } from '../shared/mcp-lookup'
 import { adapters } from './adapters/registry'
 import { clearIndex, readIndex } from './db/importer'
 import type { LogSink } from './diagnostics/log'
@@ -22,6 +24,8 @@ export interface CompositionOptions {
   readonly home: HomeRoot
   /** `shell.showItemInFolder` in the app, a spy in a test. */
   readonly reveal: (path: string) => void
+  /** `clipboard.writeText` in the app, a spy in a test. */
+  readonly writeClipboard: (text: string) => void
   readonly push: (state: AppState) => void
   /** `scan:progress` to the registered windows; a spy in a test. */
   readonly pushProgress: (progress: ScanProgress) => void
@@ -127,6 +131,18 @@ export const createComposition = (options: CompositionOptions): Invoker => {
       const path = resolveRevealPath(target, { home: options.home, scan: () => readIndex(options.db) })
       if (path === null) throw new IpcRefusal('not-found')
       options.reveal(path)
+      return null
+    },
+    'mcp:copyJson': (request) => {
+      // Capabilities are the only source of affordances: an adapter without the
+      // snippet view has nothing to copy, and the refusal is the same fact the
+      // disabled button would carry (`adapters.md`).
+      const adapter = adapters.find((candidate) => candidate.descriptor.agentId === request.agentId)
+      if (adapter?.descriptor.capabilities.mcpView !== 'snippet') throw new IpcRefusal('not-permitted')
+
+      const entry = findMcpEntry(readIndex(options.db), request.agentId, request.name)
+      if (entry === null) throw new IpcRefusal('not-found')
+      options.writeClipboard(mcpClipboardJson(entry))
       return null
     },
   }

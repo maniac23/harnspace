@@ -42,6 +42,7 @@ const handlersFor = (overrides: Partial<ChannelHandlers> = {}): ChannelHandlers 
   'scan:cancel': vi.fn(() => null),
   'settings:set': vi.fn(() => null),
   'system:reveal': vi.fn(() => null),
+  'mcp:copyJson': vi.fn(() => null),
   ...overrides,
 })
 

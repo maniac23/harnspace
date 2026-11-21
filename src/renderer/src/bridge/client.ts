@@ -5,6 +5,7 @@ import { channelContracts } from '../../../shared/ipc/channels'
 import type { Result } from '../../../shared/ipc/envelope'
 import type { InvokeChannel } from '../../../shared/ipc/names'
 import type { AppState, RevealTarget, SettingsPatch } from '../../../shared/ipc/state'
+import type { McpCopyRequest } from '../../../shared/mcp'
 import { issuesOf, reportBridgeFailure, reportContractViolation } from '../diagnostics/report'
 
 const bridgeOf = (): Bridge | undefined => (globalThis as { agentHub?: Bridge }).agentHub
@@ -63,6 +64,10 @@ export const writeSettings = (patch: SettingsPatch): Promise<Result<null>> =>
 /** An identity, never a path: main resolves it and reports `not-found` if stale. */
 export const revealInFinder = (target: RevealTarget): Promise<Result<null>> =>
   invoke('system:reveal', channelContracts['system:reveal'].success, (bridge) => bridge.system.reveal(target))
+
+/** Main composes the masked one-entry map; the renderer never holds the text. */
+export const copyMcpJson = (input: McpCopyRequest): Promise<Result<null>> =>
+  invoke('mcp:copyJson', channelContracts['mcp:copyJson'].success, (bridge) => bridge.mcp.copyJson(input))
 
 /** Registered once, at the store's start; a push is parsed by the store, not here. */
 export const subscribeToState = (listener: (state: unknown) => void): (() => void) => {

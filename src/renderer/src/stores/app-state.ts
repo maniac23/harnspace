@@ -16,6 +16,7 @@ import {
 } from '../bridge/client'
 import { deriveAttentionSurface, type AttentionSurface } from '../derive/attention'
 import { deriveAgentsSurface, type AgentsSurface } from '../derive/agents'
+import { deriveMcpSurface, type McpSurface } from '../derive/mcp'
 import { derivePluginsSurface, type PluginsSurface } from '../derive/plugins'
 import { deriveSkillsSurface, type SkillsSurface } from '../derive/skills'
 import { issuesOf, reportContractViolation } from '../diagnostics/report'
@@ -142,6 +143,11 @@ export const useAppStateStore = defineStore('appState', () => {
     withEmptySelection(derivePluginsSurface(state.value?.scan ?? null, state.value?.adapters ?? [])),
   )
 
+  /** The cross-agent MCP table, keyed by normalised name, from the same one scan. */
+  const mcp = computed<McpSurface>(() =>
+    withEmptySelection(deriveMcpSurface(state.value?.scan ?? null, state.value?.adapters ?? [])),
+  )
+
   /**
    * Both Dashboard and Agents read this one surface. `adapters` is the registry,
    * so the list is complete before any scan and unavailable agents can still
@@ -173,6 +179,7 @@ export const useAppStateStore = defineStore('appState', () => {
     theme,
     skills,
     plugins,
+    mcp,
     attention,
     agents,
   }

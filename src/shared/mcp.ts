@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import type { AgentId } from './agents'
+import { AGENT_IDS, type AgentId } from './agents'
 
 /**
  * `mcp.md`'s wire entry exactly: every value three-state, transport derived by
@@ -24,6 +24,14 @@ export const McpValueSchema = z.discriminatedUnion('kind', [
 ])
 
 export type McpValue = z.infer<typeof McpValueSchema>
+
+/** The three value states are a union of objects, so the literal is the discriminator. */
+export const isMcpValue = (value: unknown): value is McpValue =>
+  typeof value === 'object' &&
+  value !== null &&
+  !Array.isArray(value) &&
+  'kind' in value &&
+  (value.kind === 'shown' || value.kind === 'reference' || value.kind === 'masked')
 
 export type ExtraValue =
   McpValue | number | boolean | null | readonly ExtraValue[] | { readonly [key: string]: ExtraValue }
@@ -76,6 +84,26 @@ export interface McpSnippet {
   readonly extra?: Readonly<Record<string, ExtraValue>>
 }
 
+/**
+ * The one field order the snippet, the drill-down's label list and Copy as JSON
+ * share, so a new field is added in one place (`mcp.md`).
+ */
+export const MCP_SNIPPET_FIELD_ORDER = [
+  'transport',
+  'rawType',
+  'enablement',
+  'command',
+  'args',
+  'cwd',
+  'url',
+  'env',
+  'envFile',
+  'headers',
+  'extra',
+] as const
+
+export type McpSnippetField = (typeof MCP_SNIPPET_FIELD_ORDER)[number]
+
 const hasEntries = (value: Readonly<Record<string, unknown>> | undefined): boolean =>
   value !== undefined && Object.keys(value).length > 0
 
@@ -97,6 +125,71 @@ export const mcpSnippet = (entry: McpServerEntry): McpSnippet => ({
   ...(hasEntries(entry.headers) ? { headers: entry.headers } : {}),
   ...(hasEntries(entry.extra) ? { extra: entry.extra } : {}),
 })
+
+/**
+ * The mask on the clipboard is a placeholder, not the digest: the clipboard
+ * gets the screen's mask, and `<hidden>` says a value exists without reading
+ * like one (`mcp.md`).
+ */
+const MCP_HIDDEN_PLACEHOLDER = '<hidden>'
+
+/**
+ * The value as the clipboard spells it: shown and reference values verbatim,
+ * a masked value as `<hidden>`. Equal masks stay equal in the app and out of
+ * it; only the digest is dropped, because a clipboard may be pasted anywhere.
+ */
+const clipboardValue = (value: McpValue): string => (value.kind === 'masked' ? MCP_HIDDEN_PLACEHOLDER : value.value)
+
+const clipboardExtra = (value: unknown): unknown => {
+  if (isMcpValue(value)) return clipboardValue(value)
+  if (Array.isArray(value)) return value.map(clipboardExtra)
+  if (value !== null && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value).map(([key, child]) => [key, clipboardExtra(child)]))
+  }
+  return value
+}
+
+/** One `env`/`headers` record, whose values are all `McpValue`s by the schema. */
+const clipboardRecord = (record: unknown): unknown => {
+  if (record === null || typeof record !== 'object' || Array.isArray(record)) return record
+  return Object.fromEntries(Object.entries(record).map(([key, value]) => [key, clipboardExtra(value)]))
+}
+
+const clipboardText = (snippet: McpSnippet): Record<string, unknown> => {
+  const display: Record<string, unknown> = {}
+
+  // `Object.entries` follows the snippet's fixed field order, so the clipboard
+  // reads exactly as the drill-down does.
+  for (const [field, value] of Object.entries(snippet)) {
+    display[field] =
+      field === 'env' || field === 'headers'
+        ? clipboardRecord(value)
+        : field === 'extra'
+          ? clipboardExtra(value)
+          : value
+  }
+
+  return display
+}
+
+/**
+ * The snippet as the drill-down renders it: the normalised entry in the fixed
+ * field order, two-space indented, with masked values still carrying their
+ * digest. The screen is where a digest is useful for comparison.
+ */
+export const mcpSnippetJson = (entry: McpServerEntry): string => JSON.stringify(mcpSnippet(entry), null, 2)
+
+/**
+ * Copy as JSON: one entry, keyed by the name the agent's file used, masked,
+ * two-space indented and newline-terminated (`mcp.md`).
+ */
+export const mcpClipboardJson = (entry: McpServerEntry): string =>
+  `${JSON.stringify({ [entry.name]: clipboardText(mcpSnippet(entry)) }, null, 2)}\n`
+
+/** The one request `mcp:copyJson` accepts: an identity, never a path or a secret. */
+export const McpCopyRequestSchema = z.object({ agentId: z.enum(AGENT_IDS), name: z.string().min(1) }).strict()
+
+export type McpCopyRequest = z.infer<typeof McpCopyRequestSchema>
 
 /**
  * The one source shape whose container is `servers`: Copilot's deprecated

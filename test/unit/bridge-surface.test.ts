@@ -50,6 +50,7 @@ const requests: Record<InvokeChannel, unknown> = {
   'scan:cancel': undefined,
   'settings:set': { theme: 'dark' },
   'system:reveal': { kind: 'source', agentId: 'claude-code', sourceId: 'skills-native' },
+  'mcp:copyJson': { agentId: 'claude-code', name: 'github' },
 }
 
 type Member = (...args: unknown[]) => Promise<Result<unknown>>

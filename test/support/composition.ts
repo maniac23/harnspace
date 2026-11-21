@@ -28,6 +28,8 @@ export interface CompositionFixtureOptions {
   readonly home?: FixtureHome
   /** Where `system:reveal` would send Finder. */
   readonly reveal?: (path: string) => void
+  /** Where `mcp:copyJson` would put its text; a spy in a test. */
+  readonly writeClipboard?: (text: string) => void
   /** Fixed clock, so a fixture's scan timestamps are predictable. */
   readonly now?: () => Date
   /** The scan's checkpoint await; a test holds it open to cancel mid-run. */
@@ -99,6 +101,7 @@ export const createCompositionFixture = (
         appVersion: APP_VERSION,
         home: home.home,
         reveal: options.reveal ?? (() => {}),
+        writeClipboard: options.writeClipboard ?? (() => {}),
         push,
         pushProgress,
         now: options.now,

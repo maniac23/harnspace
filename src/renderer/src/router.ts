@@ -3,6 +3,8 @@ import { createRouter, type RouteRecordRaw, type RouterHistory } from 'vue-route
 import { SHIPPED_ROUTE_PATHS } from './routes'
 import AgentsView from './views/AgentsView.vue'
 import DashboardView from './views/DashboardView.vue'
+import McpDetailView from './views/McpDetailView.vue'
+import McpView from './views/McpView.vue'
 import NotFoundView from './views/NotFoundView.vue'
 import PluginsView from './views/PluginsView.vue'
 import SkillDetailView from './views/SkillDetailView.vue'
@@ -29,6 +31,8 @@ export const routes: RouteRecordRaw[] = [
   },
   { path: SHIPPED_ROUTE_PATHS.agents, name: 'agents', component: AgentsView },
   { path: SHIPPED_ROUTE_PATHS.plugins, name: 'plugins', component: PluginsView },
+  { path: SHIPPED_ROUTE_PATHS.mcp, name: 'mcp', component: McpView },
+  { path: SHIPPED_ROUTE_PATHS.mcpDetail, name: 'mcp-detail', component: McpDetailView },
   { path: '/:pathMatch(.*)*', name: 'not-found', component: NotFoundView },
 ]
 
