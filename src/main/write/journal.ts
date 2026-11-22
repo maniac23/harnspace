@@ -1,54 +1,40 @@
 import type { Database } from 'better-sqlite3'
 
 import type { AgentId } from '../../shared/agents'
+import {
+  JOURNAL_STATES,
+  WRITE_OPERATIONS,
+  type JournalState,
+  type WriteOperation,
+  type WriteReader,
+  type WriteStep,
+} from '../../shared/write'
 
 /**
- * The journal's durable states (`write-path.md`). States advance monotonically
- * and every transition is written before the action it describes, so a crash
- * never claims more progress than happened.
+ * The journal's durable states are the wire's too (`shared/write.ts`), because
+ * `writes:progress` carries them. Re-exported here so the write path keeps one
+ * import for the vocabulary it writes.
  */
 
-export const JOURNAL_STATES = [
-  'planned',
-  'backed-up',
-  'staged',
-  'swapped',
-  'verified',
-  'committed',
-  'failed',
-  'unresolved',
-] as const
-
-export type JournalState = (typeof JOURNAL_STATES)[number]
+export { JOURNAL_STATES, WRITE_OPERATIONS }
+export type { JournalState, WriteOperation, WriteReader }
 
 /** The six states the kill harness freezes at. The terminal three are not. */
 export const FREEZE_STATES = ['planned', 'backed-up', 'staged', 'swapped', 'verified', 'committed'] as const
 
 export type FreezeState = (typeof FREEZE_STATES)[number]
 
-export const WRITE_OPERATIONS = ['install', 'remove', 'restore'] as const
-
-export type WriteOperation = (typeof WRITE_OPERATIONS)[number]
-
 export interface JournalFailure {
-  readonly step: string
+  /** The write path's own step, shared with the execute reply (`shared/write.ts`). */
+  readonly step: WriteStep
   readonly code: string
   readonly message: string
 }
 
-/** What an executed write replies with: its journal id and terminal state. */
-export interface WriteOutcome {
+/** What an executed write returns: its journal id and terminal state. */
+export interface JournalOutcome {
   readonly journalId: string
   readonly state: JournalState
-}
-
-/**
- * One other reader of a written path: the (agent, source) pair that resolves to
- * it. A remove records these so the journal can say who else lost the path.
- */
-export interface WriteReader {
-  readonly agentId: AgentId
-  readonly sourceId: string
 }
 
 export interface JournalRecord {

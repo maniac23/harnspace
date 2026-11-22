@@ -6,7 +6,7 @@ import { captureBackup, restoreBackup } from './backup'
 import { removeTree } from './copy-tree'
 import { failureOf, type WriteFailureKey } from './failures'
 import { createWriteId } from './ids'
-import { advanceJournal, insertJournal, type WriteOutcome } from './journal'
+import { advanceJournal, insertJournal, type JournalOutcome } from './journal'
 import type { ExecuteWriteOptions } from './install'
 import { beginWrite, endWrite } from './mutex'
 import { STAGE_PREFIX, availableBytesAt, pathExists, storedPath } from './paths'
@@ -25,11 +25,12 @@ const failWrite = (
   journalId: string,
   key: WriteFailureKey,
   message: string,
-): WriteOutcome => {
+): JournalOutcome => {
   advanceJournal(options.db, journalId, 'failed', {
     now: (options.now ?? (() => new Date()))().toISOString(),
     failure: failureOf(key, message),
   })
+  options.onState?.('failed')
   return { journalId, state: 'failed' }
 }
 
@@ -39,7 +40,7 @@ const deleteManagedRecords = (options: ExecuteWriteOptions, targetPath: string):
   options.db.prepare('DELETE FROM managed_installation WHERE path = ?').run(storedPath(options.home, targetPath))
 }
 
-export const executeRemove = (options: ExecuteWriteOptions): WriteOutcome => {
+export const executeRemove = (options: ExecuteWriteOptions): JournalOutcome => {
   const { db, home, plan } = options
   if (plan.kind !== 'remove') throw new Error(`executeRemove was given a ${plan.kind} plan`)
   if (plan.conflicts.length > 0) throw new BlockedPlanError(plan.conflicts.map((conflict) => conflict.code))
@@ -66,6 +67,7 @@ export const executeRemove = (options: ExecuteWriteOptions): WriteOutcome => {
       readers: plan.otherReaders,
       createdAt: stamp(),
     })
+    options.onState?.('planned')
     options.abort.freezeAt('planned', journalId)
 
     // A remove copies the whole target into its backup, so it consumes space
@@ -83,6 +85,7 @@ export const executeRemove = (options: ExecuteWriteOptions): WriteOutcome => {
       previousRecord: readManagedRecord(db, home, plan.agentId, plan.targetPath),
     })
     advanceJournal(db, journalId, 'backed-up', { now: stamp(), backupId: backup.id })
+    options.onState?.('backed-up')
     options.abort.freezeAt('backed-up', journalId)
 
     // A target that changed since the preview forces a fresh preview; the
@@ -97,6 +100,7 @@ export const executeRemove = (options: ExecuteWriteOptions): WriteOutcome => {
 
     renameSync(plan.targetPath, stagePath)
     advanceJournal(db, journalId, 'swapped', { now: stamp() })
+    options.onState?.('swapped')
     options.abort.freezeAt('swapped', journalId)
 
     if (pathExists(plan.targetPath)) {
@@ -107,12 +111,14 @@ export const executeRemove = (options: ExecuteWriteOptions): WriteOutcome => {
       deleteManagedRecords(options, plan.targetPath)
       advanceJournal(db, journalId, 'verified', { now: stamp() })
     }).immediate()
+    options.onState?.('verified')
     options.abort.freezeAt('verified', journalId)
 
     // The old tree is deleted before the terminal state, so `committed` means
     // the stage is gone too; a crash in between rolls forward from `verified`.
     removeTree(stagePath)
     advanceJournal(db, journalId, 'committed', { now: stamp() })
+    options.onState?.('committed')
     options.abort.freezeAt('committed', journalId)
     return { journalId, state: 'committed' }
   } finally {
@@ -126,7 +132,7 @@ const rollback = (
   backupId: string,
   stagePath: string,
   key: WriteFailureKey,
-): WriteOutcome => {
+): JournalOutcome => {
   try {
     restoreBackup({ backupsRoot: options.backupsRoot, id: backupId, targetPath: options.plan.targetPath })
     removeTree(stagePath)
@@ -136,6 +142,7 @@ const rollback = (
       now: (options.now ?? (() => new Date()))().toISOString(),
       failure: failureOf('rollbackFailed', error instanceof Error ? error.message : String(error)),
     })
+    options.onState?.('unresolved')
     return { journalId, state: 'unresolved' }
   }
 }

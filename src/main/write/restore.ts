@@ -6,7 +6,7 @@ import { backupFilesPath, captureBackup, restoreBackup, verifyBackup, type Backu
 import { copyTree, removeTree } from './copy-tree'
 import { failureOf, type WriteFailureKey } from './failures'
 import { createWriteId } from './ids'
-import { advanceJournal, insertJournal, type WriteOutcome } from './journal'
+import { advanceJournal, insertJournal, type JournalOutcome } from './journal'
 import type { ExecuteWriteOptions } from './install'
 import { beginWrite, endWrite } from './mutex'
 import { STAGE_PREFIX, availableBytesAt, pathExists, replacedStagePath, storedPath } from './paths'
@@ -25,11 +25,12 @@ const failWrite = (
   journalId: string,
   key: WriteFailureKey,
   message: string,
-): WriteOutcome => {
+): JournalOutcome => {
   advanceJournal(options.db, journalId, 'failed', {
     now: (options.now ?? (() => new Date()))().toISOString(),
     failure: failureOf(key, message),
   })
+  options.onState?.('failed')
   return { journalId, state: 'failed' }
 }
 
@@ -83,7 +84,7 @@ const currentMatchesPlan = (options: ExecuteWriteOptions): boolean => {
   return isPresent && treeHash(options.plan.targetPath) === options.plan.expectedTargetHash
 }
 
-export const executeRestore = (options: ExecuteWriteOptions): WriteOutcome => {
+export const executeRestore = (options: ExecuteWriteOptions): JournalOutcome => {
   const { db, home, plan } = options
   if (plan.kind !== 'restore') throw new Error(`executeRestore was given a ${plan.kind} plan`)
   if (plan.conflicts.length > 0) throw new BlockedPlanError(plan.conflicts.map((conflict) => conflict.code))
@@ -120,6 +121,7 @@ export const executeRestore = (options: ExecuteWriteOptions): WriteOutcome => {
       ...(plan.expectedTargetHash === undefined ? {} : { expectedTargetHash: plan.expectedTargetHash }),
       createdAt: stamp(),
     })
+    options.onState?.('planned')
     options.abort.freezeAt('planned', journalId)
 
     // The undo backup copies the current target, and a content restore also
@@ -143,6 +145,7 @@ export const executeRestore = (options: ExecuteWriteOptions): WriteOutcome => {
       previousRecord: readManagedRecord(db, home, manifest.agentId, plan.targetPath),
     })
     advanceJournal(db, journalId, 'backed-up', { now: stamp(), backupId: backup.id })
+    options.onState?.('backed-up')
     options.abort.freezeAt('backed-up', journalId)
 
     if (manifest.targetExisted) {
@@ -150,6 +153,7 @@ export const executeRestore = (options: ExecuteWriteOptions): WriteOutcome => {
       copyTree(backupFilesPath(options.backupsRoot, backupId), stagePath)
     }
     advanceJournal(db, journalId, 'staged', { now: stamp() })
+    options.onState?.('staged')
     options.abort.freezeAt('staged', journalId)
 
     // The concurrency guard is the target hash re-check before the rename.
@@ -171,6 +175,7 @@ export const executeRestore = (options: ExecuteWriteOptions): WriteOutcome => {
       throw error
     }
     advanceJournal(db, journalId, 'swapped', { now: stamp() })
+    options.onState?.('swapped')
     options.abort.freezeAt('swapped', journalId)
 
     const isVerified = manifest.targetExisted
@@ -187,11 +192,13 @@ export const executeRestore = (options: ExecuteWriteOptions): WriteOutcome => {
       rewriteRestoreRecord(options, manifest, backupId)
       advanceJournal(db, journalId, 'verified', { now: stamp() })
     }).immediate()
+    options.onState?.('verified')
     options.abort.freezeAt('verified', journalId)
 
     removeTree(replacedPath)
     removeTree(stagePath)
     advanceJournal(db, journalId, 'committed', { now: stamp() })
+    options.onState?.('committed')
     options.abort.freezeAt('committed', journalId)
     return { journalId, state: 'committed' }
   } finally {
@@ -204,7 +211,7 @@ const rollbackAfterFailedVerification = (
   journalId: string,
   backupId: string,
   replacedPath: string,
-): WriteOutcome => {
+): JournalOutcome => {
   try {
     restoreBackup({ backupsRoot: options.backupsRoot, id: backupId, targetPath: options.plan.targetPath })
     removeTree(replacedPath)
@@ -219,6 +226,7 @@ const rollbackAfterFailedVerification = (
       now: (options.now ?? (() => new Date()))().toISOString(),
       failure: failureOf('rollbackFailed', error instanceof Error ? error.message : String(error)),
     })
+    options.onState?.('unresolved')
     return { journalId, state: 'unresolved' }
   }
 }

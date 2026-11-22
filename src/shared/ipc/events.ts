@@ -5,8 +5,9 @@ import { AGENT_IDS } from '../agents'
 /**
  * The push payloads `docs/architecture/ipc.md` defines. They are events, not
  * state: none of them is terminal, and a dropped one must never strand a
- * screen — the state push is what ends a progress display. `WriteProgress` and
- * the diagnostic records arrive with the milestones that emit them.
+ * screen — the state push is what ends a progress display. `WriteProgress`
+ * belongs to its plan and lives in `shared/write.ts`; the diagnostic records
+ * arrive with the milestone that emits them.
  */
 
 /**

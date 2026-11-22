@@ -155,6 +155,7 @@ describe('the renderer store', () => {
         return () => {}
       },
       onScanProgress: () => () => {},
+      onWriteProgress: () => () => {},
     })
 
     await store.start()
@@ -177,6 +178,7 @@ describe('the renderer store', () => {
       settings: { set: async () => ({ ok: true, data: null }) },
       onStateChanged: () => () => {},
       onScanProgress: () => () => {},
+      onWriteProgress: () => () => {},
     })
 
     await store.start()
@@ -187,6 +189,49 @@ describe('the renderer store', () => {
       expect.arrayContaining([expect.objectContaining({ path: 'settings' })]),
     )
     vi.unstubAllGlobals()
+  })
+})
+
+describe('the renderer store’s write progress', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  const progress = (overrides: Record<string, unknown> = {}) => ({
+    planId: 'plan_1',
+    operation: 'install',
+    state: 'planned',
+    ...overrides,
+  })
+
+  it('holds the latest journal state for the sheet that owns its plan id', () => {
+    const store = useAppStateStore()
+    store.ingest(stateAt(1))
+
+    expect(store.ingestWriteProgress(progress())).toBe(true)
+    expect(store.ingestWriteProgress(progress({ state: 'swapped' }))).toBe(true)
+    expect(store.writeProgress).toMatchObject({ planId: 'plan_1', state: 'swapped' })
+
+    // The push closes the sheet; the value stays for the `currentStep` that
+    // renders just before it disappears.
+    expect(store.ingest(stateAt(2))).toBe(true)
+    expect(store.writeProgress).toMatchObject({ planId: 'plan_1', state: 'swapped' })
+  })
+
+  it('refuses a malformed event and reports it', () => {
+    const store = useAppStateStore()
+
+    expect(store.ingestWriteProgress({ planId: 'plan_1', operation: 'install', state: 'halfway' })).toBe(false)
+    expect(store.writeProgress).toBeNull()
+    expect(console.error).toHaveBeenCalledWith(
+      expect.stringContaining('writes:progress'),
+      expect.arrayContaining([expect.objectContaining({ path: 'state' })]),
+    )
   })
 })
 
@@ -258,6 +303,7 @@ describe('the renderer store’s scan progress', () => {
     vi.stubGlobal('agentHub', {
       scan: { cancel: async () => ({ ok: true, data: null }) },
       onScanProgress: () => () => {},
+      onWriteProgress: () => () => {},
     })
 
     await expect(store.cancelScan()).resolves.toEqual({ ok: true, data: null })
@@ -270,6 +316,7 @@ describe('the renderer store’s scan progress', () => {
     vi.stubGlobal('agentHub', {
       scan: { start: async () => ({ ok: false, error: { code: 'conflict' } }) },
       onScanProgress: () => () => {},
+      onWriteProgress: () => () => {},
     })
 
     await expect(store.startScan()).resolves.toEqual({ ok: false, error: { code: 'conflict' } })

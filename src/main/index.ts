@@ -10,7 +10,7 @@ import { SCHEMA_VERSION } from './db/schema-version'
 import { createLogSink, type LogSink } from './diagnostics/log'
 import { logPath } from './diagnostics/paths'
 import { resolveTheme } from './design-tokens'
-import { pushScanProgress, pushState, registerChannels } from './ipc/channels'
+import { pushScanProgress, pushState, pushWriteProgress, registerChannels } from './ipc/channels'
 import { handleAppScheme, registerAppSchemePrivileges, RENDERER_ORIGIN } from './renderer-host/scheme'
 import { createMainWindow, type MainWindowOptions } from './window'
 
@@ -56,6 +56,28 @@ const main = (): void => {
   app.on('window-all-closed', () => {
     if (process.platform !== 'darwin') app.quit()
   })
+}
+
+/**
+ * The install picker, inside main (`ipc.md`): the renderer asks to preview and
+ * never learns the folder except as the plan's output. A dismissed dialog is
+ * `null`, which the preview reports as cancelled rather than as an error.
+ */
+const pickDirectory = async (): Promise<string | null> => {
+  const [window] = BrowserWindow.getAllWindows()
+  const result =
+    window === undefined
+      ? await dialog.showOpenDialog({
+          title: 'Choose a skill folder',
+          properties: ['openDirectory'],
+          buttonLabel: 'Choose',
+        })
+      : await dialog.showOpenDialog(window, {
+          title: 'Choose a skill folder',
+          properties: ['openDirectory'],
+          buttonLabel: 'Choose',
+        })
+  return result.canceled ? null : (result.filePaths[0] ?? null)
 }
 
 const startApplication = (paths: AppPaths, log: LogSink): void => {
@@ -127,8 +149,10 @@ const startApplication = (paths: AppPaths, log: LogSink): void => {
     backupsRoot: paths.backupsDir,
     reveal: (path) => shell.showItemInFolder(path),
     writeClipboard: (text) => clipboard.writeText(text),
+    pickDirectory: () => pickDirectory(),
     push: pushState,
     pushProgress: pushScanProgress,
+    pushWriteProgress,
   })
 
   registerChannels({

@@ -75,7 +75,7 @@ Weights are 400, 500 and 600 only; 600 is reserved for titles and section header
 
 ## Space, size, radius
 
-A 4pt grid with a doubling step: 2, 4, 6, 8, 12, 16, 20, 24, 32, 40, 48, 64. Controls are 20 / 24 / 28 / 32 tall; a sidebar row is 28, a list row is 32, a toolbar is 52, the sidebar is 240 wide, the Skills filter is 200 wide, and the frontmatter key column is 160 wide. Gaps inside a row are 8 or 12; gaps between groups are 16 or 24.
+A 4pt grid with a doubling step: 2, 4, 6, 8, 12, 16, 20, 24, 32, 40, 48, 64. Controls are 20 / 24 / 28 / 32 tall; a sidebar row is 28, a list row is 32, a toolbar is 52, the sidebar is 240 wide, the Skills filter is 200 wide, the frontmatter key column is 160 wide, the install sheet is 480 wide and the agent popover is 288 wide. Gaps inside a row are 8 or 12; gaps between groups are 16 or 24.
 
 One radius scale — 4 control, 6 input, 8 card, 10 popover, 12 sheet, plus pill — and no per-view invention. macOS draws continuous corners; CSS cannot, so radii are plain and small enough that the difference does not read. The window itself gets `-electron-corner-smoothing`.
 
@@ -138,4 +138,4 @@ The prototype is disposable: no framework, no build of the app, no screenshots i
 
 ## Composition belongs to the screens
 
-A screen document may decide composition, density within these scales, and which surface a control sits on. It may not introduce a colour, a type step, a radius, an elevation, a duration or a glass surface that is not here — if it needs one, the token file changes first, and this document with it. `size-list-width`, `size-filter-width` and `size-key-column-width` were added this way, on the way to [`skills-ux.md`](../product/skills-ux.md).
+A screen document may decide composition, density within these scales, and which surface a control sits on. It may not introduce a colour, a type step, a radius, an elevation, a duration or a glass surface that is not here — if it needs one, the token file changes first, and this document with it. `size-list-width`, `size-filter-width`, `size-key-column-width`, `size-sheet-width` and `size-popover-width` were added this way, on the way to [`skills-ux.md`](../product/skills-ux.md).

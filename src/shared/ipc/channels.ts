@@ -1,6 +1,7 @@
 import { z, type ZodType } from 'zod'
 
 import { McpCopyRequestSchema } from '../mcp'
+import { ExecuteInputSchema, PreviewInstallInputSchema, PreviewOutcomeSchema, WriteOutcomeSchema } from '../write'
 import type { InvokeChannel } from './names'
 import { AppStateSchema, RevealTargetSchema, SettingsPatchSchema } from './state'
 
@@ -35,6 +36,14 @@ export const channelContracts = {
   'scan:cancel': {
     request: z.undefined(),
     success: z.null(),
+  },
+  'writes:previewInstall': {
+    request: PreviewInstallInputSchema,
+    success: PreviewOutcomeSchema,
+  },
+  'writes:execute': {
+    request: ExecuteInputSchema,
+    success: WriteOutcomeSchema,
   },
   'settings:set': {
     request: SettingsPatchSchema,

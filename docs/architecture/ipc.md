@@ -254,6 +254,7 @@ type PreviewInstallInput = { agentId: AgentId; from?: InstallationRef }
 
 - **Main keeps the plan** under a single-use `planId` and returns it for display. Sending it back would make the immutable artefact mutable in transit, in the one process the design treats as untrusted.
 - **The sheet is main's, inside the call.** `previewInstall` without `from` opens `dialog.showOpenDialog` itself, so the chosen directory never travels to the renderer and back. A dismissed dialog is `{ kind: 'cancelled' }`, not an error. With `from`, the source is an existing Installation — the "install to another agent" variant — and cancellation is impossible.
+- **The remove and restore previews share this handshake** and land with their screens (#40, #41); `previewInstall` is the first call that exercises it.
 - **A plan is invalidated** by any import, by any write starting, after ten minutes, and by being executed once. An invalidated id is `plan-stale` when executed; the preview UI offers its button again.
 - **Execution consumes the id before touching disk**, so a crash cannot leave a replayable plan.
 - **`writes:progress` emits the journal state before the action it describes**, matching the journal's own rule, and the renderer shows those states rather than inventing its own steps.
@@ -274,21 +275,28 @@ The step names the write path's own sequence, so the moment-of-failure message c
 
 `WritePlan` is reused whole, and its `conflicts` and `warnings` are closed unions so the preview's copy map can be exhaustive. The cases come from [`write-path.md`](write-path.md)'s prose, named once here:
 
-| Conflict             | Case                                                     |
-| -------------------- | -------------------------------------------------------- |
-| `name-taken`         | a skill of the same name is already in the target        |
-| `source-unstaged`    | the source directory is missing, empty or unreadable     |
-| `escaping-symlink`   | a symlink inside the source resolves outside it          |
-| `agent-unavailable`  | the target agent's root path is absent                   |
-| `not-install-target` | the target is not a writable agent's native skill source |
-| `backup-unusable`    | the chosen backup fails verification                     |
+| Conflict                | Case                                                            |
+| ----------------------- | --------------------------------------------------------------- |
+| `target-exists`         | a skill of the same name is already in the target               |
+| `target-absent`         | a remove or restore target is gone                              |
+| `target-outside-home`   | the target is not below the home root                           |
+| `target-not-directory`  | a remove target is a flat file, which needs its own sequence    |
+| `target-unreadable`     | the target cannot be read or hashed                             |
+| `agent-unavailable`     | the target agent's own root directory is absent                 |
+| `source-absent`         | the chosen source directory is gone                             |
+| `source-not-directory`  | an install source is not a directory                            |
+| `source-unreadable`     | the source cannot be read or hashed                             |
+| `escaping-symlink`      | a symlink inside a tree resolves outside it                     |
+| `backup-absent`         | the chosen backup has no manifest                               |
+| `backup-corrupt`        | the chosen backup fails verification                            |
+| `backup-unknown-format` | the chosen backup is a newer format than this build understands |
 
-| Warning                | Case                                                        |
-| ---------------------- | ----------------------------------------------------------- |
-| `source-parent-absent` | an install will create its target's absent parent directory |
-| `paths-to-create`      | a restore will recreate paths that no longer exist          |
-| `target-drifted`       | a restore will replace files that changed since the backup  |
-| `near-cap`             | the tree is close to the file or size cap                   |
+| Warning                  | Case                                                        |
+| ------------------------ | ----------------------------------------------------------- |
+| `source-parent-absent`   | an install will create its target's absent parent directory |
+| `restore-recreates-path` | a restore will recreate paths that no longer exist          |
+| `restore-file-drifted`   | a restore will replace files that changed since the backup  |
+| `near-cap`               | the tree is over the file or size cap                       |
 
 A conflict blocks: the plan has no execute step, and executing it anyway is `not-permitted`.
 
@@ -342,10 +350,11 @@ src/shared/ipc/names.ts          // channel names and groups; zero imports
 src/shared/ipc/channels.ts       // the registry: channel → { request, success }
 src/shared/ipc/envelope.ts       // Result, IpcError, IpcErrorCode
 src/shared/ipc/state.ts          // AppState, Settings, BackupSummary, InstallationRef
-src/shared/ipc/events.ts         // ScanProgress, WriteProgress, DiagnosticRecord
+src/shared/ipc/events.ts         // ScanProgress and the advisory event shapes
 src/shared/ipc/derive.ts         // group, method, arguments and reply derived from one channel
 src/shared/ipc/bridge.ts         // the Bridge type, computed from the registry
 src/shared/scan.ts               // ScanResult and its counts-bearing entities
+src/shared/write.ts              // WritePlan, preview outcome, write outcome and progress
 src/preload/bridge.ts            // the frozen object, built by walking the invoke list
 src/preload/index.ts             // the three subscriptions, wired to ipcRenderer
 src/main/ipc/guard.ts            // the trusted-sender check

@@ -179,6 +179,7 @@ import { normaliseResourceName } from '../../../shared/scan'
 import SkillStatus from '../components/SkillStatus/SkillStatus.vue'
 import { useHighlight } from '../composables/useHighlight'
 import { deriveSkillDetail } from '../derive/skills'
+import { formatBytes } from '../derive/format'
 import { problemCopy } from '../derive/problem-copy'
 import { useAppStateStore } from '../stores/app-state'
 import NotFoundView from './NotFoundView.vue'
@@ -208,12 +209,6 @@ const FILE_LIST_CAP = 100
 
 const shownFiles = computed(() => (detail.value?.files ?? []).slice(0, FILE_LIST_CAP))
 const hiddenFiles = computed(() => Math.max((detail.value?.files.length ?? 0) - FILE_LIST_CAP, 0))
-
-const formatBytes = (bytes: number): string => {
-  if (bytes < 1024) return `${bytes} B`
-  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
-}
 
 const installedOn = (iso: string): string => {
   const date = new Date(iso)

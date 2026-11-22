@@ -12,6 +12,8 @@ export const invokeChannels = [
   'app:resetIndex',
   'scan:start',
   'scan:cancel',
+  'writes:previewInstall',
+  'writes:execute',
   'settings:set',
   'system:reveal',
   'mcp:copyJson',
@@ -22,6 +24,7 @@ export type InvokeChannel = (typeof invokeChannels)[number]
 export const eventChannels = {
   'app:state-changed': 'app:state-changed',
   'scan:progress': 'scan:progress',
+  'writes:progress': 'writes:progress',
 } as const
 
 export type EventChannel = (typeof eventChannels)[keyof typeof eventChannels]

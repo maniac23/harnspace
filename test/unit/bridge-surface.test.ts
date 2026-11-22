@@ -48,6 +48,8 @@ const requests: Record<InvokeChannel, unknown> = {
   'app:resetIndex': undefined,
   'scan:start': undefined,
   'scan:cancel': undefined,
+  'writes:previewInstall': { agentId: 'opencode' },
+  'writes:execute': { planId: 'plan_1' },
   'settings:set': { theme: 'dark' },
   'system:reveal': { kind: 'source', agentId: 'claude-code', sourceId: 'skills-native' },
   'mcp:copyJson': { agentId: 'claude-code', name: 'github' },
@@ -65,7 +67,7 @@ const memberOf = (bridge: Bridge, group: string, method: string, channel: string
 }
 
 /** The members that are not groups: the subscriptions are composed beside the table. */
-const SUBSCRIPTIONS = ['onStateChanged', 'onScanProgress']
+const SUBSCRIPTIONS = ['onStateChanged', 'onScanProgress', 'onWriteProgress']
 
 describe('the exposed bridge', () => {
   it('reaches every listed channel, sends its wire name and forwards its reply', async () => {
@@ -123,9 +125,10 @@ describe('the exposed bridge', () => {
     bridge.onStateChanged(second)
     fake.listeners.get(eventChannels['app:state-changed'])?.(state)
 
-    expect(fake.on).toHaveBeenCalledTimes(2)
+    expect(fake.on).toHaveBeenCalledTimes(3)
     expect(fake.on).toHaveBeenCalledWith('app:state-changed', expect.any(Function))
     expect(fake.on).toHaveBeenCalledWith('scan:progress', expect.any(Function))
+    expect(fake.on).toHaveBeenCalledWith('writes:progress', expect.any(Function))
     expect(first).toHaveBeenCalledWith(state)
     expect(second).toHaveBeenCalledWith(state)
   })
@@ -138,6 +141,18 @@ describe('the exposed bridge', () => {
 
     bridge.onScanProgress(listener)
     fake.listeners.get(eventChannels['scan:progress'])?.(progress)
+
+    expect(listener).toHaveBeenCalledWith(progress)
+  })
+
+  it('delivers write progress on its own subscription', () => {
+    const fake = transport()
+    const bridge = createBridge(fake)
+    const listener = vi.fn()
+    const progress = { planId: 'plan_1', operation: 'install', state: 'backed-up' }
+
+    bridge.onWriteProgress(listener)
+    fake.listeners.get(eventChannels['writes:progress'])?.(progress)
 
     expect(listener).toHaveBeenCalledWith(progress)
   })

@@ -5,6 +5,7 @@ import { channelContracts } from '../../../shared/ipc/channels'
 import type { Result } from '../../../shared/ipc/envelope'
 import type { InvokeChannel } from '../../../shared/ipc/names'
 import type { AppState, RevealTarget, SettingsPatch } from '../../../shared/ipc/state'
+import type { PreviewInstallInput, PreviewOutcome, WriteOutcome } from '../../../shared/write'
 import type { McpCopyRequest } from '../../../shared/mcp'
 import { issuesOf, reportBridgeFailure, reportContractViolation } from '../diagnostics/report'
 
@@ -65,6 +66,19 @@ export const writeSettings = (patch: SettingsPatch): Promise<Result<null>> =>
 export const revealInFinder = (target: RevealTarget): Promise<Result<null>> =>
   invoke('system:reveal', channelContracts['system:reveal'].success, (bridge) => bridge.system.reveal(target))
 
+/**
+ * The directory picker runs inside main, so the request is an agent and an
+ * optional Installation to copy from — never a path (`ipc.md`).
+ */
+export const previewInstall = (input: PreviewInstallInput): Promise<Result<PreviewOutcome>> =>
+  invoke('writes:previewInstall', channelContracts['writes:previewInstall'].success, (bridge) =>
+    bridge.writes.previewInstall(input),
+  )
+
+/** The plan id is consumed by main before it touches disk; a replay is `plan-stale`. */
+export const executeWrite = (planId: string): Promise<Result<WriteOutcome>> =>
+  invoke('writes:execute', channelContracts['writes:execute'].success, (bridge) => bridge.writes.execute({ planId }))
+
 /** Main composes the masked one-entry map; the renderer never holds the text. */
 export const copyMcpJson = (input: McpCopyRequest): Promise<Result<null>> =>
   invoke('mcp:copyJson', channelContracts['mcp:copyJson'].success, (bridge) => bridge.mcp.copyJson(input))
@@ -81,4 +95,11 @@ export const subscribeToScanProgress = (listener: (progress: unknown) => void): 
   const bridge = bridgeOf()
   if (bridge === undefined) return () => {}
   return bridge.onScanProgress(listener)
+}
+
+/** One event per journal state; the store keeps it only while its plan is known. */
+export const subscribeToWriteProgress = (listener: (progress: unknown) => void): (() => void) => {
+  const bridge = bridgeOf()
+  if (bridge === undefined) return () => {}
+  return bridge.onWriteProgress(listener)
 }

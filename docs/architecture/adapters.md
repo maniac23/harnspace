@@ -24,7 +24,7 @@ Three consequences follow from decisions already made on the [map](https://githu
 ## Terms
 
 - **Adapter descriptor** — the data half: sources, detection roots, capabilities. Portable, inert, inspected by everyone.
-- **Adapter codec** — the code half: reads a source into Resources, and for a writable agent validates and installs a skill. Runs only in the main process.
+- **Adapter codec** — the code half: reads a source into Resources. A writable skill is written by the shared write path, not by a codec. Runs only in the main process.
 - **Source** — one location an agent reads one kind from, and whether it is the agent's own or a compatibility location.
 - **Capability** — whether Agent Hub may read, or read and write, one kind for one agent.
 - **Writable agent** — an agent whose adapter supports skill install and remove.
@@ -93,12 +93,12 @@ Each kind-specific field is legal on its own kind and nowhere else: `layout` req
 type AdapterHooks = {
   readSource(source: SourceDescriptor, env: CodecEnvironment): Promise<SourceReadResult>
   normaliseMcpEntry?(name: string, raw: unknown, source: SourceDescriptor): McpServerEntry
-  validateSkill?(candidate: SkillCandidate): SkillValidation
-  installSkill?(input: InstallInput): Promise<InstallResult>
 }
 ```
 
-`readSource` is required for every source the descriptor declares. `normaliseMcpEntry` is required when any source has `kind: 'mcp'`, because transport vocabularies differ (`local`/`remote`, `type`, `url` versus `command`). Its arguments are the map key — the entry's name, which lives outside the entry's own value — the entry's value, and the source that was read, because one agent can read two MCP formats with different rules (Copilot's portable `mcpServers` and VS Code's `servers`). `validateSkill` and `installSkill` are required exactly when `capabilities.skill === 'read+write'`. The registry asserts both directions, so a descriptor cannot claim a capability its code does not implement.
+`readSource` is required for every source the descriptor declares. `normaliseMcpEntry` is required when any source has `kind: 'mcp'`, because transport vocabularies differ (`local`/`remote`, `type`, `url` versus `command`). Its arguments are the map key — the entry's name, which lives outside the entry's own value — the entry's value, and the source that was read, because one agent can read two MCP formats with different rules (Copilot's portable `mcpServers` and VS Code's `servers`).
+
+**A writable skill is installed and removed by the write path, not by a per-agent hook** ([ADR-0013](../adr/0013-writes-are-shared-not-adapter-hooks.md)). The capability declares the affordance and requires exactly one native skill source (rule 5), which is the target; the plan copies a directory, and no agent's skill format needs agent-specific writing beyond that copy. A `validateSkill`/`installSkill` pair would restate the shared sequence per agent for no gain, and would be a second truth about what a write does. If a future agent needs a different write shape, that is when a hook and this section change together.
 
 **There is no `serialize`, and that is deliberate.** No kind is writable except skills, and installing a skill copies a directory — it does not compose a manifest. Adding a serializer now would specify a contract no code implements. When a plugin or MCP kind becomes writable, `serialize` is added without touching the descriptor: every write target is already a source.
 

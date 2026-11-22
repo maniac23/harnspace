@@ -36,12 +36,15 @@ describe('the capability function', () => {
   })
 
   it('agrees with the shipped matrix for all five agents', () => {
+    // OpenCode is the first writer (#33); Claude Code joins it in #38.
+    const writableAgents = new Set(['opencode'])
+
     for (const adapter of adapters) {
       const { capabilities } = adapter.descriptor
+      const isWritable = writableAgents.has(adapter.descriptor.agentId)
 
-      // Writers land with #33 and #38; until then every agent is read-only.
-      expect(admits(capabilities, 'install-skill')).toBe(false)
-      expect(admits(capabilities, 'remove-skill')).toBe(false)
+      expect(admits(capabilities, 'install-skill')).toBe(isWritable)
+      expect(admits(capabilities, 'remove-skill')).toBe(isWritable)
 
       expect(admits(capabilities, 'plugin-detail')).toBe(true)
       expect(admits(capabilities, 'mcp-snippet')).toBe(true)

@@ -1,12 +1,15 @@
 import { lstatSync, realpathSync } from 'node:fs'
 
-import { compareBytes } from '../fs/naming'
+import type { AdapterDescriptor } from '../../shared/adapters/types'
 import type { AgentId } from '../../shared/agents'
 import type { ScanResult } from '../../shared/scan'
-import type { WriteReader } from './journal'
+import type { WriteReader } from '../../shared/write'
+import { resolveHomePath } from '../adapters/home-path'
+import { compareBytes } from '../fs/naming'
+import type { HomeRoot } from '../paths'
 
 /**
- * Who else reads the path a remove is about to delete (`write-path.md`,
+ * Who else reads the path a write is about to touch (`write-path.md`,
  * `otherReaders`). The scan is the only place that knows a neutral directory
  * fans out: the same resolved path yields an Installation per (agent, source),
  * so the pairs are read from there rather than re-derived from descriptors.
@@ -60,6 +63,50 @@ export const readersOf = (query: ReaderQuery): WriteReader[] => {
     if (seen.has(key)) continue
     seen.add(key)
     readers.push({ agentId: installation.agentId, sourceId: installation.sourceId })
+  }
+
+  return readers.sort(
+    (left, right) => compareBytes(left.agentId, right.agentId) || compareBytes(left.sourceId, right.sourceId),
+  )
+}
+
+/**
+ * Who else reads the folder an install is about to create its target in. A new
+ * path has no Installation of its own yet, so the scan cannot answer this; the
+ * descriptors can, because a compatibility source is exactly a second pair
+ * pointing at one agent's native skills folder.
+ *
+ * This is the install preview's "one install, several readers" sentence. A
+ * symlinked folder counts when both paths resolve to the same directory.
+ */
+export interface FolderReaderQuery {
+  readonly adapters: readonly AdapterDescriptor[]
+  readonly home: HomeRoot
+  readonly agentId: AgentId
+  readonly sourceId: string
+  readonly folderPath: string
+}
+
+export const readersOfFolder = (query: FolderReaderQuery): WriteReader[] => {
+  const folderRealPath = realPathOf(query.folderPath)
+  const seen = new Set<string>()
+  const readers: WriteReader[] = []
+
+  for (const descriptor of query.adapters) {
+    for (const source of descriptor.sources) {
+      if (source.kind !== 'skill') continue
+      if (descriptor.agentId === query.agentId && source.id === query.sourceId) continue
+
+      const resolved = resolveHomePath(query.home, source.path)
+      const isSame =
+        resolved === query.folderPath || (folderRealPath !== null && realPathOf(resolved) === folderRealPath)
+      if (!isSame) continue
+
+      const key = `${descriptor.agentId}\0${source.id}`
+      if (seen.has(key)) continue
+      seen.add(key)
+      readers.push({ agentId: descriptor.agentId, sourceId: source.id })
+    }
   }
 
   return readers.sort(

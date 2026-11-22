@@ -1,4 +1,5 @@
-import { dirname } from 'node:path'
+import { mkdirSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 
 import { afterEach, describe, expect, it } from 'vitest'
 
@@ -113,7 +114,7 @@ describe('resolving a Reveal target', () => {
     expect(resolveRevealPath(target, { home: fixture.home, scan: () => scanWith(`${resolvedPath}-moved`) })).toBeNull()
   })
 
-  it('resolves no unknown source id and no backup, which has no index row yet', () => {
+  it('resolves no unknown source id and no backup when no backup root is known', () => {
     const fixture = fixtureHome()
 
     expect(
@@ -127,6 +128,26 @@ describe('resolving a Reveal target', () => {
     ).toBeNull()
     expect(
       resolveRevealPath({ kind: 'backup', backupId: 'bkp_1' }, { home: fixture.home, scan: () => null }),
+    ).toBeNull()
+  })
+
+  it('reveals a backup directory a failed write named, and not one that is gone', () => {
+    const fixture = fixtureHome()
+    const backupsRoot = join(fixture.root, 'backups')
+    const present = join(backupsRoot, 'bkp_present')
+    mkdirSync(present, { recursive: true })
+
+    expect(
+      resolveRevealPath(
+        { kind: 'backup', backupId: 'bkp_present' },
+        { home: fixture.home, scan: () => null, backupsRoot },
+      ),
+    ).toBe(present)
+    expect(
+      resolveRevealPath(
+        { kind: 'backup', backupId: 'bkp_gone' },
+        { home: fixture.home, scan: () => null, backupsRoot },
+      ),
     ).toBeNull()
   })
 })

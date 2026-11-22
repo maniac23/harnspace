@@ -16,6 +16,54 @@
         autocomplete="off"
         data-testid="skills-filter"
       />
+
+      <div class="relative flex shrink-0 items-center">
+        <Button
+          size="md"
+          :disabled="!canInstall"
+          aria-haspopup="menu"
+          :aria-expanded="pickerOpen"
+          data-testid="skills-install"
+          @click="togglePicker"
+          >Install skill…</Button
+        >
+
+        <div
+          v-if="pickerOpen"
+          class="fixed inset-0 z-20"
+          data-testid="install-targets-scrim"
+          @click="pickerOpen = false"
+        />
+
+        <div
+          v-if="pickerOpen"
+          class="absolute top-full right-0 z-30 mt-(--ah-space-2) w-(--ah-size-popover-width) rounded-xl border border-glass-hairline bg-glass-tint p-(--ah-space-3) shadow-popover backdrop-blur-(--ah-glass-blur) backdrop-saturate-(--ah-glass-saturate)"
+          role="menu"
+          aria-label="Install into an agent"
+          data-testid="install-targets"
+        >
+          <p
+            class="px-(--ah-space-3) pt-(--ah-space-2) pb-(--ah-space-3) text-caption tracking-overline text-text-subtle uppercase"
+          >
+            Install into
+          </p>
+          <button
+            v-for="target in targets"
+            :key="target.agentId"
+            type="button"
+            role="menuitem"
+            class="flex w-full flex-col gap-(--ah-space-1) rounded-sm px-(--ah-space-3) py-(--ah-space-2) text-left text-base text-text hover:bg-accent-tint aria-disabled:text-text-subtle"
+            :aria-disabled="!target.isAvailable"
+            :disabled="!target.isAvailable"
+            data-testid="install-target"
+            :data-agent-id="target.agentId"
+            @click="chooseTarget(target)"
+          >
+            <span>{{ target.name }}</span>
+            <span class="font-mono text-mono text-text-subtle">{{ target.path }}</span>
+          </button>
+        </div>
+      </div>
     </header>
 
     <SkillSourceWarnings v-if="warnings.length > 0" :warnings="warnings" />
@@ -133,6 +181,16 @@
         <RouterView />
       </section>
     </div>
+
+    <InstallSheet
+      v-if="sheet !== null"
+      :sheet="sheet"
+      @close="close"
+      @install="execute"
+      @preview-again="previewAgain"
+      @reveal="revealSource"
+      @reveal-backup="revealBackup"
+    />
   </main>
 </template>
 
@@ -141,23 +199,31 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { RouterView, useRoute, useRouter } from 'vue-router'
 
 import { normaliseResourceName } from '../../../shared/scan'
+import { revealInFinder } from '../bridge/client'
+import InstallSheet from '../components/InstallSheet/InstallSheet.vue'
 import SkillSourceCard from '../components/SkillSourceCard/SkillSourceCard.vue'
 import SkillSourceWarnings from '../components/SkillSourceWarnings/SkillSourceWarnings.vue'
 import SkillStatus from '../components/SkillStatus/SkillStatus.vue'
 import Button from '../components/ui/Button/Button.vue'
+import { useInstallFlow } from '../composables/useInstallFlow'
 import { useScanFreshness } from '../composables/useScanFreshness'
 import { agentDisplayName } from '../derive/agents'
+import type { InstallTarget } from '../derive/install'
 import type { SkillRow, SkillSource } from '../derive/skills'
 import { useAppStateStore } from '../stores/app-state'
 
 // The section is a toolbar, a fixed-width list and a detail pane; the route is
 // the selection, the filter is view state, and neither pane scrolls the other
-// (`docs/product/skills-ux.md`). Install and remove arrive with the write-path
-// tickets; this milestone is the read surface, so the toolbar has no dead action.
+// (`docs/product/skills-ux.md`). Install is the section's one primary action:
+// the agent is chosen first, the folder picker runs inside main, and the sheet
+// shows the plan that execution consumes unchanged.
 const store = useAppStateStore()
 const route = useRoute()
 const router = useRouter()
 const freshness = useScanFreshness()
+const { sheet, targets, canInstall, isOpen, preview, execute, previewAgain, close } = useInstallFlow()
+
+const pickerOpen = ref(false)
 
 const surface = computed(() => store.skills)
 const warnings = computed(() =>
@@ -223,6 +289,28 @@ const rescan = (): void => {
   void store.startScan()
 }
 
+const togglePicker = (): void => {
+  if (!canInstall.value) return
+  pickerOpen.value = !pickerOpen.value
+}
+
+const chooseTarget = (target: InstallTarget): void => {
+  if (!target.isAvailable) return
+  pickerOpen.value = false
+  void preview(target.agentId)
+}
+
+/** A blocked plan offers Reveal, and what it reveals is the target folder. */
+const revealSource = (): void => {
+  const current = sheet.value
+  if (current === null || !('plan' in current) || current.plan === undefined) return
+  void revealInFinder({ kind: 'source', agentId: current.agentId, sourceId: current.plan.sourceId })
+}
+
+const revealBackup = (backupId: string): void => {
+  void revealInFinder({ kind: 'backup', backupId })
+}
+
 const focusDetail = (): void => {
   detailPane.value?.focus()
 }
@@ -231,6 +319,18 @@ const isListTarget = (target: EventTarget | null): boolean =>
   target instanceof Node && listPane.value !== null && listPane.value.contains(target)
 
 const onKeydown = (event: KeyboardEvent): void => {
+  // The sheet owns the keyboard while it is open: ⌘F, arrows and Esc all mean
+  // something different inside it (`skills-ux.md`, Keyboard).
+  if (isOpen.value) return
+
+  // Esc is contextual: while the agent popover is open it closes that and
+  // nothing else.
+  if (pickerOpen.value && event.key === 'Escape') {
+    event.preventDefault()
+    pickerOpen.value = false
+    return
+  }
+
   if (event.metaKey && event.key.toLowerCase() === 'f') {
     event.preventDefault()
     filterInput.value?.focus()

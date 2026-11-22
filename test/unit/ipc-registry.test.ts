@@ -40,6 +40,8 @@ const handlersFor = (overrides: Partial<ChannelHandlers> = {}): ChannelHandlers 
   'app:resetIndex': vi.fn(() => null),
   'scan:start': vi.fn(() => null),
   'scan:cancel': vi.fn(() => null),
+  'writes:previewInstall': vi.fn(() => ({ kind: 'cancelled' as const })),
+  'writes:execute': vi.fn(() => ({ status: 'committed' as const })),
   'settings:set': vi.fn(() => null),
   'system:reveal': vi.fn(() => null),
   'mcp:copyJson': vi.fn(() => null),

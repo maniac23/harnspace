@@ -3,58 +3,39 @@ import { dirname } from 'node:path'
 
 import type { AgentId } from '../../shared/agents'
 import type { InstallationStatus } from '../../shared/scan'
+import {
+  CONFLICT_CODES,
+  WARNING_CODES,
+  type ConflictCode,
+  type PlanEntry,
+  type PlanOrigin,
+  type RestoreDetail,
+  type WriteConflict,
+  type WritePlan,
+  type WriteReader,
+  type WriteWarning,
+} from '../../shared/write'
 import { displayHomePath } from '../adapters/home-path'
 import { compareBytes } from '../fs/naming'
 import { errorCode, messageOf } from '../fs/errors'
 import type { HomeRoot } from '../paths'
+import { DEFAULT_CAPS, type Caps } from '../scan/caps'
 import { treeHash } from '../scan/tree-hash'
 import { backupFilesPath, verifyBackup, type BackupProblem } from './backup'
 import { EscapingSymlinkError, collectTree, type TreeEntry } from './copy-tree'
-import type { WriteReader } from './journal'
 import { pathExists, resolveStoredPath } from './paths'
 
 /**
  * `write-path.md`'s immutable plan. Producing one reads the filesystem only: no
  * staging, no backup, no journal. Execution consumes it unchanged, which is what
  * makes the thing shown in a preview the thing that runs.
+ *
+ * The value and its closed unions live in `shared/write.ts`, because the plan
+ * crosses the bridge; the functions that build one stay here.
  */
 
-export type PlanAction = 'create' | 'replace' | 'delete'
-
-export interface PlanEntry extends TreeEntry {
-  readonly action: PlanAction
-}
-
-export const CONFLICT_CODES = [
-  'target-exists',
-  'target-absent',
-  'target-outside-home',
-  'target-not-directory',
-  'target-unreadable',
-  'source-absent',
-  'source-not-directory',
-  'source-unreadable',
-  'escaping-symlink',
-  'backup-absent',
-  'backup-corrupt',
-  'backup-unknown-format',
-] as const
-
-export type ConflictCode = (typeof CONFLICT_CODES)[number]
-
-export interface WriteConflict {
-  readonly code: ConflictCode
-  readonly message: string
-}
-
-export const WARNING_CODES = ['source-parent-absent', 'restore-recreates-path', 'restore-file-drifted'] as const
-
-export type WarningCode = (typeof WARNING_CODES)[number]
-
-export interface WriteWarning {
-  readonly code: WarningCode
-  readonly message: string
-}
+export { CONFLICT_CODES, WARNING_CODES }
+export type { ConflictCode, PlanEntry, PlanOrigin, RestoreDetail, WriteConflict, WritePlan, WriteReader, WriteWarning }
 
 /** A plan with conflicts has no execute step at all (`write-path.md`). */
 export class BlockedPlanError extends Error {
@@ -62,52 +43,6 @@ export class BlockedPlanError extends Error {
     super(`the plan is blocked: ${codes.join(', ')}`)
     this.name = 'BlockedPlanError'
   }
-}
-
-/** Where a resource came from; the managed record stores it (`data.md`). */
-export interface PlanOrigin {
-  readonly kind: 'local-path' | 'git-url'
-  readonly path: string
-}
-
-/**
- * What a restore will change, as a preview must be able to say it: the paths
- * the backup has and the target does not, and the paths whose current content
- * differs from the backup (`write-path.md`, Restore).
- */
-export interface RestoreDetail {
-  readonly targetExisted: boolean
-  readonly recreatedPaths: readonly string[]
-  readonly driftedFiles: readonly string[]
-  /** Bytes the current target occupies, which the undo backup must copy. */
-  readonly targetBytes: number
-}
-
-export interface WritePlan {
-  readonly kind: 'install' | 'remove' | 'restore'
-  readonly agentId: AgentId
-  readonly sourceId: string
-  readonly resourceName: string
-  /** Resolved, absolute. */
-  readonly targetPath: string
-  /**
-   * The directory execution copies from. Absent for a remove, which deletes the
-   * target; a restore names the verified backup's `files/` directory.
-   */
-  readonly sourcePath?: string
-  readonly entries: readonly PlanEntry[]
-  readonly fileCount: number
-  readonly totalBytes: number
-  readonly targetStatus: InstallationStatus | 'absent'
-  readonly otherReaders: readonly WriteReader[]
-  readonly conflicts: readonly WriteConflict[]
-  readonly warnings: readonly WriteWarning[]
-  readonly expectedSourceHash?: string
-  readonly expectedTargetHash?: string
-  readonly backupId?: string
-  readonly origin?: PlanOrigin
-  /** Restore only: what the backup adds back and what it overwrites. */
-  readonly restore?: RestoreDetail
 }
 
 interface PlanBase {
@@ -162,6 +97,14 @@ export interface InstallPlanOptions {
   readonly targetPath: string
   readonly targetStatus: InstallationStatus | 'absent'
   readonly otherReaders?: readonly WriteReader[]
+  /**
+   * Whether the target agent's own root exists. An unavailable agent is a
+   * conflict rather than a warning: the preview names it and offers no execute
+   * step (`write-path.md`, conflicts).
+   */
+  readonly isAgentAvailable?: boolean
+  /** The scan's limits; a tree over one gets a `near-cap` warning at plan time. */
+  readonly caps?: Caps
 }
 
 /**
@@ -178,6 +121,35 @@ const sourceParentWarnings = (targetPath: string): WriteWarning[] => {
       message: `the agent's skill source does not exist and will be created: ${parent}`,
     },
   ]
+}
+
+/**
+ * `write-path.md`'s plan-time cap: a tree over the file limit, or one file over
+ * the metadata limit, is a warning before anything is written. It does not
+ * block — an oversized skill is still the user's to install — but the preview
+ * must say so rather than presenting the tree as ordinary.
+ */
+const capWarnings = (entries: readonly TreeEntry[], fileCount: number, caps: Caps): WriteWarning[] => {
+  if (fileCount > caps.maxFiles) {
+    return [
+      {
+        code: 'near-cap',
+        message: `the tree has ${fileCount} files, over the ${caps.maxFiles}-file write cap`,
+      },
+    ]
+  }
+
+  const oversized = entries.find((entry) => entry.type === 'file' && (entry.size ?? 0) > caps.maxFileBytes)
+  if (oversized !== undefined) {
+    return [
+      {
+        code: 'near-cap',
+        message: `${oversized.path} is larger than the ${caps.maxFileBytes}-byte cap`,
+      },
+    ]
+  }
+
+  return []
 }
 
 export const planInstall = (options: InstallPlanOptions): WritePlan => {
@@ -197,6 +169,13 @@ export const planInstall = (options: InstallPlanOptions): WritePlan => {
     return blocked(base, {
       code: 'target-outside-home',
       message: `an install target must be below the home root: ${options.targetPath}`,
+    })
+  }
+
+  if (options.isAgentAvailable === false) {
+    return blocked(base, {
+      code: 'agent-unavailable',
+      message: `the agent's own directory does not exist: ${options.agentId}`,
     })
   }
 
@@ -236,7 +215,10 @@ export const planInstall = (options: InstallPlanOptions): WritePlan => {
     fileCount: files.length,
     totalBytes: files.reduce((total, entry) => total + (entry.size ?? 0), 0),
     conflicts: [],
-    warnings: sourceParentWarnings(options.targetPath),
+    warnings: [
+      ...sourceParentWarnings(options.targetPath),
+      ...capWarnings(entries, files.length, options.caps ?? DEFAULT_CAPS),
+    ],
     expectedSourceHash: hash,
     origin: { kind: 'local-path', path: originPath(options.home, options.sourcePath) },
   }

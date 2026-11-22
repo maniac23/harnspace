@@ -8,7 +8,7 @@ import { randomUUID } from 'node:crypto'
 
 const RANDOM_LENGTH = 12
 
-export type WriteIdPrefix = 'jrn' | 'bkp'
+export type WriteIdPrefix = 'jrn' | 'bkp' | 'plan'
 
 export const createWriteId = (prefix: WriteIdPrefix, now: number = Date.now()): string =>
   `${prefix}_${now.toString(36).toUpperCase()}_${randomUUID().replaceAll('-', '').slice(0, RANDOM_LENGTH).toUpperCase()}`

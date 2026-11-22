@@ -2,6 +2,7 @@ import type { IpcMain, WebContents } from 'electron'
 
 import type { ScanProgress } from '../../shared/ipc/events'
 import type { AppState } from '../../shared/ipc/state'
+import type { WriteProgress } from '../../shared/write'
 import { eventChannels, invokeChannels, type EventChannel } from '../../shared/ipc/names'
 import { checkTrustedSender, guardEventOf } from './guard'
 import type { Invoker } from './registry'
@@ -43,3 +44,7 @@ export const pushState = (state: AppState): void => broadcast(eventChannels['app
 
 /** Advisory and lossy: no terminal message, because the state push ends the display. */
 export const pushScanProgress = (progress: ScanProgress): void => broadcast(eventChannels['scan:progress'], progress)
+
+/** One event per journal state, before the action it describes (`ipc.md`). */
+export const pushWriteProgress = (progress: WriteProgress): void =>
+  broadcast(eventChannels['writes:progress'], progress)

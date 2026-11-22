@@ -1,3 +1,4 @@
+import type { WriteProgress } from '../write'
 import type { DerivedGroups } from './derive'
 import type { ScanProgress } from './events'
 import type { AppState } from './state'
@@ -17,4 +18,5 @@ import type { AppState } from './state'
 export type Bridge = DerivedGroups & {
   onStateChanged(listener: (state: AppState) => void): () => void
   onScanProgress(listener: (progress: ScanProgress) => void): () => void
+  onWriteProgress(listener: (progress: WriteProgress) => void): () => void
 }

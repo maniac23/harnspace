@@ -1,12 +1,13 @@
 import type { Database } from 'better-sqlite3'
 
 import type { ScanResult } from '../../shared/scan'
+import type { WriteProgress } from '../../shared/write'
 import { IpcRefusal } from '../ipc/refusal'
 import type { HomeRoot } from '../paths'
 import type { ScanService } from '../scan/run'
 import type { WriteAbortHook } from './abort'
 import { executeInstall, type ExecuteWriteOptions } from './install'
-import type { WriteOutcome } from './journal'
+import type { JournalOutcome } from './journal'
 import { WriteInProgressError } from './mutex'
 import { BlockedPlanError, type WritePlan } from './plan'
 import { executeRemove } from './remove'
@@ -16,15 +17,14 @@ import { executeRestore } from './restore'
 /**
  * The seam a write crosses after it has a plan: the journal, the filesystem and
  * the follow-up scan, which is what turns the verified files into a Managed
- * Installation (`data.md`). It is headless in M3 and is what the preview
- * handshake calls in M4.
+ * Installation (`data.md`). The preview handshake calls this in M4.
  *
  * A scan and a write never overlap. A scan already running is a refusal, not a
  * queue: the import would otherwise observe the tree mid-rename.
  */
 
 export interface WriteRun {
-  readonly outcome: WriteOutcome
+  readonly outcome: JournalOutcome
   /** The pass that followed a committed write; null when nothing was committed. */
   readonly scan: ScanResult | null
   /** Backups retention deleted after this write, oldest first. */
@@ -32,9 +32,10 @@ export interface WriteRun {
 }
 
 export interface WriteService {
-  install(plan: WritePlan): Promise<WriteRun>
-  remove(plan: WritePlan): Promise<WriteRun>
-  restore(plan: WritePlan): Promise<WriteRun>
+  /** `planId` is present when the call came from the bridge, and names its progress events. */
+  install(plan: WritePlan, planId?: string): Promise<WriteRun>
+  remove(plan: WritePlan, planId?: string): Promise<WriteRun>
+  restore(plan: WritePlan, planId?: string): Promise<WriteRun>
 }
 
 export interface WriteServiceOptions {
@@ -46,6 +47,8 @@ export interface WriteServiceOptions {
   readonly readScan: () => ScanResult | null
   /** Required: only the kill harness may freeze a write, never a shipped launch. */
   readonly abort: WriteAbortHook
+  /** `writes:progress`; one event per journal state, before the action it describes. */
+  readonly onProgress?: (progress: WriteProgress) => void
   readonly now?: () => Date
 }
 
@@ -61,10 +64,14 @@ export const createWriteService = (options: WriteServiceOptions): WriteService =
     return scan !== null && scan.generation > generation ? scan : null
   }
 
-  const run = async (plan: WritePlan, execute: (options: ExecuteWriteOptions) => WriteOutcome): Promise<WriteRun> => {
+  const run = async (
+    plan: WritePlan,
+    planId: string | undefined,
+    execute: (options: ExecuteWriteOptions) => JournalOutcome,
+  ): Promise<WriteRun> => {
     if (options.scans.isRunning()) throw new IpcRefusal('conflict')
 
-    let outcome: WriteOutcome
+    let outcome: JournalOutcome
     try {
       outcome = execute({
         db: options.db,
@@ -72,6 +79,11 @@ export const createWriteService = (options: WriteServiceOptions): WriteService =
         backupsRoot: options.backupsRoot,
         plan,
         abort: options.abort,
+        ...(planId === undefined || options.onProgress === undefined
+          ? {}
+          : {
+              onState: (state) => options.onProgress?.({ planId, operation: plan.kind, state }),
+            }),
         ...(options.now === undefined ? {} : { now: options.now }),
       })
     } catch (error) {
@@ -105,8 +117,8 @@ export const createWriteService = (options: WriteServiceOptions): WriteService =
   }
 
   return {
-    install: (plan) => run(plan, executeInstall),
-    remove: (plan) => run(plan, executeRemove),
-    restore: (plan) => run(plan, executeRestore),
+    install: (plan, planId) => run(plan, planId, executeInstall),
+    remove: (plan, planId) => run(plan, planId, executeRemove),
+    restore: (plan, planId) => run(plan, planId, executeRestore),
   }
 }

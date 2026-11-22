@@ -76,8 +76,10 @@ export const createHeadlessComposition = (options: {
     backupsRoot: join(options.dataDir, 'backups'),
     reveal: () => {},
     writeClipboard: () => {},
+    pickDirectory: async () => null,
     push: () => {},
     pushProgress: () => {},
+    pushWriteProgress: () => {},
   })
 
 export const writeJson = (value: unknown): void => {

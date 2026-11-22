@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { listBackups } from '../../src/main/write/backup'
 import { readJournal } from '../../src/main/write/journal'
 import { planInstall } from '../../src/main/write/plan'
+import type { Caps } from '../../src/main/scan/caps'
 import type { AppState } from '../../src/shared/ipc/state'
 import type { ScanResult } from '../../src/shared/scan'
 import { createCompositionFixture, type CompositionFixture } from '../support/composition'
@@ -35,7 +36,7 @@ const writeSourceSkill = (home: FixtureHome): void => {
   home.write(`${SOURCE}/reference.md`, '# Reference\n')
 }
 
-const planFor = (home: FixtureHome) =>
+const planFor = (home: FixtureHome, caps?: Caps) =>
   planInstall({
     home: home.home,
     agentId: 'opencode',
@@ -44,6 +45,7 @@ const planFor = (home: FixtureHome) =>
     sourcePath: home.home.resolve(SOURCE),
     targetPath: home.home.resolve(TARGET),
     targetStatus: 'absent',
+    ...(caps === undefined ? {} : { caps }),
   })
 
 const backupsOf = (composition: CompositionFixture) => listBackups(join(dirname(composition.file), 'backups'))
@@ -93,6 +95,18 @@ describe('installing a skill into OpenCode', () => {
     home.write('.config/opencode/opencode.json', '{}')
 
     expect(planFor(home).warnings).toEqual([])
+  })
+
+  it('warns at plan time when the source is over the file cap', () => {
+    const home = fixtureHome()
+    writeSourceSkill(home)
+    home.write('.config/opencode/skills/.keep', '')
+    home.write('.config/opencode/opencode.json', '{}')
+
+    const plan = planFor(home, { maxEntries: 100, maxFiles: 1, maxFileBytes: 1024 * 1024 })
+
+    expect(plan.warnings).toEqual([expect.objectContaining({ code: 'near-cap' })])
+    expect(plan.conflicts).toEqual([])
   })
 
   it('blocks an install whose name is already present in the target', () => {

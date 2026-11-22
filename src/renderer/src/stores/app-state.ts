@@ -7,12 +7,14 @@ import { ScanProgressSchema, type ScanProgress } from '../../../shared/ipc/event
 import type { IpcChannel } from '../../../shared/ipc/names'
 import type { AppState, Theme } from '../../../shared/ipc/state'
 import { RESOURCE_KINDS, type ResourceKind } from '../../../shared/scan'
+import { WriteProgressSchema, type WriteProgress } from '../../../shared/write'
 import {
   cancelScan as requestCancelScan,
   readAppState,
   startScan as requestStartScan,
   subscribeToScanProgress,
   subscribeToState,
+  subscribeToWriteProgress,
 } from '../bridge/client'
 import { deriveAttentionSurface, type AttentionSurface } from '../derive/attention'
 import { deriveAgentsSurface, type AgentsSurface } from '../derive/agents'
@@ -38,6 +40,7 @@ const ZERO_COUNTS: Record<ResourceKind, number> = { skill: 0, plugin: 0, mcp: 0 
 export const useAppStateStore = defineStore('appState', () => {
   const state = ref<AppState | null>(null)
   const scanProgress = ref<ScanProgress | null>(null)
+  const writeProgress = ref<WriteProgress | null>(null)
   let isStarted = false
 
   /** Applies a state that has already crossed the wire schema: revision rule and assignment only. */
@@ -83,6 +86,24 @@ export const useAppStateStore = defineStore('appState', () => {
     return true
   }
 
+  /**
+   * The same door for a write's advisory progress. A plan is executed one at a
+   * time, so the latest event is the whole display; the sheet filters on its
+   * own plan id and closes on the state push, which is why this value is not
+   * cleared there — clearing it mid-flight would reset the steps just before
+   * the sheet disappears.
+   */
+  const ingestWriteProgress = (raw: unknown): boolean => {
+    const parsed = WriteProgressSchema.safeParse(raw)
+    if (!parsed.success) {
+      reportContractViolation('writes:progress', issuesOf(parsed.error))
+      return false
+    }
+
+    writeProgress.value = parsed.data
+    return true
+  }
+
   /** The boot read, then the push streams. Subscribed before the read so no push is missed. */
   const start = async (): Promise<void> => {
     if (isStarted) return
@@ -90,6 +111,7 @@ export const useAppStateStore = defineStore('appState', () => {
 
     subscribeToState((pushed) => ingest(pushed))
     subscribeToScanProgress((progress) => ingestProgress(progress))
+    subscribeToWriteProgress((progress) => ingestWriteProgress(progress))
 
     const boot = await readAppState()
     if (boot.ok) applyState(boot.data)
@@ -167,9 +189,11 @@ export const useAppStateStore = defineStore('appState', () => {
   return {
     state,
     scanProgress,
+    writeProgress,
     isScanning,
     ingest,
     ingestProgress,
+    ingestWriteProgress,
     start,
     startScan: requestStartScan,
     cancelScan,

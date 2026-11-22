@@ -5,6 +5,7 @@ import type { ScanProgress } from '../shared/ipc/events'
 import type { AppState } from '../shared/ipc/state'
 import { mcpClipboardJson } from '../shared/mcp'
 import { findMcpEntry } from '../shared/mcp-lookup'
+import type { WriteOperation, WriteOutcome, WritePlan, WriteProgress } from '../shared/write'
 import { adapters } from './adapters/registry'
 import { clearIndex, readIndex } from './db/importer'
 import type { LogSink } from './diagnostics/log'
@@ -16,9 +17,12 @@ import { createScanService } from './scan/run'
 import { createSettingsStore } from './settings/store'
 import { createAppStateSource } from './state/app-state'
 import { createEnvAbortHook } from './write/abort'
+import { readJournal } from './write/journal'
+import { createPlanStore } from './write/plan-store'
+import { createPreviewService } from './write/preview'
 import { recoverJournals } from './write/recovery'
 import { pruneBackupsForWrite } from './write/retention'
-import { createWriteService, type WriteService } from './write/service'
+import { createWriteService, type WriteRun, type WriteService } from './write/service'
 
 export interface CompositionOptions {
   readonly db: Database
@@ -32,9 +36,13 @@ export interface CompositionOptions {
   readonly reveal: (path: string) => void
   /** `clipboard.writeText` in the app, a spy in a test. */
   readonly writeClipboard: (text: string) => void
+  /** `dialog.showOpenDialog` in the app; the install picker runs inside main. */
+  readonly pickDirectory: () => Promise<string | null>
   readonly push: (state: AppState) => void
   /** `scan:progress` to the registered windows; a spy in a test. */
   readonly pushProgress: (progress: ScanProgress) => void
+  /** `writes:progress` to the registered windows; a spy in a test. */
+  readonly pushWriteProgress: (progress: WriteProgress) => void
   /** Injected so a fixture's scan timestamps are deterministic. */
   readonly now?: () => Date
   /** The await between scan checkpoints; a test holds it open to cancel mid-run. */
@@ -78,13 +86,31 @@ export const createComposition = (options: CompositionOptions): Composition => {
     readScan: () => readIndex(options.db),
   })
 
+  // Previews are main's, not the renderer's: a plan lives here under an id that
+  // is spent on execute (`ipc.md`, The write handshake). Any import invalidates
+  // every outstanding one, which is why the scan service owns the clear.
+  const plans = createPlanStore({
+    now: () => (options.now ?? (() => new Date()))().getTime(),
+  })
+
+  const previews = createPreviewService({
+    home: options.home,
+    adapters: adapters.map((adapter) => adapter.descriptor),
+    readScan: () => readIndex(options.db),
+    plans,
+    pickDirectory: options.pickDirectory,
+  })
+
   const scans = createScanService({
     db: options.db,
     home: options.home,
     log: options.log,
     selection: () => settings.read().settings.agentSelection,
     onProgress: options.pushProgress,
-    onImported: () => options.push(state.markChanged()),
+    onImported: () => {
+      plans.invalidateAll()
+      options.push(state.markChanged())
+    },
     onFailed: () => options.push(state.markChanged()),
     now: options.now,
     turn: options.turn,
@@ -116,8 +142,45 @@ export const createComposition = (options: CompositionOptions): Composition => {
     scans,
     readScan: () => readIndex(options.db),
     abort: createEnvAbortHook(),
+    onProgress: options.pushWriteProgress,
     ...(options.now === undefined ? {} : { now: options.now }),
   })
+
+  /**
+   * Execute consumes the id before touching disk, invalidates every other
+   * preview because a write is starting, and answers with the closed outcome:
+   * a committed status, or the failing step and the backup that undo names.
+   */
+  const executePlan = async (planId: string): Promise<WriteOutcome> => {
+    // A scan and a write never overlap (`ipc.md`). Checking before the claim
+    // leaves a valid preview usable once the scan finishes.
+    if (scans.isRunning()) throw new IpcRefusal('conflict')
+
+    const plan = plans.take(planId)
+    if (plan === null) throw new IpcRefusal('plan-stale')
+    if (plan.conflicts.length > 0) throw new IpcRefusal('not-permitted')
+
+    plans.invalidateAll()
+
+    // One executor per operation: the plan's kind is the only branch, and the
+    // map keeps a fourth operation from becoming a fourth nested conditional.
+    const executors: Record<WriteOperation, (value: WritePlan, id: string) => Promise<WriteRun>> = {
+      install: writes.install,
+      remove: writes.remove,
+      restore: writes.restore,
+    }
+    const run = await executors[plan.kind](plan, planId)
+
+    if (run.outcome.state === 'committed') return { status: 'committed' }
+
+    const journal = readJournal(options.db, run.outcome.journalId)
+    return {
+      status: 'failed',
+      journalId: run.outcome.journalId,
+      step: journal?.failure?.step ?? 'commit',
+      ...(journal?.backupId === undefined ? {} : { backupId: journal.backupId }),
+    }
+  }
 
   const handlers: ChannelHandlers = {
     'app:state': () => state.current(),
@@ -149,6 +212,8 @@ export const createComposition = (options: CompositionOptions): Composition => {
       await scans.cancel()
       return null
     },
+    'writes:previewInstall': (input) => previews.install(input),
+    'writes:execute': ({ planId }) => executePlan(planId),
     'settings:set': async (patch) => {
       const before = settings.read().settings.agentSelection
       const next = state.applySettingsPatch(patch)
@@ -167,7 +232,11 @@ export const createComposition = (options: CompositionOptions): Composition => {
       return null
     },
     'system:reveal': (target) => {
-      const path = resolveRevealPath(target, { home: options.home, scan: () => readIndex(options.db) })
+      const path = resolveRevealPath(target, {
+        home: options.home,
+        scan: () => readIndex(options.db),
+        backupsRoot: options.backupsRoot,
+      })
       if (path === null) throw new IpcRefusal('not-found')
       options.reveal(path)
       return null

@@ -15,7 +15,7 @@ export const opencodeDescriptor: AdapterDescriptor = {
   displayName: 'OpenCode',
   rootPath: ['~/.config/opencode'],
   capabilities: {
-    skill: 'read',
+    skill: 'read+write',
     plugin: 'read',
     pluginDetail: 'summary',
     mcp: 'read',

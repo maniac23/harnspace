@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path'
 
 import type { Database } from 'better-sqlite3'
 
+import type { JournalState } from '../../shared/write'
 import type { HomeRoot } from '../paths'
 import { treeHash } from '../scan/tree-hash'
 import type { WriteAbortHook } from './abort'
@@ -10,7 +11,7 @@ import { captureBackup, restoreBackup, type BackupManifest } from './backup'
 import { copyTree, removeTree } from './copy-tree'
 import { failureOf, type WriteFailureKey } from './failures'
 import { createWriteId } from './ids'
-import { advanceJournal, insertJournal, type WriteOutcome } from './journal'
+import { advanceJournal, insertJournal, type JournalOutcome } from './journal'
 import { beginWrite, endWrite } from './mutex'
 import { STAGE_PREFIX, availableBytesAt, pathExists, storedPath } from './paths'
 import { BlockedPlanError, type WritePlan } from './plan'
@@ -30,6 +31,12 @@ export interface ExecuteWriteOptions {
   readonly plan: WritePlan
   /** Required: only the harness may freeze a write, never a shipped launch. */
   readonly abort: WriteAbortHook
+  /**
+   * Every journal state as it is written, before the action it describes.
+   * Optional because the headless harnesses and the pipeline tests call an
+   * executor directly; the service supplies the bridge's progress push.
+   */
+  readonly onState?: (state: JournalState) => void
   readonly now?: () => Date
   /** A test seam for the free-space estimate; null means "unknown, let it try". */
   readonly availableBytes?: () => number | null
@@ -40,11 +47,12 @@ const failWrite = (
   journalId: string,
   key: WriteFailureKey,
   message: string,
-): WriteOutcome => {
+): JournalOutcome => {
   advanceJournal(options.db, journalId, 'failed', {
     now: (options.now ?? (() => new Date()))().toISOString(),
     failure: failureOf(key, message),
   })
+  options.onState?.('failed')
   return { journalId, state: 'failed' }
 }
 
@@ -85,7 +93,7 @@ const writeManagedRecord = (
     )
 }
 
-export const executeInstall = (options: ExecuteWriteOptions): WriteOutcome => {
+export const executeInstall = (options: ExecuteWriteOptions): JournalOutcome => {
   const { db, home, plan } = options
   if (plan.kind !== 'install') throw new Error(`executeInstall was given a ${plan.kind} plan`)
   if (plan.conflicts.length > 0) throw new BlockedPlanError(plan.conflicts.map((conflict) => conflict.code))
@@ -113,6 +121,7 @@ export const executeInstall = (options: ExecuteWriteOptions): WriteOutcome => {
       expectedSourceHash: expectedHash,
       createdAt: stamp(),
     })
+    options.onState?.('planned')
     options.abort.freezeAt('planned', journalId)
 
     const available = options.availableBytes?.() ?? availableBytesAt(dirname(plan.targetPath))
@@ -122,6 +131,7 @@ export const executeInstall = (options: ExecuteWriteOptions): WriteOutcome => {
 
     const backup = captureBackup({ backupsRoot: options.backupsRoot, home, plan, now })
     advanceJournal(db, journalId, 'backed-up', { now: stamp(), backupId: backup.id })
+    options.onState?.('backed-up')
     options.abort.freezeAt('backed-up', journalId)
 
     // An absent native skill source is a plan warning, and this is what makes
@@ -130,6 +140,7 @@ export const executeInstall = (options: ExecuteWriteOptions): WriteOutcome => {
     mkdirSync(dirname(plan.targetPath), { recursive: true })
     copyTree(sourcePath, stagePath)
     advanceJournal(db, journalId, 'staged', { now: stamp() })
+    options.onState?.('staged')
     options.abort.freezeAt('staged', journalId)
 
     // The concurrency guard is a hash re-check immediately before the rename.
@@ -145,6 +156,7 @@ export const executeInstall = (options: ExecuteWriteOptions): WriteOutcome => {
 
     renameSync(stagePath, plan.targetPath)
     advanceJournal(db, journalId, 'swapped', { now: stamp() })
+    options.onState?.('swapped')
     options.abort.freezeAt('swapped', journalId)
 
     if (treeHash(plan.targetPath) !== expectedHash) {
@@ -157,9 +169,11 @@ export const executeInstall = (options: ExecuteWriteOptions): WriteOutcome => {
       writeManagedRecord(options, plan, backup.id, stamp())
       advanceJournal(db, journalId, 'verified', { now: stamp() })
     }).immediate()
+    options.onState?.('verified')
     options.abort.freezeAt('verified', journalId)
 
     advanceJournal(db, journalId, 'committed', { now: stamp() })
+    options.onState?.('committed')
     options.abort.freezeAt('committed', journalId)
     removeTree(stagePath)
     return { journalId, state: 'committed' }
@@ -173,7 +187,7 @@ const rollbackAfterFailedVerification = (
   journalId: string,
   backup: BackupManifest,
   stagePath: string,
-): WriteOutcome => {
+): JournalOutcome => {
   try {
     if (backup.targetExisted) {
       restoreBackup({ backupsRoot: options.backupsRoot, id: backup.id, targetPath: options.plan.targetPath })
@@ -192,6 +206,7 @@ const rollbackAfterFailedVerification = (
       now: (options.now ?? (() => new Date()))().toISOString(),
       failure: failureOf('rollbackFailed', error instanceof Error ? error.message : String(error)),
     })
+    options.onState?.('unresolved')
     return { journalId, state: 'unresolved' }
   }
 }

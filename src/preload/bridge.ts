@@ -3,6 +3,7 @@ import type { Result } from '../shared/ipc/envelope'
 import type { ScanProgress } from '../shared/ipc/events'
 import { eventChannels, invokeChannels } from '../shared/ipc/names'
 import type { AppState } from '../shared/ipc/state'
+import type { WriteProgress } from '../shared/write'
 
 /**
  * The transport is `ipcRenderer`, injected so the surface and the fan-out can
@@ -50,6 +51,7 @@ const fanOut = <T>(transport: BridgeTransport, channel: string) => {
 export const createBridge = (transport: BridgeTransport): Bridge => {
   const subscribeToState = fanOut<AppState>(transport, eventChannels['app:state-changed'])
   const subscribeToScanProgress = fanOut<ScanProgress>(transport, eventChannels['scan:progress'])
+  const subscribeToWriteProgress = fanOut<WriteProgress>(transport, eventChannels['writes:progress'])
 
   const groups = new Map<string, Record<string, Member>>()
   for (const channel of invokeChannels) {
@@ -69,5 +71,6 @@ export const createBridge = (transport: BridgeTransport): Bridge => {
     ...frozenGroups,
     onStateChanged: subscribeToState,
     onScanProgress: subscribeToScanProgress,
+    onWriteProgress: subscribeToWriteProgress,
   }) as unknown as Bridge
 }

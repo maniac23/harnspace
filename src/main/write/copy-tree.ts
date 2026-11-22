@@ -12,6 +12,7 @@ import {
 } from 'node:fs'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 
+import type { TreeEntry } from '../../shared/write'
 import { compareBytes, isFinderJunk, isWriteArtefact } from '../fs/naming'
 
 /**
@@ -19,19 +20,12 @@ import { compareBytes, isFinderJunk, isWriteArtefact } from '../fs/naming'
  * verification read all use the same traversal, so a tree copied out and back
  * is the tree that was hashed. Modes and symlink targets are preserved;
  * timestamps, xattrs and ACLs are not (`backup-format.md`).
+ *
+ * `TreeEntry` is the wire's too: a plan carries one per path, so the shape is
+ * `shared/write.ts`'s single definition.
  */
 
-export interface TreeEntry {
-  /** Relative to the tree root, `/`-separated; `''` is the root itself. */
-  readonly path: string
-  readonly type: 'file' | 'dir' | 'symlink'
-  readonly mode: number
-  readonly size?: number
-  /** `sha256:<hex>`; files only. */
-  readonly hash?: string
-  /** The link text; symlinks only. */
-  readonly symlinkTarget?: string
-}
+export type { TreeEntry }
 
 /** A symlink that resolves outside the tree it was found in. */
 export class EscapingSymlinkError extends Error {

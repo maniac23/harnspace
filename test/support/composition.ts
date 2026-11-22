@@ -12,6 +12,7 @@ import type { Invoker } from '../../src/main/ipc/registry'
 import type { WriteService } from '../../src/main/write/service'
 import type { ScanProgress } from '../../src/shared/ipc/events'
 import type { AppState } from '../../src/shared/ipc/state'
+import type { WriteProgress } from '../../src/shared/write'
 import { createFixtureHome, type FixtureHome } from './fixture-home'
 
 export const APP_VERSION = '1.2.3'
@@ -34,6 +35,10 @@ export interface CompositionFixtureOptions {
   readonly reveal?: (path: string) => void
   /** Where `mcp:copyJson` would put its text; a spy in a test. */
   readonly writeClipboard?: (text: string) => void
+  /** Where `writes:previewInstall` would ask for a folder; a test names one. */
+  readonly pickDirectory?: () => Promise<string | null>
+  /** `writes:progress`, collected by a test that asserts the journal's steps. */
+  readonly pushWriteProgress?: (progress: WriteProgress) => void
   /** Fixed clock, so a fixture's scan timestamps are predictable. */
   readonly now?: () => Date
   /** The scan's checkpoint await; a test holds it open to cancel mid-run. */
@@ -108,8 +113,10 @@ export const createCompositionFixture = (
         backupsRoot: join(directory, 'backups'),
         reveal: options.reveal ?? (() => {}),
         writeClipboard: options.writeClipboard ?? (() => {}),
+        pickDirectory: options.pickDirectory ?? (async () => null),
         push,
         pushProgress,
+        pushWriteProgress: options.pushWriteProgress ?? (() => {}),
         now: options.now,
         turn: options.turn,
       })

@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs'
-import { dirname } from 'node:path'
+import { dirname, join } from 'node:path'
 
 import type { RevealTarget } from '../shared/ipc/state'
 import { normaliseResourceName, type ScanResult } from '../shared/scan'
@@ -21,6 +21,8 @@ import type { HomeRoot } from './paths'
 export interface RevealContext {
   readonly home: HomeRoot
   readonly scan: () => ScanResult | null
+  /** Where backups live; a failed write names one and Reveal is its way out. */
+  readonly backupsRoot?: string
 }
 
 const nearestExisting = (absolute: string, home: HomeRoot): string | null => {
@@ -64,9 +66,12 @@ export const resolveRevealPath = (target: RevealTarget, context: RevealContext):
       return installationPath(target, context.scan())
     case 'source':
       return sourcePath(target, context.home)
-    case 'backup':
-      // Backups are manifest directories, not index rows; #41 makes this
-      // resolvable. Until then no backup id can name something real.
-      return null
+    case 'backup': {
+      // A backup is its own directory with a manifest, not an index row. A
+      // failed write names one in its outcome, and Reveal is the escape hatch.
+      if (context.backupsRoot === undefined) return null
+      const path = join(context.backupsRoot, target.backupId)
+      return existsSync(path) ? path : null
+    }
   }
 }
