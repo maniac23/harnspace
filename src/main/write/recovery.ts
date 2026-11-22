@@ -4,11 +4,12 @@ import { join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 
 import type { HomeRoot } from '../paths'
+import { treeHash } from '../scan/tree-hash'
 import { restoreBackup } from './backup'
 import { removeTree } from './copy-tree'
 import { failureOf } from './failures'
 import { advanceJournal, readUnsettledJournals, type JournalRecord, type JournalState } from './journal'
-import { pathExists, resolveStoredPath } from './paths'
+import { pathExists, replacedStagePath, resolveStoredPath } from './paths'
 
 /**
  * `write-path.md`'s recovery table, run once at launch before the first scan.
@@ -34,7 +35,12 @@ export interface RecoverJournalsOptions {
 }
 
 const sweepStage = (home: HomeRoot, journal: JournalRecord): void => {
-  if (journal.stagePath !== undefined) removeTree(resolveStoredPath(home, journal.stagePath))
+  if (journal.stagePath === undefined) return
+  const stagePath = resolveStoredPath(home, journal.stagePath)
+  removeTree(stagePath)
+  // A restore parks the target it replaces beside the stage; a crash can leave
+  // it behind even after the rollback restored the target.
+  removeTree(replacedStagePath(stagePath))
 }
 
 const rollback = (options: RecoverJournalsOptions, journal: JournalRecord): void => {
@@ -94,9 +100,15 @@ export const recoverJournals = (options: RecoverJournalsOptions): RecoveryResult
       // Reading that from disk is what closes the window the journal cannot.
       const target = resolveStoredPath(options.home, journal.targetPath)
       const isTargetPresent = pathExists(target)
+      // A restore's target exists in both the old and the new state, so the
+      // hash — not presence — says whether its rename landed unrecorded.
+      const currentHash = treeHash(target)
+      const isRestoreRenameUnrecorded =
+        journal.operation === 'restore' && from === 'staged' && currentHash !== (journal.expectedTargetHash ?? null)
       const isRenameUnrecorded =
         (journal.operation === 'install' && from === 'staged' && isTargetPresent) ||
-        (journal.operation === 'remove' && (from === 'backed-up' || from === 'staged') && !isTargetPresent)
+        (journal.operation === 'remove' && (from === 'backed-up' || from === 'staged') && !isTargetPresent) ||
+        isRestoreRenameUnrecorded
 
       if (from === 'swapped' || isRenameUnrecorded) rollback(options, journal)
       sweepStage(options.home, journal)

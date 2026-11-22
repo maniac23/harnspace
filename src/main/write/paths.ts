@@ -19,6 +19,11 @@ export const resolveStoredPath = (home: HomeRoot, stored: string): string =>
 /** The sibling a write stages beside its target (`write-path.md`, Staging). */
 export const STAGE_PREFIX = '.agent-hub-stage-'
 
+/** Where a restore parks the target it is replacing until verification. */
+const STAGE_REPLACED_SUFFIX = '-replaced'
+
+export const replacedStagePath = (stagePath: string): string => `${stagePath}${STAGE_REPLACED_SUFFIX}`
+
 /** `lstat` without following a final symlink; a dangling link still exists. */
 export const pathExists = (path: string): boolean => {
   try {

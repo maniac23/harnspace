@@ -23,7 +23,7 @@ Backups are **copies**, never moves: the target is untouched until the write's o
   "formatVersion": 1,
   "id": "bkp_01JAXK9W3M8RZ5YQ2N4C7T",
   "createdAt": "2026-11-11T09:41:12Z",
-  "operation": "install",
+  "operation": "remove",
   "agentId": "codex",
   "sourceId": "skills-native",
   "resourceName": "deploy",
@@ -48,18 +48,18 @@ Backups are **copies**, never moves: the target is untouched until the write's o
 }
 ```
 
-| Field                                 | Meaning                                                                                                                                        |
-| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `formatVersion`                       | integer; readers accept a version `≤` their own and **refuse** a higher one rather than guessing                                               |
-| `id`                                  | the backup's identity and its directory name; time-sortable, so retention is a lexicographic sort                                              |
-| `operation`                           | what the write was doing when this was taken: `install`, `remove`, `restore`                                                                   |
-| `agentId`, `sourceId`, `resourceName` | the Installation this backup belongs to, as it was                                                                                             |
-| `targetPath`                          | home-relative, because a backup should survive a home directory moving; a path outside home is stored absolute and flagged                     |
-| `targetExisted`                       | false when the write was creating something new — the backup then holds an empty tree and exists so the journal always has an undo             |
-| `status`                              | the Installation's status at backup time                                                                                                       |
-| `treeHash`                            | the tree hash of what was copied, canonicalised below                                                                                          |
-| `entries`                             | every file, directory and symlink except `.DS_Store` and `Thumbs.db`, **sorted by `path` in byte order**, with `""` naming the target root     |
-| `previousRecord`                      | only for backups taken during a `restore`: the managed record the backup itself was made from, so restoring rewrites identity as well as files |
+| Field                                 | Meaning                                                                                                                                                                       |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `formatVersion`                       | integer; readers accept a version `≤` their own and **refuse** a higher one rather than guessing                                                                              |
+| `id`                                  | the backup's identity and its directory name; time-sortable, so retention is a lexicographic sort                                                                             |
+| `operation`                           | what the write was doing when this was taken: `install`, `remove`, `restore`                                                                                                  |
+| `agentId`, `sourceId`, `resourceName` | the Installation this backup belongs to, as it was                                                                                                                            |
+| `targetPath`                          | home-relative, because a backup should survive a home directory moving; a path outside home is stored absolute and flagged                                                    |
+| `targetExisted`                       | false when the write was creating something new — the backup then holds an empty tree and exists so the journal always has an undo                                            |
+| `status`                              | the Installation's status at backup time                                                                                                                                      |
+| `treeHash`                            | the tree hash of what was copied, canonicalised below                                                                                                                         |
+| `entries`                             | every file, directory and symlink except `.DS_Store` and `Thumbs.db`, **sorted by `path` in byte order**, with `""` naming the target root                                    |
+| `previousRecord`                      | only for backups taken during a `remove` or `restore` of a Managed Installation: the managed record the backup was made from, so restoring rewrites identity as well as files |
 
 `mode` is the POSIX permission bits as an integer; `size` is bytes; `hash` is `sha256:<hex>` of the file's contents. A symlink entry carries `symlinkTarget` instead of `hash` and `size`.
 

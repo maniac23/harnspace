@@ -4,12 +4,14 @@ import { dirname } from 'node:path'
 import type { AgentId } from '../../shared/agents'
 import type { InstallationStatus } from '../../shared/scan'
 import { displayHomePath } from '../adapters/home-path'
+import { compareBytes } from '../fs/naming'
 import { errorCode, messageOf } from '../fs/errors'
 import type { HomeRoot } from '../paths'
 import { treeHash } from '../scan/tree-hash'
+import { backupFilesPath, verifyBackup, type BackupProblem } from './backup'
 import { EscapingSymlinkError, collectTree, type TreeEntry } from './copy-tree'
 import type { WriteReader } from './journal'
-import { pathExists } from './paths'
+import { pathExists, resolveStoredPath } from './paths'
 
 /**
  * `write-path.md`'s immutable plan. Producing one reads the filesystem only: no
@@ -33,6 +35,9 @@ export const CONFLICT_CODES = [
   'source-not-directory',
   'source-unreadable',
   'escaping-symlink',
+  'backup-absent',
+  'backup-corrupt',
+  'backup-unknown-format',
 ] as const
 
 export type ConflictCode = (typeof CONFLICT_CODES)[number]
@@ -42,7 +47,7 @@ export interface WriteConflict {
   readonly message: string
 }
 
-export const WARNING_CODES = ['source-parent-absent'] as const
+export const WARNING_CODES = ['source-parent-absent', 'restore-recreates-path', 'restore-file-drifted'] as const
 
 export type WarningCode = (typeof WARNING_CODES)[number]
 
@@ -59,11 +64,23 @@ export class BlockedPlanError extends Error {
   }
 }
 
-/** A remove states its readers explicitly: an empty list is a fact, not a guess. */
 /** Where a resource came from; the managed record stores it (`data.md`). */
 export interface PlanOrigin {
   readonly kind: 'local-path' | 'git-url'
   readonly path: string
+}
+
+/**
+ * What a restore will change, as a preview must be able to say it: the paths
+ * the backup has and the target does not, and the paths whose current content
+ * differs from the backup (`write-path.md`, Restore).
+ */
+export interface RestoreDetail {
+  readonly targetExisted: boolean
+  readonly recreatedPaths: readonly string[]
+  readonly driftedFiles: readonly string[]
+  /** Bytes the current target occupies, which the undo backup must copy. */
+  readonly targetBytes: number
 }
 
 export interface WritePlan {
@@ -89,6 +106,8 @@ export interface WritePlan {
   readonly expectedTargetHash?: string
   readonly backupId?: string
   readonly origin?: PlanOrigin
+  /** Restore only: what the backup adds back and what it overwrites. */
+  readonly restore?: RestoreDetail
 }
 
 interface PlanBase {
@@ -330,5 +349,216 @@ export const planRemove = (options: RemovePlanOptions): WritePlan => {
     totalBytes: files.reduce((total, entry) => total + (entry.size ?? 0), 0),
     conflicts: [],
     expectedTargetHash: hash,
+  }
+}
+
+/** Only an unusable backup has no Installation identity to plan against. */
+export interface RestorePlanOptions {
+  readonly home: HomeRoot
+  readonly backupsRoot: string
+  readonly backupId: string
+  /** As of the last scan, for the Installation the backup names. */
+  readonly targetStatus: InstallationStatus | 'absent'
+  readonly otherReaders?: readonly WriteReader[]
+}
+
+export type RestorePlan =
+  | { readonly kind: 'plan'; readonly plan: WritePlan }
+  | { readonly kind: 'unusable'; readonly conflicts: readonly WriteConflict[] }
+
+export const conflictForBackupProblem = (problem: BackupProblem, message: string): WriteConflict => ({
+  code:
+    problem === 'manifest-absent'
+      ? 'backup-absent'
+      : problem === 'format-unknown'
+        ? 'backup-unknown-format'
+        : 'backup-corrupt',
+  message,
+})
+
+const currentEntriesOf = (targetPath: string): TreeEntry[] | null => {
+  if (!pathExists(targetPath)) return []
+
+  try {
+    const stat = lstatSync(targetPath)
+    if (stat.isSymbolicLink()) {
+      return [{ path: '', type: 'symlink', mode: stat.mode & 0o7777, symlinkTarget: readlinkSync(targetPath) }]
+    }
+    if (!stat.isDirectory()) return null
+    return collectTree(targetPath)
+  } catch {
+    return null
+  }
+}
+
+const compareTrees = (
+  backupEntries: readonly TreeEntry[],
+  currentEntries: readonly TreeEntry[],
+): { readonly recreated: readonly string[]; readonly drifted: readonly string[] } => {
+  const currentByPath = new Map(currentEntries.map((entry) => [entry.path, entry]))
+  const backupPaths = new Set(backupEntries.map((entry) => entry.path))
+  const recreated = new Set<string>()
+  const drifted = new Set<string>()
+
+  for (const entry of backupEntries) {
+    // The root is the target itself; only a root symlink has a shape worth
+    // naming, because a directory root always exists once anything is restored.
+    if (entry.path === '' && entry.type !== 'symlink') continue
+
+    const current = currentByPath.get(entry.path)
+    if (current === undefined) {
+      recreated.add(entry.path)
+      continue
+    }
+    if (current.type !== entry.type) {
+      drifted.add(entry.path)
+      continue
+    }
+    if (entry.type === 'file' && current.hash !== entry.hash) drifted.add(entry.path)
+    if (entry.type === 'symlink' && current.symlinkTarget !== entry.symlinkTarget) drifted.add(entry.path)
+  }
+
+  // A file the backup never held is undone by the rename that replaces the
+  // tree, so the preview names it too rather than letting it disappear silently.
+  for (const entry of currentEntries) {
+    if (entry.path === '' || backupPaths.has(entry.path)) continue
+    drifted.add(entry.path)
+  }
+
+  return {
+    recreated: [...recreated].sort(compareBytes),
+    drifted: [...drifted].sort(compareBytes),
+  }
+}
+
+const nameOf = (path: string): string => (path === '' ? 'the target itself' : path)
+
+const restoreWarnings = (recreated: readonly string[], drifted: readonly string[]): WriteWarning[] => [
+  ...recreated.map((path) => ({
+    code: 'restore-recreates-path' as const,
+    message: `the restore recreates ${nameOf(path)}`,
+  })),
+  ...drifted.map((path) => ({
+    code: 'restore-file-drifted' as const,
+    message: `the restore replaces ${nameOf(path)}, which differs from the backup`,
+  })),
+]
+
+/**
+ * A restore is an install whose source is a verified backup, plus a backup of
+ * what it replaces (`write-path.md`). Verification happens here, before any
+ * target is read for a plan, and again at execution: a corrupt or newer-format
+ * backup has no plan at all.
+ */
+export const planRestore = (options: RestorePlanOptions): RestorePlan => {
+  const verification = verifyBackup(options.backupsRoot, options.backupId)
+  if (!verification.isUsable) {
+    return {
+      kind: 'unusable',
+      conflicts: [conflictForBackupProblem(verification.problem, verification.message)],
+    }
+  }
+
+  const { manifest } = verification
+  const targetPath = resolveStoredPath(options.home, manifest.targetPath)
+  const base: PlanBase = {
+    kind: 'restore',
+    agentId: manifest.agentId,
+    sourceId: manifest.sourceId,
+    resourceName: manifest.resourceName,
+    targetPath,
+    sourcePath: backupFilesPath(options.backupsRoot, options.backupId),
+    targetStatus: options.targetStatus,
+    otherReaders: options.otherReaders ?? [],
+    warnings: [],
+  }
+
+  if (!options.home.isWithin(targetPath)) {
+    return {
+      kind: 'plan',
+      plan: blocked(base, {
+        code: 'target-outside-home',
+        message: `a restore target must be below the home root: ${targetPath}`,
+      }),
+    }
+  }
+
+  const currentEntries = currentEntriesOf(targetPath)
+  if (currentEntries === null) {
+    return {
+      kind: 'plan',
+      plan: blocked(base, {
+        code: 'target-unreadable',
+        message: `the restore target cannot be read: ${targetPath}`,
+      }),
+    }
+  }
+
+  const isTargetPresent = pathExists(targetPath)
+  const targetHash = isTargetPresent ? treeHash(targetPath) : null
+  if (isTargetPresent && targetHash === null) {
+    return {
+      kind: 'plan',
+      plan: blocked(base, {
+        code: 'target-unreadable',
+        message: `the restore target could not be hashed: ${targetPath}`,
+      }),
+    }
+  }
+
+  const { recreated, drifted } = compareTrees(manifest.entries, currentEntries)
+  const warnings = restoreWarnings(recreated, drifted)
+  const targetFiles = currentEntries.filter((entry) => entry.type === 'file')
+  const targetBytes = targetFiles.reduce((total, entry) => total + (entry.size ?? 0), 0)
+
+  // A backup of an absent target is the undo of a create: restoring it removes
+  // whatever is there now, so the plan names those deletions instead of copies.
+  if (!manifest.targetExisted) {
+    return {
+      kind: 'plan',
+      plan: {
+        ...base,
+        entries: currentEntries.map((entry) => ({ ...entry, action: 'delete' as const })),
+        fileCount: targetFiles.length,
+        totalBytes: targetBytes,
+        conflicts: [],
+        warnings,
+        expectedSourceHash: manifest.treeHash,
+        ...(targetHash === null ? {} : { expectedTargetHash: targetHash }),
+        backupId: options.backupId,
+        restore: {
+          targetExisted: false,
+          recreatedPaths: recreated,
+          driftedFiles: drifted,
+          targetBytes,
+        },
+      },
+    }
+  }
+
+  const currentPaths = new Set(currentEntries.map((entry) => entry.path))
+
+  return {
+    kind: 'plan',
+    plan: {
+      ...base,
+      entries: manifest.entries.map((entry) => ({
+        ...entry,
+        action: currentPaths.has(entry.path) ? ('replace' as const) : ('create' as const),
+      })),
+      fileCount: manifest.fileCount,
+      totalBytes: manifest.totalBytes,
+      conflicts: [],
+      warnings,
+      expectedSourceHash: manifest.treeHash,
+      ...(targetHash === null ? {} : { expectedTargetHash: targetHash }),
+      backupId: options.backupId,
+      restore: {
+        targetExisted: true,
+        recreatedPaths: recreated,
+        driftedFiles: drifted,
+        targetBytes,
+      },
+    },
   }
 }

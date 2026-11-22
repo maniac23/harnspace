@@ -22,6 +22,7 @@
     "screens": "pnpm build:dir && node scripts/screen.mjs",
     "write:install": "tsx scripts/write-install.ts",
     "write:remove": "tsx scripts/write-remove.ts",
+    "write:restore": "tsx scripts/write-restore.ts",
     "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm test:e2e",
     "prepare": "husky"
   },

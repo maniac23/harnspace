@@ -14,6 +14,7 @@ import { advanceJournal, insertJournal, type WriteOutcome } from './journal'
 import { beginWrite, endWrite } from './mutex'
 import { STAGE_PREFIX, availableBytesAt, pathExists, storedPath } from './paths'
 import { BlockedPlanError, type WritePlan } from './plan'
+import { MANAGED_KIND } from './records'
 
 /**
  * The install sequence from `write-path.md`: plan, journal, free space, backup,
@@ -21,8 +22,6 @@ import { BlockedPlanError, type WritePlan } from './plan'
  * state, so a crash leaves the old tree or the new one and the next launch
  * knows which.
  */
-
-const MANAGED_KIND = 'skill'
 
 export interface ExecuteWriteOptions {
   readonly db: Database

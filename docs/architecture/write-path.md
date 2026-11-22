@@ -164,15 +164,15 @@ States advance monotonically and are written **before** the action they describe
 
 ### Recovery at launch
 
-| State found            | What was true                             | Action                                                                   |
-| ---------------------- | ----------------------------------------- | ------------------------------------------------------------------------ |
-| `planned`              | nothing written                           | mark `failed`                                                            |
-| `backed-up`            | backup exists, target untouched           | delete the stage directory if any, mark `failed`                         |
-| `staged`               | staged copy exists, target untouched      | delete the stage directory, mark `failed`                                |
-| `swapped`              | the rename happened, verification unknown | restore from the backup, delete the stage directory, mark `failed`       |
-| `verified`             | files are correct and were read back      | **finish the bookkeeping**: write or delete the record, then `committed` |
-| `committed`            | done                                      | nothing                                                                  |
-| `failed`, `unresolved` | already terminal                          | `unresolved` keeps its backup and is surfaced as needing attention       |
+| State found            | What was true                                                                                            | Action                                                                                 |
+| ---------------------- | -------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `planned`              | nothing written                                                                                          | mark `failed`                                                                          |
+| `backed-up`            | backup exists, target untouched                                                                          | delete the stage directory if any, mark `failed`                                       |
+| `staged`               | staged copy exists, target untouched — except a restore whose target hash moved, where the rename landed | delete the stage directory; roll that restore back from the backup, then mark `failed` |
+| `swapped`              | the rename happened, verification unknown                                                                | restore from the backup, delete the stage directory, mark `failed`                     |
+| `verified`             | files are correct and were read back                                                                     | **finish the bookkeeping**: write or delete the record, then `committed`               |
+| `committed`            | done                                                                                                     | nothing                                                                                |
+| `failed`, `unresolved` | already terminal                                                                                         | `unresolved` keeps its backup and is surfaced as needing attention                     |
 
 `verified` is the one state that rolls **forward**, and deliberately: the files have already been read back and hashed, so the only missing step is bookkeeping that can be derived from the journal. Rolling it back would discard a write that demonstrably succeeded. Every other non-terminal state rolls back.
 
@@ -188,7 +188,7 @@ An unreadable or unwritable path (TCC, `EACCES`) fails at the backup or the rena
 
 Twenty backups, global, oldest pruned first, with the pruned count shown — `scope.md`'s rule. Two exemptions keep the promise honest:
 
-- **never prune an entry the journal references** — otherwise a crash could remove the backup its own rollback needs;
+- **never prune an entry the journal references** — otherwise a crash could remove the backup its own rollback needs. A reference counts while the entry is still being settled, or is `unresolved`; a `committed` write's rollback is done.
 - **never prune the newest backup of a path that is currently Drifted or Broken** — otherwise the UI offers a restore it cannot perform.
 
 Deleting a backup by hand is permanent, confirmed, and allowed even when it is the last copy.

@@ -10,6 +10,8 @@ import type { WriteOutcome } from './journal'
 import { WriteInProgressError } from './mutex'
 import { BlockedPlanError, type WritePlan } from './plan'
 import { executeRemove } from './remove'
+import { pruneBackupsForWrite } from './retention'
+import { executeRestore } from './restore'
 
 /**
  * The seam a write crosses after it has a plan: the journal, the filesystem and
@@ -25,11 +27,14 @@ export interface WriteRun {
   readonly outcome: WriteOutcome
   /** The pass that followed a committed write; null when nothing was committed. */
   readonly scan: ScanResult | null
+  /** Backups retention deleted after this write, oldest first. */
+  readonly pruned: readonly string[]
 }
 
 export interface WriteService {
   install(plan: WritePlan): Promise<WriteRun>
   remove(plan: WritePlan): Promise<WriteRun>
+  restore(plan: WritePlan): Promise<WriteRun>
 }
 
 export interface WriteServiceOptions {
@@ -78,12 +83,30 @@ export const createWriteService = (options: WriteServiceOptions): WriteService =
       throw error
     }
 
-    if (outcome.state !== 'committed') return { outcome, scan: null }
-    return { outcome, scan: await followUpScan() }
+    if (outcome.state !== 'committed') return { outcome, scan: null, pruned: [] }
+    const scan = await followUpScan()
+
+    // Retention runs after the pass so "Drifted or Broken" is current. A prune
+    // that cannot delete a directory is not a failed write, so it is caught:
+    // the write is committed and the backup is still listed.
+    let pruned: readonly string[] = []
+    try {
+      pruned = pruneBackupsForWrite({
+        backupsRoot: options.backupsRoot,
+        db: options.db,
+        home: options.home,
+        scan: scan ?? options.readScan(),
+      })
+    } catch {
+      pruned = []
+    }
+
+    return { outcome, scan, pruned }
   }
 
   return {
     install: (plan) => run(plan, executeInstall),
     remove: (plan) => run(plan, executeRemove),
+    restore: (plan) => run(plan, executeRestore),
   }
 }

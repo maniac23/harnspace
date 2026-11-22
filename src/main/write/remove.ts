@@ -11,6 +11,7 @@ import type { ExecuteWriteOptions } from './install'
 import { beginWrite, endWrite } from './mutex'
 import { STAGE_PREFIX, availableBytesAt, pathExists, storedPath } from './paths'
 import { BlockedPlanError } from './plan'
+import { readManagedRecord } from './records'
 
 /**
  * The remove sequence from `write-path.md`: the target is renamed aside, never
@@ -74,7 +75,13 @@ export const executeRemove = (options: ExecuteWriteOptions): WriteOutcome => {
       return failWrite(options, journalId, 'insufficientSpace', `the target volume has ${available} bytes free`)
     }
 
-    const backup = captureBackup({ backupsRoot: options.backupsRoot, home, plan, now })
+    const backup = captureBackup({
+      backupsRoot: options.backupsRoot,
+      home,
+      plan,
+      now,
+      previousRecord: readManagedRecord(db, home, plan.agentId, plan.targetPath),
+    })
     advanceJournal(db, journalId, 'backed-up', { now: stamp(), backupId: backup.id })
     options.abort.freezeAt('backed-up', journalId)
 

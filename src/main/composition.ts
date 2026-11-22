@@ -17,6 +17,7 @@ import { createSettingsStore } from './settings/store'
 import { createAppStateSource } from './state/app-state'
 import { createEnvAbortHook } from './write/abort'
 import { recoverJournals } from './write/recovery'
+import { pruneBackupsForWrite } from './write/retention'
 import { createWriteService, type WriteService } from './write/service'
 
 export interface CompositionOptions {
@@ -93,6 +94,20 @@ export const createComposition = (options: CompositionOptions): Composition => {
   // exists yet, so the launch pushes nothing; `app:state` delivers it.
   const launch = scans.runNow()
   if (launch.imported) state.markChanged()
+
+  // Retention also settles a backlog from earlier launches. It runs after the
+  // launch pass because the two exemptions need current statuses; a prune that
+  // cannot finish is not a reason to fail the launch.
+  try {
+    pruneBackupsForWrite({
+      backupsRoot: options.backupsRoot,
+      db: options.db,
+      home: options.home,
+      scan: readIndex(options.db),
+    })
+  } catch {
+    // Left for the next committed write, which prunes after its own pass.
+  }
 
   const writes = createWriteService({
     db: options.db,
