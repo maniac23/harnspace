@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import {
   createHomeRoot,
+  devUserDataDir,
   HOME_ROOT_OVERRIDE,
   resolveDataDirOverride,
   resolveHomeRoot,
@@ -78,5 +79,16 @@ describe('the home root', () => {
     expect(resolveDataDirOverride({ AGENT_HUB_DATA_DIR: '/tmp/agent-hub-data' })).toBe('/tmp/agent-hub-data')
     expect(resolveDataDirOverride({ AGENT_HUB_DATA_DIR: '' })).toBeUndefined()
     expect(resolveDataDirOverride({})).toBeUndefined()
+  })
+
+  it('derives the development data directory from the product name', () => {
+    const manifest = JSON.parse(readFileSync(join(process.cwd(), 'package.json'), 'utf8')) as {
+      productName: string
+    }
+    const home = createHomeRoot('/Users/fixture')
+
+    // The harness has no ready Electron app, so it resolves this path itself;
+    // the product name stays one fact, read from the manifest here.
+    expect(devUserDataDir(home)).toBe(`/Users/fixture/Library/Application Support/${manifest.productName}-dev`)
   })
 })

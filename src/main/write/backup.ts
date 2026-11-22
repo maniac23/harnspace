@@ -1,8 +1,9 @@
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
 import type { AgentId } from '../../shared/agents'
 import type { InstallationStatus } from '../../shared/scan'
+import { compareBytes } from '../fs/naming'
 import type { HomeRoot } from '../paths'
 import { treeHash } from '../scan/tree-hash'
 import { collectTree, copyTree, removeTree, type TreeEntry } from './copy-tree'
@@ -132,6 +133,29 @@ export const readBackupManifest = (backupsRoot: string, id: string): BackupManif
   if (manifest.formatVersion < 1 || manifest.formatVersion > BACKUP_FORMAT_VERSION) return null
   if (typeof manifest.id !== 'string' || typeof manifest.targetExisted !== 'boolean') return null
   return manifest as BackupManifest
+}
+
+/**
+ * Every complete backup under the root, newest first. A `.tmp-` directory is an
+ * incomplete copy and is not listed; the manifest's own `createdAt` orders the
+ * rest, because a backup's directory name is an id, not a timestamp this reader
+ * should parse (`backup-format.md`).
+ */
+export const listBackups = (backupsRoot: string): BackupManifest[] => {
+  let names: string[]
+  try {
+    names = readdirSync(backupsRoot)
+  } catch {
+    return []
+  }
+
+  return names
+    .filter((name) => !name.startsWith('.'))
+    .flatMap((name) => {
+      const manifest = readBackupManifest(backupsRoot, name)
+      return manifest === null ? [] : [manifest]
+    })
+    .sort((left, right) => compareBytes(right.createdAt, left.createdAt) || compareBytes(right.id, left.id))
 }
 
 const RESTORE_STAGE = 'restore'

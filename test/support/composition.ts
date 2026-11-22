@@ -9,6 +9,7 @@ import { openIndexDatabase } from '../../src/main/db/database'
 import { createLogSink } from '../../src/main/diagnostics/log'
 import type { SenderFacts } from '../../src/main/ipc/guard'
 import type { Invoker } from '../../src/main/ipc/registry'
+import type { WriteService } from '../../src/main/write/service'
 import type { ScanProgress } from '../../src/shared/ipc/events'
 import type { AppState } from '../../src/shared/ipc/state'
 import { createFixtureHome, type FixtureHome } from './fixture-home'
@@ -21,6 +22,7 @@ export const TRUSTED_SENDER: SenderFacts = { isTrusted: true, origin: 'app://age
 export interface CompositionHarness {
   readonly db: Database
   readonly invoke: Invoker['invoke']
+  readonly writes: WriteService
 }
 
 export interface CompositionFixtureOptions {
@@ -98,7 +100,7 @@ export const createCompositionFixture = (
       connections.push(opened.db)
 
       const log = createLogSink({ file: logFile, sessionId: 'ses_test' })
-      const { invoke } = createComposition({
+      const composition = createComposition({
         db: opened.db,
         log,
         appVersion: APP_VERSION,
@@ -112,7 +114,7 @@ export const createCompositionFixture = (
         turn: options.turn,
       })
 
-      return { db: opened.db, invoke }
+      return { db: opened.db, invoke: composition.invoker.invoke, writes: composition.writes }
     },
     dispose: () => {
       for (const db of connections.splice(0)) {

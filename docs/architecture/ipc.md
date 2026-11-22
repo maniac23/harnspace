@@ -283,11 +283,12 @@ The step names the write path's own sequence, so the moment-of-failure message c
 | `not-install-target` | the target is not a writable agent's native skill source |
 | `backup-unusable`    | the chosen backup fails verification                     |
 
-| Warning           | Case                                                       |
-| ----------------- | ---------------------------------------------------------- |
-| `paths-to-create` | a restore will recreate paths that no longer exist         |
-| `target-drifted`  | a restore will replace files that changed since the backup |
-| `near-cap`        | the tree is close to the file or size cap                  |
+| Warning                | Case                                                        |
+| ---------------------- | ----------------------------------------------------------- |
+| `source-parent-absent` | an install will create its target's absent parent directory |
+| `paths-to-create`      | a restore will recreate paths that no longer exist          |
+| `target-drifted`       | a restore will replace files that changed since the backup  |
+| `near-cap`             | the tree is close to the file or size cap                   |
 
 A conflict blocks: the plan has no execute step, and executing it anyway is `not-permitted`.
 

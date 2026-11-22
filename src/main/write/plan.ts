@@ -1,4 +1,5 @@
 import { lstatSync, statSync } from 'node:fs'
+import { dirname } from 'node:path'
 
 import type { AgentId } from '../../shared/agents'
 import type { InstallationStatus } from '../../shared/scan'
@@ -148,6 +149,22 @@ export interface InstallPlanOptions {
   readonly otherReaders?: readonly PlanReader[]
 }
 
+/**
+ * An absent source directory — an agent's native skill source that the user
+ * has never written to — is where the target will be created, not a reason to
+ * refuse. `write-path.md` names the warning; the previews repeat it.
+ */
+const sourceParentWarnings = (targetPath: string): WriteWarning[] => {
+  const parent = dirname(targetPath)
+  if (pathExists(parent)) return []
+  return [
+    {
+      code: 'source-parent-absent',
+      message: `the agent's skill source does not exist and will be created: ${parent}`,
+    },
+  ]
+}
+
 export const planInstall = (options: InstallPlanOptions): WritePlan => {
   const base: PlanBase = {
     kind: 'install',
@@ -204,6 +221,7 @@ export const planInstall = (options: InstallPlanOptions): WritePlan => {
     fileCount: files.length,
     totalBytes: files.reduce((total, entry) => total + (entry.size ?? 0), 0),
     conflicts: [],
+    warnings: sourceParentWarnings(options.targetPath),
     expectedSourceHash: hash,
     origin: { kind: 'local-path', path: originPath(options.home, options.sourcePath) },
   }

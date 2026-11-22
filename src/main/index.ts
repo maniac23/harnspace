@@ -119,19 +119,21 @@ const startApplication = (paths: AppPaths, log: LogSink): void => {
     if (opened.versionSkew === undefined) showQuarantineNotice(opened.quarantined)
   }
 
+  const composition = createComposition({
+    db: opened.db,
+    log,
+    appVersion: app.getVersion(),
+    home: paths.home,
+    backupsRoot: paths.backupsDir,
+    reveal: (path) => shell.showItemInFolder(path),
+    writeClipboard: (text) => clipboard.writeText(text),
+    push: pushState,
+    pushProgress: pushScanProgress,
+  })
+
   registerChannels({
     ipcMain,
-    invoker: createComposition({
-      db: opened.db,
-      log,
-      appVersion: app.getVersion(),
-      home: paths.home,
-      backupsRoot: paths.backupsDir,
-      reveal: (path) => shell.showItemInFolder(path),
-      writeClipboard: (text) => clipboard.writeText(text),
-      push: pushState,
-      pushProgress: pushScanProgress,
-    }),
+    invoker: composition.invoker,
     allowedOrigins: devUrl === undefined ? [RENDERER_ORIGIN] : [new URL(devUrl).origin, RENDERER_ORIGIN],
   })
 

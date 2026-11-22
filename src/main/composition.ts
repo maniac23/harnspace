@@ -15,7 +15,9 @@ import { resolveRevealPath } from './reveal'
 import { createScanService } from './scan/run'
 import { createSettingsStore } from './settings/store'
 import { createAppStateSource } from './state/app-state'
+import { createEnvAbortHook } from './write/abort'
 import { recoverJournals } from './write/recovery'
+import { createWriteService, type WriteService } from './write/service'
 
 export interface CompositionOptions {
   readonly db: Database
@@ -39,12 +41,11 @@ export interface CompositionOptions {
 }
 
 /**
- * Everything a running app exposes once the index is open: the launch scan, the
- * settings store, the state it composes, and the one invoker every channel
- * crosses. The launch keeps the Electron-facing sequence; this keeps the wiring
- * a request crosses, so the launch and a test enter the same interface instead
- * of two copies of it. It returns only the invoker — the state source is read by
- * these handlers.
+ * Everything a running app exposes once the index is open: the one invoker
+ * every channel crosses, and the write seam the preview handshake will call in
+ * M4. The launch keeps the Electron-facing sequence; this keeps the wiring a
+ * request crosses, so the launch, a test and the headless harness enter the
+ * same interface instead of three copies of it.
  *
  * The launch scan runs here, before the first state is composed, because
  * `discovery.md` starts a scan at launch and the first paint must already carry
@@ -56,7 +57,13 @@ export interface CompositionOptions {
  * settles on its own: `scan:start` replies "started", and the state push or the
  * resolved cancel is what ends its display.
  */
-export const createComposition = (options: CompositionOptions): Invoker => {
+export interface Composition {
+  readonly invoker: Invoker
+  /** Plan executed unchanged, then the scan that makes its files visible. */
+  readonly writes: WriteService
+}
+
+export const createComposition = (options: CompositionOptions): Composition => {
   // Before anything is scanned: an interrupted write is reconciled from the
   // journal first, so the first pass sees the tree recovery left behind.
   recoverJournals({ db: options.db, home: options.home, backupsRoot: options.backupsRoot })
@@ -86,6 +93,16 @@ export const createComposition = (options: CompositionOptions): Invoker => {
   // exists yet, so the launch pushes nothing; `app:state` delivers it.
   const launch = scans.runNow()
   if (launch.imported) state.markChanged()
+
+  const writes = createWriteService({
+    db: options.db,
+    home: options.home,
+    backupsRoot: options.backupsRoot,
+    scans,
+    readScan: () => readIndex(options.db),
+    abort: createEnvAbortHook(),
+    ...(options.now === undefined ? {} : { now: options.now }),
+  })
 
   const handlers: ChannelHandlers = {
     'app:state': () => state.current(),
@@ -154,7 +171,8 @@ export const createComposition = (options: CompositionOptions): Invoker => {
     },
   }
 
-  return createInvoker({ handlers, log: options.log })
+  const invoker = createInvoker({ handlers, log: options.log })
+  return { invoker, writes }
 }
 
 /** Order is not meaning: the selection is a set of agents. */

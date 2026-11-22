@@ -1,5 +1,5 @@
 import { homedir } from 'node:os'
-import { isAbsolute, resolve as resolvePath, sep } from 'node:path'
+import { isAbsolute, join, resolve as resolvePath, sep } from 'node:path'
 
 /**
  * The one place a real home directory is read. Every path the app resolves for
@@ -65,6 +65,15 @@ export const createHomeRoot = (root: string): HomeRoot => {
     },
   }
 }
+
+/**
+ * The development build's `userData` directory, resolved from the injected home
+ * root. `app-paths.ts` asks Electron for the same directory at launch; the
+ * headless write harness has no ready app, so both derive it here instead of by
+ * coincidence.
+ */
+export const devUserDataDir = (home: HomeRoot): string =>
+  join(home.root, 'Library', 'Application Support', 'Agent Hub-dev')
 
 /**
  * The home root for a launch. Under test the override is required, because a

@@ -1,4 +1,4 @@
-import { renameSync } from 'node:fs'
+import { mkdirSync, renameSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
 import type { Database } from 'better-sqlite3'
@@ -125,6 +125,10 @@ export const executeInstall = (options: ExecuteWriteOptions): WriteOutcome => {
     advanceJournal(db, journalId, 'backed-up', { now: stamp(), backupId: backup.id })
     options.abort.freezeAt('backed-up', journalId)
 
+    // An absent native skill source is a plan warning, and this is what makes
+    // it true; staging is already a sibling of the target, so it needs the same
+    // parent anyway.
+    mkdirSync(dirname(plan.targetPath), { recursive: true })
     copyTree(sourcePath, stagePath)
     advanceJournal(db, journalId, 'staged', { now: stamp() })
     options.abort.freezeAt('staged', journalId)

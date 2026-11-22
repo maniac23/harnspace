@@ -2,7 +2,7 @@ import { join } from 'node:path'
 
 import { app } from 'electron'
 
-import { resolveDataDirOverride, resolveHomeRoot, type HomeRoot } from './paths'
+import { devUserDataDir, resolveDataDirOverride, resolveHomeRoot, type HomeRoot } from './paths'
 
 /**
  * The paths a launch needs before `ready`. Development gets its own `userData`
@@ -39,8 +39,9 @@ export const resolveAppPaths = (): AppPaths => {
     app.setPath('logs', join(override, 'logs'))
   } else {
     // A shipped build and a dev build must not share an index: a migration in
-    // one would silently upgrade the other's durable tables.
-    if (!app.isPackaged) app.setPath('userData', `${app.getPath('userData')}-dev`)
+    // one would silently upgrade the other's durable tables. The headless write
+    // harness resolves the same `-dev` directory from the home root.
+    if (!app.isPackaged) app.setPath('userData', devUserDataDir(home))
     if (!app.isPackaged) app.setPath('logs', join(app.getPath('userData'), 'logs'))
   }
 

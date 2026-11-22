@@ -67,6 +67,7 @@ A plan is deterministic and side-effect free: same inputs, same plan. Producing 
 - **`conflicts` block.** A skill of the same name already in the target, an unstaged source, an escaping symlink, an unavailable agent, or a target that is not a writable agent's install source. A blocked plan has no execute step at all — cancel and Reveal in Finder are the only actions.
 - **`otherReaders` is the neutral-directory story.** It lists every other (agent, source) pair that resolves to the same path, which is what makes a remove preview honest.
 - **Caps apply at plan time**, using #4's limits: a tree over 5,000 files, or an individual file over the metadata cap, produces a warning or a conflict before anything is written.
+- **An absent target directory is a warning, not a conflict.** When an agent's native skill source does not exist yet — `~/.config/opencode/skills` on a machine that has never had one — the plan carries `source-parent-absent` and the install creates the directory before staging. The preview says so, and the install proceeds; a target that exists is still `target-exists` and blocks.
 
 ## Sequences
 
@@ -85,7 +86,7 @@ All three operations are the same primitive: **a rename of the target**, plus wh
 3. Free-space estimate. Insufficient → abort, nothing touched.
 4. Backup the target if anything is there (a Detected skill in the way is a conflict, not a backup).
 5. Journal → `backed-up`.
-6. Copy the source into `.agent-hub-stage-<id>` beside the target.
+6. Create the target's parent directory if it is absent (the plan's `source-parent-absent` warning), then copy the source into `.agent-hub-stage-<id>` beside the target.
 7. Journal → `staged`.
 8. Re-check the source hash. Mismatch → abort and delete the stage directory.
 9. `rename(stage, target)`. This is the commit point; the filesystem refuses to overwrite a non-empty directory.
@@ -193,8 +194,10 @@ Deleting a backup by hand is permanent, confirmed, and allowed even when it is t
 
 Against a fixture home, no real agent directory reachable:
 
+- a committed install is followed by a scan, and the target appears as Managed with its backup listed;
 - `kill -9` simulated at every journal state leaves either the old tree or the verified new tree, and the next launch reconciles to one of them. The harness names a state in `AGENT_HUB_ABORT_AT`; the write writes a marker and stops itself there, and the test kills it with `SIGKILL`. Nothing in a shipped launch sets the variable.
 - a source modified between plan and commit aborts with the target untouched;
+- an install into an absent native skill source warns `source-parent-absent`, creates the directory, and the follow-up scan reports the target as Managed;
 - a `rename` onto an existing non-empty directory fails and nothing is lost;
 - verification mismatch triggers automatic rollback from the backup;
 - an `ENOSPC` during backup aborts before the target is touched;
