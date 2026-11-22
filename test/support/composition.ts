@@ -26,6 +26,8 @@ export interface CompositionHarness {
 export interface CompositionFixtureOptions {
   /** A fixture home the test populated; a throwaway empty one by default. */
   readonly home?: FixtureHome
+  /** A directory the test owns, e.g. one a killed child already opened. */
+  readonly dataDir?: string
   /** Where `system:reveal` would send Finder. */
   readonly reveal?: (path: string) => void
   /** Where `mcp:copyJson` would put its text; a spy in a test. */
@@ -78,12 +80,13 @@ export const createCompositionFixture = (
   prefix: string,
   options: CompositionFixtureOptions = {},
 ): CompositionFixture => {
-  const directory = mkdtempSync(join(tmpdir(), prefix))
+  const directory = options.dataDir ?? mkdtempSync(join(tmpdir(), prefix))
   const file = join(directory, 'index.sqlite')
   const logFile = join(directory, 'logs', 'main.log')
   const connections: Database[] = []
   const home = options.home ?? createFixtureHome()
   const shouldDisposeHome = options.home === undefined
+  const shouldDisposeDirectory = options.dataDir === undefined
 
   return {
     file,
@@ -100,6 +103,7 @@ export const createCompositionFixture = (
         log,
         appVersion: APP_VERSION,
         home: home.home,
+        backupsRoot: join(directory, 'backups'),
         reveal: options.reveal ?? (() => {}),
         writeClipboard: options.writeClipboard ?? (() => {}),
         push,
@@ -119,7 +123,7 @@ export const createCompositionFixture = (
           // Already closed.
         }
       }
-      rmSync(directory, { recursive: true, force: true })
+      if (shouldDisposeDirectory) rmSync(directory, { recursive: true, force: true })
       if (shouldDisposeHome) home.dispose()
     },
   }

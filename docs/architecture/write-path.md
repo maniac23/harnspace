@@ -35,6 +35,7 @@ type WritePlan = {
   sourceId: string
   resourceName: string
   targetPath: string // resolved, absolute
+  sourcePath?: string // install: the directory copied; restore: the verified backup's files/
   entries: readonly PlanEntry[] // sorted by path
   fileCount: number
   totalBytes: number
@@ -45,14 +46,17 @@ type WritePlan = {
   expectedSourceHash?: string // install
   expectedTargetHash?: string // remove, restore
   backupId?: string // restore: the backup being restored
+  origin?: { kind: 'local-path' | 'git-url'; path: string } // install: the managed record's Origin
 }
 
 type PlanEntry = {
-  path: string // relative to targetPath
+  path: string // relative to targetPath; '' is the tree root
   action: 'create' | 'replace' | 'delete'
   type: 'file' | 'dir' | 'symlink'
+  mode: number // POSIX permission bits, preserved by the copy
   size?: number
   hash?: string
+  symlinkTarget?: string // symlink: the link text, never its referent
 }
 ```
 
@@ -189,7 +193,7 @@ Deleting a backup by hand is permanent, confirmed, and allowed even when it is t
 
 Against a fixture home, no real agent directory reachable:
 
-- `kill -9` simulated at every journal state leaves either the old tree or the verified new tree, and the next launch reconciles to one of them;
+- `kill -9` simulated at every journal state leaves either the old tree or the verified new tree, and the next launch reconciles to one of them. The harness names a state in `AGENT_HUB_ABORT_AT`; the write writes a marker and stops itself there, and the test kills it with `SIGKILL`. Nothing in a shipped launch sets the variable.
 - a source modified between plan and commit aborts with the target untouched;
 - a `rename` onto an existing non-empty directory fails and nothing is lost;
 - verification mismatch triggers automatic rollback from the backup;

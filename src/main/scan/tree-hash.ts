@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { readdirSync, readFileSync, readlinkSync, lstatSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
 
-import { compareBytes, isFinderJunk } from '../fs/naming'
+import { compareBytes, isFinderJunk, isWriteArtefact } from '../fs/naming'
 
 /**
  * `backup-format.md`'s canonical tree hash. The managed baseline and a backup
@@ -37,7 +37,7 @@ const collect = (root: string, absolute: string, entries: Entry[]): void => {
   if (stat.isDirectory()) {
     entries.push({ type: 'dir', path, value: EMPTY })
     for (const name of readdirSync(absolute).sort(compareBytes)) {
-      if (isFinderJunk(name)) continue
+      if (isFinderJunk(name) || isWriteArtefact(name)) continue
       collect(root, join(absolute, name), entries)
     }
     return

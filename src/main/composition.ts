@@ -15,6 +15,7 @@ import { resolveRevealPath } from './reveal'
 import { createScanService } from './scan/run'
 import { createSettingsStore } from './settings/store'
 import { createAppStateSource } from './state/app-state'
+import { recoverJournals } from './write/recovery'
 
 export interface CompositionOptions {
   readonly db: Database
@@ -22,6 +23,8 @@ export interface CompositionOptions {
   readonly appVersion: string
   /** The injected agent tree; every scan resolves every source inside it. */
   readonly home: HomeRoot
+  /** `backup-format.md`'s root; recovery reads a rollback from here. */
+  readonly backupsRoot: string
   /** `shell.showItemInFolder` in the app, a spy in a test. */
   readonly reveal: (path: string) => void
   /** `clipboard.writeText` in the app, a spy in a test. */
@@ -54,6 +57,10 @@ export interface CompositionOptions {
  * resolved cancel is what ends its display.
  */
 export const createComposition = (options: CompositionOptions): Invoker => {
+  // Before anything is scanned: an interrupted write is reconciled from the
+  // journal first, so the first pass sees the tree recovery left behind.
+  recoverJournals({ db: options.db, home: options.home, backupsRoot: options.backupsRoot })
+
   const settings = createSettingsStore({ db: options.db, log: options.log })
 
   const state = createAppStateSource({

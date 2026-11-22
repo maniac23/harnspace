@@ -6,7 +6,7 @@ import { parse as parseYaml } from 'yaml'
 
 import type { SourceDescriptor, SourceReadResult } from '../../shared/adapters/types'
 import type { HomePath, ParsedResource, Problem, ResourceFile } from '../../shared/scan'
-import { compareBytes, isFinderJunk } from '../fs/naming'
+import { compareBytes, isFinderJunk, isWriteArtefact } from '../fs/naming'
 import { errorCode, messageOf } from '../fs/errors'
 import { displayHomePath, resolveHomePath } from './home-path'
 import { truncatedListing } from './problems'
@@ -112,7 +112,7 @@ const walkFiles = (
       }
 
       for (const name of entries) {
-        if (isFinderJunk(name)) continue
+        if (isFinderJunk(name) || isWriteArtefact(name)) continue
         if (files.length >= environment.caps.maxFiles) {
           problems.push({
             code: 'too-large',
@@ -463,7 +463,7 @@ const readSkillDirectorySource = (context: SkillContext): SourceReadResult => {
 
   const resources: ParsedResource[] = []
   for (const entry of entries) {
-    if (isFinderJunk(entry.name)) continue
+    if (isFinderJunk(entry.name) || isWriteArtefact(entry.name)) continue
 
     const directory = join(sourceRoot, entry.name)
     const directoryHome = displayHomePath(environment.home, directory)
@@ -606,7 +606,7 @@ const readFlatOrNestedSkillSource = (context: SkillContext): SourceReadResult =>
     }
 
     for (const entry of take([...listing.entries])) {
-      if (isFinderJunk(entry.name)) continue
+      if (isFinderJunk(entry.name) || isWriteArtefact(entry.name)) continue
       if (!entry.isDirectory()) continue
 
       const child = join(directory, entry.name)
@@ -637,7 +637,7 @@ const readFlatOrNestedSkillSource = (context: SkillContext): SourceReadResult =>
 
   // Flat files live at the source root only; nested skills live in a directory.
   for (const entry of take([...listing.entries])) {
-    if (isFinderJunk(entry.name)) continue
+    if (isFinderJunk(entry.name) || isWriteArtefact(entry.name)) continue
     const path = join(sourceRoot, entry.name)
     const pathHome = displayHomePath(environment.home, path)
 

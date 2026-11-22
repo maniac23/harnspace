@@ -126,6 +126,7 @@ const startApplication = (paths: AppPaths, log: LogSink): void => {
       log,
       appVersion: app.getVersion(),
       home: paths.home,
+      backupsRoot: paths.backupsDir,
       reveal: (path) => shell.showItemInFolder(path),
       writeClipboard: (text) => clipboard.writeText(text),
       push: pushState,

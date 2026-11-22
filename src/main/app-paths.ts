@@ -19,6 +19,8 @@ export interface AppPaths {
   readonly userData: string
   readonly databaseFile: string
   readonly logFile: string
+  /** `backup-format.md`'s one directory of backup folders. */
+  readonly backupsDir: string
   /**
    * The agent tree every scan and write resolves against, not the app's data.
    * The rest of `AppPaths` is Electron's; a test builds this half with
@@ -47,6 +49,7 @@ export const resolveAppPaths = (): AppPaths => {
     userData,
     databaseFile: join(userData, 'index.sqlite'),
     logFile: join(app.getPath('logs'), 'main.log'),
+    backupsDir: join(userData, 'backups'),
     home,
   }
 }
