@@ -373,6 +373,7 @@ describe('a write killed at every journal state', () => {
       resourceName: RESOURCE,
       targetPath: fixture.target,
       targetStatus: 'managed',
+      otherReaders: [],
     })
 
     const db = openFixtureDb(fixture.dataDir)
@@ -614,6 +615,7 @@ describe('a write killed at every journal state', () => {
       resourceName: RESOURCE,
       targetPath: fixture.target,
       targetStatus: 'managed',
+      otherReaders: [],
     })
 
     const db = openFixtureDb(fixture.dataDir)

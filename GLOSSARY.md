@@ -77,8 +77,12 @@ A copy of the paths a write is about to touch, taken immediately before the writ
 _Avoid_: snapshot, archive, checkpoint
 
 **Journal**:
-The durable record of a write in flight, holding its paths and expected hashes so that a crash leaves either the old state or the new one.
+The durable record of a write in flight, holding its paths, expected hashes and — for a remove — every other reader of the deleted path, so that a crash leaves either the old state or the new one.
 _Avoid_: log (that is a **Log**), transaction log, WAL, audit trail
+
+**Reader**:
+Another (agent, source) pair whose source resolves to a path a write touches. A remove journals every other reader of the path it deletes, so a shared directory is never a surprise.
+_Avoid_: consumer, dependent, sharer
 
 **Log**:
 The app's own record of what it did and what failed, kept on this Mac for diagnosis. Disposable: deleting it costs history and nothing else.

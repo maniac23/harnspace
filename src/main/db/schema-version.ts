@@ -8,4 +8,4 @@
  * `test/unit/database.test.ts` asserts that, because the one way the guard rots
  * is a migration landing without this moving.
  */
-export const SCHEMA_VERSION = 1
+export const SCHEMA_VERSION = 2

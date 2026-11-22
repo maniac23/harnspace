@@ -9,7 +9,7 @@ import { createWriteId } from './ids'
 import { advanceJournal, insertJournal, type WriteOutcome } from './journal'
 import type { ExecuteWriteOptions } from './install'
 import { beginWrite, endWrite } from './mutex'
-import { STAGE_PREFIX, pathExists, storedPath } from './paths'
+import { STAGE_PREFIX, availableBytesAt, pathExists, storedPath } from './paths'
 import { BlockedPlanError } from './plan'
 
 /**
@@ -32,10 +32,10 @@ const failWrite = (
   return { journalId, state: 'failed' }
 }
 
-const deleteManagedRecord = (options: ExecuteWriteOptions, targetPath: string): void => {
-  options.db
-    .prepare('DELETE FROM managed_installation WHERE agent_id = ? AND path = ?')
-    .run(options.plan.agentId, storedPath(options.home, targetPath))
+const deleteManagedRecords = (options: ExecuteWriteOptions, targetPath: string): void => {
+  // The path is gone for every agent that read it, so every record naming it is
+  // stale — not only the record of the pair whose row started the remove.
+  options.db.prepare('DELETE FROM managed_installation WHERE path = ?').run(storedPath(options.home, targetPath))
 }
 
 export const executeRemove = (options: ExecuteWriteOptions): WriteOutcome => {
@@ -62,9 +62,17 @@ export const executeRemove = (options: ExecuteWriteOptions): WriteOutcome => {
       targetPath: storedPath(home, plan.targetPath),
       stagePath: storedPath(home, stagePath),
       expectedTargetHash: expectedHash,
+      readers: plan.otherReaders,
       createdAt: stamp(),
     })
     options.abort.freezeAt('planned', journalId)
+
+    // A remove copies the whole target into its backup, so it consumes space
+    // exactly as an install does before it. Insufficient space aborts here.
+    const available = options.availableBytes?.() ?? availableBytesAt(dirname(plan.targetPath))
+    if (available !== null && available < plan.totalBytes) {
+      return failWrite(options, journalId, 'insufficientSpace', `the target volume has ${available} bytes free`)
+    }
 
     const backup = captureBackup({ backupsRoot: options.backupsRoot, home, plan, now })
     advanceJournal(db, journalId, 'backed-up', { now: stamp(), backupId: backup.id })
@@ -89,7 +97,7 @@ export const executeRemove = (options: ExecuteWriteOptions): WriteOutcome => {
     }
 
     db.transaction(() => {
-      deleteManagedRecord(options, plan.targetPath)
+      deleteManagedRecords(options, plan.targetPath)
       advanceJournal(db, journalId, 'verified', { now: stamp() })
     }).immediate()
     options.abort.freezeAt('verified', journalId)

@@ -48,6 +48,7 @@ try {
       resourceName: resource,
       targetPath,
       targetStatus: 'detected',
+      otherReaders: [],
     })
     executeRemove({ ...options, plan })
   } else {

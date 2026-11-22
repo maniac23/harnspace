@@ -1,4 +1,4 @@
-import { lstatSync, statSync } from 'node:fs'
+import { lstatSync, readlinkSync, statSync } from 'node:fs'
 import { dirname } from 'node:path'
 
 import type { AgentId } from '../../shared/agents'
@@ -8,6 +8,7 @@ import { errorCode, messageOf } from '../fs/errors'
 import type { HomeRoot } from '../paths'
 import { treeHash } from '../scan/tree-hash'
 import { EscapingSymlinkError, collectTree, type TreeEntry } from './copy-tree'
+import type { WriteReader } from './journal'
 import { pathExists } from './paths'
 
 /**
@@ -26,7 +27,6 @@ export const CONFLICT_CODES = [
   'target-exists',
   'target-absent',
   'target-outside-home',
-  'target-symlink',
   'target-not-directory',
   'target-unreadable',
   'source-absent',
@@ -59,11 +59,7 @@ export class BlockedPlanError extends Error {
   }
 }
 
-export interface PlanReader {
-  readonly agentId: AgentId
-  readonly sourceId: string
-}
-
+/** A remove states its readers explicitly: an empty list is a fact, not a guess. */
 /** Where a resource came from; the managed record stores it (`data.md`). */
 export interface PlanOrigin {
   readonly kind: 'local-path' | 'git-url'
@@ -86,7 +82,7 @@ export interface WritePlan {
   readonly fileCount: number
   readonly totalBytes: number
   readonly targetStatus: InstallationStatus | 'absent'
-  readonly otherReaders: readonly PlanReader[]
+  readonly otherReaders: readonly WriteReader[]
   readonly conflicts: readonly WriteConflict[]
   readonly warnings: readonly WriteWarning[]
   readonly expectedSourceHash?: string
@@ -103,7 +99,7 @@ interface PlanBase {
   readonly targetPath: string
   readonly sourcePath?: string
   readonly targetStatus: InstallationStatus | 'absent'
-  readonly otherReaders: readonly PlanReader[]
+  readonly otherReaders: readonly WriteReader[]
   readonly warnings: readonly WriteWarning[]
 }
 
@@ -146,7 +142,7 @@ export interface InstallPlanOptions {
   /** Resolved absolute install target. */
   readonly targetPath: string
   readonly targetStatus: InstallationStatus | 'absent'
-  readonly otherReaders?: readonly PlanReader[]
+  readonly otherReaders?: readonly WriteReader[]
 }
 
 /**
@@ -233,14 +229,21 @@ export interface RemovePlanOptions {
   readonly sourceId: string
   readonly resourceName: string
   readonly targetPath: string
-  readonly targetStatus: InstallationStatus
-  readonly otherReaders?: readonly PlanReader[]
+  /** As of the last scan; `absent` when that scan never listed the path. */
+  readonly targetStatus: InstallationStatus | 'absent'
+  /**
+   * Every other (agent, source) pair that reads the same path. Required: a
+   * remove that forgets to look must not journal "nobody else reads this".
+   */
+  readonly otherReaders: readonly WriteReader[]
 }
 
 /**
  * A remove names the tree it will delete and the hash that tree must still have
- * when the rename happens. A symlink or a flat-file target is a different
- * sequence and is deferred, so it is named as a conflict rather than half-led.
+ * when the rename happens. A symlinked Installation is named by the link alone:
+ * its referent is read, hashed and copied like a directory's, but the write
+ * deletes the link and never what it points at. A flat-file target is a
+ * different sequence and is deferred, so it is named as a conflict.
  */
 export const planRemove = (options: RemovePlanOptions): WritePlan => {
   const base: PlanBase = {
@@ -250,7 +253,7 @@ export const planRemove = (options: RemovePlanOptions): WritePlan => {
     resourceName: options.resourceName,
     targetPath: options.targetPath,
     targetStatus: options.targetStatus,
-    otherReaders: options.otherReaders ?? [],
+    otherReaders: options.otherReaders,
     warnings: [],
   }
 
@@ -265,11 +268,35 @@ export const planRemove = (options: RemovePlanOptions): WritePlan => {
     return blocked(base, { code: 'target-absent', message: `the target is gone: ${options.targetPath}` })
   }
 
-  if (lstatSync(options.targetPath).isSymbolicLink()) {
-    return blocked(base, {
-      code: 'target-symlink',
-      message: `a symlinked installation needs its own removal sequence: ${options.targetPath}`,
-    })
+  const target = lstatSync(options.targetPath)
+
+  if (target.isSymbolicLink()) {
+    const hash = treeHash(options.targetPath)
+    if (hash === null) {
+      return blocked(base, {
+        code: 'target-unreadable',
+        message: `the symlinked installation could not be hashed: ${options.targetPath}`,
+      })
+    }
+
+    // One entry at the root: the link's text, never its referent. The executor
+    // renames the link aside and sweeps it, so the target directory survives.
+    return {
+      ...base,
+      entries: [
+        {
+          path: '',
+          type: 'symlink',
+          mode: target.mode & 0o7777,
+          symlinkTarget: readlinkSync(options.targetPath),
+          action: 'delete',
+        },
+      ],
+      fileCount: 0,
+      totalBytes: 0,
+      conflicts: [],
+      expectedTargetHash: hash,
+    }
   }
 
   if (!statSync(options.targetPath).isDirectory()) {

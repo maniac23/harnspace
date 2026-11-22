@@ -8,7 +8,6 @@ import {
   readdirSync,
   readlinkSync,
   rmSync,
-  statSync,
   symlinkSync,
 } from 'node:fs'
 import { dirname, join, relative, resolve, sep } from 'node:path'
@@ -96,10 +95,13 @@ export const collectTree = (root: string): TreeEntry[] => {
 
 /**
  * Copy `source` into `destination`. The destination is created when absent; an
- * existing empty directory is reused as a backup's `files/` root.
+ * existing empty directory is reused as a backup's `files/` root. A symlink at
+ * the root is copied as a link — a remove of a symlinked skill backs up the
+ * link, so a restore must reproduce it rather than its referent.
  */
 export const copyTree = (source: string, destination: string): void => {
-  if (!statSync(source).isDirectory()) throw new Error(`not a directory: ${source}`)
+  const root = lstatSync(source)
+  if (!root.isDirectory() && !root.isSymbolicLink()) throw new Error(`not a directory: ${source}`)
 
   const copy = (from: string, to: string): void => {
     const stat = lstatSync(from)

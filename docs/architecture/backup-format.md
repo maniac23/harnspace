@@ -67,6 +67,8 @@ Backups are **copies**, never moves: the target is untouched until the write's o
 
 Preserved: **bytes**, **POSIX permission bits** (executable bits included), and **symlink structure** (the link, never its referent). A restore reproduces the tree as it was, not a re-creation of it — with one stated exception: a `.DS_Store` or `Thumbs.db` was never copied, so a restore does not recreate one.
 
+A target that is itself a symlink — a symlinked Installation — is backed up as that link at the tree root (`entries[0].path === ""`, `type === "symlink"`). No referent is read or copied, so a remove of the link is reversible without ever touching the directory it pointed at. The link text is preserved verbatim, relative links included; inside `files/` it is the recorded text, interpreted against `targetPath` rather than the backup's own directory, so it may dangle there without making the backup unsound.
+
 Not preserved, and said so rather than implied: timestamps (`mtime`, `atime`), extended attributes including macOS quarantine flags and resource forks, ACLs beyond the mode bits, hardlink identity (copies become independent files), and owner/group beyond what the restoring user already has.
 
 Deferred, not dropped: `scope.md` defers _policy_ on symlinks, executable bits, nested `.git` and large assets inside a skill. That defers what Agent Hub refuses to copy — it does not license a lossy backup.

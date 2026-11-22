@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs'
+import { lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
 import type { AgentId } from '../../shared/agents'
@@ -57,7 +57,9 @@ const MANIFEST = 'manifest.json'
 
 /**
  * Copy the target into a new backup. An absent target is backed up as an empty
- * tree so the journal always has an undo (`backup-format.md`).
+ * tree so the journal always has an undo (`backup-format.md`), and a symlinked
+ * target is backed up as the link it is — never as the directory it points at,
+ * which a remove must leave intact.
  */
 export const captureBackup = (options: CaptureBackupOptions): BackupManifest => {
   const now = options.now ?? (() => new Date())
@@ -67,12 +69,36 @@ export const captureBackup = (options: CaptureBackupOptions): BackupManifest => 
   const final = join(options.backupsRoot, id)
   const files = join(temporary, FILES)
 
-  mkdirSync(files, { recursive: true })
+  mkdirSync(temporary, { recursive: true })
 
   const isTargetPresent = pathExists(options.plan.targetPath)
-  const entries = isTargetPresent ? collectTree(options.plan.targetPath) : collectTree(files)
+  const targetStat = isTargetPresent ? lstatSync(options.plan.targetPath) : null
+  // `collectTree` refuses a symlink that leaves its root, and every root link
+  // does. The entry is the link itself, so it is named here and the mirror is
+  // still `copyTree`, which copies a root link as a link.
+  const linkEntry: TreeEntry | null =
+    targetStat !== null && targetStat.isSymbolicLink()
+      ? {
+          path: '',
+          type: 'symlink',
+          mode: targetStat.mode & 0o7777,
+          symlinkTarget: readlinkSync(options.plan.targetPath),
+        }
+      : null
+
+  let entries: TreeEntry[]
+  if (linkEntry !== null) {
+    entries = [linkEntry]
+  } else {
+    mkdirSync(files, { recursive: true })
+    entries = isTargetPresent ? collectTree(options.plan.targetPath) : collectTree(files)
+  }
+
   const hash = isTargetPresent ? treeHash(options.plan.targetPath) : treeHash(files)
-  if (hash === null) throw new Error(`the backup tree could not be hashed: ${options.plan.targetPath}`)
+  if (hash === null) {
+    removeTree(temporary)
+    throw new Error(`the backup tree could not be hashed: ${options.plan.targetPath}`)
+  }
 
   try {
     if (isTargetPresent) copyTree(options.plan.targetPath, files)

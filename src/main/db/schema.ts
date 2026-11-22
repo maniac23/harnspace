@@ -44,6 +44,8 @@ export const journal = sqliteTable(
     backupId: text('backup_id'),
     expectedSourceHash: text('expected_source_hash'),
     expectedTargetHash: text('expected_target_hash'),
+    /** JSON: every other (agent, source) pair that reads the target path. */
+    readers: text('readers'),
     state: text('state').notNull(),
     createdAt: text('created_at').notNull(),
     updatedAt: text('updated_at').notNull(),

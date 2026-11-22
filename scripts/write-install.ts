@@ -4,16 +4,22 @@ import type { Database } from 'better-sqlite3'
 
 import { adapters } from '../src/main/adapters/registry'
 import { displayHomePath, resolveHomePath } from '../src/main/adapters/home-path'
-import { createComposition } from '../src/main/composition'
-import { openIndexDatabase } from '../src/main/db/database'
 import { readIndex } from '../src/main/db/importer'
-import { createLogSink } from '../src/main/diagnostics/log'
-import { createHomeRoot, devUserDataDir, resolveHomeRoot, type HomeRoot } from '../src/main/paths'
-import { AGENT_IDS, type AgentId } from '../src/shared/agents'
+import type { HomeRoot } from '../src/main/paths'
+import type { AgentId } from '../src/shared/agents'
 import type { InstallationStatus } from '../src/shared/scan'
 import { listBackups } from '../src/main/write/backup'
 import { readJournal } from '../src/main/write/journal'
 import { planInstall } from '../src/main/write/plan'
+import {
+  agentFlag,
+  backupSummary,
+  createHeadlessComposition,
+  homeOf,
+  openIndex,
+  parseFlags,
+  writeJson,
+} from './harness'
 
 /**
  * M3's headless install: the same composition the app builds, one write in,
@@ -29,8 +35,6 @@ import { planInstall } from '../src/main/write/plan'
  * does so when pointed at it.
  */
 
-const MIGRATIONS = join(process.cwd(), 'drizzle')
-
 interface HarnessArgs {
   readonly agent: AgentId
   readonly from: string
@@ -39,29 +43,14 @@ interface HarnessArgs {
   readonly dataDir: string
 }
 
-const isAgentId = (value: string): value is AgentId => (AGENT_IDS as readonly string[]).includes(value)
-
 const parseArgs = (argv: readonly string[]): HarnessArgs => {
-  const values = new Map<string, string>()
+  const flags = parseFlags(argv)
+  const agent = agentFlag(flags)
 
-  for (let index = 0; index < argv.length; index += 1) {
-    const argument = argv[index]
-    if (argument === undefined || !argument.startsWith('--')) continue
-    const value = argv[index + 1]
-    if (value === undefined || value.startsWith('--')) throw new Error(`${argument} needs a value`)
-    values.set(argument.slice(2), value)
-    index += 1
-  }
-
-  const agentValue = values.get('agent')
-  if (agentValue === undefined) throw new Error('--agent is required')
-  if (!isAgentId(agentValue)) throw new Error(`unknown agent: ${agentValue}`)
-
-  const fromValue = values.get('from')
+  const fromValue = flags.get('from')
   if (fromValue === undefined) throw new Error('--from is required')
 
-  const homeValue = values.get('home')
-  const home = homeValue === undefined ? resolveHomeRoot() : createHomeRoot(resolvePath(homeValue))
+  const { home, dataDir } = homeOf(flags)
   if (!home.isWithin(resolvePath(fromValue))) {
     // Not a boundary on what a user may install — a boundary on what this
     // harness can promise. An outside path is a deliberate manual decision.
@@ -69,18 +58,9 @@ const parseArgs = (argv: readonly string[]): HarnessArgs => {
   }
 
   const from = resolvePath(fromValue)
-  const name = values.get('name') ?? basename(from)
-  const dataDir = values.get('data') ?? devUserDataDir(home)
+  const name = flags.get('name') ?? basename(from)
 
-  return { agent: agentValue, from, name, home, dataDir }
-}
-
-const openIndex = (dataDir: string): Database => {
-  const opened = openIndexDatabase({ file: join(dataDir, 'index.sqlite'), migrationsFolder: MIGRATIONS })
-  if (opened.kind === 'version-skew')
-    throw new Error(`the index was written by a newer app (schema ${opened.fileVersion})`)
-  if (opened.kind === 'failed') throw new Error(`the index did not open: ${opened.code}`)
-  return opened.db
+  return { agent, from, name, home, dataDir }
 }
 
 const installTarget = (args: HarnessArgs): { sourceId: string; targetPath: string } => {
@@ -103,40 +83,16 @@ const targetStatus = (db: Database, targetPath: string): InstallationStatus | 'a
   return installation?.status ?? 'absent'
 }
 
-const backupSummary = (manifest: ReturnType<typeof listBackups>[number]) => ({
-  id: manifest.id,
-  createdAt: manifest.createdAt,
-  operation: manifest.operation,
-  agentId: manifest.agentId,
-  sourceId: manifest.sourceId,
-  resourceName: manifest.resourceName,
-  targetPath: manifest.targetPath,
-  targetExisted: manifest.targetExisted,
-  fileCount: manifest.fileCount,
-  totalBytes: manifest.totalBytes,
-})
-
 const run = async (): Promise<number> => {
   const args = parseArgs(process.argv.slice(2))
   const { sourceId, targetPath } = installTarget(args)
   const targetView = args.home.isWithin(targetPath) ? displayHomePath(args.home, targetPath) : targetPath
 
   const db = openIndex(args.dataDir)
-  const log = createLogSink({ file: join(args.dataDir, 'logs', 'main.log') })
   const backupsRoot = join(args.dataDir, 'backups')
 
   try {
-    const composition = createComposition({
-      db,
-      log,
-      appVersion: '0.0.0-harness',
-      home: args.home,
-      backupsRoot,
-      reveal: () => {},
-      writeClipboard: () => {},
-      push: () => {},
-      pushProgress: () => {},
-    })
+    const composition = createHeadlessComposition({ db, home: args.home, dataDir: args.dataDir })
 
     const plan = planInstall({
       home: args.home,
@@ -149,9 +105,7 @@ const run = async (): Promise<number> => {
     })
 
     if (plan.conflicts.length > 0) {
-      process.stdout.write(
-        `${JSON.stringify({ status: 'blocked', target: targetView, conflicts: plan.conflicts, warnings: plan.warnings }, null, 2)}\n`,
-      )
+      writeJson({ status: 'blocked', target: targetView, conflicts: plan.conflicts, warnings: plan.warnings })
       return 2
     }
 
@@ -159,22 +113,16 @@ const run = async (): Promise<number> => {
     const journal = readJournal(db, executed.outcome.journalId)
     const installation = executed.scan?.installations.find((candidate) => candidate.resolvedPath === targetPath) ?? null
 
-    process.stdout.write(
-      `${JSON.stringify(
-        {
-          status: executed.outcome.state,
-          target: targetView,
-          fileCount: plan.fileCount,
-          totalBytes: plan.totalBytes,
-          warnings: plan.warnings,
-          journal,
-          backups: listBackups(backupsRoot).map(backupSummary),
-          installation,
-        },
-        null,
-        2,
-      )}\n`,
-    )
+    writeJson({
+      status: executed.outcome.state,
+      target: targetView,
+      fileCount: plan.fileCount,
+      totalBytes: plan.totalBytes,
+      warnings: plan.warnings,
+      journal,
+      backups: listBackups(backupsRoot).map(backupSummary),
+      installation,
+    })
 
     return executed.outcome.state === 'committed' ? 0 : 1
   } finally {

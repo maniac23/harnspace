@@ -21,6 +21,7 @@
     "test:e2e:only": "playwright test",
     "screens": "pnpm build:dir && node scripts/screen.mjs",
     "write:install": "tsx scripts/write-install.ts",
+    "write:remove": "tsx scripts/write-remove.ts",
     "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm test:e2e",
     "prepare": "husky"
   },

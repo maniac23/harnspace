@@ -42,6 +42,15 @@ export interface WriteOutcome {
   readonly state: JournalState
 }
 
+/**
+ * One other reader of a written path: the (agent, source) pair that resolves to
+ * it. A remove records these so the journal can say who else lost the path.
+ */
+export interface WriteReader {
+  readonly agentId: AgentId
+  readonly sourceId: string
+}
+
 export interface JournalRecord {
   readonly id: string
   readonly operation: WriteOperation
@@ -53,6 +62,8 @@ export interface JournalRecord {
   readonly backupId?: string
   readonly expectedSourceHash?: string
   readonly expectedTargetHash?: string
+  /** Never optional on a read: a row with no readers reads as `[]`. */
+  readonly readers: readonly WriteReader[]
   readonly state: JournalState
   readonly createdAt: string
   readonly updatedAt: string
@@ -69,6 +80,7 @@ export interface NewJournalEntry {
   readonly stagePath?: string
   readonly expectedSourceHash?: string
   readonly expectedTargetHash?: string
+  readonly readers?: readonly WriteReader[]
   readonly createdAt: string
 }
 
@@ -83,10 +95,26 @@ interface JournalRow {
   readonly backup_id: string | null
   readonly expected_source_hash: string | null
   readonly expected_target_hash: string | null
+  readonly readers: string | null
   readonly state: JournalState
   readonly created_at: string
   readonly updated_at: string
   readonly failure: string | null
+}
+
+/**
+ * A reader list is a convenience for diagnosis, not a fact any write depends on,
+ * so an unreadable value reads as "no readers recorded" rather than stopping the
+ * launch that reconciles the journal.
+ */
+const readReaders = (value: string | null): readonly WriteReader[] => {
+  if (value === null) return []
+  try {
+    const parsed: unknown = JSON.parse(value)
+    return Array.isArray(parsed) ? (parsed as WriteReader[]) : []
+  } catch {
+    return []
+  }
 }
 
 const fromRow = (row: JournalRow): JournalRecord => ({
@@ -100,6 +128,7 @@ const fromRow = (row: JournalRow): JournalRecord => ({
   ...(row.backup_id === null ? {} : { backupId: row.backup_id }),
   ...(row.expected_source_hash === null ? {} : { expectedSourceHash: row.expected_source_hash }),
   ...(row.expected_target_hash === null ? {} : { expectedTargetHash: row.expected_target_hash }),
+  readers: readReaders(row.readers),
   state: row.state,
   createdAt: row.created_at,
   updatedAt: row.updated_at,
@@ -107,15 +136,15 @@ const fromRow = (row: JournalRow): JournalRecord => ({
 })
 
 const SELECT_COLUMNS = `id, operation, agent_id, source_id, resource_name, target_path,
-  stage_path, backup_id, expected_source_hash, expected_target_hash, state,
+  stage_path, backup_id, expected_source_hash, expected_target_hash, readers, state,
   created_at, updated_at, failure`
 
 export const insertJournal = (db: Database, entry: NewJournalEntry): void => {
   db.prepare(
     `INSERT INTO journal
        (id, operation, agent_id, source_id, resource_name, target_path,
-        stage_path, expected_source_hash, expected_target_hash, state, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'planned', ?, ?)`,
+        stage_path, expected_source_hash, expected_target_hash, readers, state, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'planned', ?, ?)`,
   ).run(
     entry.id,
     entry.operation,
@@ -126,6 +155,7 @@ export const insertJournal = (db: Database, entry: NewJournalEntry): void => {
     entry.stagePath ?? null,
     entry.expectedSourceHash ?? null,
     entry.expectedTargetHash ?? null,
+    entry.readers === undefined || entry.readers.length === 0 ? null : JSON.stringify(entry.readers),
     entry.createdAt,
     entry.createdAt,
   )

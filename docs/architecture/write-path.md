@@ -65,7 +65,7 @@ A plan is deterministic and side-effect free: same inputs, same plan. Producing 
 - **Hashes are the authority.** `expectedSourceHash` is the tree hash of what will be copied; `expectedTargetHash` is the tree hash of what will be replaced or deleted. Execution re-checks them at the last moment ([Q3](#concurrency)).
 - **`targetStatus` is labelled as of the last scan** and the UI must say so, because a scan can be minutes old.
 - **`conflicts` block.** A skill of the same name already in the target, an unstaged source, an escaping symlink, an unavailable agent, or a target that is not a writable agent's install source. A blocked plan has no execute step at all — cancel and Reveal in Finder are the only actions.
-- **`otherReaders` is the neutral-directory story.** It lists every other (agent, source) pair that resolves to the same path, which is what makes a remove preview honest.
+- **`otherReaders` is the neutral-directory story.** It lists every other (agent, source) pair that resolves to the same path, which is what makes a remove preview honest. A source that reaches the path through a symlink counts, because deleting the directory strands that link; removing the link itself counts only pairs that read that exact link, because its referent survives.
 - **Caps apply at plan time**, using #4's limits: a tree over 5,000 files, or an individual file over the metadata cap, produces a warning or a conflict before anything is written.
 - **An absent target directory is a warning, not a conflict.** When an agent's native skill source does not exist yet — `~/.config/opencode/skills` on a machine that has never had one — the plan carries `source-parent-absent` and the install creates the directory before staging. The preview says so, and the install proceeds; a target that exists is still `target-exists` and blocks.
 
@@ -100,8 +100,10 @@ All three operations are the same primitive: **a rename of the target**, plus wh
 2. Journal → `planned`; free-space check; backup the target; `backed-up`.
 3. `rename(target, .agent-hub-stage-<id>)` — a directory tree is never deleted in place, so its disappearance is atomic.
 4. Journal → `swapped`. Verify the target is absent.
-5. Delete the managed record and baseline if there is one.
+5. Delete every managed record that names the deleted path — the path is gone for each agent that shared it — and the baseline.
 6. Journal → `verified` → `committed`; delete the stage directory.
+
+A symlinked Installation is the same sequence on the link: the plan names one `symlink` entry at the tree root, the backup holds the link text, and the rename moves and then deletes the link alone. The referent is never copied, renamed or deleted, so removing a link that shares a directory with three other agents leaves their copy exactly where it was.
 
 ### Restore
 
@@ -150,6 +152,7 @@ type JournalEntry = {
   backupId?: string
   expectedSourceHash?: string
   expectedTargetHash?: string
+  readers?: readonly { agentId: AgentId; sourceId: string }[] // remove: every other reader of targetPath; absent reads as none
   state: 'planned' | 'backed-up' | 'staged' | 'swapped' | 'verified' | 'committed' | 'failed' | 'unresolved'
   createdAt: string
   updatedAt: string
@@ -204,6 +207,9 @@ Against a fixture home, no real agent directory reachable:
 - restore of a backup taken before a remove re-creates the Installation as Managed with the original record;
 - restore over a Drifted Installation names the drifted files in `warnings` and, once confirmed, returns the Installation to Managed;
 - a remove of a symlinked skill deletes the link and leaves the target directory intact;
+- a remove of a Detected Installation retains a backup that restores the tree, and deletes no record;
+- a remove deletes every managed record over the deleted path, not only the removing pair's;
+- a remove's journal names every other (agent, source) pair that reads the deleted path;
 - staging directories never appear in a scan result;
 - a second concurrent write is rejected, not queued;
 - pruning never removes a journal-referenced or last-known-good backup.

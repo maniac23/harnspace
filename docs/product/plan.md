@@ -243,7 +243,7 @@ Each milestone names what it is for, what it needs first, what is demoable, whic
 | `adapters.md`      | M1, all                                                                                                              |
 | `data.md`          | Import, generation, migration, skew and quarantine in M1; journal and record atomicity in M3; manifest listing in M5 |
 | `mcp.md`           | M2, all                                                                                                              |
-| `write-path.md`    | Kill matrix, concurrency and staging in M3; restore, symlinked remove and pruning in M5                              |
+| `write-path.md`    | Kill matrix, concurrency, staging and symlinked remove in M3; restore and pruning in M5                              |
 | `backup-format.md` | Three verification levels in M3; unknown `formatVersion` in M5                                                       |
 | `diagnostics.md`   | Round-trip, paths, sink in M0; scrub in M2; unclean shutdown in M3; snapshot in M5; rotation and suppression in M6   |
 | `skills-ux.md`     | Browse, filter, status and detail in M2; install, preview and remove in M4                                           |

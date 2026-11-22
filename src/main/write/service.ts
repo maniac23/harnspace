@@ -5,10 +5,11 @@ import { IpcRefusal } from '../ipc/refusal'
 import type { HomeRoot } from '../paths'
 import type { ScanService } from '../scan/run'
 import type { WriteAbortHook } from './abort'
-import { executeInstall } from './install'
+import { executeInstall, type ExecuteWriteOptions } from './install'
 import type { WriteOutcome } from './journal'
 import { WriteInProgressError } from './mutex'
 import { BlockedPlanError, type WritePlan } from './plan'
+import { executeRemove } from './remove'
 
 /**
  * The seam a write crosses after it has a plan: the journal, the filesystem and
@@ -28,6 +29,7 @@ export interface WriteRun {
 
 export interface WriteService {
   install(plan: WritePlan): Promise<WriteRun>
+  remove(plan: WritePlan): Promise<WriteRun>
 }
 
 export interface WriteServiceOptions {
@@ -54,12 +56,12 @@ export const createWriteService = (options: WriteServiceOptions): WriteService =
     return scan !== null && scan.generation > generation ? scan : null
   }
 
-  const run = async (plan: WritePlan): Promise<WriteRun> => {
+  const run = async (plan: WritePlan, execute: (options: ExecuteWriteOptions) => WriteOutcome): Promise<WriteRun> => {
     if (options.scans.isRunning()) throw new IpcRefusal('conflict')
 
     let outcome: WriteOutcome
     try {
-      outcome = executeInstall({
+      outcome = execute({
         db: options.db,
         home: options.home,
         backupsRoot: options.backupsRoot,
@@ -80,5 +82,8 @@ export const createWriteService = (options: WriteServiceOptions): WriteService =
     return { outcome, scan: await followUpScan() }
   }
 
-  return { install: run }
+  return {
+    install: (plan) => run(plan, executeInstall),
+    remove: (plan) => run(plan, executeRemove),
+  }
 }
