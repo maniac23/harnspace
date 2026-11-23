@@ -1,16 +1,18 @@
 import type { AdapterDescriptor } from '../../../shared/adapters/types'
 
 /**
- * Claude Code's descriptor. All three kinds are read; `skill` becomes
- * `read+write` when the first writer lands (#38), and MCP is user scope only —
- * a project `.mcp.json` is below the home directory, which the MVP never reads.
+ * Claude Code's descriptor. Skills are read and written — a directory holding
+ * `SKILL.md` is the format every writable agent accepts, so the shared write
+ * path copies it unchanged (`adapters.md`, ADR-0013) — while plugins and MCP are
+ * read only. MCP is user scope only: a project `.mcp.json` is below the home
+ * directory, which the MVP never reads.
  */
 export const claudeCodeDescriptor: AdapterDescriptor = {
   agentId: 'claude-code',
   displayName: 'Claude Code',
   rootPath: ['~/.claude'],
   capabilities: {
-    skill: 'read',
+    skill: 'read+write',
     plugin: 'read',
     pluginDetail: 'full',
     mcp: 'read',

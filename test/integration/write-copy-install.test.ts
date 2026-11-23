@@ -18,8 +18,8 @@ import { createFixtureHome, type FixtureHome } from '../support/fixture-home'
  * remembers is never read, and the write keeps its own plan, conflict check and
  * backup — so removing the Installation afterwards leaves the copy intact.
  *
- * Every path is inside a fixture home. OpenCode is the one writable agent, so
- * the source Installation belongs to Claude Code and the target to OpenCode.
+ * Every path is inside a fixture home. OpenCode is the copy target under test;
+ * the source Installation is Claude Code's own native skill.
  */
 
 const SOURCE = '.claude/skills/deploy'

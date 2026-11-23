@@ -21,7 +21,7 @@ The data half of an adapter: where one agent keeps each kind of resource, and wh
 _Avoid_: config, manifest, metadata
 
 **Adapter codec**:
-The code half of an adapter: how one agent's files become Resources, and how a skill is validated and installed where the agent is writable.
+The code half of an adapter: how one agent's files become Resources. A writable skill is installed and removed by the shared write path, not by a codec.
 _Avoid_: parser, reader, loader
 
 **Writable agent**:

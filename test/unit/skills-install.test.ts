@@ -185,13 +185,33 @@ describe('the install flow', () => {
     await openTargets(wrapper)
 
     const targets = wrapper.findAll('[data-testid="install-target"]')
-    expect(targets).toHaveLength(1)
-    expect(targets[0]?.attributes('data-agent-id')).toBe('opencode')
-    expect(targets[0]?.text()).toContain('~/.config/opencode/skills')
+    expect(targets.map((target) => target.attributes('data-agent-id'))).toEqual(['claude-code', 'opencode'])
+    expect(targets[0]?.text()).toContain('~/.claude/skills')
+    expect(targets[1]?.text()).toContain('~/.config/opencode/skills')
     expect(bridge.writes.previewInstall).not.toHaveBeenCalled()
 
     await chooseOpencode(wrapper)
     expect(bridge.writes.previewInstall).toHaveBeenCalledWith({ agentId: 'opencode' })
+  })
+
+  it('previews a Claude Code install into its own skills folder', async () => {
+    const bridge = bridgeNow()
+    bridge.writes.previewInstall.mockResolvedValueOnce({
+      ok: true,
+      data: {
+        kind: 'planned',
+        planId: 'plan_1',
+        plan: plan({ agentId: 'claude-code', targetPath: '/fixture/.claude/skills/deploy' }),
+      },
+    })
+    const { wrapper } = await mountSkills()
+
+    await openTargets(wrapper)
+    await wrapper.get('[data-testid="install-target"][data-agent-id="claude-code"]').trigger('click')
+    await flushPromises()
+
+    expect(bridge.writes.previewInstall).toHaveBeenCalledWith({ agentId: 'claude-code' })
+    expect(wrapper.get('[data-testid="install-target-path"]').text()).toBe('~/.claude/skills/deploy')
   })
 
   it('closes the agent picker with Esc and leaves the selection alone', async () => {

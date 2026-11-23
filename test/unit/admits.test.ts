@@ -36,8 +36,9 @@ describe('the capability function', () => {
   })
 
   it('agrees with the shipped matrix for all five agents', () => {
-    // OpenCode is the first writer (#33); Claude Code joins it in #38.
-    const writableAgents = new Set(['opencode'])
+    // OpenCode was the first writer (#33); Claude Code is the second (#38).
+    // Codex is still read-only in the registry; the third writer lands in #39.
+    const writableAgents = new Set(['claude-code', 'opencode'])
 
     for (const adapter of adapters) {
       const { capabilities } = adapter.descriptor
