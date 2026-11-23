@@ -53,6 +53,16 @@ export const readAppState = (): Promise<Result<AppState>> =>
 export const completeSetup = (): Promise<Result<null>> =>
   invoke('app:completeSetup', channelContracts['app:completeSetup'].success, (bridge) => bridge.app.completeSetup())
 
+/** The derived index goes; managed records, backups and settings stay (`data.md`, Reset). */
+export const resetIndex = (): Promise<Result<null>> =>
+  invoke('app:resetIndex', channelContracts['app:resetIndex'].success, (bridge) => bridge.app.resetIndex())
+
+/** Main composes the snapshot and writes the clipboard; the renderer never holds its text. */
+export const copyDiagnostics = (): Promise<Result<null>> =>
+  invoke('diagnostics:copySnapshot', channelContracts['diagnostics:copySnapshot'].success, (bridge) =>
+    bridge.diagnostics.copySnapshot(),
+  )
+
 export const startScan = (): Promise<Result<null>> =>
   invoke('scan:start', channelContracts['scan:start'].success, (bridge) => bridge.scan.start())
 

@@ -20,6 +20,7 @@ export const invokeChannels = [
   'settings:set',
   'system:reveal',
   'mcp:copyJson',
+  'diagnostics:copySnapshot',
 ] as const
 
 export type InvokeChannel = (typeof invokeChannels)[number]

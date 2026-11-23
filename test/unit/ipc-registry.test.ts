@@ -17,6 +17,7 @@ const fakeLog = (): LogSink => ({
   rendererGone: vi.fn(),
   end: vi.fn(),
   sessionId: 'ses_test',
+  file: '/tmp/agent-hub/main.log',
 })
 
 const BOOT_STATE: AppState = {
@@ -50,6 +51,7 @@ const handlersFor = (overrides: Partial<ChannelHandlers> = {}): ChannelHandlers 
   'settings:set': vi.fn(() => null),
   'system:reveal': vi.fn(() => null),
   'mcp:copyJson': vi.fn(() => null),
+  'diagnostics:copySnapshot': vi.fn(() => null),
   ...overrides,
 })
 

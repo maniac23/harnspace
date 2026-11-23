@@ -193,23 +193,23 @@
         <fieldset class="flex flex-col gap-(--ah-space-3)">
           <legend class="mb-(--ah-space-2) text-caption uppercase tracking-overline text-text-muted">Appearance</legend>
           <label
-            v-for="option in THEMES"
-            :key="option"
+            v-for="option in THEME_OPTIONS"
+            :key="option.value"
             class="flex items-start gap-(--ah-space-4) rounded-lg border border-border bg-surface p-(--ah-space-5)"
             data-testid="setup-theme-option"
-            :data-theme-value="option"
+            :data-theme-value="option.value"
           >
             <input
               type="radio"
               name="setup-theme"
               class="mt-(--ah-space-1) size-(--ah-space-4)"
-              :value="option"
-              :checked="store.theme === option"
-              @change="chooseTheme(option)"
+              :value="option.value"
+              :checked="store.theme === option.value"
+              @change="chooseTheme(option.value)"
             />
             <span class="flex flex-col gap-(--ah-space-1)">
-              <span class="text-base-medium text-text">{{ THEME_COPY[option].label }}</span>
-              <span class="text-small text-text-subtle">{{ THEME_COPY[option].description }}</span>
+              <span class="text-base-medium text-text">{{ option.label }}</span>
+              <span class="text-small text-text-subtle">{{ option.description }}</span>
             </span>
           </label>
         </fieldset>
@@ -299,10 +299,15 @@ import { useRoute, useRouter } from 'vue-router'
 
 import { RESOURCE_KINDS } from '../../../shared/scan'
 import type { AgentId } from '../../../shared/agents'
-import { THEMES, type Theme } from '../../../shared/ipc/state'
+import type { Theme } from '../../../shared/ipc/state'
 import { completeSetup, revealInFinder, startScan, writeSettings } from '../bridge/client'
 import Button from '../components/ui/Button/Button.vue'
-import { agentAvailabilityOf, agentDisplayName, AGENT_AVAILABILITY_LABELS } from '../derive/agents'
+import {
+  agentAvailabilityOf,
+  agentDisplayName,
+  AGENT_AVAILABILITY_LABELS,
+  hasNoAvailableAgents as surfaceHasNoAvailableAgents,
+} from '../derive/agents'
 import { RESOURCE_KIND_PLURALS } from '../derive/resource-kinds'
 import {
   FIRST_SETUP_STEP,
@@ -313,6 +318,7 @@ import {
   SETUP_STEPS,
   type SetupStep,
 } from '../derive/setup'
+import { THEME_OPTIONS } from '../derive/theme'
 import { useAppStateStore } from '../stores/app-state'
 
 /**
@@ -345,15 +351,7 @@ const rootPathsOf = (agentId: AgentId): string => {
   return descriptor === undefined ? 'No path is declared' : descriptor.rootPath.join(' · ')
 }
 
-const hasNoAvailableAgents = computed(
-  () => store.agents.agents.length > 0 && store.agents.agents.every((agent) => agent.isAvailable === false),
-)
-
-const THEME_COPY: Readonly<Record<Theme, { readonly label: string; readonly description: string }>> = {
-  light: { label: 'Light', description: 'A bright interface for a bright room.' },
-  dark: { label: 'Dark', description: 'A dim interface for a dim room.' },
-  system: { label: 'System', description: 'Follow macOS and switch with it.' },
-}
+const hasNoAvailableAgents = computed(() => surfaceHasNoAvailableAgents(store.agents))
 
 const reveal = (agentId: AgentId, sourceId: string): void => {
   void revealInFinder({ kind: 'source', agentId, sourceId })

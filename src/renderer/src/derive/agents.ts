@@ -71,6 +71,13 @@ export interface AgentsSurface {
   readonly summary: AgentSummary
 }
 
+/**
+ * The zero-agent case both Setup and Settings → Agents explain. A surface with
+ * no rows is a registry fault, not a machine with no agents, so it is false.
+ */
+export const hasNoAvailableAgents = (surface: AgentsSurface): boolean =>
+  surface.agents.length > 0 && surface.agents.every((agent) => agent.isAvailable === false)
+
 export type AgentAvailability = 'available' | 'unavailable' | 'unknown'
 
 export type AgentDisplayState = AgentAvailability | 'not-selected'

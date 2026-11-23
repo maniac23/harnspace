@@ -179,6 +179,22 @@ export const readJournal = (db: Database, id: string): JournalRecord | null => {
 }
 
 /**
+ * The rows Copy diagnostics names: writes that failed or left a live condition.
+ * A committed write is history with no diagnostic value, and an in-flight one
+ * is described by the progress stream (`docs/architecture/diagnostics.md`).
+ */
+export const readProblemJournals = (db: Database): JournalRecord[] => {
+  const rows = db
+    .prepare(
+      `SELECT ${SELECT_COLUMNS} FROM journal
+        WHERE state IN ('failed', 'unresolved')
+        ORDER BY created_at, id`,
+    )
+    .all() as JournalRow[]
+  return rows.map(fromRow)
+}
+
+/**
  * Every entry whose outcome is not yet known. `committed`, `failed` and
  * `unresolved` are terminal; the launch reconciles the rest.
  */

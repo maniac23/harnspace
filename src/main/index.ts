@@ -153,6 +153,16 @@ const startApplication = (paths: AppPaths, log: LogSink): void => {
     push: pushState,
     pushProgress: pushScanProgress,
     pushWriteProgress,
+    host: {
+      electron: process.versions.electron ?? 'unknown',
+      chromium: process.versions.chrome ?? 'unknown',
+      node: process.versions.node,
+      macOS: process.getSystemVersion(),
+      arch: process.arch,
+      locale: app.getLocale(),
+      isPackaged: app.isPackaged,
+    },
+    quarantinedPaths: opened.quarantined === null ? [] : [opened.quarantined],
   })
 
   registerChannels({

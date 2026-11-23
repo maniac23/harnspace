@@ -7,6 +7,7 @@ import type { Database } from 'better-sqlite3'
 import { createComposition } from '../../src/main/composition'
 import { openIndexDatabase } from '../../src/main/db/database'
 import { createLogSink } from '../../src/main/diagnostics/log'
+import type { DiagnosticHost } from '../../src/main/diagnostics/snapshot'
 import type { SenderFacts } from '../../src/main/ipc/guard'
 import type { Invoker } from '../../src/main/ipc/registry'
 import type { WriteService } from '../../src/main/write/service'
@@ -43,6 +44,10 @@ export interface CompositionFixtureOptions {
   readonly now?: () => Date
   /** The scan's checkpoint await; a test holds it open to cancel mid-run. */
   readonly turn?: () => Promise<void>
+  /** The version block Copy diagnostics prints. */
+  readonly host?: DiagnosticHost
+  /** Quarantined database paths the snapshot should name. */
+  readonly quarantinedPaths?: readonly string[]
 }
 
 export interface CompositionFixture {
@@ -114,11 +119,13 @@ export const createCompositionFixture = (
         reveal: options.reveal ?? (() => {}),
         writeClipboard: options.writeClipboard ?? (() => {}),
         pickDirectory: options.pickDirectory ?? (async () => null),
-        push,
-        pushProgress,
+        push: push,
+        pushProgress: pushProgress,
         pushWriteProgress: options.pushWriteProgress ?? (() => {}),
         now: options.now,
         turn: options.turn,
+        ...(options.host === undefined ? {} : { host: options.host }),
+        ...(options.quarantinedPaths === undefined ? {} : { quarantinedPaths: options.quarantinedPaths }),
       })
 
       return { db: opened.db, invoke: composition.invoker.invoke, writes: composition.writes }

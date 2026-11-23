@@ -4,6 +4,7 @@ import {
   existsSync,
   mkdirSync,
   openSync,
+  readFileSync,
   readSync,
   renameSync,
   rmSync,
@@ -40,6 +41,8 @@ export interface LogSink {
   rendererGone(reason: string, exitCode: number): void
   end(reason: EventFields['session-end']['reason']): void
   readonly sessionId: string
+  /** The resolved file, so Copy diagnostics reads the tail the sink writes. */
+  readonly file: string
 }
 
 /**
@@ -91,6 +94,7 @@ export const createLogSink = (options: LogSinkOptions): LogSink => {
 
   return {
     sessionId,
+    file: options.file,
     start: (fields) => {
       try {
         const previous = findUnfinishedSession(options.file)
@@ -197,6 +201,33 @@ const readTail = (file: string, bytes: number): string => {
     closeSync(fd)
   }
   return buffer.toString('utf8')
+}
+
+/**
+ * The snapshot's tail: the last `maxLines` parseable lines, read through the
+ * same parser as the session marker. A torn last line is dropped rather than
+ * carried to the clipboard (`docs/architecture/diagnostics.md`).
+ */
+export const readLogTail = (file: string, maxLines: number): string[] => {
+  let text: string
+  try {
+    text = readFileSync(file, 'utf8')
+  } catch {
+    return []
+  }
+
+  const valid: string[] = []
+  for (const line of text.split('\n')) {
+    if (line.length === 0) continue
+    try {
+      JSON.parse(line)
+      valid.push(line)
+    } catch {
+      // A torn or foreign line is dropped, never repaired.
+    }
+  }
+
+  return valid.slice(-maxLines)
 }
 
 const appendLine = (file: string, line: string): void => {

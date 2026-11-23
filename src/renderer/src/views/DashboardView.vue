@@ -31,18 +31,11 @@
         Agents
       </RouterLink>
       <RouterLink
-        to="/settings/backups"
+        to="/settings"
         class="text-base-medium text-accent-strong hover:underline"
-        data-testid="dashboard-backups-link"
+        data-testid="dashboard-settings-link"
       >
-        Backups
-      </RouterLink>
-      <RouterLink
-        to="/settings/about"
-        class="text-base-medium text-accent-strong hover:underline"
-        data-testid="dashboard-about-link"
-      >
-        About
+        Settings
       </RouterLink>
     </header>
 

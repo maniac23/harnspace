@@ -77,6 +77,10 @@ export const channelContracts = {
     request: McpCopyRequestSchema,
     success: z.null(),
   },
+  'diagnostics:copySnapshot': {
+    request: z.undefined(),
+    success: z.null(),
+  },
 } satisfies Record<InvokeChannel, ChannelContract>
 
 export type RequestOf<C extends InvokeChannel> = z.infer<(typeof channelContracts)[C]['request']>

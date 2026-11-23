@@ -15,20 +15,18 @@ export const SHIPPED_ROUTE_PATHS = {
   mcp: '/mcp',
   mcpDetail: '/mcp/:name',
   agents: '/agents',
-  settingsAbout: '/settings/about',
+  settings: '/settings',
+  settingsGeneral: '/settings/general',
   settingsBackups: '/settings/backups',
+  settingsAgents: '/settings/agents',
+  settingsAbout: '/settings/about',
   setup: '/setup/:step',
 } as const
 
 /**
  * Routes the table names that no screen has shipped for yet. A derived link may
  * point at one of these only while its issue is open; adding one here is the
- * explicit decision that otherwise happens in a review comment. About landed
- * with Setup (#43); the rest of Settings — its redirect, General and Agents —
- * lands with #44.
+ * explicit decision that otherwise happens in a review comment. Every route in
+ * `renderer-host.md` has shipped with #44.
  */
-export const PENDING_ROUTE_PATHS: Readonly<Record<string, string>> = {
-  settings: '/settings',
-  settingsGeneral: '/settings/general',
-  settingsAgents: '/settings/agents',
-}
+export const PENDING_ROUTE_PATHS: Readonly<Record<string, string>> = {}

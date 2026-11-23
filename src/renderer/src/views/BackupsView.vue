@@ -11,13 +11,7 @@
       <p class="text-small text-text-subtle" data-testid="backups-retention">
         Newest first · the newest {{ BACKUP_LIMIT }} are kept
       </p>
-      <RouterLink
-        to="/dashboard"
-        class="text-base-medium text-accent-strong hover:underline"
-        data-testid="backups-dashboard-link"
-      >
-        Dashboard
-      </RouterLink>
+      <SettingsNav />
     </header>
 
     <div class="mx-auto flex w-full max-w-4xl flex-col gap-(--ah-space-6) px-(--ah-space-9) py-(--ah-space-9)">
@@ -167,11 +161,11 @@
 
 <script setup lang="ts">
 import { ref } from 'vue'
-import { RouterLink } from 'vue-router'
 
 import { BACKUP_LIMIT } from '../../../shared/backups'
 import type { IpcErrorCode } from '../../../shared/ipc/envelope'
 import { revealInFinder } from '../bridge/client'
+import SettingsNav from '../components/SettingsNav/SettingsNav.vue'
 import Button from '../components/ui/Button/Button.vue'
 import WriteSheet from '../components/WriteSheet/WriteSheet.vue'
 import { provideWriteFlow } from '../composables/useWriteFlow'

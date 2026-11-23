@@ -10,6 +10,7 @@ import type { WriteOperation, WriteOutcome, WritePlan, WriteProgress } from '../
 import { adapters } from './adapters/registry'
 import { clearIndex, readIndex } from './db/importer'
 import type { LogSink } from './diagnostics/log'
+import { renderDiagnosticsSnapshot, type DiagnosticHost } from './diagnostics/snapshot'
 import { IpcRefusal } from './ipc/refusal'
 import { createInvoker, type ChannelHandlers, type Invoker } from './ipc/registry'
 import type { HomeRoot } from './paths'
@@ -20,7 +21,7 @@ import { createAppStateSource } from './state/app-state'
 import { createEnvAbortHook } from './write/abort'
 import { listBackupSummaries, resolveBackupDirectory } from './write/backup'
 import { removeTree } from './write/copy-tree'
-import { readJournal } from './write/journal'
+import { readJournal, readProblemJournals } from './write/journal'
 import { createPlanStore } from './write/plan-store'
 import { createPreviewService } from './write/preview'
 import { readManagedRecordAtPath } from './write/records'
@@ -51,6 +52,10 @@ export interface CompositionOptions {
   readonly now?: () => Date
   /** The await between scan checkpoints; a test holds it open to cancel mid-run. */
   readonly turn?: () => Promise<void>
+  /** The version block Copy diagnostics prints; a test fixes it. */
+  readonly host?: DiagnosticHost
+  /** Database files quarantined by this launch, so the snapshot can name them. */
+  readonly quarantinedPaths?: readonly string[]
 }
 
 /**
@@ -92,6 +97,26 @@ export const createComposition = (options: CompositionOptions): Composition => {
    * fact from the state (`write-path.md`, Retention).
    */
   let backupsPruned = 0
+
+  /**
+   * `ipc.md`'s "a scan and a write never overlap", from this side: a rescan or a
+   * reset arriving while a write runs is a refusal, not something that cancels
+   * the write or observes a tree mid-rename. The write service also refuses a
+   * scan it notices; this flag is what names the write half explicitly.
+   */
+  let isWriting = false
+
+  // The app injects the real version block; a test or the headless harness gets
+  // an honest placeholder rather than importing Electron here.
+  const host: DiagnosticHost = options.host ?? {
+    electron: 'unknown',
+    chromium: 'unknown',
+    node: process.versions.node,
+    macOS: 'unknown',
+    arch: process.arch,
+    locale: 'unknown',
+    isPackaged: false,
+  }
 
   const state = createAppStateSource({
     settings,
@@ -139,6 +164,21 @@ export const createComposition = (options: CompositionOptions): Composition => {
   // exists yet, so the launch pushes nothing; `app:state` delivers it.
   const launch = scans.runNow()
   if (launch.imported) state.markChanged()
+
+  /**
+   * Main's own schedule — a selection change, Setup's completion — wants the
+   * next pass to supersede one in flight, but never to run beside a write. When
+   * a write holds the app the request is remembered and started once the write
+   * settles; `scan:start` itself still refuses rather than queueing.
+   */
+  let isDeferredScanPending = false
+  const startScheduledScan = (): void => {
+    if (isWriting) {
+      isDeferredScanPending = true
+      return
+    }
+    void scans.start({ supersede: true }).catch(() => {})
+  }
 
   // Retention also settles a backlog from earlier launches. It runs after the
   // launch pass because the two exemptions need current statuses; a prune that
@@ -188,7 +228,19 @@ export const createComposition = (options: CompositionOptions): Composition => {
       remove: writes.remove,
       restore: writes.restore,
     }
-    const run = await executors[plan.kind](plan, planId)
+
+    isWriting = true
+    let run: WriteRun
+    try {
+      run = await executors[plan.kind](plan, planId)
+    } finally {
+      isWriting = false
+      // A selection or Setup change that arrived mid-write scoped no pass yet.
+      if (isDeferredScanPending) {
+        isDeferredScanPending = false
+        void scans.start({ supersede: true }).catch(() => {})
+      }
+    }
 
     if (run.outcome.state === 'committed') {
       if (run.pruned.length > 0) {
@@ -220,14 +272,16 @@ export const createComposition = (options: CompositionOptions): Composition => {
       // land on a scoped pass (`ipc.md`, `scope.md` Selection).
       const scan = readIndex(options.db)
       const selection = settings.read().settings.agentSelection
-      if (scan === null || !scanCoversSelection(scan, selection)) await scans.start({ supersede: true })
+      if (scan === null || !scanCoversSelection(scan, selection)) startScheduledScan()
       return null
     },
     'app:resetIndex': async () => {
       // Derived data only: the baseline, journal, settings and backups are what
       // make statuses survive the rebuild (`data.md`). The reset is explicit, so
       // it supersedes a pass in flight rather than refusing, and it answers
-      // once the rebuild's own pass has settled.
+      // once the rebuild's own pass has settled. A write is the other half of
+      // the overlap rule, and it is never cancelled by a reset.
+      if (isWriting) throw new IpcRefusal('conflict')
       await scans.cancel()
       clearIndex(options.db)
       options.push(state.markChanged())
@@ -236,6 +290,7 @@ export const createComposition = (options: CompositionOptions): Composition => {
       return null
     },
     'scan:start': async () => {
+      if (isWriting) throw new IpcRefusal('conflict')
       await scans.start()
       return null
     },
@@ -266,12 +321,10 @@ export const createComposition = (options: CompositionOptions): Composition => {
       // A selection change after Setup scopes the next pass: deselected agents
       // are never read, so they cannot leak into a count (`discovery.md`). A
       // pass already running would still hold the old selection, so it is
-      // cancelled rather than allowed to import stale counts. The write does
-      // not wait for the pass: `ipc.md` starts a scan, it does not block on one.
+      // superseded rather than allowed to import stale counts. A write in
+      // flight defers the pass until it settles, never overlapping it.
       if (hasSelectionChanged(before, next.settings.agentSelection) && settings.read().setupCompleted) {
-        // A pass failure is logged and pushed by the service, so there is
-        // nothing left for this call site to report.
-        void scans.start({ supersede: true }).catch(() => {})
+        startScheduledScan()
       }
       return null
     },
@@ -295,6 +348,23 @@ export const createComposition = (options: CompositionOptions): Composition => {
       const entry = findMcpEntry(readIndex(options.db), request.agentId, request.name)
       if (entry === null) throw new IpcRefusal('not-found')
       options.writeClipboard(mcpClipboardJson(entry))
+      return null
+    },
+    'diagnostics:copySnapshot': () => {
+      // The clipboard is the only destination. A write that throws is an
+      // `internal` through the registry, which is the one failure the caller can
+      // report; the snapshot is never written to a file (`diagnostics.md`).
+      const text = renderDiagnosticsSnapshot({
+        appVersion: options.appVersion,
+        host,
+        state: state.current(),
+        home: options.home,
+        logFile: options.log.file,
+        sessionId: options.log.sessionId,
+        journalFailures: readProblemJournals(options.db),
+        quarantinedPaths: options.quarantinedPaths ?? [],
+      })
+      options.writeClipboard(text)
       return null
     },
   }

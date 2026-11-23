@@ -9,6 +9,8 @@ import McpDetailView from './views/McpDetailView.vue'
 import McpView from './views/McpView.vue'
 import NotFoundView from './views/NotFoundView.vue'
 import PluginsView from './views/PluginsView.vue'
+import SettingsAgentsView from './views/SettingsAgentsView.vue'
+import SettingsGeneralView from './views/SettingsGeneralView.vue'
 import SetupView from './views/SetupView.vue'
 import SkillDetailView from './views/SkillDetailView.vue'
 import SkillsPlaceholderView from './views/SkillsPlaceholderView.vue'
@@ -36,6 +38,9 @@ export const routes: RouteRecordRaw[] = [
   { path: SHIPPED_ROUTE_PATHS.plugins, name: 'plugins', component: PluginsView },
   { path: SHIPPED_ROUTE_PATHS.mcp, name: 'mcp', component: McpView },
   { path: SHIPPED_ROUTE_PATHS.mcpDetail, name: 'mcp-detail', component: McpDetailView },
+  { path: SHIPPED_ROUTE_PATHS.settings, redirect: SHIPPED_ROUTE_PATHS.settingsGeneral },
+  { path: SHIPPED_ROUTE_PATHS.settingsGeneral, name: 'settings-general', component: SettingsGeneralView },
+  { path: SHIPPED_ROUTE_PATHS.settingsAgents, name: 'settings-agents', component: SettingsAgentsView },
   { path: SHIPPED_ROUTE_PATHS.settingsAbout, name: 'settings-about', component: AboutView },
   { path: SHIPPED_ROUTE_PATHS.settingsBackups, name: 'settings-backups', component: BackupsView },
   { path: SHIPPED_ROUTE_PATHS.setup, name: 'setup', component: SetupView },

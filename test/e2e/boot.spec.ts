@@ -330,6 +330,21 @@ test('About runs Setup again without touching the index', async () => {
   expect(indexFiles()).toEqual(indexBefore)
 })
 
+test('About copies diagnostics from main with no secret in the snapshot', async () => {
+  await app.evaluate(async ({ BrowserWindow }) => {
+    await BrowserWindow.getAllWindows()[0]?.loadURL('app://agent-hub/settings/about')
+  })
+
+  await page.getByTestId('about-copy-diagnostics').click()
+  await expect(page.getByTestId('about-copy-feedback')).toBeVisible()
+
+  const snapshot = await app.evaluate(({ clipboard }) => clipboard.readText())
+  expect(snapshot).toContain('Agent Hub diagnostics')
+  expect(snapshot).toContain('Log tail')
+  expect(snapshot).toContain('Session: ses_')
+  expect(snapshot).not.toContain('literal-e2e-secret')
+})
+
 test('a second instance exits without acquiring the lock or touching the index', async () => {
   const indexBefore = indexFiles()
 
