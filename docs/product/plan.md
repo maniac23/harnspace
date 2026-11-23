@@ -199,7 +199,7 @@ Each milestone names what it is for, what it needs first, what is demoable, whic
 
 **Inputs.** Everything above. Copy and tone sweep.
 
-**Work.** Performance instrumentation on the packaged app; the scan re-measured on the real home; the offline assertion; the round-trip checklist with exact commands ([`round-trip.md`](round-trip.md): Claude Code, Codex and OpenCode were exercised through install → agent confirmation → remove → restore, Cursor is unverified, and the in-app run is blocked by #66); keyboard reach over the core paths; an empty-and-error-state sweep per section; the format re-check for all five agents; log rotation and suppression tests.
+**Work.** Performance instrumentation on the packaged app; the scan re-measured on the real home; the offline assertion; the round-trip checklist with exact commands ([`round-trip.md`](round-trip.md): Claude Code, Codex and OpenCode were exercised through install → agent confirmation → remove → restore, Cursor is unverified, and the in-app run was re-walked through the sidebar on `76f9762`); keyboard reach over the core paths; an empty-and-error-state sweep per section; the format re-check for all five agents; log rotation and suppression tests.
 
 **Demo.**
 
@@ -216,7 +216,7 @@ Each milestone names what it is for, what it needs first, what is demoable, whic
 
 **Gate.** Every criterion in `scope.md` either passes with a number or has an open issue naming the gap. The MVP is not "done"; it is "usable", with its deviations written down.
 
-**Numbers.** [`criteria-sweep.md`](criteria-sweep.md), measured on the packaged build against the real home on 2026-11-23 (`scripts/sweep.mjs`, `pnpm sweep`): cold start p50 578.7 ms / max 585.1 ms over 5 launches, warm p50 576.3 ms / max 615 ms over 10, scan 35–40 ms over 15 launches (403 files, 20 sources), 5,000-file scan 148 ms, a cancelled scan discarded 3 of 3 times and settled within 137 ms, longest animation-frame gap during a rescan 18.7 ms, filter DOM update max 0.9 ms real / 3.5 ms at 1,000 skills (paint 8.6 / 21.6 ms), Reset index 93.2 ms with 244 installations, their statuses and the settings unchanged, and no outbound connection in a session over all nine routes. Two misses became issues — **#66** (Skills has no navigation entry point, so the keyboard criterion fails at its first step) and **#68** (the Dashboard has no unreadable-kind error state, since added by `4c895c0`) — and **#67** amended the Index criterion to name `Reset index` rather than the file, with deleting the file recorded as the lossy last resort.
+**Numbers.** [`criteria-sweep.md`](criteria-sweep.md), measured on the packaged build against the real home on 2026-11-23 (`scripts/sweep.mjs`, `pnpm sweep`): cold start p50 578.7 ms / max 585.1 ms over 5 launches, warm p50 576.3 ms / max 615 ms over 10, scan 35–40 ms over 15 launches (403 files, 20 sources), 5,000-file scan 148 ms, a cancelled scan discarded 3 of 3 times and settled within 137 ms, longest animation-frame gap during a rescan 18.7 ms, filter DOM update max 0.9 ms real / 3.5 ms at 1,000 skills (paint 8.6 / 21.6 ms), Reset index 93.2 ms with 244 installations, their statuses and the settings unchanged, and no outbound connection in a session over all nine routes. Two misses became issues — **#66** (Skills has no navigation entry point, so the keyboard criterion fails at its first step, since fixed by `29ca5a7`) and **#68** (the Dashboard has no unreadable-kind error state, since added by `4c895c0`) — and **#67** amended the Index criterion to name `Reset index` rather than the file, with deleting the file recorded as the lossy last resort.
 
 ## Acceptance criteria × milestone
 
@@ -228,10 +228,10 @@ Each milestone names what it is for, what it needs first, what is demoable, whic
 | Writes                 | M3           | M4, M6       | Mechanics before UI; the pipeline is the never-cut core                                  |
 | Index                  | M1           | M6           | `Settings → Reset index` loses rebuild time only; file deletion is the lossy last resort |
 | Offline                | M0           | M6           | The CSP and the absent updater are the policy; one session confirms it                   |
-| Round-trip             | M4           | M6           | Three writable agents; Cursor unverified; in-app walk blocked by #66                     |
+| Round-trip             | M4           | M6           | Three writable agents; Cursor unverified; in-app walk passed at `76f9762`                |
 | First run              | M5           | M6           | Skip on every step converges; zero agents still lands                                    |
 | Selection              | M1, M5       | M6           | Scan behaviour then the Settings surface                                                 |
-| Keyboard               | M6           | M6           | Core paths only; Skills is unreachable, #66                                              |
+| Keyboard               | M6           | M6           | Core paths only; Skills reachable through the sidebar since #66                          |
 | States                 | M2, M5       | M6           | Every section swept; Dashboard error state added in #68                                  |
 | Tests                  | continuous   | M6           | Assignment below                                                                         |
 

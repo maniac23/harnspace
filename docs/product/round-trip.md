@@ -1,6 +1,6 @@
 # Manual round-trip release checklist
 
-The one release gate no automation replaces (`scope.md`, Round-trip; `plan.md`, M6). For each writable agent: install one fixture skill through the packaged app, make the real agent list it with its own command, remove it through the app, restore it from the Backup the removal took, and make the agent list it again. Measured 2026-11-23 on a working tree at `3b4715b`.
+The one release gate no automation replaces (`scope.md`, Round-trip; `plan.md`, M6). For each writable agent: install one fixture skill through the packaged app, make the real agent list it with its own command, remove it through the app, restore it from the Backup the removal took, and make the agent list it again. First measured 2026-11-23 on a working tree at `3b4715b`; re-walked 2026-11-23 on the packaged build at `76f9762`, after the sidebar in #66 landed.
 
 This is a checklist, not a test suite. The write path, the Backup and the restore are already covered by `pnpm check` against fixture homes; this is the only place they are exercised against the real agents that read the real directories.
 
@@ -21,7 +21,7 @@ This is a checklist, not a test suite. The write path, the Backup and the restor
 | Tools    | `jq`. Claude Code 2.1.323, Codex CLI 0.171.0-alpha.13 (inside ChatGPT.app) and OpenCode 2.4.0 were used for this run; a missing agent is a precondition failure, not a skip.   |
 | Fixture  | One folder with one `SKILL.md`, created below. Its name is unique and its description says it is safe to delete.                                                               |
 
-**Navigation.** The gate is walked in the app, so the release candidate must offer the Skills entry point and a way back to Settings — the persistent navigation column in #66. The 2026-11-23 build does not: the Dashboard header links Plugins, MCP servers, Agents and Settings, but not Skills, and `/skills` itself has no exit. The evidence below was taken by launching the packaged app with its throwaway data directory and navigating the window to `/skills` directly; that is a harness step, not a path the UI offers. A person cannot complete this checklist on a build that still has #66 open. Do not sign off such a build. On a build with #66 closed, the only navigation step is the sidebar: Dashboard, Skills, Settings → Backups.
+**Navigation.** Walked on the packaged build at `76f9762`, where #66 is closed: the sidebar reaches Dashboard, Skills, Settings → Backups, and a toolbar link returns to Settings. The one harness input was the folder picker, answered by returning `/tmp/agent-hub-roundtrip/agent-hub-roundtrip` through Electron's dialog seam because this host has not granted Accessibility keystrokes to `osascript`; the picker itself is native and choosing that folder is the only value supplied. Every other step — preview, install, remove, restore and the Backups list — was clicked in the packaged app, so a person can complete the checklist on this build.
 
 ### Create the fixture
 
@@ -122,7 +122,7 @@ The background server notices a new or removed skill a second or two after the f
 
 ## Evidence
 
-Run 2026-11-23. The app was the packaged build above, the home was the real one, app data went to a throwaway directory, and the fixture was installed, confirmed, removed, confirmed, restored and confirmed for each agent in that order. All nine writes committed; each round trip left three Backups (install, remove, restore).
+Run 2026-11-23, re-walked in-app on the packaged build at `76f9762` (app version `0.0.0`, Electron 45.3.3, `isPackaged: true`). The home was the real one, app data went to a throwaway directory, and each agent was installed, confirmed, removed, confirmed, restored and confirmed in that order. All nine writes committed; each round trip left three Backups (install, remove, restore).
 
 The confirmation commands' captured output:
 
@@ -132,7 +132,7 @@ Codex        - agent-hub-roundtrip: Release-gate fixture. Installed, confirmed, 
 OpenCode     /Users/maniac/.config/opencode/skills/agent-hub-roundtrip/SKILL.md
 ```
 
-After each removal the same commands printed nothing and exited 1. The app logged `appVersion: 0.0.0` and `isPackaged: true` at session start.
+After each removal the same commands printed nothing and exited 1. OpenCode needed a second check about two seconds later after install, remove and restore: its server notices the file change after the write, exactly as its watch note says.
 
 | Agent       | Version          | Install | Confirm after install   | Remove | Confirm after remove | Restore | Confirm after restore   |
 | ----------- | ---------------- | ------- | ----------------------- | ------ | -------------------- | ------- | ----------------------- |
