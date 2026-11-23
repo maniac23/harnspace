@@ -168,11 +168,11 @@
       </section>
     </div>
 
-    <InstallSheet
+    <WriteSheet
       v-if="sheet !== null"
       :sheet="sheet"
       @close="close"
-      @install="execute"
+      @execute="execute"
       @preview-again="previewAgain"
       @reveal="revealSource"
       @reveal-backup="revealBackup"
@@ -187,13 +187,13 @@ import { RouterView, useRoute, useRouter } from 'vue-router'
 import { normaliseResourceName } from '../../../shared/scan'
 import type { ConflictCode } from '../../../shared/write'
 import { revealInFinder } from '../bridge/client'
-import InstallSheet from '../components/InstallSheet/InstallSheet.vue'
 import InstallTargetList from '../components/InstallTargetList/InstallTargetList.vue'
+import WriteSheet from '../components/WriteSheet/WriteSheet.vue'
 import SkillSourceCard from '../components/SkillSourceCard/SkillSourceCard.vue'
 import SkillSourceWarnings from '../components/SkillSourceWarnings/SkillSourceWarnings.vue'
 import SkillStatus from '../components/SkillStatus/SkillStatus.vue'
 import Button from '../components/ui/Button/Button.vue'
-import { provideInstallFlow } from '../composables/useInstallFlow'
+import { provideWriteFlow } from '../composables/useWriteFlow'
 import { useScanFreshness } from '../composables/useScanFreshness'
 import { agentDisplayName } from '../derive/agents'
 import type { InstallTarget } from '../derive/install'
@@ -209,7 +209,7 @@ const store = useAppStateStore()
 const route = useRoute()
 const router = useRouter()
 const freshness = useScanFreshness()
-const { sheet, targets, canInstall, isOpen, preview, execute, previewAgain, close } = provideInstallFlow()
+const { sheet, targets, canInstall, isOpen, previewInstall, execute, previewAgain, close } = provideWriteFlow()
 
 const pickerOpen = ref(false)
 
@@ -285,7 +285,7 @@ const togglePicker = (): void => {
 const chooseTarget = (target: InstallTarget): void => {
   if (!target.isAvailable) return
   pickerOpen.value = false
-  void preview(target.agentId)
+  void previewInstall(target.agentId)
 }
 
 /** A conflict on the source side belongs to the Installation a copy came from. */
@@ -297,17 +297,35 @@ const isSourceConflict = (code: ConflictCode): boolean =>
 
 /**
  * A blocked plan offers Reveal. A copy that could not read its Installation
- * reveals that Installation; everything else reveals the target folder, which is
- * what the user needs to see to understand the conflict.
+ * reveals that Installation. A remove reveals the row it named unless the row
+ * itself is gone, in which case the folder is the only thing left to show.
  */
 const revealSource = (): void => {
   const current = sheet.value
   if (current === null || !('plan' in current) || current.plan === undefined) return
-  if (current.from !== undefined && current.plan.conflicts.some((conflict) => isSourceConflict(conflict.code))) {
-    void revealInFinder({ kind: 'installation', ...current.from })
+
+  if (
+    current.request.operation === 'install' &&
+    current.request.from !== undefined &&
+    current.plan.conflicts.some((conflict) => isSourceConflict(conflict.code))
+  ) {
+    void revealInFinder({ kind: 'installation', ...current.request.from })
     return
   }
-  void revealInFinder({ kind: 'source', agentId: current.agentId, sourceId: current.plan.sourceId })
+
+  if (
+    current.request.operation === 'remove' &&
+    !current.plan.conflicts.some((conflict) => conflict.code === 'target-absent')
+  ) {
+    void revealInFinder({ kind: 'installation', ...current.request.installation })
+    return
+  }
+
+  void revealInFinder({
+    kind: 'source',
+    agentId: current.plan.agentId,
+    sourceId: current.plan.sourceId,
+  })
 }
 
 const revealBackup = (backupId: string): void => {

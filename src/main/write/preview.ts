@@ -5,20 +5,23 @@ import { admits } from '../../shared/adapters/admits'
 import { nativeSkillSource } from '../../shared/adapters/source'
 import type { AdapterDescriptor } from '../../shared/adapters/types'
 import type { AgentId } from '../../shared/agents'
+import type { InstallationRef } from '../../shared/ipc/state'
 import { normaliseResourceName, type Installation, type ScanResult } from '../../shared/scan'
-import type { PreviewInstallInput, PreviewOutcome } from '../../shared/write'
+import type { PlanOrigin, PreviewInstallInput, PreviewOutcome, PreviewRemoveInput } from '../../shared/write'
 import { resolveHomePath } from '../adapters/home-path'
 import { IpcRefusal } from '../ipc/refusal'
 import type { HomeRoot } from '../paths'
 import type { Caps } from '../scan/caps'
-import { planInstall } from './plan'
+import { planInstall, planRemove } from './plan'
 import type { PlanStore } from './plan-store'
-import { readersOfFolder } from './readers'
+import { readersOf, readersOfFolder } from './readers'
 
 /**
  * Building the plan a preview shows (`write-path.md`, The write plan). Main
  * owns the directory picker: `previewInstall` without `from` opens it inside
- * the call, so no path crosses the bridge in either direction (`ipc.md`).
+ * the call, so no path crosses the bridge in either direction (`ipc.md`). A
+ * remove resolves its tree from the last scan, because the renderer names an
+ * Installation and never a path.
  *
  * Producing a plan reads the filesystem only. The plan is stored under a
  * single-use id and execution consumes it unchanged.
@@ -33,16 +36,24 @@ export interface PreviewServiceOptions {
   readonly pickDirectory: () => Promise<string | null>
   /** The scan's limits, so a plan over one warns before anything is written. */
   readonly caps?: Caps
+  /**
+   * The managed record's Origin for the row being removed, if any. The scan
+   * drops a Broken row's record, so the preview asks the baseline rather than
+   * inferring "Agent Hub made this" from the status. Required: a preview that
+   * forgets to look would credit another tool for Agent Hub's own files.
+   */
+  readonly readManagedOrigin: (agentId: AgentId, targetPath: string) => PlanOrigin | undefined
 }
 
 export interface PreviewService {
   install(input: PreviewInstallInput): Promise<PreviewOutcome>
+  remove(input: PreviewRemoveInput): Promise<PreviewOutcome>
 }
 
 const adapterOf = (adapters: readonly AdapterDescriptor[], agentId: AgentId): AdapterDescriptor | undefined =>
   adapters.find((adapter) => adapter.agentId === agentId)
 
-const findInstallation = (scan: ScanResult | null, ref: PreviewInstallInput['from']): Installation | null => {
+const findInstallation = (scan: ScanResult | null, ref: InstallationRef | undefined): Installation | null => {
   if (ref === undefined) return null
   const wanted = normaliseResourceName(ref.resourceName)
   return (
@@ -122,5 +133,42 @@ export const createPreviewService = (options: PreviewServiceOptions): PreviewSer
     return { kind: 'planned', ...options.plans.keep(plan) }
   }
 
-  return { install }
+  /**
+   * A remove preview is the plan the sheet shows: the tree the last scan
+   * resolves the identity to, its hash, and every other pair that reads it.
+   * The pair's own capability decides whether the write is allowed at all —
+   * a read-only agent's Installation is `not-permitted`, exactly as installing
+   * into one is (`ipc.md`).
+   */
+  const remove = async (input: PreviewRemoveInput): Promise<PreviewOutcome> => {
+    const adapter = adapterOf(options.adapters, input.agentId)
+    if (adapter === undefined || !admits(adapter.capabilities, 'remove-skill')) {
+      throw new IpcRefusal('not-permitted')
+    }
+
+    const scan = options.readScan()
+    const installation = findInstallation(scan, input)
+    if (installation === null) throw new IpcRefusal('not-found')
+
+    const origin = options.readManagedOrigin(installation.agentId, installation.resolvedPath)
+    const plan = planRemove({
+      home: options.home,
+      agentId: installation.agentId,
+      sourceId: installation.sourceId,
+      resourceName: installation.name,
+      targetPath: installation.resolvedPath,
+      targetStatus: installation.status,
+      otherReaders: readersOf({
+        scan,
+        agentId: installation.agentId,
+        sourceId: installation.sourceId,
+        targetPath: installation.resolvedPath,
+      }),
+      ...(origin === undefined ? {} : { origin }),
+    })
+
+    return { kind: 'planned', ...options.plans.keep(plan) }
+  }
+
+  return { install, remove }
 }

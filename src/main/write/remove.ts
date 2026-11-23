@@ -11,7 +11,7 @@ import type { ExecuteWriteOptions } from './install'
 import { beginWrite, endWrite } from './mutex'
 import { STAGE_PREFIX, availableBytesAt, pathExists, storedPath } from './paths'
 import { BlockedPlanError } from './plan'
-import { readManagedRecord } from './records'
+import { readManagedRecordAtPath } from './records'
 
 /**
  * The remove sequence from `write-path.md`: the target is renamed aside, never
@@ -82,7 +82,9 @@ export const executeRemove = (options: ExecuteWriteOptions): JournalOutcome => {
       home,
       plan,
       now,
-      previousRecord: readManagedRecord(db, home, plan.agentId, plan.targetPath),
+      // A shared path's record may live under another agent's pair; the backup
+      // must still carry the identity so a restore returns it to Managed.
+      previousRecord: readManagedRecordAtPath(db, home, plan.agentId, plan.targetPath),
     })
     advanceJournal(db, journalId, 'backed-up', { now: stamp(), backupId: backup.id })
     options.onState?.('backed-up')

@@ -13,6 +13,7 @@ export const invokeChannels = [
   'scan:start',
   'scan:cancel',
   'writes:previewInstall',
+  'writes:previewRemove',
   'writes:execute',
   'settings:set',
   'system:reveal',

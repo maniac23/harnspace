@@ -254,7 +254,7 @@ type PreviewInstallInput = { agentId: AgentId; from?: InstallationRef }
 
 - **Main keeps the plan** under a single-use `planId` and returns it for display. Sending it back would make the immutable artefact mutable in transit, in the one process the design treats as untrusted.
 - **The sheet is main's, inside the call.** `previewInstall` without `from` opens `dialog.showOpenDialog` itself, so the chosen directory never travels to the renderer and back. A dismissed dialog is `{ kind: 'cancelled' }`, not an error. With `from`, the source is an existing Installation — the "install to another agent" variant — and cancellation is impossible.
-- **The remove and restore previews share this handshake** and land with their screens (#40, #41); `previewInstall` is the first call that exercises it.
+- **The remove and restore previews share this handshake.** Remove lands with its sheet (#40); restore lands with `Settings → Backups` (#41).
 - **A plan is invalidated** by any import, by any write starting, after ten minutes, and by being executed once. An invalidated id is `plan-stale` when executed; the preview UI offers its button again.
 - **Execution consumes the id before touching disk**, so a crash cannot leave a replayable plan.
 - **`writes:progress` emits the journal state before the action it describes**, matching the journal's own rule, and the renderer shows those states rather than inventing its own steps.

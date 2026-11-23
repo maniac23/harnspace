@@ -4,6 +4,7 @@ import type {
   InstallationStatusOrAbsent,
   JournalState,
   WarningCode,
+  WriteOperation,
   WriteStep,
 } from '../../../shared/write'
 import { STATUS_LABELS } from './skills'
@@ -22,7 +23,8 @@ export const CONFLICT_COPY: Readonly<Record<ConflictCode, string>> = {
   'target-exists': 'A skill with this name already exists in that folder. Agent Hub never overwrites a skill.',
   'target-absent': 'The target folder is gone. Preview again to see what is there now.',
   'target-outside-home': 'The target is outside this Mac’s home folder, which Agent Hub never writes to.',
-  'target-not-directory': 'The target is not a folder, so there is nothing a skill could replace.',
+  'target-not-directory':
+    'The target is a single file. Agent Hub can read a flat skill, but replacing or removing one is not supported yet.',
   'target-unreadable': 'The target cannot be read. Check its permissions and preview again.',
   'agent-unavailable': 'That agent’s own folder does not exist on this Mac, so there is nowhere to install.',
   'source-absent': 'The chosen folder is gone. Preview again and choose it once more.',
@@ -66,12 +68,17 @@ export const REFUSED_COPY: Readonly<Record<IpcErrorCode, string>> = {
   internal: 'Agent Hub could not prepare this preview. Preview again, and check the log if it keeps failing.',
 }
 
+export interface WriteStepLabel {
+  readonly state: JournalState
+  readonly label: string
+}
+
 /**
- * The five steps a running install shows, in the journal's own order. Their
- * labels are the write path's step names, not a friendlier sequence: a second
- * sequence would be a second truth about the same moment (`skills-ux.md`).
+ * The steps a running write shows, in the journal's own order. Their labels are
+ * the write path's step names, not a friendlier sequence: a second sequence
+ * would be a second truth about the same moment (`skills-ux.md`).
  */
-export const INSTALL_STEPS: readonly { readonly state: JournalState; readonly label: string }[] = [
+export const INSTALL_STEPS: readonly WriteStepLabel[] = [
   { state: 'planned', label: WRITE_STEP_LABELS.plan },
   { state: 'backed-up', label: WRITE_STEP_LABELS.backup },
   { state: 'staged', label: WRITE_STEP_LABELS.stage },
@@ -79,12 +86,47 @@ export const INSTALL_STEPS: readonly { readonly state: JournalState; readonly la
   { state: 'verified', label: WRITE_STEP_LABELS.verify },
 ]
 
+/** The remove's rename is the install's "moving into place" in reverse. */
+const REMOVE_SWAP_LABEL = 'Moving aside'
+
+/**
+ * A remove is three steps instead of five (`skills-ux.md`): the plan is already
+ * on screen, and the target is renamed aside rather than staged and swapped.
+ */
+export const REMOVE_STEPS: readonly WriteStepLabel[] = [
+  { state: 'backed-up', label: WRITE_STEP_LABELS.backup },
+  { state: 'swapped', label: REMOVE_SWAP_LABEL },
+  { state: 'verified', label: WRITE_STEP_LABELS.verify },
+]
+
+export const stepsFor = (operation: WriteOperation): readonly WriteStepLabel[] =>
+  operation === 'remove' ? REMOVE_STEPS : INSTALL_STEPS
+
+/** A failed remove names the same step its running sheet was showing. */
+export const stepLabel = (operation: WriteOperation, step: WriteStep): string =>
+  operation === 'remove' && step === 'swap' ? REMOVE_SWAP_LABEL : WRITE_STEP_LABELS[step]
+
 /** 0-based index of the current step; committed means every step is done. */
-export const stepIndex = (state: JournalState): number => {
-  if (state === 'committed') return INSTALL_STEPS.length
-  const index = INSTALL_STEPS.findIndex((step) => step.state === state)
+export const stepIndex = (steps: readonly WriteStepLabel[], state: JournalState): number => {
+  if (state === 'committed') return steps.length
+  const index = steps.findIndex((step) => step.state === state)
   return index === -1 ? 0 : index
 }
+
+/**
+ * A refusal that reads differently for a remove: the Installation was named by
+ * the row, so "rescan and open its row again" is the recovery, not a picker.
+ */
+const REMOVE_REFUSED_COPY: Readonly<Record<IpcErrorCode, string>> = {
+  ...REFUSED_COPY,
+  'not-found': 'That Installation is gone from the last scan. Rescan, then open its row again.',
+}
+
+export const refusalCopy = (operation: WriteOperation, code: IpcErrorCode): string =>
+  operation === 'remove' ? REMOVE_REFUSED_COPY[code] : REFUSED_COPY[code]
+
+/** The remove sheet draws this many paths; the count above it is the true one. */
+export const REMOVE_PATH_CAP = 200
 
 /** One labelled fact in a sheet's plan block. */
 export interface PlanRow {

@@ -2,8 +2,8 @@ import type { WritePlan } from '../../shared/write'
 import { createWriteId } from './ids'
 
 /**
- * The single-use plan ids behind `writes:previewInstall` and
- * `writes:execute` (`docs/architecture/ipc.md`, The write handshake). Main
+ * The single-use plan ids behind the preview channels and `writes:execute`
+ * (`docs/architecture/ipc.md`, The write handshake). Main
  * keeps the plan and hands the renderer an id, so the thing executed is the
  * thing previewed and a returned payload is never trusted.
  *

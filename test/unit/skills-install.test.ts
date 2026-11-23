@@ -301,7 +301,7 @@ describe('the install flow', () => {
     await openTargets(wrapper)
     await chooseOpencode(wrapper)
 
-    expect(wrapper.find('[data-testid="install-sheet"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="write-sheet"]').exists()).toBe(false)
     expect(bridge.writes.execute).not.toHaveBeenCalled()
   })
 
@@ -323,7 +323,7 @@ describe('the install flow', () => {
     expect(wrapper.find('[data-testid="install-confirm"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="install-cancel"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="install-contents"]').exists()).toBe(false)
-    expect(wrapper.get('[data-testid="install-sheet"]').text()).toContain('Agent Hub never overwrites a skill.')
+    expect(wrapper.get('[data-testid="write-sheet"]').text()).toContain('Agent Hub never overwrites a skill.')
 
     await wrapper.get('[data-testid="install-reveal"]').trigger('click')
     await flushPromises()
@@ -347,18 +347,18 @@ describe('the install flow', () => {
     await wrapper.get('[data-testid="install-confirm"]').trigger('click')
     await flushPromises()
 
-    expect(wrapper.find('[data-testid="install-sheet-running"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="write-sheet-running"]').exists()).toBe(true)
     expect(store.ingestWriteProgress({ planId: 'plan_1', operation: 'install', state: 'swapped' })).toBe(true)
     await flushPromises()
 
-    const current = wrapper.get('[data-testid="install-step"][data-current="true"]')
+    const current = wrapper.get('[data-testid="write-step"][data-current="true"]')
     expect(current.attributes('data-step')).toBe('swapped')
     expect(current.text()).toContain('Moving into place')
 
-    await wrapper.get('[data-testid="install-sheet-panel"]').trigger('keydown', { key: 'Escape' })
-    await wrapper.get('[data-testid="install-scrim"]').trigger('click')
+    await wrapper.get('[data-testid="write-sheet-panel"]').trigger('keydown', { key: 'Escape' })
+    await wrapper.get('[data-testid="write-scrim"]').trigger('click')
     await flushPromises()
-    expect(wrapper.find('[data-testid="install-sheet"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="write-sheet"]').exists()).toBe(true)
 
     write.resolve({ ok: true, data: { status: 'committed' } })
     await flushPromises()
@@ -376,7 +376,7 @@ describe('the install flow', () => {
 
     expect(store.ingest(appState(scanOf(), 2))).toBe(true)
     await flushPromises()
-    expect(wrapper.find('[data-testid="install-sheet"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="write-sheet"]').exists()).toBe(false)
   })
 
   it('shows the expired state on plan-stale and reopens the preview from it', async () => {
@@ -397,7 +397,7 @@ describe('the install flow', () => {
     await flushPromises()
 
     expect(bridge.writes.previewInstall).toHaveBeenCalledTimes(2)
-    expect(wrapper.find('[data-testid="install-sheet"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="write-sheet"]').exists()).toBe(false)
   })
 
   it('names the failing step and offers its backup when the write fails', async () => {
@@ -429,7 +429,7 @@ describe('the install flow', () => {
 
     await wrapper.get('[data-testid="install-done"]').trigger('click')
     await flushPromises()
-    expect(wrapper.find('[data-testid="install-sheet"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="write-sheet"]').exists()).toBe(false)
   })
 })
 
@@ -469,7 +469,7 @@ describe('installing an existing skill to another agent', () => {
       agentId: 'opencode',
       from: { agentId: 'claude-code', sourceId: 'skills-native', resourceName: 'deploy' },
     })
-    expect(wrapper.find('[data-testid="install-sheet"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="write-sheet"]').exists()).toBe(true)
   })
 
   it('hides Install to another agent when every writable agent already holds the skill', async () => {
@@ -510,7 +510,7 @@ describe('installing an existing skill to another agent', () => {
     await wrapper.get('[data-testid="install-confirm"]').trigger('click')
     await flushPromises()
 
-    expect(wrapper.get('[data-testid="install-sheet"]').text()).toContain('copies from the same Installation')
+    expect(wrapper.get('[data-testid="write-sheet"]').text()).toContain('copies from the same Installation')
 
     await wrapper.get('[data-testid="install-preview-again"]').trigger('click')
     await flushPromises()

@@ -1,7 +1,13 @@
 import { z, type ZodType } from 'zod'
 
 import { McpCopyRequestSchema } from '../mcp'
-import { ExecuteInputSchema, PreviewInstallInputSchema, PreviewOutcomeSchema, WriteOutcomeSchema } from '../write'
+import {
+  ExecuteInputSchema,
+  PreviewInstallInputSchema,
+  PreviewOutcomeSchema,
+  PreviewRemoveInputSchema,
+  WriteOutcomeSchema,
+} from '../write'
 import type { InvokeChannel } from './names'
 import { AppStateSchema, RevealTargetSchema, SettingsPatchSchema } from './state'
 
@@ -39,6 +45,10 @@ export const channelContracts = {
   },
   'writes:previewInstall': {
     request: PreviewInstallInputSchema,
+    success: PreviewOutcomeSchema,
+  },
+  'writes:previewRemove': {
+    request: PreviewRemoveInputSchema,
     success: PreviewOutcomeSchema,
   },
   'writes:execute': {

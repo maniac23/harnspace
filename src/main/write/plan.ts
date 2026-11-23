@@ -237,6 +237,11 @@ export interface RemovePlanOptions {
    * remove that forgets to look must not journal "nobody else reads this".
    */
   readonly otherReaders: readonly WriteReader[]
+  /**
+   * The managed record's Origin when the path has one. A Detected Installation
+   * has none, which is what lets the sheet say Agent Hub did not create it.
+   */
+  readonly origin?: PlanOrigin
 }
 
 /**
@@ -257,6 +262,8 @@ export const planRemove = (options: RemovePlanOptions): WritePlan => {
     otherReaders: options.otherReaders,
     warnings: [],
   }
+
+  const origin = options.origin === undefined ? {} : { origin: options.origin }
 
   if (!options.home.isWithin(options.targetPath)) {
     return blocked(base, {
@@ -297,6 +304,7 @@ export const planRemove = (options: RemovePlanOptions): WritePlan => {
       totalBytes: 0,
       conflicts: [],
       expectedTargetHash: hash,
+      ...origin,
     }
   }
 
@@ -331,6 +339,7 @@ export const planRemove = (options: RemovePlanOptions): WritePlan => {
     totalBytes: files.reduce((total, entry) => total + (entry.size ?? 0), 0),
     conflicts: [],
     expectedTargetHash: hash,
+    ...origin,
   }
 }
 

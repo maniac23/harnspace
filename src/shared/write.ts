@@ -170,6 +170,10 @@ export const WritePlanSchema = z
     expectedSourceHash: z.string().min(1).optional(),
     expectedTargetHash: z.string().min(1).optional(),
     backupId: z.string().min(1).optional(),
+    /**
+     * Install: where the copy came from. Remove: the managed record's Origin,
+     * present only when Agent Hub created the files.
+     */
     origin: PlanOriginSchema.optional(),
     restore: RestoreDetailSchema.optional(),
   })
@@ -207,6 +211,15 @@ export const PreviewInstallInputSchema = z
   .strict()
 
 export type PreviewInstallInput = z.infer<typeof PreviewInstallInputSchema>
+
+/**
+ * `writes:previewRemove` names the Installation the way a route does, and main
+ * resolves the tree it would delete from the last scan. No path crosses the
+ * bridge in either direction (`ipc.md`).
+ */
+export const PreviewRemoveInputSchema = InstallationRefSchema
+
+export type PreviewRemoveInput = z.infer<typeof PreviewRemoveInputSchema>
 
 export const ExecuteInputSchema = z
   .object({

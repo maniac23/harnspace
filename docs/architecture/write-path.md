@@ -46,7 +46,9 @@ type WritePlan = {
   expectedSourceHash?: string // install
   expectedTargetHash?: string // remove, restore
   backupId?: string // restore: the backup being restored
-  origin?: { kind: 'local-path' | 'git-url'; path: string } // install: the managed record's Origin
+  // install: where the copy came from; remove: the managed record's Origin,
+  // present only when Agent Hub created the files
+  origin?: { kind: 'local-path' | 'git-url'; path: string }
 }
 
 type PlanEntry = {
@@ -96,7 +98,7 @@ All three operations are the same primitive: **a rename of the target**, plus wh
 
 ### Remove
 
-1. Plan: hash the target, collect readers, mark whether Agent Hub created it.
+1. Plan: hash the target, collect readers, and mark whether Agent Hub created it by carrying the managed record's `origin` when one names the path.
 2. Journal → `planned`; free-space check; backup the target; `backed-up`.
 3. `rename(target, .agent-hub-stage-<id>)` — a directory tree is never deleted in place, so its disappearance is atomic.
 4. Journal → `swapped`. Verify the target is absent.

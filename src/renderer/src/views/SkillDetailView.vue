@@ -219,6 +219,16 @@
         >
           Install to another agent…
         </button>
+        <button
+          v-if="canRemove(menu.installation)"
+          type="button"
+          role="menuitem"
+          class="flex w-full flex-col gap-(--ah-space-1) rounded-sm px-(--ah-space-3) py-(--ah-space-2) text-left text-base text-status-broken hover:bg-accent-tint"
+          data-testid="installation-remove"
+          @click="removeInstallation"
+        >
+          Remove…
+        </button>
       </template>
 
       <template v-else>
@@ -246,9 +256,10 @@ import { normaliseResourceName } from '../../../shared/scan'
 import { revealInFinder } from '../bridge/client'
 import InstallTargetList from '../components/InstallTargetList/InstallTargetList.vue'
 import SkillStatus from '../components/SkillStatus/SkillStatus.vue'
-import { useProvidedInstallFlow } from '../composables/useInstallFlow'
 import { useHighlight } from '../composables/useHighlight'
+import { useProvidedWriteFlow } from '../composables/useWriteFlow'
 import { deriveCopyTargets, type InstallTarget } from '../derive/install'
+import { canRemoveInstallation } from '../derive/remove'
 import { deriveSkillDetail, type SkillInstallationView } from '../derive/skills'
 import { formatBytes } from '../derive/format'
 import { problemCopy } from '../derive/problem-copy'
@@ -321,7 +332,7 @@ interface MenuState {
   readonly y: number
 }
 
-const installFlow = useProvidedInstallFlow()
+const writeFlow = useProvidedWriteFlow()
 const menu = ref<MenuState | null>(null)
 const menuPanel = ref<HTMLElement | null>(null)
 
@@ -377,7 +388,20 @@ const copyTo = (target: InstallTarget): void => {
   const installation = installationRefOf(current.installation)
   if (installation === undefined) return
   closeMenu()
-  void installFlow.preview(target.agentId, installation)
+  void writeFlow.previewInstall(target.agentId, installation)
+}
+
+/** Remove acts on the row the menu names, never on the skill as a whole. */
+const canRemove = (installation: SkillInstallationView): boolean =>
+  canRemoveInstallation(store.state?.adapters ?? [], installation.agentId)
+
+const removeInstallation = (): void => {
+  const current = menu.value
+  if (current === null) return
+  const installation = installationRefOf(current.installation)
+  if (installation === undefined) return
+  closeMenu()
+  void writeFlow.previewRemove(installation)
 }
 
 // A menu opened against one skill must never act on another.

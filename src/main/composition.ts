@@ -20,6 +20,7 @@ import { createEnvAbortHook } from './write/abort'
 import { readJournal } from './write/journal'
 import { createPlanStore } from './write/plan-store'
 import { createPreviewService } from './write/preview'
+import { readManagedRecordAtPath } from './write/records'
 import { recoverJournals } from './write/recovery'
 import { pruneBackupsForWrite } from './write/retention'
 import { createWriteService, type WriteRun, type WriteService } from './write/service'
@@ -99,6 +100,8 @@ export const createComposition = (options: CompositionOptions): Composition => {
     readScan: () => readIndex(options.db),
     plans,
     pickDirectory: options.pickDirectory,
+    readManagedOrigin: (agentId, targetPath) =>
+      readManagedRecordAtPath(options.db, options.home, agentId, targetPath)?.origin,
   })
 
   const scans = createScanService({
@@ -213,6 +216,7 @@ export const createComposition = (options: CompositionOptions): Composition => {
       return null
     },
     'writes:previewInstall': (input) => previews.install(input),
+    'writes:previewRemove': (input) => previews.remove(input),
     'writes:execute': ({ planId }) => executePlan(planId),
     'settings:set': async (patch) => {
       const before = settings.read().settings.agentSelection

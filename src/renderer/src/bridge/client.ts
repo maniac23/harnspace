@@ -4,7 +4,7 @@ import type { Bridge } from '../../../shared/ipc/bridge'
 import { channelContracts } from '../../../shared/ipc/channels'
 import type { Result } from '../../../shared/ipc/envelope'
 import type { InvokeChannel } from '../../../shared/ipc/names'
-import type { AppState, RevealTarget, SettingsPatch } from '../../../shared/ipc/state'
+import type { AppState, InstallationRef, RevealTarget, SettingsPatch } from '../../../shared/ipc/state'
 import type { PreviewInstallInput, PreviewOutcome, WriteOutcome } from '../../../shared/write'
 import type { McpCopyRequest } from '../../../shared/mcp'
 import { issuesOf, reportBridgeFailure, reportContractViolation } from '../diagnostics/report'
@@ -73,6 +73,12 @@ export const revealInFinder = (target: RevealTarget): Promise<Result<null>> =>
 export const previewInstall = (input: PreviewInstallInput): Promise<Result<PreviewOutcome>> =>
   invoke('writes:previewInstall', channelContracts['writes:previewInstall'].success, (bridge) =>
     bridge.writes.previewInstall(input),
+  )
+
+/** The row is named, never its path: main resolves the tree and its readers. */
+export const previewRemove = (input: InstallationRef): Promise<Result<PreviewOutcome>> =>
+  invoke('writes:previewRemove', channelContracts['writes:previewRemove'].success, (bridge) =>
+    bridge.writes.previewRemove(input),
   )
 
 /** The plan id is consumed by main before it touches disk; a replay is `plan-stale`. */

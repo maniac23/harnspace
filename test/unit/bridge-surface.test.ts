@@ -49,6 +49,7 @@ const requests: Record<InvokeChannel, unknown> = {
   'scan:start': undefined,
   'scan:cancel': undefined,
   'writes:previewInstall': { agentId: 'opencode' },
+  'writes:previewRemove': { agentId: 'opencode', sourceId: 'skills-native', resourceName: 'deploy' },
   'writes:execute': { planId: 'plan_1' },
   'settings:set': { theme: 'dark' },
   'system:reveal': { kind: 'source', agentId: 'claude-code', sourceId: 'skills-native' },
