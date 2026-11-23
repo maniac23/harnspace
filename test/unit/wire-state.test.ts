@@ -106,6 +106,14 @@ describe('the wire app state', () => {
 
     for (const target of targets) expect(RevealTargetSchema.safeParse(target).success).toBe(true)
     expect(RevealTargetSchema.safeParse({ kind: 'path', path: '/etc/passwd' }).success).toBe(false)
+    expect(RevealTargetSchema.safeParse({ kind: 'log', path: '~/Library/Logs/Agent Hub/main.log' }).success).toBe(false)
+  })
+
+  it('carries no log path in the state', () => {
+    // The snapshot's header names the log. The state does not, so there is no
+    // field for a Reveal beside it (`diagnostics.md`, Copy diagnostics).
+    expect(Object.keys(AppStateSchema.parse(fixture))).not.toContain('logPath')
+    expect(AppStateSchema.safeParse({ ...fixture, logPath: '/tmp/main.log' }).success).toBe(false)
   })
 
   it('rejects a count that is not a whole, non-negative number', () => {

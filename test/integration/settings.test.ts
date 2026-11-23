@@ -148,6 +148,35 @@ describe('Settings', () => {
     expect(text).toContain('Log tail')
   })
 
+  it('copies a snapshot with no literal MCP value from the scan', async () => {
+    const home = fixtureHome()
+    const secret = 'literal-snapshot-secret'
+    home.write(
+      '.claude.json',
+      JSON.stringify({
+        mcpServers: {
+          github: {
+            command: 'npx',
+            args: ['-y', '@modelcontextprotocol/server-github'],
+            env: { GITHUB_TOKEN: secret },
+          },
+        },
+      }),
+    )
+    const clipboard: string[] = []
+    const fixture = compositionOver(home, { writeClipboard: (text) => clipboard.push(text) })
+    const { invoke } = fixture.open()
+
+    await expect(invoke('diagnostics:copySnapshot', undefined, TRUSTED_SENDER)).resolves.toEqual({
+      ok: true,
+      data: null,
+    })
+
+    expect(clipboard).toHaveLength(1)
+    expect(clipboard[0]).toContain('Agent Hub diagnostics')
+    expect(clipboard[0]).not.toContain(secret)
+  })
+
   it('resolves internal when the clipboard rejects, and writes nothing else', async () => {
     const home = fixtureHome()
     const fixture = compositionOver(home, {
