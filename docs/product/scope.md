@@ -118,7 +118,7 @@ Each workflow names what is true when it starts and what is true when it ends.
 - **Scan**: 5,000 files across all agents in ≤ 3s, cancellable, UI never blocked for more than 100ms.
 - **Filter**: results update per keystroke in < 100ms.
 - **Writes**: every write goes preview → backup → atomic → verify. `kill -9` mid-write leaves either the old state or the new state, never a half-written directory, and the Backup is restorable.
-- **Index**: deleting the SQLite file loses nothing but rebuild time — the next launch rescans and shows the same Installations.
+- **Index**: `Settings → Reset index` clears only the derived row — the next launch rescans and shows the same Installations, statuses and settings, and nothing on disk is deleted. Deleting the SQLite file is the lossy last resort: it also takes settings and Managed status. The app never deletes the file itself; when it cannot read one, it moves it aside, names the path and says that Managed installations become Detected.
 - **Offline**: no outbound network request anywhere in the app — no telemetry, no update check, no remote assets.
 - **Round-trip**: one skill installed into each of the three writable agents, confirmed visible to the real agent, then removed and restored from a Backup. This is a manual release checklist with exact commands, not an automated test.
 - **First run**: every step is keyboard-reachable, Skip is present on every step and converges on the same state as finishing, a machine with zero agents still lands on a usable Dashboard with zeroes and an explanation, and no OS permission dialog is required — unreadable paths degrade to a per-agent error state with Reveal in Finder.

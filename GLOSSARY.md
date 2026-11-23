@@ -65,7 +65,7 @@ The presence of one resource for one agent, found in a source. Agents that share
 _Avoid_: install, copy, entry, record
 
 **Index**:
-The derived scan result Agent Hub keeps between launches, so the Dashboard has real counts before a rescan finishes. Disposable: deleting it costs rebuild time and nothing else.
+The derived scan result Agent Hub keeps between launches, so the Dashboard has real counts before a rescan finishes. Disposable: clearing the derived row costs rebuild time and nothing else. The SQLite file that holds it is not disposable — it also holds settings and Managed records.
 _Avoid_: cache, store, database
 
 **Origin**:
