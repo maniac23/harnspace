@@ -197,6 +197,9 @@ describe('installing a skill into OpenCode', () => {
       resourceName: 'deploy',
       targetPath: TARGET,
       targetExisted: false,
+      status: 'managed',
+      phase: 'after',
+      fileCount: 2,
     })
     expect(existsSync(home.home.resolve(TARGET))).toBe(true)
   })

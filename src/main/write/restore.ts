@@ -2,7 +2,14 @@ import { mkdirSync, renameSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
 import { treeHash } from '../scan/tree-hash'
-import { backupFilesPath, captureBackup, restoreBackup, verifyBackup, type BackupManifest } from './backup'
+import {
+  backupFilesPath,
+  captureBackup,
+  isBackupWritingTarget,
+  rollbackFromBackup,
+  verifyBackup,
+  type BackupManifest,
+} from './backup'
 import { copyTree, removeTree } from './copy-tree'
 import { failureOf, type WriteFailureKey } from './failures'
 import { createWriteId } from './ids'
@@ -42,6 +49,39 @@ const failWrite = (
 const rewriteRestoreRecord = (options: ExecuteWriteOptions, manifest: BackupManifest, sourceBackupId: string): void => {
   const { db, home } = options
   const path = storedPath(home, options.plan.targetPath)
+  const previous = manifest.previousRecord
+
+  const upsert = (record: NonNullable<typeof previous>): void => {
+    db.prepare(
+      `INSERT INTO managed_installation
+         (agent_id, kind, path, tree_hash, installed_at, origin_kind, origin_path, backup_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(agent_id, path) DO UPDATE SET
+         kind = excluded.kind,
+         tree_hash = excluded.tree_hash,
+         installed_at = excluded.installed_at,
+         origin_kind = excluded.origin_kind,
+         origin_path = excluded.origin_path,
+         backup_id = excluded.backup_id`,
+    ).run(
+      manifest.agentId,
+      MANAGED_KIND,
+      path,
+      manifest.treeHash,
+      record.installedAt,
+      record.origin.kind,
+      record.origin.path,
+      sourceBackupId,
+    )
+  }
+
+  if (manifest.phase === 'after') {
+    // An install's backup carries the record it created, so the restored
+    // Installation keeps its Origin and installedAt and is Managed at once.
+    if (previous === undefined) throw new Error('an after-phase backup has no record to restore')
+    upsert(previous)
+    return
+  }
 
   if (!manifest.targetExisted) {
     // The path is gone for every agent that read it, exactly as a remove leaves it.
@@ -49,33 +89,12 @@ const rewriteRestoreRecord = (options: ExecuteWriteOptions, manifest: BackupMani
     return
   }
 
-  const previous = manifest.previousRecord
   if (previous === undefined) {
     db.prepare('DELETE FROM managed_installation WHERE agent_id = ? AND path = ?').run(manifest.agentId, path)
     return
   }
 
-  db.prepare(
-    `INSERT INTO managed_installation
-       (agent_id, kind, path, tree_hash, installed_at, origin_kind, origin_path, backup_id)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-     ON CONFLICT(agent_id, path) DO UPDATE SET
-       kind = excluded.kind,
-       tree_hash = excluded.tree_hash,
-       installed_at = excluded.installed_at,
-       origin_kind = excluded.origin_kind,
-       origin_path = excluded.origin_path,
-       backup_id = excluded.backup_id`,
-  ).run(
-    manifest.agentId,
-    MANAGED_KIND,
-    path,
-    manifest.treeHash,
-    previous.installedAt,
-    previous.origin.kind,
-    previous.origin.path,
-    sourceBackupId,
-  )
+  upsert(previous)
 }
 
 const currentMatchesPlan = (options: ExecuteWriteOptions): boolean => {
@@ -125,9 +144,10 @@ export const executeRestore = (options: ExecuteWriteOptions): JournalOutcome => 
     options.abort.freezeAt('planned', journalId)
 
     // The undo backup copies the current target, and a content restore also
-    // stages the backup beside it, so the peak is both trees. A backup of an
-    // absent target copies nothing and is the only case with no copy at all.
-    const requiredBytes = (manifest.targetExisted ? manifest.totalBytes : 0) + plan.restore.targetBytes
+    // stages the backup beside it, so the peak is both trees. A pre-write
+    // backup of an absent target copies nothing and is the only case with no
+    // copy at all.
+    const requiredBytes = (isBackupWritingTarget(manifest) ? manifest.totalBytes : 0) + plan.restore.targetBytes
     if (requiredBytes > 0) {
       const available = options.availableBytes?.() ?? availableBytesAt(dirname(plan.targetPath))
       if (available !== null && available < requiredBytes) {
@@ -148,7 +168,7 @@ export const executeRestore = (options: ExecuteWriteOptions): JournalOutcome => 
     options.onState?.('backed-up')
     options.abort.freezeAt('backed-up', journalId)
 
-    if (manifest.targetExisted) {
+    if (isBackupWritingTarget(manifest)) {
       mkdirSync(dirname(plan.targetPath), { recursive: true })
       copyTree(backupFilesPath(options.backupsRoot, backupId), stagePath)
     }
@@ -168,7 +188,7 @@ export const executeRestore = (options: ExecuteWriteOptions): JournalOutcome => 
     // leave the target missing until the next launch.
     try {
       if (pathExists(plan.targetPath)) renameSync(plan.targetPath, replacedPath)
-      if (manifest.targetExisted) renameSync(stagePath, plan.targetPath)
+      if (isBackupWritingTarget(manifest)) renameSync(stagePath, plan.targetPath)
     } catch (error) {
       if (pathExists(replacedPath) && !pathExists(plan.targetPath)) renameSync(replacedPath, plan.targetPath)
       removeTree(stagePath)
@@ -178,7 +198,7 @@ export const executeRestore = (options: ExecuteWriteOptions): JournalOutcome => 
     options.onState?.('swapped')
     options.abort.freezeAt('swapped', journalId)
 
-    const isVerified = manifest.targetExisted
+    const isVerified = isBackupWritingTarget(manifest)
       ? treeHash(plan.targetPath) === manifest.treeHash
       : !pathExists(plan.targetPath)
 
@@ -213,7 +233,7 @@ const rollbackAfterFailedVerification = (
   replacedPath: string,
 ): JournalOutcome => {
   try {
-    restoreBackup({ backupsRoot: options.backupsRoot, id: backupId, targetPath: options.plan.targetPath })
+    rollbackFromBackup({ backupsRoot: options.backupsRoot, id: backupId, targetPath: options.plan.targetPath })
     removeTree(replacedPath)
     return failWrite(
       options,

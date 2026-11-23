@@ -1,6 +1,6 @@
 # Backup format
 
-The on-disk shape of a Backup: one directory per write, a manifest, and a byte-for-byte mirror of the paths the write touched. This is the one artifact that outlives the code that wrote it — a backup on a user's disk must stay readable after the write path changes — so it is versioned and specified separately from [`write-path.md`](write-path.md).
+The on-disk shape of a Backup: one directory per write, a manifest, and a byte-for-byte mirror of the tree the backup describes. This is the one artifact that outlives the code that wrote it — a backup on a user's disk must stay readable after the write path changes — so it is versioned and specified separately from [`write-path.md`](write-path.md).
 
 ## Location
 
@@ -30,6 +30,7 @@ Backups are **copies**, never moves: the target is untouched until the write's o
   "targetPath": "~/.agents/skills/deploy",
   "targetExisted": true,
   "status": "detected",
+  "phase": "before",
   "treeHash": "sha256:9f2c…",
   "fileCount": 7,
   "totalBytes": 18422,
@@ -48,18 +49,21 @@ Backups are **copies**, never moves: the target is untouched until the write's o
 }
 ```
 
-| Field                                 | Meaning                                                                                                                                                                       |
-| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `formatVersion`                       | integer; readers accept a version `≤` their own and **refuse** a higher one rather than guessing                                                                              |
-| `id`                                  | the backup's identity and its directory name; time-sortable, so retention is a lexicographic sort                                                                             |
-| `operation`                           | what the write was doing when this was taken: `install`, `remove`, `restore`                                                                                                  |
-| `agentId`, `sourceId`, `resourceName` | the Installation this backup belongs to, as it was                                                                                                                            |
-| `targetPath`                          | home-relative, because a backup should survive a home directory moving; a path outside home is stored absolute and flagged                                                    |
-| `targetExisted`                       | false when the write was creating something new — the backup then holds an empty tree and exists so the journal always has an undo                                            |
-| `status`                              | the Installation's status at backup time                                                                                                                                      |
-| `treeHash`                            | the tree hash of what was copied, canonicalised below                                                                                                                         |
-| `entries`                             | every file, directory and symlink except `.DS_Store` and `Thumbs.db`, **sorted by `path` in byte order**, with `""` naming the target root                                    |
-| `previousRecord`                      | only for backups taken during a `remove` or `restore` of a Managed Installation: the managed record the backup was made from, so restoring rewrites identity as well as files |
+| Field                                 | Meaning                                                                                                                                                                                            |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `formatVersion`                       | integer; readers accept a version `≤` their own and **refuse** a higher one rather than guessing                                                                                                   |
+| `id`                                  | the backup's identity and its directory name; time-sortable, so retention is a lexicographic sort                                                                                                  |
+| `operation`                           | what the write was doing when this was taken: `install`, `remove`, `restore`                                                                                                                       |
+| `agentId`, `sourceId`, `resourceName` | the Installation this backup belongs to, as it was                                                                                                                                                 |
+| `targetPath`                          | home-relative, because a backup should survive a home directory moving; a path outside home is stored absolute and flagged                                                                         |
+| `targetExisted`                       | the target's state before the write; false for an install, which always creates one                                                                                                                |
+| `status`                              | the Installation's status the backup represents: `managed` for an install's `after` phase, the pre-write status for a `before` phase                                                               |
+| `phase`                               | `before` for a remove or restore — a copy of what the write replaces; `after` for an install — a copy of what the write creates. Absent in older manifests, which read as `before`                 |
+| `treeHash`                            | the tree hash of what was copied, canonicalised below                                                                                                                                              |
+| `entries`                             | every file, directory and symlink except `.DS_Store` and `Thumbs.db`, **sorted by `path` in byte order**, with `""` naming the target root                                                         |
+| `previousRecord`                      | the managed record the backup restores: a `remove` or `restore` captures the record it displaces, an `after` install backup the record it creates, so restoring rewrites identity as well as files |
+
+A `before` backup of an absent target — the undo of an install written by older builds — holds an empty tree. An install's `after` backup holds the tree the install created even though `targetExisted` is false. For a user restore, the phase decides whether the files are written or the target removed; rollback to a write's pre-write state still follows `targetExisted`, because an install's pre-write state is absence.
 
 `mode` is the POSIX permission bits as an integer; `size` is bytes; `hash` is `sha256:<hex>` of the file's contents. A symlink entry carries `symlinkTarget` instead of `hash` and `size`.
 
@@ -107,4 +111,4 @@ Twenty backups, global, oldest pruned first, with the count shown. Exemptions li
 
 ## Versioning
 
-`formatVersion` starts at 1. A reader accepts only versions it understands. A format change that is additive does not bump the version; one that changes an existing field's meaning does, and the old reader refuses rather than misinterpreting an old backup. If version 2 arrives, version 1 backups remain readable by the version 2 code — the file on disk is never rewritten in place, because a backup is written once and read later.
+`formatVersion` starts at 1. A reader accepts only versions it understands. A format change that is additive does not bump the version; one that changes an existing field's meaning does, and the old reader refuses rather than misinterpreting an old backup. `phase` was added this way: a manifest without it reads as `before`. If version 2 arrives, version 1 backups remain readable by the version 2 code — the file on disk is never rewritten in place, because a backup is written once and read later.

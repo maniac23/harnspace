@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { readIndex } from '../../src/main/db/importer'
 import { treeHash } from '../../src/main/scan/tree-hash'
-import { listBackups, readBackupManifest, restoreBackup } from '../../src/main/write/backup'
+import { listBackups, readBackupManifest, rollbackFromBackup } from '../../src/main/write/backup'
 import { executeRemove } from '../../src/main/write/remove'
 import { readJournal } from '../../src/main/write/journal'
 import { WriteInProgressError } from '../../src/main/write/mutex'
@@ -208,7 +208,7 @@ describe('removing a skill from OpenCode', () => {
     expect(backups[0]).toMatchObject({ operation: 'remove', targetExisted: true, fileCount: 2 })
     expect(readBackupManifest(backupsDirOf(composition), newestBackup(composition).id)).not.toBeNull()
 
-    restoreBackup({
+    rollbackFromBackup({
       backupsRoot: backupsDirOf(composition),
       id: newestBackup(composition).id,
       targetPath: home.home.resolve(TARGET),
@@ -260,7 +260,7 @@ describe('removing a skill from OpenCode', () => {
       { path: '', type: 'symlink', mode: expect.any(Number), symlinkTarget: home.home.resolve(NEUTRAL) },
     ])
 
-    restoreBackup({
+    rollbackFromBackup({
       backupsRoot: backupsDirOf(composition),
       id: newestBackup(composition).id,
       targetPath: linkPath,

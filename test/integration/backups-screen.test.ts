@@ -1,15 +1,20 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
-import type { Database } from 'better-sqlite3'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { readIndex } from '../../src/main/db/importer'
 import { captureBackup, listBackupSummaries } from '../../src/main/write/backup'
 import type { WritePlan } from '../../src/main/write/plan'
-import type { AppState } from '../../src/shared/ipc/state'
-import type { PreviewOutcome } from '../../src/shared/write'
-import { createCompositionFixture, TRUSTED_SENDER, type CompositionFixture } from '../support/composition'
+import {
+  createBridgeHarness,
+  installThroughBridge,
+  plannedOf,
+  removeThroughBridge,
+  stateOf,
+  type BridgeHarness,
+} from '../support/bridge-harness'
+import { TRUSTED_SENDER, type CompositionFixture } from '../support/composition'
 import { createFixtureHome, type FixtureHome } from '../support/fixture-home'
 
 /**
@@ -35,59 +40,28 @@ const fixtureHome = (): FixtureHome => {
   return home
 }
 
-interface Harness {
-  readonly composition: CompositionFixture
-  readonly db: Database
-  readonly invoke: ReturnType<CompositionFixture['open']>['invoke']
-  readonly pushes: AppState[]
+interface Harness extends BridgeHarness {
   readonly backupsRoot: string
 }
 
 const harnessFor = (home: FixtureHome): Harness => {
-  const pushes: AppState[] = []
-  const composition = createCompositionFixture('agent-hub-backups-screen-', {
+  const { composition, harness } = createBridgeHarness({
+    prefix: 'agent-hub-backups-screen-',
     home,
     pickDirectory: async () => home.home.resolve(SOURCE),
     now: () => new Date('2026-11-23T12:00:00.000Z'),
   })
   compositions.push(composition)
-  const { db, invoke } = composition.open((state) => pushes.push(state))
-  return { composition, db, invoke, pushes, backupsRoot: join(dirname(composition.file), 'backups') }
+  return { ...harness, backupsRoot: join(dirname(composition.file), 'backups') }
 }
 
-const plannedOf = (outcome: PreviewOutcome) => {
-  if (outcome.kind !== 'planned') throw new Error('the preview was expected to hold a plan')
-  return outcome
-}
+const install = (harness: Harness): Promise<void> => installThroughBridge(harness, 'opencode')
 
-const install = async (harness: Harness): Promise<void> => {
-  const reply = await harness.invoke('writes:previewInstall', { agentId: 'opencode' }, TRUSTED_SENDER)
-  if (!reply.ok) throw new Error(`install preview refused: ${reply.error.code}`)
-  const combined = plannedOf(reply.data)
-  const executed = await harness.invoke('writes:execute', { planId: combined.planId }, TRUSTED_SENDER)
-  if (!executed.ok || executed.data.status !== 'committed') throw new Error('the install did not commit')
-}
-
-const remove = async (harness: Harness): Promise<void> => {
-  const reply = await harness.invoke(
-    'writes:previewRemove',
-    { agentId: 'opencode', sourceId: 'skills-native', resourceName: 'deploy' },
-    TRUSTED_SENDER,
-  )
-  if (!reply.ok) throw new Error(`remove preview refused: ${reply.error.code}`)
-  const planned = plannedOf(reply.data)
-  const executed = await harness.invoke('writes:execute', { planId: planned.planId }, TRUSTED_SENDER)
-  if (!executed.ok || executed.data.status !== 'committed') throw new Error('the remove did not commit')
-}
+const remove = (harness: Harness): Promise<void> =>
+  removeThroughBridge(harness, { agentId: 'opencode', sourceId: 'skills-native', resourceName: 'deploy' })
 
 const previewRestoreReply = (harness: Harness, backupId: string) =>
   harness.invoke('writes:previewRestore', { backupId }, TRUSTED_SENDER)
-
-const stateOf = async (harness: Harness): Promise<AppState> => {
-  const reply = await harness.invoke('app:state', undefined, TRUSTED_SENDER)
-  if (!reply.ok) throw new Error(`app:state refused: ${reply.error.code}`)
-  return reply.data
-}
 
 const seedBackup = (home: FixtureHome, backupsRoot: string, target: string, index: number): void => {
   home.write(`${target}/SKILL.md`, `---\nname: seed-${index}\ndescription: Seed ${index}.\n---\n`)
@@ -130,9 +104,10 @@ describe('the backups list in the app state', () => {
       resourceName: 'deploy',
       targetPath: '.config/opencode/skills/deploy',
       targetExisted: false,
-      status: 'absent',
-      fileCount: 0,
-      totalBytes: 0,
+      phase: 'after',
+      status: 'managed',
+      fileCount: 2,
+      totalBytes: 72,
     })
     const [summary] = state.backups
     if (summary === undefined || !summary.usable) throw new Error('the install left no usable backup')

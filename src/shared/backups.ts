@@ -12,6 +12,15 @@ import { WRITE_OPERATIONS } from './write-operations'
 export const BACKUP_LIMIT = 20
 
 /**
+ * Which side of a write a backup describes: `before` copies what a remove or
+ * restore replaces, `after` copies what an install creates. The manifest is the
+ * wire's source for both, so the union lives here (`backup-format.md`).
+ */
+export const BACKUP_PHASES = ['before', 'after'] as const
+
+export type BackupPhase = (typeof BACKUP_PHASES)[number]
+
+/**
  * A Backup as `Settings → Backups` lists it (`docs/architecture/ipc.md`,
  * `docs/architecture/backup-format.md`). A usable summary is the manifest minus
  * its `entries` and `previousRecord`; an unusable one is a directory whose
@@ -37,6 +46,7 @@ export const BackupSummarySchema = z.discriminatedUnion('usable', [
       resourceName: z.string(),
       targetPath: z.string(),
       targetExisted: z.boolean(),
+      phase: z.enum(BACKUP_PHASES),
       status: z.enum([...INSTALLATION_STATUSES, 'absent']),
       fileCount: z.number().int().nonnegative(),
       totalBytes: z.number().int().nonnegative(),

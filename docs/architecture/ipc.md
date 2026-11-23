@@ -217,6 +217,7 @@ type BackupSummary =
       resourceName: string
       targetPath: string
       targetExisted: boolean
+      phase: 'before' | 'after'
       status: InstallationStatus | 'absent'
       fileCount: number
       totalBytes: number

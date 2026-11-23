@@ -7,7 +7,7 @@ import type { JournalState } from '../../shared/write'
 import type { HomeRoot } from '../paths'
 import { treeHash } from '../scan/tree-hash'
 import type { WriteAbortHook } from './abort'
-import { captureBackup, restoreBackup, type BackupManifest } from './backup'
+import { captureBackup, rollbackFromBackup, type BackupManifest, type RestorableRecord } from './backup'
 import { copyTree, removeTree } from './copy-tree'
 import { failureOf, type WriteFailureKey } from './failures'
 import { createWriteId } from './ids'
@@ -99,11 +99,17 @@ export const executeInstall = (options: ExecuteWriteOptions): JournalOutcome => 
   if (plan.conflicts.length > 0) throw new BlockedPlanError(plan.conflicts.map((conflict) => conflict.code))
   if (plan.sourcePath === undefined) throw new Error('an install plan must name a source path')
   if (plan.expectedSourceHash === undefined) throw new Error('an install plan must name the source hash')
+  if (plan.origin === undefined) throw new Error('an install plan must name its origin')
 
   const sourcePath = plan.sourcePath
   const expectedHash = plan.expectedSourceHash
+  const origin = plan.origin
   const now = options.now ?? (() => new Date())
   const stamp = (): string => now().toISOString()
+  // One timestamp is the identity the backup and the record share; a restore
+  // must reproduce it exactly, not a later clock read.
+  const installedAt = stamp()
+  const isSourceStale = (): boolean => treeHash(sourcePath) !== expectedHash
 
   beginWrite(plan.resourceName)
   const journalId = createWriteId('jrn', now().getTime())
@@ -124,12 +130,35 @@ export const executeInstall = (options: ExecuteWriteOptions): JournalOutcome => 
     options.onState?.('planned')
     options.abort.freezeAt('planned', journalId)
 
-    const available = options.availableBytes?.() ?? availableBytesAt(dirname(plan.targetPath))
-    if (available !== null && available < plan.totalBytes) {
-      return failWrite(options, journalId, 'insufficientSpace', `the target volume has ${available} bytes free`)
+    // The backup lives under the data directory and the stage beside the
+    // target, so each volume must hold one copy of the source.
+    const targetAvailable = options.availableBytes?.() ?? availableBytesAt(dirname(plan.targetPath))
+    if (targetAvailable !== null && targetAvailable < plan.totalBytes) {
+      return failWrite(options, journalId, 'insufficientSpace', `the target volume has ${targetAvailable} bytes free`)
+    }
+    const backupsAvailable = availableBytesAt(options.backupsRoot)
+    if (backupsAvailable !== null && backupsAvailable < plan.totalBytes) {
+      return failWrite(options, journalId, 'insufficientSpace', `the backups volume has ${backupsAvailable} bytes free`)
     }
 
-    const backup = captureBackup({ backupsRoot: options.backupsRoot, home, plan, now })
+    // A stale plan must fail before a backup of the wrong tree is kept.
+    if (isSourceStale()) {
+      return failWrite(options, journalId, 'sourceChanged', 'the source changed between plan and commit')
+    }
+
+    // The backup is the state the install creates, so a later restore can put
+    // the Managed tree back. It is taken before the rename, so the target is
+    // untouched; a failed copy aborts with nothing written.
+    const record: RestorableRecord = { origin, installedAt, treeHash: expectedHash }
+    const backup = captureBackup({
+      backupsRoot: options.backupsRoot,
+      home,
+      plan,
+      copyFrom: sourcePath,
+      phase: 'after',
+      previousRecord: record,
+      now,
+    })
     advanceJournal(db, journalId, 'backed-up', { now: stamp(), backupId: backup.id })
     options.onState?.('backed-up')
     options.abort.freezeAt('backed-up', journalId)
@@ -144,7 +173,7 @@ export const executeInstall = (options: ExecuteWriteOptions): JournalOutcome => 
     options.abort.freezeAt('staged', journalId)
 
     // The concurrency guard is a hash re-check immediately before the rename.
-    if (treeHash(sourcePath) !== expectedHash) {
+    if (isSourceStale()) {
       removeTree(stagePath)
       return failWrite(options, journalId, 'sourceChanged', 'the source changed between plan and commit')
     }
@@ -166,7 +195,7 @@ export const executeInstall = (options: ExecuteWriteOptions): JournalOutcome => 
     // The transition and the record land together (`data.md`): a crash between
     // them would otherwise leave a record for a write that never verified.
     db.transaction(() => {
-      writeManagedRecord(options, plan, backup.id, stamp())
+      writeManagedRecord(options, plan, backup.id, installedAt)
       advanceJournal(db, journalId, 'verified', { now: stamp() })
     }).immediate()
     options.onState?.('verified')
@@ -190,7 +219,7 @@ const rollbackAfterFailedVerification = (
 ): JournalOutcome => {
   try {
     if (backup.targetExisted) {
-      restoreBackup({ backupsRoot: options.backupsRoot, id: backup.id, targetPath: options.plan.targetPath })
+      rollbackFromBackup({ backupsRoot: options.backupsRoot, id: backup.id, targetPath: options.plan.targetPath })
     } else {
       removeTree(options.plan.targetPath)
     }

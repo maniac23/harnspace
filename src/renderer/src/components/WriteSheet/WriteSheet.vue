@@ -111,7 +111,7 @@
           <PlanRows :rows="restoreRows" class="mb-(--ah-space-5)" />
 
           <p
-            v-if="restoreDetail !== undefined && !restoreDetail.targetExisted"
+            v-if="restoreDetail !== undefined && !restoreDetail.writesTarget"
             class="mb-(--ah-space-4) border border-border border-l-2 border-l-status-drifted bg-surface p-(--ah-space-4) px-(--ah-space-5) text-small text-text-muted"
             data-testid="restore-absent-target"
           >

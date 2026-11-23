@@ -21,7 +21,7 @@ import { errorCode, messageOf } from '../fs/errors'
 import type { HomeRoot } from '../paths'
 import { DEFAULT_CAPS, type Caps } from '../scan/caps'
 import { treeHash } from '../scan/tree-hash'
-import { backupFilesPath, verifyBackup, type BackupProblem } from './backup'
+import { backupFilesPath, isBackupWritingTarget, verifyBackup, type BackupProblem } from './backup'
 import { EscapingSymlinkError, collectTree, type TreeEntry } from './copy-tree'
 import { pathExists, resolveStoredPath } from './paths'
 
@@ -513,9 +513,11 @@ export const planRestore = (options: RestorePlanOptions): RestorePlan => {
   const targetFiles = currentEntries.filter((entry) => entry.type === 'file')
   const targetBytes = targetFiles.reduce((total, entry) => total + (entry.size ?? 0), 0)
 
-  // A backup of an absent target is the undo of a create: restoring it removes
-  // whatever is there now, so the plan names those deletions instead of copies.
-  if (!manifest.targetExisted) {
+  // An install's backup describes the state the install created, so it is
+  // written back even though the target was absent when the backup was taken.
+  // Every other absent-target backup is the undo of a create: restoring it
+  // removes whatever is there now, so the plan names those deletions instead.
+  if (!isBackupWritingTarget(manifest)) {
     return {
       kind: 'plan',
       plan: {
@@ -529,7 +531,7 @@ export const planRestore = (options: RestorePlanOptions): RestorePlan => {
         ...(targetHash === null ? {} : { expectedTargetHash: targetHash }),
         backupId: options.backupId,
         restore: {
-          targetExisted: false,
+          writesTarget: false,
           recreatedPaths: recreated,
           driftedFiles: drifted,
           targetBytes,
@@ -556,7 +558,7 @@ export const planRestore = (options: RestorePlanOptions): RestorePlan => {
       ...(targetHash === null ? {} : { expectedTargetHash: targetHash }),
       backupId: options.backupId,
       restore: {
-        targetExisted: true,
+        writesTarget: true,
         recreatedPaths: recreated,
         driftedFiles: drifted,
         targetBytes,

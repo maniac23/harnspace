@@ -5,7 +5,7 @@ import type { Database } from 'better-sqlite3'
 
 import type { HomeRoot } from '../paths'
 import { treeHash } from '../scan/tree-hash'
-import { restoreBackup } from './backup'
+import { rollbackFromBackup } from './backup'
 import { removeTree } from './copy-tree'
 import { failureOf } from './failures'
 import { advanceJournal, readUnsettledJournals, type JournalRecord, type JournalState } from './journal'
@@ -48,7 +48,7 @@ const rollback = (options: RecoverJournalsOptions, journal: JournalRecord): void
 
   // The manifest decides whether the target is brought back or removed for
   // being new; both are the same call to the restore primitive.
-  restoreBackup({
+  rollbackFromBackup({
     backupsRoot: options.backupsRoot,
     id: journal.backupId,
     targetPath: resolveStoredPath(options.home, journal.targetPath),

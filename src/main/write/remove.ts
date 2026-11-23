@@ -2,7 +2,7 @@ import { renameSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
 import { treeHash } from '../scan/tree-hash'
-import { captureBackup, restoreBackup } from './backup'
+import { captureBackup, rollbackFromBackup } from './backup'
 import { removeTree } from './copy-tree'
 import { failureOf, type WriteFailureKey } from './failures'
 import { createWriteId } from './ids'
@@ -136,7 +136,7 @@ const rollback = (
   key: WriteFailureKey,
 ): JournalOutcome => {
   try {
-    restoreBackup({ backupsRoot: options.backupsRoot, id: backupId, targetPath: options.plan.targetPath })
+    rollbackFromBackup({ backupsRoot: options.backupsRoot, id: backupId, targetPath: options.plan.targetPath })
     removeTree(stagePath)
     return failWrite(options, journalId, key, 'the remove did not verify and was rolled back')
   } catch (error) {

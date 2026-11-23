@@ -137,6 +137,8 @@ describe('installing from another agent’s Installation', () => {
       resourceName: 'deploy',
       targetPath: TARGET,
       targetExisted: false,
+      phase: 'after',
+      fileCount: 2,
     })
   })
 

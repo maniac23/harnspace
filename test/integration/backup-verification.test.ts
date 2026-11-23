@@ -111,4 +111,29 @@ describe('verifying a backup at three levels', () => {
 
     expect(verifyBackup(root, manifest.id)).toMatchObject({ isUsable: false, problem: 'hash-mismatch' })
   })
+
+  it('reads a manifest written before phase was recorded as a pre-write copy', () => {
+    const { root, manifest } = captured()
+    const path = join(root, manifest.id, 'manifest.json')
+    const parsed = JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>
+    delete parsed.phase
+    writeFileSync(path, JSON.stringify(parsed))
+
+    expect(verifyBackup(root, manifest.id)).toMatchObject({
+      isUsable: true,
+      manifest: { id: manifest.id, phase: 'before' },
+    })
+  })
+
+  it('refuses an after-phase backup with no record to restore', () => {
+    const { root, manifest } = captured()
+    const path = join(root, manifest.id, 'manifest.json')
+    const parsed = JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>
+    writeFileSync(path, JSON.stringify({ ...parsed, operation: 'install', phase: 'after' }))
+
+    expect(verifyBackup(root, manifest.id)).toMatchObject({
+      isUsable: false,
+      problem: 'manifest-unreadable',
+    })
+  })
 })

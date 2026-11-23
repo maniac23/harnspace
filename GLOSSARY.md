@@ -73,7 +73,7 @@ Where a resource came from: a local path, a git URL, or the agent directory it w
 _Avoid_: source, provenance, provider
 
 **Backup**:
-A copy of the paths a write is about to touch, taken immediately before the write.
+A copy of what a write leaves at its target, taken before the write commits: an install captures the tree it creates, a remove or restore the tree it replaces. It is what a Restore writes back.
 _Avoid_: snapshot, archive, checkpoint
 
 **Journal**:
@@ -97,7 +97,7 @@ What Agent Hub keeps about an Installation it created: where it came from, when,
 _Avoid_: metadata, entry, tracking row
 
 **Restore**:
-Writing a backup's paths back over an installation, replacing what is there now.
+Writing a backup's tree back at its target: its files when it has them, absence when it is the undo of a create.
 _Avoid_: revert, rollback, recover, undo
 
 **Setup**:

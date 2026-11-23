@@ -12,7 +12,7 @@ import {
 import { dirname, join, sep } from 'node:path'
 
 import { AGENT_IDS, type AgentId } from '../../shared/agents'
-import type { BackupSummary } from '../../shared/backups'
+import { BACKUP_PHASES, type BackupPhase, type BackupSummary } from '../../shared/backups'
 import { INSTALLATION_STATUSES, type InstallationStatus } from '../../shared/scan'
 import { compareBytes } from '../fs/naming'
 import type { HomeRoot } from '../paths'
@@ -31,6 +31,12 @@ import type { WritePlan } from './plan'
  */
 
 export const BACKUP_FORMAT_VERSION = 1
+
+/** A manifest written before the phase existed reads as a pre-write copy. */
+const DEFAULT_PHASE: BackupPhase = 'before'
+
+const isBackupPhase = (value: unknown): value is BackupPhase =>
+  typeof value === 'string' && (BACKUP_PHASES as readonly string[]).includes(value)
 
 export interface RestorableRecord {
   readonly origin: { readonly kind: 'local-path' | 'git-url'; readonly path: string }
@@ -54,7 +60,16 @@ export interface BackupManifest {
   readonly fileCount: number
   readonly totalBytes: number
   readonly entries: readonly TreeEntry[]
-  /** A remove or restore of a Managed Installation captures the record it had. */
+  /**
+   * Which side of the write the entries describe. An install's `after` backup
+   * is the Managed state; a remove's or restore's `before` backup is what it
+   * replaced.
+   */
+  readonly phase: BackupPhase
+  /**
+   * The managed record the backup restores: a remove or restore captures the
+   * record it displaces, and an install captures the record it creates.
+   */
   readonly previousRecord?: RestorableRecord
 }
 
@@ -63,9 +78,17 @@ export interface CaptureBackupOptions {
   readonly home: HomeRoot
   readonly plan: WritePlan
   /**
-   * The managed record the backed-up paths belonged to, when they did. A remove
-   * or restore writes it into the manifest so restoring rebuilds the
-   * Installation's identity as well as its files (`backup-format.md`).
+   * The tree to mirror. A remove or restore copies the target; an install
+   * passes its source, because the state it is about to create is the state a
+   * later restore must reproduce.
+   */
+  readonly copyFrom?: string
+  /** `after` for an install; a remove or restore is `before`. */
+  readonly phase?: BackupPhase
+  /**
+   * The managed record the backed-up paths restore, when they have one. A
+   * remove or restore writes the record it displaces; an install writes the
+   * record it creates (`backup-format.md`).
    */
   readonly previousRecord?: RestorableRecord
   readonly now?: () => Date
@@ -78,10 +101,12 @@ const MANIFEST = 'manifest.json'
 export const backupFilesPath = (backupsRoot: string, id: string): string => join(backupsRoot, id, FILES)
 
 /**
- * Copy the target into a new backup. An absent target is backed up as an empty
- * tree so the journal always has an undo (`backup-format.md`), and a symlinked
- * target is backed up as the link it is — never as the directory it points at,
- * which a remove must leave intact.
+ * Copy a tree into a new backup. A remove or restore mirrors the target it
+ * replaces; an install mirrors the source it writes, so the Managed state is
+ * the tree a later restore puts back. An absent target is still backed up as
+ * an empty tree when nothing else is named, so the journal always has an undo
+ * (`backup-format.md`), and a symlinked target is backed up as the link it is —
+ * never as the directory it points at, which a remove must leave intact.
  */
 export const captureBackup = (options: CaptureBackupOptions): BackupManifest => {
   const now = options.now ?? (() => new Date())
@@ -90,21 +115,24 @@ export const captureBackup = (options: CaptureBackupOptions): BackupManifest => 
   const temporary = join(options.backupsRoot, `.tmp-${id}`)
   const final = join(options.backupsRoot, id)
   const files = join(temporary, FILES)
+  const copyFrom = options.copyFrom ?? options.plan.targetPath
+  const phase = options.phase ?? DEFAULT_PHASE
 
   mkdirSync(temporary, { recursive: true })
 
   const isTargetPresent = pathExists(options.plan.targetPath)
-  const targetStat = isTargetPresent ? lstatSync(options.plan.targetPath) : null
+  const isSourcePresent = pathExists(copyFrom)
+  const sourceStat = isSourcePresent ? lstatSync(copyFrom) : null
   // `collectTree` refuses a symlink that leaves its root, and every root link
   // does. The entry is the link itself, so it is named here and the mirror is
   // still `copyTree`, which copies a root link as a link.
   const linkEntry: TreeEntry | null =
-    targetStat !== null && targetStat.isSymbolicLink()
+    sourceStat !== null && sourceStat.isSymbolicLink()
       ? {
           path: '',
           type: 'symlink',
-          mode: targetStat.mode & 0o7777,
-          symlinkTarget: readlinkSync(options.plan.targetPath),
+          mode: sourceStat.mode & 0o7777,
+          symlinkTarget: readlinkSync(copyFrom),
         }
       : null
 
@@ -113,17 +141,17 @@ export const captureBackup = (options: CaptureBackupOptions): BackupManifest => 
     entries = [linkEntry]
   } else {
     mkdirSync(files, { recursive: true })
-    entries = isTargetPresent ? collectTree(options.plan.targetPath) : collectTree(files)
+    entries = isSourcePresent ? collectTree(copyFrom) : collectTree(files)
   }
 
-  const hash = isTargetPresent ? treeHash(options.plan.targetPath) : treeHash(files)
+  const hash = isSourcePresent ? treeHash(copyFrom) : treeHash(files)
   if (hash === null) {
     removeTree(temporary)
-    throw new Error(`the backup tree could not be hashed: ${options.plan.targetPath}`)
+    throw new Error(`the backup tree could not be hashed: ${copyFrom}`)
   }
 
   try {
-    if (isTargetPresent) copyTree(options.plan.targetPath, files)
+    if (isSourcePresent) copyTree(copyFrom, files)
 
     // The manifest is the definition of a complete backup, so a copy that does
     // not read back as the tree it came from must never get one. This is also
@@ -145,11 +173,12 @@ export const captureBackup = (options: CaptureBackupOptions): BackupManifest => 
     resourceName: options.plan.resourceName,
     targetPath: storedPath(options.home, options.plan.targetPath),
     targetExisted: isTargetPresent,
-    status: options.plan.targetStatus,
+    status: phase === 'after' ? 'managed' : options.plan.targetStatus,
     treeHash: hash,
     fileCount: filesOnly.length,
     totalBytes: filesOnly.reduce((total, entry) => total + (entry.size ?? 0), 0),
     entries,
+    phase,
     ...(options.previousRecord === undefined ? {} : { previousRecord: options.previousRecord }),
   }
 
@@ -279,7 +308,19 @@ const parseManifest = (text: string, id: string): ManifestParse => {
     return unreadable(`the manifest has an unusable previous record: ${id}`)
   }
 
-  return { isOk: true, manifest: parsed as unknown as BackupManifest }
+  // The phase was added after format 1 shipped, so an older manifest has none
+  // and reads as a pre-write copy. An after phase is an install's record
+  // source and cannot restore identity without it.
+  const phase = parsed.phase === undefined ? DEFAULT_PHASE : parsed.phase
+  if (!isBackupPhase(phase)) {
+    return unreadable(`the manifest has an unknown phase: ${id}`)
+  }
+  if (phase === 'after') {
+    if (parsed.operation !== 'install') return unreadable(`an after phase is not an install: ${id}`)
+    if (parsed.previousRecord === undefined) return unreadable(`an after phase has no record: ${id}`)
+  }
+
+  return { isOk: true, manifest: { ...(parsed as unknown as BackupManifest), phase } }
 }
 
 /** The manifest, or null when it is absent, unparseable or a newer format. */
@@ -346,6 +387,7 @@ export const listBackupSummaries = (backupsRoot: string): BackupSummary[] => {
           resourceName: manifest.resourceName,
           targetPath: manifest.targetPath,
           targetExisted: manifest.targetExisted,
+          phase: manifest.phase,
           status: manifest.status,
           fileCount: manifest.fileCount,
           totalBytes: manifest.totalBytes,
@@ -474,12 +516,21 @@ const RESTORE_STAGE = 'restore'
 const REPLACED_STAGE = 'replaced'
 
 /**
- * Put a backup's files back at `targetPath`. The copy lands in a sibling stage
- * first. The target is renamed aside rather than deleted, so a crash between
- * the two renames leaves the old tree recoverable beside the target; the
- * journal is still `swapped`, so the next launch retries the rollback.
+ * Whether a user restore writes a tree rather than removing the target.
+ * Rollback is different by design: it returns to the pre-write state, which for
+ * an install is absence even though its `after` backup holds the files.
  */
-export const restoreBackup = (options: {
+export const isBackupWritingTarget = (manifest: Pick<BackupManifest, 'targetExisted' | 'phase'>): boolean =>
+  manifest.targetExisted || manifest.phase === 'after'
+
+/**
+ * Roll a write back to the state its backup describes. An absent-target backup
+ * removes the target; otherwise the copy lands in a sibling stage first. The
+ * target is renamed aside rather than deleted, so a crash between the two
+ * renames leaves the old tree recoverable beside the target; the journal is
+ * still `swapped`, so the next launch retries the rollback.
+ */
+export const rollbackFromBackup = (options: {
   readonly backupsRoot: string
   readonly id: string
   readonly targetPath: string

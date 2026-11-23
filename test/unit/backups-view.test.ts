@@ -33,6 +33,7 @@ const backup = (overrides: Partial<BackupSummary> = {}): BackupSummary => ({
   resourceName: 'deploy',
   targetPath: '.config/opencode/skills/deploy',
   targetExisted: true,
+  phase: 'before',
   status: 'managed',
   fileCount: 7,
   totalBytes: 18422,
@@ -81,7 +82,7 @@ const restorePlan = (overrides: Partial<WritePlan> = {}): WritePlan => ({
   expectedTargetHash: 'sha256:target',
   backupId: 'bkp_1',
   restore: {
-    targetExisted: true,
+    writesTarget: true,
     recreatedPaths: ['SKILL.md', 'scripts/run.sh'],
     driftedFiles: ['reference.md'],
     targetBytes: 9000,

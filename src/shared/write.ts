@@ -138,7 +138,8 @@ export type InstallationStatusOrAbsent = z.infer<typeof InstallationStatusOrAbse
  */
 export const RestoreDetailSchema = z
   .object({
-    targetExisted: z.boolean(),
+    /** True when the restore writes a tree; false when it restores absence. */
+    writesTarget: z.boolean(),
     recreatedPaths: z.array(z.string()).readonly(),
     driftedFiles: z.array(z.string()).readonly(),
     /** Bytes the current target occupies, which the undo backup must copy. */

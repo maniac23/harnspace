@@ -167,7 +167,7 @@ describe('restoring a backup', () => {
 
     const plan = restorePlanFor(home, composition, removal.id, readIndex(db))
     expect(plan.conflicts).toEqual([])
-    expect(plan.restore).toMatchObject({ targetExisted: true, recreatedPaths: ['SKILL.md', 'reference.md'] })
+    expect(plan.restore).toMatchObject({ writesTarget: true, recreatedPaths: ['SKILL.md', 'reference.md'] })
 
     const restored = await writes.restore(plan)
 
@@ -231,7 +231,7 @@ describe('restoring a backup', () => {
     expect(installationOf(undone.scan)?.status).toBe('managed')
   })
 
-  it('undoes an install by restoring the snapshot taken before it', async () => {
+  it("restores an install's own backup to Managed after a hand edit", async () => {
     const home = fixtureHome()
     writeSourceSkill(home)
     home.write('.config/opencode/opencode.json', '{}')
@@ -240,7 +240,40 @@ describe('restoring a backup', () => {
 
     await writes.install(planInstallFor(home))
     const installBackup = backupOf(composition, 'install')
-    expect(installBackup.targetExisted).toBe(false)
+    expect(installBackup).toMatchObject({ phase: 'after', targetExisted: false, fileCount: 2 })
+
+    // The install's own backup is the last known good state; a hand edit must
+    // be named before the restore and undone by it.
+    home.write(`${TARGET}/SKILL.md`, '---\nname: deploy\ndescription: Edited by hand.\n---\n')
+    const plan = restorePlanFor(home, composition, installBackup.id, readIndex(db))
+    expect(plan.entries.every((entry) => entry.action === 'replace')).toBe(true)
+    expect(plan.restore?.driftedFiles).toEqual(['SKILL.md'])
+
+    const restored = await writes.restore(plan)
+
+    expect(restored.outcome.state).toBe('committed')
+    expect(readFileSync(home.home.resolve(`${TARGET}/SKILL.md`), 'utf8')).toBe(SKILL)
+    expect(managedRow(db)?.tree_hash).toBe(installBackup.treeHash)
+    if (restored.scan === null) throw new Error('a committed restore must be followed by a scan')
+    expect(installationOf(restored.scan)?.status).toBe('managed')
+  })
+
+  it('restores a pre-phase absent-target backup by removing the Installation', async () => {
+    const home = fixtureHome()
+    writeSourceSkill(home)
+    home.write('.config/opencode/opencode.json', '{}')
+    const composition = compositionOver(home)
+    const { db, writes } = composition.open()
+
+    await writes.install(planInstallFor(home))
+    const installBackup = backupOf(composition, 'install')
+
+    // A manifest written before `phase` existed described the absent target,
+    // so restoring it is the undo of the create rather than a content restore.
+    const manifestPath = join(backupsDirOf(composition), installBackup.id, 'manifest.json')
+    const parsed = JSON.parse(readFileSync(manifestPath, 'utf8')) as Record<string, unknown>
+    delete parsed.previousRecord
+    writeFileSync(manifestPath, JSON.stringify({ ...parsed, phase: 'before' }))
 
     const plan = restorePlanFor(home, composition, installBackup.id, readIndex(db))
     expect(plan.entries.every((entry) => entry.action === 'delete')).toBe(true)
