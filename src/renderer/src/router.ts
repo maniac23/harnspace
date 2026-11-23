@@ -16,6 +16,13 @@ import SkillDetailView from './views/SkillDetailView.vue'
 import SkillsPlaceholderView from './views/SkillsPlaceholderView.vue'
 import SkillsView from './views/SkillsView.vue'
 
+declare module 'vue-router' {
+  interface RouteMeta {
+    /** Renders the shared navigation column (`renderer-host.md`, The navigation column). */
+    readonly hasNavigation?: boolean
+  }
+}
+
 /**
  * The routes this build registers. The skills detail is a child of the section
  * route, so the toolbar and list stay mounted while the selection changes
@@ -25,24 +32,55 @@ import SkillsView from './views/SkillsView.vue'
  */
 export const routes: RouteRecordRaw[] = [
   { path: '/', redirect: SHIPPED_ROUTE_PATHS.dashboard },
-  { path: SHIPPED_ROUTE_PATHS.dashboard, name: 'dashboard', component: DashboardView },
+  {
+    path: SHIPPED_ROUTE_PATHS.dashboard,
+    name: 'dashboard',
+    component: DashboardView,
+    meta: { hasNavigation: true },
+  },
   {
     path: SHIPPED_ROUTE_PATHS.skills,
     component: SkillsView,
+    meta: { hasNavigation: true },
     children: [
       { path: '', name: 'skills', component: SkillsPlaceholderView },
       { path: ':name', name: 'skill-detail', component: SkillDetailView },
     ],
   },
-  { path: SHIPPED_ROUTE_PATHS.agents, name: 'agents', component: AgentsView },
-  { path: SHIPPED_ROUTE_PATHS.plugins, name: 'plugins', component: PluginsView },
-  { path: SHIPPED_ROUTE_PATHS.mcp, name: 'mcp', component: McpView },
-  { path: SHIPPED_ROUTE_PATHS.mcpDetail, name: 'mcp-detail', component: McpDetailView },
+  { path: SHIPPED_ROUTE_PATHS.agents, name: 'agents', component: AgentsView, meta: { hasNavigation: true } },
+  { path: SHIPPED_ROUTE_PATHS.plugins, name: 'plugins', component: PluginsView, meta: { hasNavigation: true } },
+  { path: SHIPPED_ROUTE_PATHS.mcp, name: 'mcp', component: McpView, meta: { hasNavigation: true } },
+  {
+    path: SHIPPED_ROUTE_PATHS.mcpDetail,
+    name: 'mcp-detail',
+    component: McpDetailView,
+    meta: { hasNavigation: true },
+  },
   { path: SHIPPED_ROUTE_PATHS.settings, redirect: SHIPPED_ROUTE_PATHS.settingsGeneral },
-  { path: SHIPPED_ROUTE_PATHS.settingsGeneral, name: 'settings-general', component: SettingsGeneralView },
-  { path: SHIPPED_ROUTE_PATHS.settingsAgents, name: 'settings-agents', component: SettingsAgentsView },
-  { path: SHIPPED_ROUTE_PATHS.settingsAbout, name: 'settings-about', component: AboutView },
-  { path: SHIPPED_ROUTE_PATHS.settingsBackups, name: 'settings-backups', component: BackupsView },
+  {
+    path: SHIPPED_ROUTE_PATHS.settingsGeneral,
+    name: 'settings-general',
+    component: SettingsGeneralView,
+    meta: { hasNavigation: true },
+  },
+  {
+    path: SHIPPED_ROUTE_PATHS.settingsAgents,
+    name: 'settings-agents',
+    component: SettingsAgentsView,
+    meta: { hasNavigation: true },
+  },
+  {
+    path: SHIPPED_ROUTE_PATHS.settingsAbout,
+    name: 'settings-about',
+    component: AboutView,
+    meta: { hasNavigation: true },
+  },
+  {
+    path: SHIPPED_ROUTE_PATHS.settingsBackups,
+    name: 'settings-backups',
+    component: BackupsView,
+    meta: { hasNavigation: true },
+  },
   { path: SHIPPED_ROUTE_PATHS.setup, name: 'setup', component: SetupView },
   { path: '/:pathMatch(.*)*', name: 'not-found', component: NotFoundView },
 ]

@@ -14,7 +14,9 @@ import { productionContentSecurityPolicy } from '../../src/main/csp'
  */
 const appBundle = join('dist', `mac${process.arch === 'arm64' ? '-arm64' : ''}`, 'Agent Hub.app')
 const executablePath = join(appBundle, 'Contents', 'MacOS', 'Agent Hub')
-const DASHBOARD_URL = 'app://agent-hub/dashboard'
+const ORIGIN = 'app://agent-hub'
+const DASHBOARD_URL = `${ORIGIN}/dashboard`
+const SKILLS_URL = `${ORIGIN}/skills`
 
 let app: ElectronApplication
 let page: Page
@@ -120,6 +122,35 @@ test('the first paint already carries the version, the scan and its counts from 
   await expect(page.getByTestId('dashboard-count-mcp')).toHaveText('1')
   await expect(page.getByTestId('dashboard-agents-available')).toHaveText('1')
   await expect(page.getByText('Counts arrive with the first scan.')).toHaveCount(0)
+})
+
+test('the navigation column reaches every section with Tab and Enter', async () => {
+  await app.evaluate(async ({ BrowserWindow }, url) => {
+    await BrowserWindow.getAllWindows()[0]?.loadURL(url)
+  }, DASHBOARD_URL)
+  await expect(page.getByTestId('dashboard')).toBeVisible()
+
+  // Tab from the document reaches the column first, in its one order.
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+  const tabbed: (string | null)[] = []
+  for (let index = 0; index < 6; index += 1) {
+    await page.keyboard.press('Tab')
+    tabbed.push(await page.evaluate(() => document.activeElement?.getAttribute('data-section') ?? null))
+  }
+  expect(tabbed).toEqual(['dashboard', 'skills', 'plugins', 'mcp', 'agents', 'settings'])
+
+  // Skills was the section with no entry point; it is now one Enter from the column.
+  await page.locator('[data-testid="app-sidebar-link"][data-section="skills"]').focus()
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(SKILLS_URL)
+  await expect(page.getByTestId('skills')).toBeVisible()
+
+  // The other five resolve to their section screens from the same column.
+  for (const section of ['plugins', 'mcp', 'agents', 'settings', 'dashboard'] as const) {
+    await page.locator(`[data-testid="app-sidebar-link"][data-section="${section}"]`).focus()
+    await page.keyboard.press('Enter')
+    await expect(page.getByTestId(section === 'settings' ? 'settings-general' : section)).toBeVisible()
+  }
 })
 
 test('exposes the bridge and nothing of Electron or Node', async () => {

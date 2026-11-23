@@ -23,8 +23,9 @@
 </template>
 
 <script setup lang="ts">
-import { RouterLink, useRoute } from 'vue-router'
+import { RouterLink } from 'vue-router'
 
+import { useCurrentPath } from '../../composables/useCurrentPath'
 import { SHIPPED_ROUTE_PATHS } from '../../routes'
 
 /**
@@ -39,6 +40,5 @@ const ITEMS = [
   { section: 'about', label: 'About', to: SHIPPED_ROUTE_PATHS.settingsAbout },
 ] as const
 
-const route = useRoute()
-const isCurrent = (to: string): boolean => route.path === to
+const { isCurrent } = useCurrentPath({ exact: true })
 </script>

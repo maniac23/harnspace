@@ -164,6 +164,15 @@ Rules that keep the table honest:
 - **Detail routes exist for addressability, not for history chrome.** There is no back/forward affordance in the UI; the window has no such buttons and the app menu is post-MVP. History mode buys reload, logs and the attention list's links, and nothing else.
 - **Nothing is persisted.** No last-route restore, no route in app metadata, no OS-registered URL scheme. A relaunch starts where every launch starts.
 
+## The navigation column
+
+Every route whose record carries `meta.hasNavigation` renders the shared `AppSidebar` from `App.vue`: Dashboard, Skills, Plugins, MCP servers, Agents and Settings, including their detail and Settings child routes. Setup and NotFound do not — the first is a flow rather than a section, and the second is not a destination.
+
+- **Six links, in that order, and no other navigation.** Each row is a real `<a>`, so Tab reaches the column before the screen's own content and Enter navigates. A section stays current for its children: `/skills/:name`, `/mcp/:name` and every Settings pane mark their parent with `aria-current="page"`.
+- **The column uses no new value.** It is `size-sidebar-width` wide, a row is `size-row-sidebar`, and its top offset is `size-toolbar`, all from [`tokens.json`](../design/tokens.json).
+- **The column paints no background.** The window's vibrancy material shows through (`visual-language.md`, Glass); the content column paints `canvas`, and the per-screen header links remain content links rather than a second navigation.
+- **The column sits outside `RouterView`,** so changing a skill selection or an MCP drill-down never remounts it.
+
 ## Startup ordering
 
 Main decides the first URL, before the window is shown: read the setup-completed flag from app metadata, then load `app://agent-hub/setup/1` or `app://agent-hub/dashboard`.
@@ -198,3 +207,4 @@ Written when application code exists; #13 owns when.
 2. **Param round-trip** — skill and MCP names containing `/`, `%` and spaces survive `/skills/:name` and `/mcp/:name`, or fail loudly enough that the `?name=` fallback is taken.
 3. **Packaged load** — one Playwright `_electron` test that the built app reaches `/dashboard` from inside `app.asar` over `app://`. This is the only environment where rule 5's asar read and the scheme registration can be wrong.
 4. **Derived links resolve** — every href the renderer's derive layer emits matches a path in this table or a pending entry in `src/renderer/src/routes.ts`. A dead link fails a test instead of waiting for a review opinion.
+5. **Navigation column** — a mounted test asserts the six links, their order and the current section on every section route, and that Setup and NotFound render without it. The packaged boot suite proves Tab reaches the column and Enter opens each section.

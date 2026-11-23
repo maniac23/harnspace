@@ -562,6 +562,7 @@ const focusSnapshot = (page) =>
       tag: active.tagName.toLowerCase(),
       testId: active.getAttribute('data-testid'),
       role: active.getAttribute('role'),
+      section: active.getAttribute('data-section'),
       name: (active.getAttribute('aria-label') ?? active.textContent ?? '').trim().slice(0, 60),
       href: active.getAttribute('href'),
     }
@@ -575,6 +576,8 @@ const tabThrough = async (page, count) => {
   }
   return seen
 }
+
+const SECTION_ORDER = ['dashboard', 'skills', 'plugins', 'mcp', 'agents', 'settings']
 
 const partKeyboard = async () => {
   const dataDir = freshDataDir('keyboard')
@@ -590,10 +593,16 @@ const partKeyboard = async () => {
       await waitForDashboard(page)
 
       const dashboardTabs = await tabThrough(page, 20)
-      const dashboardLinks = dashboardTabs.filter((entry) => entry?.tag === 'a').map((entry) => entry.href)
+      const dashboardLinks = dashboardTabs
+        .filter((entry) => entry?.tag === 'a' && entry?.testId !== 'app-sidebar-link')
+        .map((entry) => entry.href)
+      const sidebarSections = dashboardTabs
+        .filter((entry) => entry?.testId === 'app-sidebar-link')
+        .map((entry) => entry?.section)
+        .slice(0, SECTION_ORDER.length)
 
-      // Activate Settings with the keyboard alone.
-      await page.evaluate(() => document.querySelector('[data-testid="dashboard-settings-link"]')?.focus())
+      // Activate Settings with the keyboard alone, from the column.
+      await page.locator('[data-testid="app-sidebar-link"][data-section="settings"]').focus()
       await page.keyboard.press('Enter')
       await page.waitForURL('**/settings/general')
 
@@ -611,13 +620,19 @@ const partKeyboard = async () => {
       const themeRestored = (await readAppState(page)).data?.settings?.theme ?? null
       const themeKeyboard = { afterSpace: themeAfterSpace, restored: themeRestored }
 
-      // Skills: reachable from a link anywhere in the app?
+      // Skills: the column is the entry point that was missing, so it is used
+      // rather than a direct visit.
       const skillLinks = await page.evaluate(() =>
         Array.from(document.querySelectorAll('a[href*="/skills"]')).map((link) => link.getAttribute('href')),
       )
 
-      await visit(page, '/skills')
-      await page.waitForSelector('[data-testid="skills-filter"]')
+      await page.locator('[data-testid="app-sidebar-link"][data-section="skills"]').focus()
+      await page.keyboard.press('Enter')
+      await page.waitForURL('**/skills')
+      const skillsOpened = await page
+        .waitForSelector('[data-testid="skills-filter"]', { timeout: 5000 })
+        .then(() => true)
+        .catch(() => false)
       const skillsTabs = await tabThrough(page, 15)
 
       // ⌘F, arrow selection, Enter and Esc are the documented model.
@@ -655,7 +670,9 @@ const partKeyboard = async () => {
       }
 
       // MCP drill-down through a link, then Back.
-      await visit(page, '/mcp')
+      await page.locator('[data-testid="app-sidebar-link"][data-section="mcp"]').focus()
+      await page.keyboard.press('Enter')
+      await page.waitForURL('**/mcp')
       const mcpLinks = await page.evaluate(() =>
         Array.from(document.querySelectorAll('[data-testid="mcp-name"]')).map((link) => link.getAttribute('href')),
       )
@@ -664,7 +681,9 @@ const partKeyboard = async () => {
       report.parts.keyboard = {
         setupSkipReached,
         dashboardLinks,
+        sidebarSections,
         skillsLinksAnywhere: skillLinks,
+        skillsOpened,
         settingsTabs,
         themeControls: themeKeyboard,
         skillsTabs,
@@ -678,9 +697,12 @@ const partKeyboard = async () => {
         criteria: {
           skipReachable: setupSkipReached,
           dashboardLinksReachable: dashboardLinks.length >= 4,
+          sidebarReachable:
+            sidebarSections.length === SECTION_ORDER.length &&
+            sidebarSections.every((section, index) => section === SECTION_ORDER[index]),
           settingsReachable: settingsTabs.some((entry) => entry?.href === '/settings/backups'),
           themeKeyboard: themeAfterSpace === 'dark' && themeRestored === 'system',
-          skillsReachable: skillLinks.length > 0,
+          skillsReachable: skillLinks.includes('/skills') && skillsOpened,
           skillsKeyboardModel: filterFocused?.testId === 'skills-filter' && afterEnter?.testId === 'skills-detail-pane',
           installMenuKeyboard: installMenuOpen && installMenuClosed,
           detailMenuKeyboard: detailMenu === null || (detailMenu.menuOpen && detailMenu.closed),

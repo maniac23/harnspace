@@ -1,7 +1,27 @@
 <template>
-  <RouterView />
+  <div class="flex h-screen overflow-hidden">
+    <AppSidebar v-if="isNavigationShown" />
+
+    <div class="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto bg-canvas">
+      <RouterView />
+    </div>
+  </div>
 </template>
 
 <script setup lang="ts">
-import { RouterView } from 'vue-router'
+import { computed } from 'vue'
+import { RouterView, useRoute } from 'vue-router'
+
+import AppSidebar from './components/AppSidebar/AppSidebar.vue'
+
+/**
+ * The one shell every section route shares: the navigation column, then the
+ * content column the screen owns. The sidebar sits outside `RouterView`, so it
+ * is not re-created when a detail route changes, and the content column paints
+ * the opaque canvas while the column itself stays transparent for vibrancy
+ * (`docs/architecture/renderer-host.md`, The navigation column). Setup is a
+ * first-run flow, not a section, and NotFound is not a destination.
+ */
+const route = useRoute()
+const isNavigationShown = computed(() => route.meta.hasNavigation === true)
 </script>
