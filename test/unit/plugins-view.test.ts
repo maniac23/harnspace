@@ -79,6 +79,8 @@ const appState = (scan: ScanResult): AppState => ({
   settings: { theme: 'system', agentSelection: ['claude-code', 'codex', 'opencode'] },
   adapters,
   scan,
+  backups: [],
+  backupsPruned: 0,
 })
 
 /** Claude and Codex with a manifest each, OpenCode with a module and a package. */

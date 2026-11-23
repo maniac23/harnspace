@@ -84,6 +84,8 @@ const appState = (scan: ScanResult, revision = 1): AppState => ({
   settings: { theme: 'system', agentSelection: ['claude-code', 'codex', 'opencode'] },
   adapters,
   scan,
+  backups: [],
+  backupsPruned: 0,
 })
 
 const plan = (overrides: Partial<WritePlan> = {}): WritePlan => ({
@@ -127,7 +129,7 @@ const stubBridge = (): BridgeStub => {
   const bridge: BridgeStub = {
     writes: {
       previewInstall: vi.fn(async () => ({ ok: true, data: { kind: 'planned', planId: 'plan_1', plan: plan() } })),
-      execute: vi.fn(async () => ({ ok: true, data: { status: 'committed' } })),
+      execute: vi.fn(async () => ({ ok: true, data: { status: 'committed', pruned: 0 } })),
     },
     system: { reveal: vi.fn(async () => ({ ok: true, data: null })) },
   }
@@ -360,7 +362,7 @@ describe('the install flow', () => {
     await flushPromises()
     expect(wrapper.find('[data-testid="write-sheet"]').exists()).toBe(true)
 
-    write.resolve({ ok: true, data: { status: 'committed' } })
+    write.resolve({ ok: true, data: { status: 'committed', pruned: 0 } })
     await flushPromises()
   })
 

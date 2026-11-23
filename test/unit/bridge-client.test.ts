@@ -18,6 +18,8 @@ const state: AppState = {
   settings: { theme: 'system', agentSelection: ['codex'] },
   adapters: [],
   scan: null,
+  backups: [],
+  backupsPruned: 0,
 }
 
 /** A bridge whose replies are deliberately allowed to break the contract. */

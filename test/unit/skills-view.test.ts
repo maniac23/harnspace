@@ -100,6 +100,8 @@ const appState = (scan: ScanResult): AppState => ({
   settings: { theme: 'system', agentSelection: ['claude-code', 'codex', 'opencode'] },
   adapters,
   scan,
+  backups: [],
+  backupsPruned: 0,
 })
 
 const baseScan = (): ScanResult =>

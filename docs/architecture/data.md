@@ -124,7 +124,7 @@ Deleting the file is the same operation plus the durable tables: every Installat
 
 ## Backups are not indexed
 
-The presence of `manifest.json` is the definition of a complete backup, and `AppState.backups` is a manifest minus its file entries ([`backup-format.md`](backup-format.md), [`ipc.md`](ipc.md)). A table would be a second truth that can disagree with the directory the user can open in Finder, so there is none: at boot main reads the ≤ 20 manifests, sets `usable` from whether each parses and its `formatVersion` is understood, and orders them by the time-sortable directory name. Entries, sizes and hashes are verified when a restore is previewed, never when a list is drawn.
+The presence of `manifest.json` is the definition of a complete backup, and `AppState.backups` is a manifest minus its file entries ([`backup-format.md`](backup-format.md), [`ipc.md`](ipc.md)). A table would be a second truth that can disagree with the directory the user can open in Finder, so there is none: at boot and on every state mutation main reads the ≤ 20 manifests, sets `usable` from whether each parses and its `formatVersion` is understood, and orders them by the time-sortable directory name. A directory whose manifest cannot be read is listed as unusable with only its id, so it can still be deleted; hiding it would leave a backup the user can neither restore nor remove. Entries, sizes and hashes are verified when a restore is previewed, never when a list is drawn.
 
 ## Settings and app metadata
 

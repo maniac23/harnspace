@@ -7,13 +7,21 @@ import type { AdapterDescriptor } from '../../shared/adapters/types'
 import type { AgentId } from '../../shared/agents'
 import type { InstallationRef } from '../../shared/ipc/state'
 import { normaliseResourceName, type Installation, type ScanResult } from '../../shared/scan'
-import type { PlanOrigin, PreviewInstallInput, PreviewOutcome, PreviewRemoveInput } from '../../shared/write'
+import type {
+  PlanOrigin,
+  PreviewInstallInput,
+  PreviewOutcome,
+  PreviewRemoveInput,
+  PreviewRestoreInput,
+} from '../../shared/write'
 import { resolveHomePath } from '../adapters/home-path'
 import { IpcRefusal } from '../ipc/refusal'
 import type { HomeRoot } from '../paths'
 import type { Caps } from '../scan/caps'
-import { planInstall, planRemove } from './plan'
+import { readBackupManifest, resolveBackupDirectory } from './backup'
+import { planInstall, planRemove, planRestore } from './plan'
 import type { PlanStore } from './plan-store'
+import { resolveStoredPath } from './paths'
 import { readersOf, readersOfFolder } from './readers'
 
 /**
@@ -29,6 +37,8 @@ import { readersOf, readersOfFolder } from './readers'
 
 export interface PreviewServiceOptions {
   readonly home: HomeRoot
+  /** Where backups live; a restore's source and its own undo. */
+  readonly backupsRoot: string
   readonly adapters: readonly AdapterDescriptor[]
   readonly readScan: () => ScanResult | null
   readonly plans: PlanStore
@@ -48,6 +58,7 @@ export interface PreviewServiceOptions {
 export interface PreviewService {
   install(input: PreviewInstallInput): Promise<PreviewOutcome>
   remove(input: PreviewRemoveInput): Promise<PreviewOutcome>
+  restore(input: PreviewRestoreInput): Promise<PreviewOutcome>
 }
 
 const adapterOf = (adapters: readonly AdapterDescriptor[], agentId: AgentId): AdapterDescriptor | undefined =>
@@ -170,5 +181,38 @@ export const createPreviewService = (options: PreviewServiceOptions): PreviewSer
     return { kind: 'planned', ...options.plans.keep(plan) }
   }
 
-  return { install, remove }
+  /**
+   * A restore preview is the backup's own identity and the target it will land
+   * on. The manifest is read for that identity and for the readers of the path;
+   * `planRestore` then verifies all three levels, so a corrupt backup becomes a
+   * blocked plan rather than a write. A manifest that cannot be read at all has
+   * no identity to plan against, so it is refused — the list already shows it
+   * as unusable with Delete and Reveal as its only actions.
+   */
+  const restore = async (input: PreviewRestoreInput): Promise<PreviewOutcome> => {
+    if (resolveBackupDirectory(options.backupsRoot, input.backupId) === null) throw new IpcRefusal('not-found')
+
+    const manifest = readBackupManifest(options.backupsRoot, input.backupId)
+    if (manifest === null) throw new IpcRefusal('not-permitted')
+
+    const scan = options.readScan()
+    const targetPath = resolveStoredPath(options.home, manifest.targetPath)
+    const planned = planRestore({
+      home: options.home,
+      backupsRoot: options.backupsRoot,
+      backupId: input.backupId,
+      targetStatus: targetStatusOf(scan, targetPath),
+      otherReaders: readersOf({
+        scan,
+        agentId: manifest.agentId,
+        sourceId: manifest.sourceId,
+        targetPath,
+      }),
+    })
+    if (planned.kind === 'unusable') throw new IpcRefusal('not-permitted')
+
+    return { kind: 'planned', ...options.plans.keep(planned.plan) }
+  }
+
+  return { install, remove, restore }
 }

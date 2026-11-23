@@ -10,6 +10,7 @@ import { RESOURCE_KINDS, type ResourceKind } from '../../../shared/scan'
 import { WriteProgressSchema, type WriteProgress } from '../../../shared/write'
 import {
   cancelScan as requestCancelScan,
+  deleteBackup as requestDeleteBackup,
   readAppState,
   startScan as requestStartScan,
   subscribeToScanProgress,
@@ -18,6 +19,7 @@ import {
 } from '../bridge/client'
 import { deriveAttentionSurface, type AttentionSurface } from '../derive/attention'
 import { deriveAgentsSurface, type AgentsSurface } from '../derive/agents'
+import { deriveBackupsSurface, type BackupsSurface } from '../derive/backups'
 import { deriveMcpSurface, type McpSurface } from '../derive/mcp'
 import { derivePluginsSurface, type PluginsSurface } from '../derive/plugins'
 import { deriveSkillsSurface, type SkillsSurface } from '../derive/skills'
@@ -186,6 +188,17 @@ export const useAppStateStore = defineStore('appState', () => {
   /** The same availability the Agents screen shows, asked as one number. */
   const availableAgentCount = computed(() => agents.value.summary.available)
 
+  /** The Backups screen's rows, from the manifests in the one pushed state. */
+  const backups = computed<BackupsSurface>(() =>
+    deriveBackupsSurface(state.value?.backups ?? [], state.value?.adapters ?? []),
+  )
+
+  /** Retention's running count for this launch, shown after the write sheet closes. */
+  const backupsPruned = computed(() => state.value?.backupsPruned ?? 0)
+
+  /** Permanent deletion; the state push that follows is what removes the row. */
+  const deleteBackup = (backupId: string): Promise<Result<null>> => requestDeleteBackup(backupId)
+
   return {
     state,
     scanProgress,
@@ -197,6 +210,7 @@ export const useAppStateStore = defineStore('appState', () => {
     start,
     startScan: requestStartScan,
     cancelScan,
+    deleteBackup,
     counts,
     availableAgentCount,
     appVersion,
@@ -206,5 +220,7 @@ export const useAppStateStore = defineStore('appState', () => {
     mcp,
     attention,
     agents,
+    backups,
+    backupsPruned,
   }
 })

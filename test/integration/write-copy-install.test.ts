@@ -113,7 +113,7 @@ describe('installing from another agent’s Installation', () => {
 
     await expect(harness.invoke('writes:execute', { planId }, TRUSTED_SENDER)).resolves.toEqual({
       ok: true,
-      data: { status: 'committed' },
+      data: { status: 'committed', pruned: 0 },
     })
 
     expect(readFileSync(home.home.resolve(`${TARGET}/SKILL.md`), 'utf8')).toContain('Ship a release.')

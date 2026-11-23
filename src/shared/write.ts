@@ -1,8 +1,13 @@
 import { z } from 'zod'
 
 import { AGENT_IDS } from './agents'
+import { BackupRefSchema } from './backups'
 import { InstallationRefSchema } from './ipc/state'
 import { INSTALLATION_STATUSES } from './scan'
+import { WRITE_OPERATIONS } from './write-operations'
+
+export { WRITE_OPERATIONS } from './write-operations'
+export type { WriteOperation } from './write-operations'
 
 /**
  * The write plan and the preview handshake, as they cross the bridge
@@ -40,10 +45,6 @@ export const WARNING_CODES = [
 ] as const
 
 export type WarningCode = (typeof WARNING_CODES)[number]
-
-export const WRITE_OPERATIONS = ['install', 'remove', 'restore'] as const
-
-export type WriteOperation = (typeof WRITE_OPERATIONS)[number]
 
 /**
  * The journal's durable states (`write-path.md`). States advance monotonically
@@ -221,6 +222,15 @@ export const PreviewRemoveInputSchema = InstallationRefSchema
 
 export type PreviewRemoveInput = z.infer<typeof PreviewRemoveInputSchema>
 
+/**
+ * `writes:previewRestore` names the backup by id; main verifies it, resolves
+ * its Installation from the manifest and plans against the current target. No
+ * path crosses the bridge (`ipc.md`).
+ */
+export const PreviewRestoreInputSchema = BackupRefSchema
+
+export type PreviewRestoreInput = z.infer<typeof PreviewRestoreInputSchema>
+
 export const ExecuteInputSchema = z
   .object({
     planId: z.string().min(1),
@@ -232,10 +242,12 @@ export type ExecuteInput = z.infer<typeof ExecuteInputSchema>
 /**
  * The outcome of an execute call. A failure is data, not an error code: the
  * step names the write path's own sequence, and an `unresolved` write is
- * `failed` with `step: 'rollback'` (`ipc.md`).
+ * `failed` with `step: 'rollback'` (`ipc.md`). A committed write carries the
+ * backups retention pruned, so the count is visible rather than implied
+ * (`write-path.md`).
  */
 export const WriteOutcomeSchema = z.discriminatedUnion('status', [
-  z.object({ status: z.literal('committed') }).strict(),
+  z.object({ status: z.literal('committed'), pruned: z.number().int().nonnegative() }).strict(),
   z
     .object({
       status: z.literal('failed'),

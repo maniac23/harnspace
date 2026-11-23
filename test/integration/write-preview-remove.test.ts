@@ -227,7 +227,10 @@ describe('the remove preview', () => {
       }),
     )
 
-    await expect(execute(harness, remove.planId)).resolves.toEqual({ ok: true, data: { status: 'committed' } })
+    await expect(execute(harness, remove.planId)).resolves.toEqual({
+      ok: true,
+      data: { status: 'committed', pruned: 0 },
+    })
 
     expect(existsSync(home.home.resolve(TARGET))).toBe(false)
     expect(
@@ -264,7 +267,7 @@ describe('the remove preview', () => {
       }),
     )
 
-    await expect(execute(harness, planId)).resolves.toEqual({ ok: true, data: { status: 'committed' } })
+    await expect(execute(harness, planId)).resolves.toEqual({ ok: true, data: { status: 'committed', pruned: 0 } })
     await expect(execute(harness, planId)).resolves.toEqual({ ok: false, error: { code: 'plan-stale' } })
   })
 

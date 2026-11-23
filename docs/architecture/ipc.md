@@ -196,6 +196,7 @@ type AppState = {
   adapters: readonly AdapterDescriptor[]
   scan: ScanResult | null // null until the first import completes
   backups: readonly BackupSummary[]
+  backupsPruned: number // this launch's retention count, so the count outlives the sheet
 }
 
 type Settings = {
@@ -203,21 +204,23 @@ type Settings = {
   agentSelection: readonly AgentId[]
 }
 
-type BackupSummary = {
-  // the manifest minus `entries` and `previousRecord`
-  id: string
-  createdAt: string
-  operation: 'install' | 'remove' | 'restore'
-  agentId: AgentId
-  sourceId: string
-  resourceName: string
-  targetPath: string
-  targetExisted: boolean
-  status: InstallationStatus
-  fileCount: number
-  totalBytes: number
-  usable: boolean
-}
+type BackupSummary =
+  | { id: string; usable: false }
+  | {
+      // the manifest minus `entries` and `previousRecord`
+      id: string
+      usable: true
+      createdAt: string
+      operation: 'install' | 'remove' | 'restore'
+      agentId: AgentId
+      sourceId: string
+      resourceName: string
+      targetPath: string
+      targetExisted: boolean
+      status: InstallationStatus | 'absent'
+      fileCount: number
+      totalBytes: number
+    }
 
 type SettingsPatch = { theme?: Settings['theme']; agentSelection?: readonly AgentId[] }
 ```
@@ -228,7 +231,8 @@ type SettingsPatch = { theme?: Settings['theme']; agentSelection?: readonly Agen
 - **Every import pushes, even one that changed nothing**, because the bump is what ends the progress display.
 - **The renderer derives everything else**: counts, the attention list, section order, the filter, the detail panes. Main computes only what needs the filesystem or the database. Two implementations of "needs attention" would be one too many.
 - **`adapters` is the registry**, so `Settings → Agents` renders without a scan and a deselected agent still appears there, per `discovery.md`.
-- **`backups` is the manifest without its file entries**, plus `usable`: whether the manifest parses and `formatVersion` is understood. Entries, sizes and hashes are verified when a restore is previewed, not when a list is drawn.
+- **`backups` is the manifest without its file entries**, plus `usable`: whether the manifest parses and `formatVersion` is understood. A usable summary carries every field above; an unusable one carries its id and nothing else, because there is nothing to state. It is listed rather than hidden: a backup the list omits is one the user can neither restore nor delete (`backup-format.md`). Entries, sizes and hashes are verified when a restore is previewed, not when a list is drawn.
+- **`backupsPruned` is this launch's retention count.** Retention runs after a write's follow-up scan, which is also what pushes the state that closes the write sheet, so the count would otherwise be set and discarded in one tick. It is a session fact, not durable: a relaunch starts at zero, and the list itself is the durable truth.
 
 ## Events
 
@@ -254,7 +258,7 @@ type PreviewInstallInput = { agentId: AgentId; from?: InstallationRef }
 
 - **Main keeps the plan** under a single-use `planId` and returns it for display. Sending it back would make the immutable artefact mutable in transit, in the one process the design treats as untrusted.
 - **The sheet is main's, inside the call.** `previewInstall` without `from` opens `dialog.showOpenDialog` itself, so the chosen directory never travels to the renderer and back. A dismissed dialog is `{ kind: 'cancelled' }`, not an error. With `from`, the source is an existing Installation — the "install to another agent" variant — and cancellation is impossible.
-- **The remove and restore previews share this handshake.** Remove lands with its sheet (#40); restore lands with `Settings → Backups` (#41).
+- **The remove and restore previews share this handshake.** Remove's sheet lands with the Skills section (#40); restore's lands with `Settings → Backups` (#41). A restore whose backup cannot be read at all is `not-permitted` with no plan; one whose manifest parses but whose files fail verification is a blocked plan, so the sheet can name the corrupt backup instead of refusing with nothing to show.
 - **A plan is invalidated** by any import, by any write starting, after ten minutes, and by being executed once. An invalidated id is `plan-stale` when executed; the preview UI offers its button again.
 - **Execution consumes the id before touching disk**, so a crash cannot leave a replayable plan.
 - **`writes:progress` emits the journal state before the action it describes**, matching the journal's own rule, and the renderer shows those states rather than inventing its own steps.
@@ -262,12 +266,12 @@ type PreviewInstallInput = { agentId: AgentId; from?: InstallationRef }
 
 ```ts
 type WriteOutcome =
-  { status: 'committed' } | { status: 'failed'; journalId: string; step: WriteStep; backupId?: string }
+  { status: 'committed'; pruned: number } | { status: 'failed'; journalId: string; step: WriteStep; backupId?: string }
 
 type WriteStep = 'plan' | 'backup' | 'stage' | 'swap' | 'verify' | 'commit' | 'rollback'
 ```
 
-The step names the write path's own sequence, so the moment-of-failure message can be specific without a second taxonomy. An `unresolved` write is `failed` with `step: 'rollback'`; its backup is named and Reveal is the way out. The retained backup and the next scan's condition are the other two surfaces `write-path.md` promises.
+The step names the write path's own sequence, so the moment-of-failure message can be specific without a second taxonomy. An `unresolved` write is `failed` with `step: 'rollback'`; its backup is named and Reveal is the way out. The retained backup and the next scan's condition are the other two surfaces `write-path.md` promises. A committed write carries `pruned`: the backups retention deleted after the follow-up scan, so the count is shown where the outcome is shown (`write-path.md`, Retention).
 
 **A scan and a write never overlap.** `scan:start` during a write is `conflict`, and `writes:execute` during a scan is `conflict`, because an import that lands mid-write observes a torn tree and would leave the next `app:state` describing a directory that is about to be renamed. Main serialises the two; the UI's busy state is the cost, and neither operation runs long.
 
@@ -349,7 +353,8 @@ Four consequences that are rules rather than observations:
 src/shared/ipc/names.ts          // channel names and groups; zero imports
 src/shared/ipc/channels.ts       // the registry: channel → { request, success }
 src/shared/ipc/envelope.ts       // Result, IpcError, IpcErrorCode
-src/shared/ipc/state.ts          // AppState, Settings, BackupSummary, InstallationRef
+src/shared/backups.ts            // BackupSummary and BackupRef, the list's wire shape
+src/shared/ipc/state.ts          // AppState, Settings, InstallationRef
 src/shared/ipc/events.ts         // ScanProgress and the advisory event shapes
 src/shared/ipc/derive.ts         // group, method, arguments and reply derived from one channel
 src/shared/ipc/bridge.ts         // the Bridge type, computed from the registry

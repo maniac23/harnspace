@@ -26,6 +26,8 @@ const BOOT_STATE: AppState = {
   settings: { theme: 'system', agentSelection: [] },
   adapters: [],
   scan: null,
+  backups: [],
+  backupsPruned: 0,
 }
 
 /**
@@ -42,7 +44,9 @@ const handlersFor = (overrides: Partial<ChannelHandlers> = {}): ChannelHandlers 
   'scan:cancel': vi.fn(() => null),
   'writes:previewInstall': vi.fn(() => ({ kind: 'cancelled' as const })),
   'writes:previewRemove': vi.fn(() => ({ kind: 'cancelled' as const })),
-  'writes:execute': vi.fn(() => ({ status: 'committed' as const })),
+  'writes:previewRestore': vi.fn(() => ({ kind: 'cancelled' as const })),
+  'writes:execute': vi.fn(() => ({ status: 'committed' as const, pruned: 0 })),
+  'backups:delete': vi.fn(() => null),
   'settings:set': vi.fn(() => null),
   'system:reveal': vi.fn(() => null),
   'mcp:copyJson': vi.fn(() => null),

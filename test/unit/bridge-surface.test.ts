@@ -14,6 +14,8 @@ const state: AppState = {
   settings: { theme: 'system', agentSelection: ['codex'] },
   adapters: [],
   scan: null,
+  backups: [],
+  backupsPruned: 0,
 }
 
 const transport = (
@@ -50,7 +52,9 @@ const requests: Record<InvokeChannel, unknown> = {
   'scan:cancel': undefined,
   'writes:previewInstall': { agentId: 'opencode' },
   'writes:previewRemove': { agentId: 'opencode', sourceId: 'skills-native', resourceName: 'deploy' },
+  'writes:previewRestore': { backupId: 'bkp_1' },
   'writes:execute': { planId: 'plan_1' },
+  'backups:delete': { backupId: 'bkp_1' },
   'settings:set': { theme: 'dark' },
   'system:reveal': { kind: 'source', agentId: 'claude-code', sourceId: 'skills-native' },
   'mcp:copyJson': { agentId: 'claude-code', name: 'github' },

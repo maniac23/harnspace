@@ -16,7 +16,14 @@ const temporary: string[] = []
 
 /** A source over a given store, for the shapes a real store cannot be made to return. */
 const sourceOver = (settings: SettingsStore): ReturnType<typeof createAppStateSource> =>
-  createAppStateSource({ settings, appVersion: '1.2.3', adapters: [], readScan: () => null })
+  createAppStateSource({
+    settings,
+    appVersion: '1.2.3',
+    adapters: [],
+    readScan: () => null,
+    readBackups: () => [],
+    readBackupsPruned: () => 0,
+  })
 
 /** A store whose reads are the test's; the composer never writes, so the writes are unreachable. */
 const fakeStore = (read: SettingsStore['read']): SettingsStore => ({
@@ -51,7 +58,14 @@ const openSource = (): { db: Database; source: ReturnType<typeof createAppStateS
 
   return {
     db: opened.db,
-    source: createAppStateSource({ settings, appVersion: '1.2.3', adapters: [], readScan: () => null }),
+    source: createAppStateSource({
+      settings,
+      appVersion: '1.2.3',
+      adapters: [],
+      readScan: () => null,
+      readBackups: () => [],
+      readBackupsPruned: () => 0,
+    }),
   }
 }
 
@@ -73,6 +87,8 @@ describe('the app state main composes', () => {
       },
       adapters: [],
       scan: null,
+      backups: [],
+      backupsPruned: 0,
     })
     db.close()
   })
@@ -113,6 +129,8 @@ describe('the app state main composes', () => {
     expect(Object.keys(state).sort()).toEqual([
       'adapters',
       'appVersion',
+      'backups',
+      'backupsPruned',
       'revision',
       'scan',
       'settings',

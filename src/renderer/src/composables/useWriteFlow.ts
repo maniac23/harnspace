@@ -8,6 +8,7 @@ import {
   executeWrite,
   previewInstall as requestInstallPreview,
   previewRemove as requestRemovePreview,
+  previewRestore as requestRestorePreview,
 } from '../bridge/client'
 import { deriveInstallTargets } from '../derive/install'
 import { useAppStateStore } from '../stores/app-state'
@@ -26,6 +27,7 @@ import { useAppStateStore } from '../stores/app-state'
 export type WriteRequest =
   | { readonly operation: 'install'; readonly agentId: AgentId; readonly from?: InstallationRef }
   | { readonly operation: 'remove'; readonly installation: InstallationRef }
+  | { readonly operation: 'restore'; readonly backupId: string }
 
 export type WriteSheetState = { readonly request: WriteRequest } & (
   | {
@@ -44,6 +46,8 @@ export type WriteSheetState = { readonly request: WriteRequest } & (
       readonly kind: 'committed'
       readonly plan: WritePlan
       readonly revision: number
+      /** Backups retention pruned after this write (`write-path.md`). */
+      readonly pruned: number
     }
   | {
       readonly kind: 'failed'
@@ -66,6 +70,8 @@ const installRequest = (agentId: AgentId, from?: InstallationRef): WriteRequest 
 
 const removeRequest = (installation: InstallationRef): WriteRequest => ({ operation: 'remove', installation })
 
+const restoreRequest = (backupId: string): WriteRequest => ({ operation: 'restore', backupId })
+
 export const useWriteFlow = () => {
   const store = useAppStateStore()
   const sheet = ref<WriteSheetState | null>(null)
@@ -84,7 +90,9 @@ export const useWriteFlow = () => {
               ? { agentId: request.agentId }
               : { agentId: request.agentId, from: request.from },
           )
-        : await requestRemovePreview(request.installation)
+        : request.operation === 'remove'
+          ? await requestRemovePreview(request.installation)
+          : await requestRestorePreview(request.backupId)
 
     if (!reply.ok) {
       sheet.value = { kind: 'refused', request, code: reply.error.code }
@@ -107,6 +115,8 @@ export const useWriteFlow = () => {
     open(installRequest(agentId, from))
 
   const previewRemove = (installation: InstallationRef): Promise<void> => open(removeRequest(installation))
+
+  const previewRestore = (backupId: string): Promise<void> => open(restoreRequest(backupId))
 
   const execute = async (): Promise<void> => {
     const current = sheet.value
@@ -137,6 +147,7 @@ export const useWriteFlow = () => {
         request: current.request,
         plan: current.plan,
         revision,
+        pruned: reply.data.pruned,
       }
       // The follow-up scan's push normally arrives before this reply; if it
       // did, the next push has already happened and the sheet closes now.
@@ -188,6 +199,7 @@ export const useWriteFlow = () => {
     isOpen,
     previewInstall,
     previewRemove,
+    previewRestore,
     execute,
     previewAgain,
     close,

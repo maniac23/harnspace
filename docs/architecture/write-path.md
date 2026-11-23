@@ -188,7 +188,7 @@ An unreadable or unwritable path (TCC, `EACCES`) fails at the backup or the rena
 
 ## Retention
 
-Twenty backups, global, oldest pruned first, with the pruned count shown — `scope.md`'s rule. Two exemptions keep the promise honest:
+Twenty backups, global, oldest pruned first, with the pruned count shown — `scope.md`'s rule. The count is `WriteOutcome`'s `pruned` and `AppState.backupsPruned`, because the follow-up scan's push normally closes the write sheet before that reply lands (`ipc.md`). Two exemptions keep the promise honest:
 
 - **never prune an entry the journal references** — otherwise a crash could remove the backup its own rollback needs. A reference counts while the entry is still being settled, or is `unresolved`; a `committed` write's rollback is done.
 - **never prune the newest backup of a path that is currently Drifted or Broken** — otherwise the UI offers a restore it cannot perform.

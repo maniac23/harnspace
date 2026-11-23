@@ -122,11 +122,24 @@ const REMOVE_REFUSED_COPY: Readonly<Record<IpcErrorCode, string>> = {
   'not-found': 'That Installation is gone from the last scan. Rescan, then open its row again.',
 }
 
-export const refusalCopy = (operation: WriteOperation, code: IpcErrorCode): string =>
-  operation === 'remove' ? REMOVE_REFUSED_COPY[code] : REFUSED_COPY[code]
+/** A restore whose backup cannot be read or whose files no longer verify. */
+const RESTORE_REFUSED_COPY: Readonly<Record<IpcErrorCode, string>> = {
+  ...REFUSED_COPY,
+  'not-permitted': 'This backup cannot be read or does not match its manifest, so it cannot be restored.',
+  'not-found': 'That backup is gone from this Mac. Reveal opens nothing; the list is as of the last state push.',
+}
 
-/** The remove sheet draws this many paths; the count above it is the true one. */
-export const REMOVE_PATH_CAP = 200
+const REFUSED_COPY_BY_OPERATION: Readonly<Record<WriteOperation, Readonly<Record<IpcErrorCode, string>>>> = {
+  install: REFUSED_COPY,
+  remove: REMOVE_REFUSED_COPY,
+  restore: RESTORE_REFUSED_COPY,
+}
+
+export const refusalCopy = (operation: WriteOperation, code: IpcErrorCode): string =>
+  REFUSED_COPY_BY_OPERATION[operation][code]
+
+/** The remove and restore sheets draw this many paths; the count is the true one. */
+export const PATH_LIST_CAP = 200
 
 /** One labelled fact in a sheet's plan block. */
 export interface PlanRow {

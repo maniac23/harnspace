@@ -2,6 +2,7 @@ import { createRouter, type RouteRecordRaw, type RouterHistory } from 'vue-route
 
 import { SHIPPED_ROUTE_PATHS } from './routes'
 import AgentsView from './views/AgentsView.vue'
+import BackupsView from './views/BackupsView.vue'
 import DashboardView from './views/DashboardView.vue'
 import McpDetailView from './views/McpDetailView.vue'
 import McpView from './views/McpView.vue'
@@ -33,6 +34,7 @@ export const routes: RouteRecordRaw[] = [
   { path: SHIPPED_ROUTE_PATHS.plugins, name: 'plugins', component: PluginsView },
   { path: SHIPPED_ROUTE_PATHS.mcp, name: 'mcp', component: McpView },
   { path: SHIPPED_ROUTE_PATHS.mcpDetail, name: 'mcp-detail', component: McpDetailView },
+  { path: SHIPPED_ROUTE_PATHS.settingsBackups, name: 'settings-backups', component: BackupsView },
   { path: '/:pathMatch(.*)*', name: 'not-found', component: NotFoundView },
 ]
 

@@ -58,6 +58,8 @@ const fixture: AppState = {
   settings: { theme: 'dark', agentSelection: ['codex', 'opencode'] },
   adapters: [claudeCodeDescriptor],
   scan,
+  backups: [],
+  backupsPruned: 0,
 }
 
 describe('the wire app state', () => {

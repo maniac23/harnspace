@@ -99,6 +99,8 @@ Verification happens **before** anything is written, at three levels:
 
 Any failure marks the backup **unusable**: it is listed as such in `Settings → Backups`, offers only Delete and Reveal, and no restore can be attempted from it. There is no partial restore.
 
+The list draws before verification: `usable` there means level one — the manifest parses and its `formatVersion` is understood — because verifying every tree on every state push would make the list the most expensive thing in the app. Levels two and three run when a restore is previewed, and a backup that fails them becomes a blocked preview rather than a write. A directory whose manifest is absent or unparseable is still listed, with its id and no identity: hiding it would leave something the user can see in Finder but cannot delete here.
+
 ## Retention and deletion
 
 Twenty backups, global, oldest pruned first, with the count shown. Exemptions live in [`write-path.md`](write-path.md): a backup referenced by the journal, and the newest backup of a path that is currently Drifted or Broken, are never pruned. Deleting by hand is permanent, confirmed, and permitted even when it removes the last copy — the manifest and the mirrored tree go together, so there is never a manifest without files.

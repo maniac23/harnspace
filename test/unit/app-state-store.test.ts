@@ -13,6 +13,8 @@ const stateAt = (revision: number): AppState => ({
   setupCompleted: false,
   settings: { theme: 'system', agentSelection: ['codex'] },
   adapters: [codexDescriptor],
+  backups: [],
+  backupsPruned: 0,
   scan: {
     generation: 1,
     startedAt: '2026-11-18T09:00:00.000Z',

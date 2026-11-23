@@ -1,11 +1,12 @@
 import { existsSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { dirname } from 'node:path'
 
 import type { RevealTarget } from '../shared/ipc/state'
 import { normaliseResourceName, type ScanResult } from '../shared/scan'
 import { resolveHomePath } from './adapters/home-path'
 import { adapters } from './adapters/registry'
 import type { HomeRoot } from './paths'
+import { resolveBackupDirectory } from './write/backup'
 
 /**
  * `RevealTarget` → one existing absolute path, or null for `not-found`
@@ -69,9 +70,9 @@ export const resolveRevealPath = (target: RevealTarget, context: RevealContext):
     case 'backup': {
       // A backup is its own directory with a manifest, not an index row. A
       // failed write names one in its outcome, and Reveal is the escape hatch.
+      // A `.tmp-` directory is an unfinished copy and is not a backup.
       if (context.backupsRoot === undefined) return null
-      const path = join(context.backupsRoot, target.backupId)
-      return existsSync(path) ? path : null
+      return resolveBackupDirectory(context.backupsRoot, target.backupId)
     }
   }
 }

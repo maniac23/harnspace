@@ -438,19 +438,23 @@ const restoreWarnings = (recreated: readonly string[], drifted: readonly string[
 /**
  * A restore is an install whose source is a verified backup, plus a backup of
  * what it replaces (`write-path.md`). Verification happens here, before any
- * target is read for a plan, and again at execution: a corrupt or newer-format
- * backup has no plan at all.
+ * target is read for a plan, and again at execution. A manifest that does not
+ * parse — absent, or a newer format — has no identity, so it has no plan at
+ * all; one that parses but whose files do not verify still has an identity, so
+ * it gets a blocked plan the sheet can explain rather than a refusal with
+ * nothing to show.
  */
 export const planRestore = (options: RestorePlanOptions): RestorePlan => {
   const verification = verifyBackup(options.backupsRoot, options.backupId)
-  if (!verification.isUsable) {
-    return {
-      kind: 'unusable',
-      conflicts: [conflictForBackupProblem(verification.problem, verification.message)],
-    }
+  const manifest = verification.manifest
+
+  if (manifest === undefined) {
+    const conflict = verification.isUsable
+      ? { code: 'backup-corrupt' as const, message: `the backup cannot be read: ${options.backupId}` }
+      : conflictForBackupProblem(verification.problem, verification.message)
+    return { kind: 'unusable', conflicts: [conflict] }
   }
 
-  const { manifest } = verification
   const targetPath = resolveStoredPath(options.home, manifest.targetPath)
   const base: PlanBase = {
     kind: 'restore',
@@ -462,6 +466,13 @@ export const planRestore = (options: RestorePlanOptions): RestorePlan => {
     targetStatus: options.targetStatus,
     otherReaders: options.otherReaders ?? [],
     warnings: [],
+  }
+
+  if (!verification.isUsable) {
+    return {
+      kind: 'plan',
+      plan: blocked(base, conflictForBackupProblem(verification.problem, verification.message)),
+    }
   }
 
   if (!options.home.isWithin(targetPath)) {

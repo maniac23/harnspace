@@ -1,11 +1,13 @@
 import { z, type ZodType } from 'zod'
 
+import { BackupRefSchema } from '../backups'
 import { McpCopyRequestSchema } from '../mcp'
 import {
   ExecuteInputSchema,
   PreviewInstallInputSchema,
   PreviewOutcomeSchema,
   PreviewRemoveInputSchema,
+  PreviewRestoreInputSchema,
   WriteOutcomeSchema,
 } from '../write'
 import type { InvokeChannel } from './names'
@@ -51,9 +53,17 @@ export const channelContracts = {
     request: PreviewRemoveInputSchema,
     success: PreviewOutcomeSchema,
   },
+  'writes:previewRestore': {
+    request: PreviewRestoreInputSchema,
+    success: PreviewOutcomeSchema,
+  },
   'writes:execute': {
     request: ExecuteInputSchema,
     success: WriteOutcomeSchema,
+  },
+  'backups:delete': {
+    request: BackupRefSchema,
+    success: z.null(),
   },
   'settings:set': {
     request: SettingsPatchSchema,

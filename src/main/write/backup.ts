@@ -1,8 +1,18 @@
 import { createHash } from 'node:crypto'
-import { lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, renameSync, writeFileSync } from 'node:fs'
+import {
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  readlinkSync,
+  renameSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
 import { dirname, join, sep } from 'node:path'
 
 import { AGENT_IDS, type AgentId } from '../../shared/agents'
+import type { BackupSummary } from '../../shared/backups'
 import { INSTALLATION_STATUSES, type InstallationStatus } from '../../shared/scan'
 import { compareBytes } from '../fs/naming'
 import type { HomeRoot } from '../paths'
@@ -164,11 +174,19 @@ export type BackupProblem = (typeof BACKUP_PROBLEMS)[number]
  * `backup-format.md`'s three levels, in order: the manifest parses and is a
  * format this reader understands; every entry exists with its declared type and
  * size; every file's hash and the recomputed tree hash match. Any failure makes
- * the backup unusable, and no restore is attempted from one.
+ * the backup unusable, and no restore is attempted from one. A later-level
+ * failure still carries the parsed manifest, so a preview can name the
+ * Installation it would have restored.
  */
 export type BackupVerification =
   | { readonly isUsable: true; readonly manifest: BackupManifest }
-  | { readonly isUsable: false; readonly problem: BackupProblem; readonly message: string }
+  | {
+      readonly isUsable: false
+      readonly problem: BackupProblem
+      readonly message: string
+      /** Present when the manifest parsed and a later level failed. */
+      readonly manifest?: BackupManifest
+    }
 
 type ManifestParse =
   | { readonly isOk: true; readonly manifest: BackupManifest }
@@ -266,26 +284,102 @@ const parseManifest = (text: string, id: string): ManifestParse => {
 
 /** The manifest, or null when it is absent, unparseable or a newer format. */
 export const readBackupManifest = (backupsRoot: string, id: string): BackupManifest | null => {
+  const parsed = readManifest(backupsRoot, id)
+  return parsed.isOk ? parsed.manifest : null
+}
+
+/**
+ * The manifest reader shared by the list and the verifier. It reads only level
+ * one (`backup-format.md`), which is what `usable` means: the manifest parses
+ * and its format version is understood.
+ */
+const readManifest = (backupsRoot: string, id: string): ManifestParse => {
   let text: string
   try {
     text = readFileSync(join(backupsRoot, id, MANIFEST), 'utf8')
   } catch {
-    return null
+    return {
+      isOk: false,
+      problem: 'manifest-absent',
+      message: `the backup has no manifest: ${id}`,
+    }
+  }
+  return parseManifest(text, id)
+}
+
+/**
+ * Every backup the Backups screen lists, newest first, including one whose
+ * manifest cannot be read: an unreadable backup is shown as unusable rather
+ * than hidden, because a backup the user cannot see is one they cannot delete
+ * (`backup-format.md`, Reading a backup).
+ *
+ * A directory without a readable manifest carries its id and nothing else; a
+ * usable one is the manifest minus its file entries and previous record
+ * (`ipc.md`).
+ */
+export const listBackupSummaries = (backupsRoot: string): BackupSummary[] => {
+  let names: string[]
+  try {
+    names = readdirSync(backupsRoot)
+  } catch {
+    return []
   }
 
-  const parsed = parseManifest(text, id)
-  return parsed.isOk ? parsed.manifest : null
+  return (
+    names
+      .filter((name) => !name.startsWith('.'))
+      // The id is time-sortable, and an unusable backup has no `createdAt` to
+      // order by (`backup-format.md`).
+      .sort((left, right) => compareBytes(right, left))
+      .map((name): BackupSummary => {
+        const parsed = readManifest(backupsRoot, name)
+        if (!parsed.isOk) return { id: name, usable: false }
+
+        const { manifest } = parsed
+        return {
+          id: name,
+          usable: true,
+          createdAt: manifest.createdAt,
+          operation: manifest.operation,
+          agentId: manifest.agentId,
+          sourceId: manifest.sourceId,
+          resourceName: manifest.resourceName,
+          targetPath: manifest.targetPath,
+          targetExisted: manifest.targetExisted,
+          status: manifest.status,
+          fileCount: manifest.fileCount,
+          totalBytes: manifest.totalBytes,
+        }
+      })
+  )
 }
 
 const within = (root: string, candidate: string): boolean => candidate === root || candidate.startsWith(`${root}${sep}`)
 
+/**
+ * A backup id resolves to its directory, or null when there is nothing there
+ * to act on: a `.tmp-` copy, a path that climbed out of the root, or an entry
+ * that is not a directory. One check, so delete, preview and Reveal cannot
+ * disagree about what a backup is.
+ */
+export const resolveBackupDirectory = (backupsRoot: string, id: string): string | null => {
+  if (id.length === 0 || id.startsWith('.') || id.includes('/') || id.includes('\\')) return null
+  const path = join(backupsRoot, id)
+  try {
+    return statSync(path).isDirectory() ? path : null
+  } catch {
+    return null
+  }
+}
+
 const hashOf = (absolute: string): string =>
   `sha256:${createHash('sha256').update(readFileSync(absolute)).digest('hex')}`
 
-const unusable = (problem: BackupProblem, message: string): BackupVerification => ({
+const unusable = (problem: BackupProblem, message: string, manifest?: BackupManifest): BackupVerification => ({
   isUsable: false,
   problem,
   message,
+  ...(manifest === undefined ? {} : { manifest }),
 })
 
 /** Read a backup at all three levels; a restore starts only after this passes. */
@@ -306,27 +400,27 @@ export const verifyBackup = (backupsRoot: string, id: string): BackupVerificatio
   for (const entry of manifest.entries) {
     const absolute = entry.path === '' ? files : join(files, entry.path)
     if (!within(files, absolute)) {
-      return unusable('entry-mismatch', `the manifest entry escapes the backup: ${entry.path}`)
+      return unusable('entry-mismatch', `the manifest entry escapes the backup: ${entry.path}`, manifest)
     }
 
     let stat: ReturnType<typeof lstatSync>
     try {
       stat = lstatSync(absolute)
     } catch {
-      return unusable('entry-absent', `the backup is missing ${entry.path === '' ? 'its root' : entry.path}`)
+      return unusable('entry-absent', `the backup is missing ${entry.path === '' ? 'its root' : entry.path}`, manifest)
     }
 
     if (entry.type === 'dir' && !stat.isDirectory()) {
-      return unusable('entry-mismatch', `the backup entry is not a directory: ${entry.path}`)
+      return unusable('entry-mismatch', `the backup entry is not a directory: ${entry.path}`, manifest)
     }
     if (entry.type === 'file') {
       if (!stat.isFile() || stat.size !== entry.size) {
-        return unusable('entry-mismatch', `the backup entry has the wrong type or size: ${entry.path}`)
+        return unusable('entry-mismatch', `the backup entry has the wrong type or size: ${entry.path}`, manifest)
       }
     }
     if (entry.type === 'symlink') {
       if (!stat.isSymbolicLink() || readlinkSync(absolute) !== entry.symlinkTarget) {
-        return unusable('entry-mismatch', `the backup entry is not the recorded symlink: ${entry.path}`)
+        return unusable('entry-mismatch', `the backup entry is not the recorded symlink: ${entry.path}`, manifest)
       }
     }
   }
@@ -339,15 +433,15 @@ export const verifyBackup = (backupsRoot: string, id: string): BackupVerificatio
     try {
       hash = hashOf(absolute)
     } catch {
-      return unusable('hash-mismatch', `the backup file cannot be read: ${entry.path}`)
+      return unusable('hash-mismatch', `the backup file cannot be read: ${entry.path}`, manifest)
     }
     if (hash !== entry.hash) {
-      return unusable('hash-mismatch', `the backup file has changed since it was written: ${entry.path}`)
+      return unusable('hash-mismatch', `the backup file has changed since it was written: ${entry.path}`, manifest)
     }
   }
 
   if (treeHash(files) !== manifest.treeHash) {
-    return unusable('tree-mismatch', `the backup tree does not match its manifest: ${id}`)
+    return unusable('tree-mismatch', `the backup tree does not match its manifest: ${id}`, manifest)
   }
 
   return { isUsable: true, manifest }

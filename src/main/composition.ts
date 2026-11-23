@@ -17,6 +17,8 @@ import { createScanService } from './scan/run'
 import { createSettingsStore } from './settings/store'
 import { createAppStateSource } from './state/app-state'
 import { createEnvAbortHook } from './write/abort'
+import { listBackupSummaries, resolveBackupDirectory } from './write/backup'
+import { removeTree } from './write/copy-tree'
 import { readJournal } from './write/journal'
 import { createPlanStore } from './write/plan-store'
 import { createPreviewService } from './write/preview'
@@ -80,11 +82,21 @@ export const createComposition = (options: CompositionOptions): Composition => {
 
   const settings = createSettingsStore({ db: options.db, log: options.log })
 
+  /**
+   * The backups retention has pruned during this launch. The write sheet shows
+   * the count in its outcome, but the follow-up scan's push normally closes
+   * that sheet before the reply lands, so the Backups screen needs the same
+   * fact from the state (`write-path.md`, Retention).
+   */
+  let backupsPruned = 0
+
   const state = createAppStateSource({
     settings,
     appVersion: options.appVersion,
     adapters: adapters.map((adapter) => adapter.descriptor),
     readScan: () => readIndex(options.db),
+    readBackups: () => listBackupSummaries(options.backupsRoot),
+    readBackupsPruned: () => backupsPruned,
   })
 
   // Previews are main's, not the renderer's: a plan lives here under an id that
@@ -96,6 +108,7 @@ export const createComposition = (options: CompositionOptions): Composition => {
 
   const previews = createPreviewService({
     home: options.home,
+    backupsRoot: options.backupsRoot,
     adapters: adapters.map((adapter) => adapter.descriptor),
     readScan: () => readIndex(options.db),
     plans,
@@ -128,12 +141,12 @@ export const createComposition = (options: CompositionOptions): Composition => {
   // launch pass because the two exemptions need current statuses; a prune that
   // cannot finish is not a reason to fail the launch.
   try {
-    pruneBackupsForWrite({
+    backupsPruned += pruneBackupsForWrite({
       backupsRoot: options.backupsRoot,
       db: options.db,
       home: options.home,
       scan: readIndex(options.db),
-    })
+    }).length
   } catch {
     // Left for the next committed write, which prunes after its own pass.
   }
@@ -174,7 +187,13 @@ export const createComposition = (options: CompositionOptions): Composition => {
     }
     const run = await executors[plan.kind](plan, planId)
 
-    if (run.outcome.state === 'committed') return { status: 'committed' }
+    if (run.outcome.state === 'committed') {
+      if (run.pruned.length > 0) {
+        backupsPruned += run.pruned.length
+        options.push(state.markChanged())
+      }
+      return { status: 'committed', pruned: run.pruned.length }
+    }
 
     const journal = readJournal(options.db, run.outcome.journalId)
     return {
@@ -217,7 +236,19 @@ export const createComposition = (options: CompositionOptions): Composition => {
     },
     'writes:previewInstall': (input) => previews.install(input),
     'writes:previewRemove': (input) => previews.remove(input),
+    'writes:previewRestore': (input) => previews.restore(input),
     'writes:execute': ({ planId }) => executePlan(planId),
+    'backups:delete': ({ backupId }) => {
+      // Deleting by hand is permanent and confirmed in the renderer; main only
+      // resolves the id to its directory and removes the manifest and mirrored
+      // tree together (`backup-format.md`, Retention and deletion). A `.tmp-`
+      // directory is an unfinished copy, never a listed backup.
+      const path = resolveBackupDirectory(options.backupsRoot, backupId)
+      if (path === null) throw new IpcRefusal('not-found')
+      removeTree(path)
+      options.push(state.markChanged())
+      return null
+    },
     'settings:set': async (patch) => {
       const before = settings.read().settings.agentSelection
       const next = state.applySettingsPatch(patch)

@@ -81,6 +81,16 @@ export const previewRemove = (input: InstallationRef): Promise<Result<PreviewOut
     bridge.writes.previewRemove(input),
   )
 
+/** A backup is named by id; main verifies it and plans against its Installation. */
+export const previewRestore = (backupId: string): Promise<Result<PreviewOutcome>> =>
+  invoke('writes:previewRestore', channelContracts['writes:previewRestore'].success, (bridge) =>
+    bridge.writes.previewRestore({ backupId }),
+  )
+
+/** Permanent and confirmed in the renderer; main removes the backup's directory. */
+export const deleteBackup = (backupId: string): Promise<Result<null>> =>
+  invoke('backups:delete', channelContracts['backups:delete'].success, (bridge) => bridge.backups.delete({ backupId }))
+
 /** The plan id is consumed by main before it touches disk; a replay is `plan-stale`. */
 export const executeWrite = (planId: string): Promise<Result<WriteOutcome>> =>
   invoke('writes:execute', channelContracts['writes:execute'].success, (bridge) => bridge.writes.execute({ planId }))

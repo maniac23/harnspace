@@ -158,6 +158,8 @@ const appState = (scan: ScanResult): AppState => ({
   },
   adapters,
   scan,
+  backups: [],
+  backupsPruned: 0,
 })
 
 interface Mounted {

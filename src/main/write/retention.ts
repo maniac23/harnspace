@@ -2,6 +2,7 @@ import { join } from 'node:path'
 
 import type { Database } from 'better-sqlite3'
 
+import { BACKUP_LIMIT } from '../../shared/backups'
 import type { ScanResult } from '../../shared/scan'
 import type { HomeRoot } from '../paths'
 import { listBackups, type BackupManifest } from './backup'
@@ -16,7 +17,7 @@ import { resolveStoredPath } from './paths'
  * rest.
  */
 
-export const BACKUP_LIMIT = 20
+export { BACKUP_LIMIT }
 
 /**
  * A backup is journal-referenced while a rollback may still need it: a write

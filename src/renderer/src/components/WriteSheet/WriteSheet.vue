@@ -95,7 +95,87 @@
         </footer>
       </template>
 
-      <template v-else-if="sheet.kind === 'preview'">
+      <template v-else-if="sheet.kind === 'preview' && sheet.request.operation === 'restore'">
+        <h2 id="write-sheet-title" class="text-title-3 text-text" data-testid="write-sheet-title">Restore backup</h2>
+        <p class="mt-(--ah-space-2) mb-(--ah-space-6) text-small text-text-muted">
+          {{ sheet.plan.resourceName }} for {{ agentName }}
+        </p>
+
+        <PlanConflicts
+          v-if="sheet.plan.conflicts.length > 0"
+          :conflicts="sheet.plan.conflicts"
+          test-id="restore-blocked"
+        />
+
+        <template v-else>
+          <PlanRows :rows="restoreRows" class="mb-(--ah-space-5)" />
+
+          <p
+            v-if="restoreDetail !== undefined && !restoreDetail.targetExisted"
+            class="mb-(--ah-space-4) border border-border border-l-2 border-l-status-drifted bg-surface p-(--ah-space-4) px-(--ah-space-5) text-small text-text-muted"
+            data-testid="restore-absent-target"
+          >
+            This backup was taken before anything existed at the target, so restoring it removes what is there now. The
+            current state is backed up first.
+          </p>
+
+          <div
+            v-if="restoreRecreated.length > 0"
+            class="mb-(--ah-space-4) border border-border border-l-2 border-l-status-drifted bg-surface p-(--ah-space-4) px-(--ah-space-5)"
+            data-testid="restore-recreated-block"
+          >
+            <p class="text-small text-text-muted">These paths no longer exist and will be recreated:</p>
+            <div class="mt-(--ah-space-3) max-h-1/2 overflow-y-auto font-mono text-mono text-text-subtle">
+              <p v-for="path in shownRestoreRecreated" :key="path" data-testid="restore-recreated-path">{{ path }}</p>
+              <p v-if="hiddenRestoreRecreated > 0" class="text-small" data-testid="restore-recreated-more">
+                and {{ hiddenRestoreRecreated }} more
+              </p>
+            </div>
+          </div>
+
+          <div
+            v-if="restoreDrifted.length > 0"
+            class="mb-(--ah-space-4) border border-border border-l-2 border-l-status-drifted bg-surface p-(--ah-space-4) px-(--ah-space-5)"
+            data-testid="restore-drifted-block"
+          >
+            <p class="text-small text-text-muted">These paths changed since the backup and will be replaced:</p>
+            <div class="mt-(--ah-space-3) max-h-1/2 overflow-y-auto font-mono text-mono text-text-subtle">
+              <p v-for="path in shownRestoreDrifted" :key="path" data-testid="restore-drifted-path">{{ path }}</p>
+              <p v-if="hiddenRestoreDrifted > 0" class="text-small" data-testid="restore-drifted-more">
+                and {{ hiddenRestoreDrifted }} more
+              </p>
+            </div>
+          </div>
+
+          <p
+            v-for="copy in warningCopy"
+            :key="copy"
+            class="mb-(--ah-space-3) flex gap-(--ah-space-3) border border-border border-l-2 border-l-border-strong bg-surface p-(--ah-space-4) px-(--ah-space-5)"
+          >
+            <Info class="mt-px size-(--ah-type-caption-size) shrink-0 text-text-subtle" aria-hidden="true" />
+            <span class="text-small text-text-muted">{{ copy }}</span>
+          </p>
+
+          <p class="text-small text-text-subtle">
+            The current state is backed up before the restore, so the restore itself is reversible.
+          </p>
+        </template>
+
+        <footer class="mt-(--ah-space-6) flex justify-end gap-(--ah-space-3)">
+          <Button variant="ghost" size="md" data-testid="restore-cancel" @click="emit('close')">Cancel</Button>
+          <Button
+            v-if="sheet.plan.conflicts.length > 0"
+            variant="secondary"
+            size="md"
+            data-testid="restore-reveal"
+            @click="emit('reveal')"
+            >Reveal in Finder</Button
+          >
+          <Button v-else size="md" data-testid="restore-confirm" @click="emit('execute')">Restore</Button>
+        </footer>
+      </template>
+
+      <template v-else-if="sheet.kind === 'preview' && sheet.request.operation === 'install'">
         <h2 id="write-sheet-title" class="text-title-3 text-text" data-testid="write-sheet-title">Install skill</h2>
         <p class="mt-(--ah-space-2) mb-(--ah-space-6) text-small text-text-muted">
           {{ sheet.plan.resourceName }} into {{ agentName }}
@@ -144,10 +224,10 @@
 
       <template v-else-if="sheet.kind === 'running'">
         <h2 id="write-sheet-title" class="text-title-3 text-text" data-testid="write-sheet-title">
-          {{ isRemove ? `Removing ${sheet.plan.resourceName}` : `Installing ${sheet.plan.resourceName}` }}
+          {{ runningTitle }}
         </h2>
         <p class="mt-(--ah-space-2) mb-(--ah-space-5) text-small text-text-muted">
-          {{ isRemove ? 'from' : 'into' }} {{ agentName }} ·
+          {{ isRemove ? 'from' : isRestore ? 'for' : 'into' }} {{ agentName }} ·
           <span class="font-mono text-mono break-words">{{ displayTargetPath(sheet.plan) }}</span>
         </p>
 
@@ -176,6 +256,26 @@
         </p>
       </template>
 
+      <template v-else-if="sheet.kind === 'committed' && isRestore">
+        <h2 id="write-sheet-title" class="text-title-3 text-text" data-testid="write-sheet-title">Restored</h2>
+        <p class="mt-(--ah-space-2) mb-(--ah-space-6) text-small text-text-muted" data-testid="restore-committed">
+          {{ sheet.plan.resourceName }} is Managed for {{ agentName }} again.
+        </p>
+
+        <PlanRows :rows="committedRows" class="mb-(--ah-space-5)" />
+
+        <p class="text-small text-text-subtle">
+          The backup taken before the restore is in Settings → Backups, so the restore itself is reversible.
+        </p>
+        <p v-if="prunedNote !== ''" class="mt-(--ah-space-2) text-small text-text-subtle" data-testid="restore-pruned">
+          {{ prunedNote }}
+        </p>
+
+        <footer class="mt-(--ah-space-6) flex justify-end">
+          <Button variant="secondary" size="md" data-testid="restore-done" @click="emit('close')">Done</Button>
+        </footer>
+      </template>
+
       <template v-else-if="sheet.kind === 'committed' && isRemove">
         <h2 id="write-sheet-title" class="text-title-3 text-text" data-testid="write-sheet-title">Removed</h2>
         <p class="mt-(--ah-space-2) mb-(--ah-space-6) text-small text-text-muted" data-testid="remove-committed">
@@ -185,6 +285,9 @@
         <PlanRows :rows="removedRows" class="mb-(--ah-space-5)" />
 
         <p class="text-small text-text-subtle">The backup taken before the removal is in Settings → Backups.</p>
+        <p v-if="prunedNote !== ''" class="mt-(--ah-space-2) text-small text-text-subtle" data-testid="remove-pruned">
+          {{ prunedNote }}
+        </p>
 
         <footer class="mt-(--ah-space-6) flex justify-end">
           <Button variant="secondary" size="md" data-testid="remove-done" @click="emit('close')">Done</Button>
@@ -203,6 +306,9 @@
           {{ readersSentence }}
         </p>
         <p class="text-small text-text-subtle">The list updates when the scan that follows the write lands.</p>
+        <p v-if="prunedNote !== ''" class="mt-(--ah-space-2) text-small text-text-subtle" data-testid="install-pruned">
+          {{ prunedNote }}
+        </p>
 
         <footer class="mt-(--ah-space-6) flex justify-end">
           <Button variant="secondary" size="md" data-testid="install-done" @click="emit('close')">Done</Button>
@@ -211,15 +317,15 @@
 
       <template v-else-if="sheet.kind === 'failed'">
         <h2 id="write-sheet-title" class="text-title-3 text-text" data-testid="write-sheet-title">
-          {{ isRemove ? 'The remove did not finish' : 'The install did not finish' }}
+          {{ failedTitle }}
         </h2>
         <p class="mt-(--ah-space-2) mb-(--ah-space-5) text-small text-text-muted">
-          {{ sheet.plan.resourceName }} {{ isRemove ? 'from' : 'into' }} {{ agentName }}
+          {{ sheet.plan.resourceName }} {{ isRemove ? 'from' : isRestore ? 'for' : 'into' }} {{ agentName }}
         </p>
 
         <p
           class="flex gap-(--ah-space-3) border border-border border-l-2 border-l-status-broken bg-surface p-(--ah-space-4) px-(--ah-space-5)"
-          :data-testid="isRemove ? 'remove-failed' : 'install-failed'"
+          :data-testid="failedTestId"
         >
           <TriangleAlert class="mt-px size-(--ah-type-caption-size) shrink-0 text-status-broken" aria-hidden="true" />
           <span class="text-small text-text-muted">
@@ -231,7 +337,7 @@
             <template v-else>
               The write stopped at
               <strong class="font-medium text-text">{{ stepLabel(operation, sheet.step) }}</strong> before a backup was
-              taken, so nothing was {{ isRemove ? 'deleted' : 'written' }}.
+              taken, so nothing was {{ nothingChangedVerb }}.
             </template>
           </span>
         </p>
@@ -239,18 +345,12 @@
         <PlanRows :rows="failedRows" class="mt-(--ah-space-5)" />
 
         <footer class="mt-(--ah-space-6) flex justify-end gap-(--ah-space-3)">
-          <Button
-            variant="ghost"
-            size="md"
-            :data-testid="isRemove ? 'remove-close' : 'install-close'"
-            @click="emit('close')"
-            >Close</Button
-          >
+          <Button variant="ghost" size="md" :data-testid="`${operation}-close`" @click="emit('close')">Close</Button>
           <Button
             v-if="sheet.backupId !== undefined"
             variant="secondary"
             size="md"
-            :data-testid="isRemove ? 'remove-reveal-backup' : 'install-reveal-backup'"
+            :data-testid="`${operation}-reveal-backup`"
             @click="emit('reveal-backup', sheet.backupId)"
             >Reveal backup</Button
           >
@@ -261,12 +361,9 @@
         <h2 id="write-sheet-title" class="text-title-3 text-text" data-testid="write-sheet-title">
           This preview expired
         </h2>
-        <p
-          class="mt-(--ah-space-2) mb-(--ah-space-6) text-small text-text-muted"
-          :data-testid="isRemove ? 'remove-expired' : 'install-expired'"
-        >
+        <p class="mt-(--ah-space-2) mb-(--ah-space-6) text-small text-text-muted" :data-testid="`${operation}-expired`">
           The plan was used already, replaced by a newer scan or another write, or ten minutes old, so nothing was
-          {{ isRemove ? 'deleted' : 'written' }}.
+          {{ nothingChangedVerb }}.
         </p>
 
         <PlanRows v-if="expiredRows.length > 0" :rows="expiredRows" class="mb-(--ah-space-5)" />
@@ -274,17 +371,8 @@
         <p class="text-small text-text-subtle">{{ previewAgainCopy }}</p>
 
         <footer class="mt-(--ah-space-6) flex justify-end gap-(--ah-space-3)">
-          <Button
-            variant="ghost"
-            size="md"
-            :data-testid="isRemove ? 'remove-cancel' : 'install-cancel'"
-            @click="emit('close')"
-            >Cancel</Button
-          >
-          <Button
-            size="md"
-            :data-testid="isRemove ? 'remove-preview-again' : 'install-preview-again'"
-            @click="emit('preview-again')"
+          <Button variant="ghost" size="md" :data-testid="`${operation}-cancel`" @click="emit('close')">Cancel</Button>
+          <Button size="md" :data-testid="`${operation}-preview-again`" @click="emit('preview-again')"
             >Preview again</Button
           >
         </footer>
@@ -292,27 +380,15 @@
 
       <template v-else-if="sheet.kind === 'refused'">
         <h2 id="write-sheet-title" class="text-title-3 text-text" data-testid="write-sheet-title">
-          {{ isRemove ? 'This Installation could not be prepared' : 'This skill could not be prepared' }}
+          {{ refusedTitle }}
         </h2>
-        <p
-          class="mt-(--ah-space-2) mb-(--ah-space-6) text-small text-text-muted"
-          :data-testid="isRemove ? 'remove-refused' : 'install-refused'"
-        >
+        <p class="mt-(--ah-space-2) mb-(--ah-space-6) text-small text-text-muted" :data-testid="`${operation}-refused`">
           {{ refusedCopy }}
         </p>
 
         <footer class="mt-(--ah-space-6) flex justify-end gap-(--ah-space-3)">
-          <Button
-            variant="ghost"
-            size="md"
-            :data-testid="isRemove ? 'remove-cancel' : 'install-cancel'"
-            @click="emit('close')"
-            >Cancel</Button
-          >
-          <Button
-            size="md"
-            :data-testid="isRemove ? 'remove-preview-again' : 'install-preview-again'"
-            @click="emit('preview-again')"
+          <Button variant="ghost" size="md" :data-testid="`${operation}-cancel`" @click="emit('close')">Cancel</Button>
+          <Button size="md" :data-testid="`${operation}-preview-again`" @click="emit('preview-again')"
             >Preview again</Button
           >
         </footer>
@@ -326,12 +402,13 @@ import { Check, Info, TriangleAlert } from '@lucide/vue'
 import { computed, onMounted, ref } from 'vue'
 
 import type { AgentId } from '../../../../shared/agents'
+import { BACKUP_LIMIT } from '../../../../shared/backups'
 import type { WriteOperation, WritePlan } from '../../../../shared/write'
 import type { WriteSheetState } from '../../composables/useWriteFlow'
 import { agentDisplayName } from '../../derive/agents'
 import { formatBytes } from '../../derive/format'
 import {
-  REMOVE_PATH_CAP,
+  PATH_LIST_CAP,
   refusalCopy,
   stepIndex,
   stepLabel,
@@ -381,6 +458,7 @@ onMounted(() => {
 
 const operation = computed<WriteOperation>(() => props.sheet.request.operation)
 const isRemove = computed(() => operation.value === 'remove')
+const isRestore = computed(() => operation.value === 'restore')
 
 const planOf = computed<WritePlan | undefined>(() => ('plan' in props.sheet ? props.sheet.plan : undefined))
 
@@ -388,7 +466,9 @@ const agentId = computed<AgentId | undefined>(() => {
   const plan = planOf.value
   if (plan !== undefined) return plan.agentId
   const request = props.sheet.request
-  return request.operation === 'install' ? request.agentId : request.installation.agentId
+  if (request.operation === 'install') return request.agentId
+  if (request.operation === 'remove') return request.installation.agentId
+  return undefined
 })
 
 const agentName = computed(() =>
@@ -433,7 +513,7 @@ const contentsRow = (plan: WritePlan): PlanRow => ({
  */
 const installPreviewRows = computed<readonly PlanRow[]>(() => {
   const sheet = props.sheet
-  if (sheet.kind !== 'preview' || sheet.request.operation === 'remove') return []
+  if (sheet.kind !== 'preview' || sheet.request.operation !== 'install') return []
   return [
     agentRow(sheet.request.agentId),
     targetRow(sheet.plan),
@@ -460,8 +540,8 @@ const removePaths = computed<readonly string[]>(() => {
     .map((entry) => (entry.path === '' ? target : `${target}/${entry.path}`))
 })
 
-const shownRemovePaths = computed(() => removePaths.value.slice(0, REMOVE_PATH_CAP))
-const hiddenRemovePaths = computed(() => Math.max(removePaths.value.length - REMOVE_PATH_CAP, 0))
+const shownRemovePaths = computed(() => removePaths.value.slice(0, PATH_LIST_CAP))
+const hiddenRemovePaths = computed(() => Math.max(removePaths.value.length - PATH_LIST_CAP, 0))
 
 const removeRows = computed<readonly PlanRow[]>(() => {
   const plan = planOf.value
@@ -475,6 +555,36 @@ const removeRows = computed<readonly PlanRow[]>(() => {
       testId: 'remove-paths-count',
     },
   ]
+})
+
+const restoreDetail = computed(() => planOf.value?.restore)
+const restoreRecreated = computed(() => restoreDetail.value?.recreatedPaths ?? [])
+const restoreDrifted = computed(() => restoreDetail.value?.driftedFiles ?? [])
+
+const shownRestoreRecreated = computed(() => restoreRecreated.value.slice(0, PATH_LIST_CAP))
+const hiddenRestoreRecreated = computed(() => Math.max(restoreRecreated.value.length - PATH_LIST_CAP, 0))
+const shownRestoreDrifted = computed(() => restoreDrifted.value.slice(0, PATH_LIST_CAP))
+const hiddenRestoreDrifted = computed(() => Math.max(restoreDrifted.value.length - PATH_LIST_CAP, 0))
+
+const restoreRows = computed<readonly PlanRow[]>(() => {
+  const plan = planOf.value
+  if (plan === undefined) return []
+  return [
+    { label: 'Target', value: displayTargetPath(plan), isMono: true, testId: 'restore-target-path' },
+    contentsRow(plan),
+    {
+      label: 'Target status',
+      value: `${targetStatusLabel(plan.targetStatus)} · as of the last scan`,
+      testId: 'restore-target-status',
+    },
+  ]
+})
+
+/** Retention's count is shown where the write's outcome is shown (`write-path.md`). */
+const prunedNote = computed(() => {
+  const sheet = props.sheet
+  if (sheet.kind !== 'committed' || sheet.pruned === 0) return ''
+  return `${sheet.pruned} older ${sheet.pruned === 1 ? 'backup was' : 'backups were'} pruned to keep the newest ${BACKUP_LIMIT}.`
 })
 
 const committedRows = computed<readonly PlanRow[]>(() => {
@@ -504,7 +614,15 @@ const expiredRows = computed<readonly PlanRow[]>(() => {
   return [agentRow(sheet.plan.agentId), targetRow(sheet.plan)]
 })
 
-const warningCopy = computed(() => (planOf.value?.warnings ?? []).map((warning) => WARNING_COPY[warning.code]))
+/**
+ * A restore's recreated and drifted paths are drawn path by path, so their
+ * warnings are not also printed as two vague sentences.
+ */
+const warningCopy = computed(() =>
+  (planOf.value?.warnings ?? [])
+    .filter((warning) => warning.code !== 'restore-recreates-path' && warning.code !== 'restore-file-drifted')
+    .map((warning) => WARNING_COPY[warning.code]),
+)
 
 const joinNames = (names: readonly string[]): string =>
   names.length === 1 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
@@ -546,13 +664,51 @@ const currentStep = computed(() => {
   return stepIndex(steps.value, progress.state)
 })
 
+const RUNNING_TITLES: Readonly<Record<WriteOperation, string>> = {
+  install: 'Installing',
+  remove: 'Removing',
+  restore: 'Restoring',
+}
+
+const FAILED_TITLES: Readonly<Record<WriteOperation, string>> = {
+  install: 'The install did not finish',
+  remove: 'The remove did not finish',
+  restore: 'The restore did not finish',
+}
+
+const REFUSED_TITLES: Readonly<Record<WriteOperation, string>> = {
+  install: 'This skill could not be prepared',
+  remove: 'This Installation could not be prepared',
+  restore: 'This backup could not be prepared',
+}
+
+/** What a failure before the backup leaves unchanged, in the operation's own word. */
+const NOTHING_CHANGED_VERBS: Readonly<Record<WriteOperation, string>> = {
+  install: 'written',
+  remove: 'deleted',
+  restore: 'restored',
+}
+
+const nothingChangedVerb = computed(() => NOTHING_CHANGED_VERBS[operation.value])
+
+const runningTitle = computed(
+  () => `${RUNNING_TITLES[operation.value]} ${props.sheet.kind === 'running' ? props.sheet.plan.resourceName : ''}`,
+)
+
+const failedTitle = computed(() => FAILED_TITLES[operation.value])
+
+const failedTestId = computed(() => `${operation.value}-failed`)
+
+const refusedTitle = computed(() => REFUSED_TITLES[operation.value])
+
 const refusedCopy = computed(() =>
   props.sheet.kind === 'refused' ? refusalCopy(operation.value, props.sheet.code) : '',
 )
 
-/** A remove asks nothing again; a path install asks for the folder again. */
+/** A remove and a restore ask nothing again; a path install asks for the folder again. */
 const previewAgainCopy = computed(() => {
   if (isRemove.value) return 'Previewing again reads the same Installation again.'
+  if (isRestore.value) return 'Previewing again verifies the same backup and plans against the same target.'
   const request = props.sheet.request
   return request.operation === 'install' && request.from !== undefined
     ? 'Previewing again copies from the same Installation.'

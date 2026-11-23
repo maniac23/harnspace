@@ -107,7 +107,7 @@ const installDeploy = async (home: FixtureHome): Promise<{ harness: Harness; sca
   const harness = harnessFor(home)
   const { planId } = plannedOf(await preview(harness))
 
-  await expect(execute(harness, planId)).resolves.toEqual({ ok: true, data: { status: 'committed' } })
+  await expect(execute(harness, planId)).resolves.toEqual({ ok: true, data: { status: 'committed', pruned: 0 } })
 
   return { harness, scan: scanOf(harness) }
 }
@@ -155,7 +155,10 @@ describe('one install into the neutral directory', () => {
     expect(outcome.plan.warnings.map((warning) => warning.code)).toEqual(['source-parent-absent'])
     expect(outcome.plan.otherReaders).toEqual(NEUTRAL_READERS)
 
-    await expect(execute(harness, outcome.planId)).resolves.toEqual({ ok: true, data: { status: 'committed' } })
+    await expect(execute(harness, outcome.planId)).resolves.toEqual({
+      ok: true,
+      data: { status: 'committed', pruned: 0 },
+    })
 
     expect(readFileSync(home.home.resolve(`${NEUTRAL}/SKILL.md`), 'utf8')).toContain('Ship a release.')
     expect(existsSync(home.home.resolve(`${NEUTRAL}/reference.md`))).toBe(true)

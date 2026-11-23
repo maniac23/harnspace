@@ -314,9 +314,12 @@ describe('restoring a backup', () => {
       targetStatus: 'managed',
     })
 
-    expect(result.kind).toBe('unusable')
-    if (result.kind !== 'unusable') return
-    expect(result.conflicts.map((conflict) => conflict.code)).toEqual(['backup-corrupt'])
+    // The manifest still parses, so the backup has an identity and the preview
+    // can name the conflict; the plan carries no entries and no execute step.
+    expect(result.kind).toBe('plan')
+    if (result.kind !== 'plan') return
+    expect(result.plan.conflicts.map((conflict) => conflict.code)).toEqual(['backup-corrupt'])
+    expect(result.plan.entries).toEqual([])
     expect(treeHash(home.home.resolve(TARGET))).toBe(targetHash)
     expect(backupsOf(composition)).toHaveLength(backupsBefore)
   })

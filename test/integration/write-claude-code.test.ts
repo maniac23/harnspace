@@ -110,7 +110,7 @@ const installDeploy = async (home: FixtureHome): Promise<{ harness: Harness; sca
   const harness = harnessFor(home)
   const { planId } = plannedOf(await preview(harness))
 
-  await expect(execute(harness, planId)).resolves.toEqual({ ok: true, data: { status: 'committed' } })
+  await expect(execute(harness, planId)).resolves.toEqual({ ok: true, data: { status: 'committed', pruned: 0 } })
 
   return { harness, scan: scanOf(harness) }
 }
