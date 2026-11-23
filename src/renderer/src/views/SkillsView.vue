@@ -47,21 +47,7 @@
           >
             Install into
           </p>
-          <button
-            v-for="target in targets"
-            :key="target.agentId"
-            type="button"
-            role="menuitem"
-            class="flex w-full flex-col gap-(--ah-space-1) rounded-sm px-(--ah-space-3) py-(--ah-space-2) text-left text-base text-text hover:bg-accent-tint aria-disabled:text-text-subtle"
-            :aria-disabled="!target.isAvailable"
-            :disabled="!target.isAvailable"
-            data-testid="install-target"
-            :data-agent-id="target.agentId"
-            @click="chooseTarget(target)"
-          >
-            <span>{{ target.name }}</span>
-            <span class="font-mono text-mono text-text-subtle">{{ target.path }}</span>
-          </button>
+          <InstallTargetList :targets="targets" test-id="install-target" @select="chooseTarget" />
         </div>
       </div>
     </header>
@@ -199,13 +185,15 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { RouterView, useRoute, useRouter } from 'vue-router'
 
 import { normaliseResourceName } from '../../../shared/scan'
+import type { ConflictCode } from '../../../shared/write'
 import { revealInFinder } from '../bridge/client'
 import InstallSheet from '../components/InstallSheet/InstallSheet.vue'
+import InstallTargetList from '../components/InstallTargetList/InstallTargetList.vue'
 import SkillSourceCard from '../components/SkillSourceCard/SkillSourceCard.vue'
 import SkillSourceWarnings from '../components/SkillSourceWarnings/SkillSourceWarnings.vue'
 import SkillStatus from '../components/SkillStatus/SkillStatus.vue'
 import Button from '../components/ui/Button/Button.vue'
-import { useInstallFlow } from '../composables/useInstallFlow'
+import { provideInstallFlow } from '../composables/useInstallFlow'
 import { useScanFreshness } from '../composables/useScanFreshness'
 import { agentDisplayName } from '../derive/agents'
 import type { InstallTarget } from '../derive/install'
@@ -221,7 +209,7 @@ const store = useAppStateStore()
 const route = useRoute()
 const router = useRouter()
 const freshness = useScanFreshness()
-const { sheet, targets, canInstall, isOpen, preview, execute, previewAgain, close } = useInstallFlow()
+const { sheet, targets, canInstall, isOpen, preview, execute, previewAgain, close } = provideInstallFlow()
 
 const pickerOpen = ref(false)
 
@@ -300,10 +288,25 @@ const chooseTarget = (target: InstallTarget): void => {
   void preview(target.agentId)
 }
 
-/** A blocked plan offers Reveal, and what it reveals is the target folder. */
+/** A conflict on the source side belongs to the Installation a copy came from. */
+const isSourceConflict = (code: ConflictCode): boolean =>
+  code === 'source-absent' ||
+  code === 'source-not-directory' ||
+  code === 'source-unreadable' ||
+  code === 'escaping-symlink'
+
+/**
+ * A blocked plan offers Reveal. A copy that could not read its Installation
+ * reveals that Installation; everything else reveals the target folder, which is
+ * what the user needs to see to understand the conflict.
+ */
 const revealSource = (): void => {
   const current = sheet.value
   if (current === null || !('plan' in current) || current.plan === undefined) return
+  if (current.from !== undefined && current.plan.conflicts.some((conflict) => isSourceConflict(conflict.code))) {
+    void revealInFinder({ kind: 'installation', ...current.from })
+    return
+  }
   void revealInFinder({ kind: 'source', agentId: current.agentId, sourceId: current.plan.sourceId })
 }
 

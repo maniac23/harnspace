@@ -8,7 +8,7 @@ import { claudeCodeDescriptor } from '../../src/main/adapters/claude-code/descri
 import { codexDescriptor } from '../../src/main/adapters/codex/descriptor'
 import { opencodeDescriptor } from '../../src/main/adapters/opencode/descriptor'
 import type { AppState } from '../../src/shared/ipc/state'
-import type { AgentObservation, ScanResult } from '../../src/shared/scan'
+import type { AgentObservation, Installation, ParsedResource, ScanResult } from '../../src/shared/scan'
 import type { WritePlan } from '../../src/shared/write'
 import App from '../../src/renderer/src/App.vue'
 import { routes } from '../../src/renderer/src/router'
@@ -29,6 +29,31 @@ const observation = (agentId: AgentObservation['agentId'], isAvailable = true): 
   available: isAvailable,
   kinds: { skill: 'ok', plugin: 'empty', mcp: 'empty' },
   counts: { skill: 0, plugin: 0, mcp: 0 },
+})
+
+const installation = (overrides: Partial<Installation> = {}): Installation => ({
+  agentId: 'claude-code',
+  sourceId: 'skills-native',
+  role: 'native',
+  kind: 'skill',
+  name: 'deploy',
+  resourcePath: '~/.claude/skills/deploy',
+  resolvedPath: '/fixture/.claude/skills/deploy',
+  status: 'detected',
+  ...overrides,
+})
+
+const resource = (overrides: Partial<ParsedResource> = {}): ParsedResource => ({
+  agentId: 'claude-code',
+  kind: 'skill',
+  sourceId: 'skills-native',
+  id: 'deploy',
+  name: 'deploy',
+  description: 'Ship a release.',
+  path: '~/.claude/skills/deploy',
+  files: [{ path: '~/.claude/skills/deploy/SKILL.md', size: 320 }],
+  frontmatter: { name: 'deploy', description: 'Ship a release.' },
+  ...overrides,
 })
 
 const scanOf = (overrides: Partial<ScanResult> = {}): ScanResult => ({
@@ -112,6 +137,7 @@ const mounted: VueWrapper[] = []
 
 const mountSkills = async (
   state = appState(scanOf()),
+  path = '/skills',
 ): Promise<{
   wrapper: VueWrapper
   store: ReturnType<typeof useAppStateStore>
@@ -123,7 +149,7 @@ const mountSkills = async (
   expect(store.ingest(state)).toBe(true)
 
   const router = createRouter({ history: createMemoryHistory(), routes })
-  await router.push('/skills')
+  await router.push(path)
   await router.isReady()
 
   const wrapper = mount(App, { attachTo: document.body, global: { plugins: [pinia, router] } })
@@ -350,5 +376,127 @@ describe('the install flow', () => {
     await wrapper.get('[data-testid="install-done"]').trigger('click')
     await flushPromises()
     expect(wrapper.find('[data-testid="install-sheet"]').exists()).toBe(false)
+  })
+})
+
+describe('installing an existing skill to another agent', () => {
+  const withClaudeInstallation = (): AppState =>
+    appState(scanOf({ installations: [installation()], resources: [resource()] }))
+
+  const openActions = async (wrapper: VueWrapper): Promise<void> => {
+    await wrapper.get('[data-testid="installation-actions"]').trigger('click')
+    await flushPromises()
+  }
+
+  const chooseCopy = async (wrapper: VueWrapper, agentId: string): Promise<void> => {
+    await wrapper.get('[data-testid="installation-install-from"]').trigger('click')
+    await flushPromises()
+    await wrapper.get(`[data-testid="installation-target"][data-agent-id="${agentId}"]`).trigger('click')
+    await flushPromises()
+  }
+
+  it('offers only writable agents without the skill and previews from the Installation itself', async () => {
+    const bridge = bridgeNow()
+    const { wrapper } = await mountSkills(withClaudeInstallation(), '/skills/deploy')
+
+    await openActions(wrapper)
+    expect(wrapper.find('[data-testid="installation-menu"]').exists()).toBe(true)
+    await wrapper.get('[data-testid="installation-install-from"]').trigger('click')
+    await flushPromises()
+
+    const targets = wrapper.findAll('[data-testid="installation-target"]')
+    expect(targets).toHaveLength(1)
+    expect(targets[0]?.attributes('data-agent-id')).toBe('opencode')
+    expect(bridge.writes.previewInstall).not.toHaveBeenCalled()
+
+    await targets[0]?.trigger('click')
+    await flushPromises()
+
+    expect(bridge.writes.previewInstall).toHaveBeenCalledWith({
+      agentId: 'opencode',
+      from: { agentId: 'claude-code', sourceId: 'skills-native', resourceName: 'deploy' },
+    })
+    expect(wrapper.find('[data-testid="install-sheet"]').exists()).toBe(true)
+  })
+
+  it('hides Install to another agent when every writable agent already holds the skill', async () => {
+    const state = appState(
+      scanOf({
+        installations: [
+          installation(),
+          installation({
+            agentId: 'opencode',
+            sourceId: 'skills-native',
+            resourcePath: '~/.config/opencode/skills/deploy',
+            resolvedPath: '/fixture/.config/opencode/skills/deploy',
+          }),
+        ],
+        resources: [resource()],
+      }),
+    )
+    const { wrapper } = await mountSkills(state, '/skills/deploy')
+
+    await openActions(wrapper)
+
+    expect(wrapper.find('[data-testid="installation-install-from"]').exists()).toBe(false)
+  })
+
+  it('previews again from the same Installation after a stale plan', async () => {
+    const bridge = bridgeNow()
+    bridge.writes.execute.mockResolvedValueOnce({ ok: false, error: { code: 'plan-stale' } })
+    const { wrapper } = await mountSkills(withClaudeInstallation(), '/skills/deploy')
+
+    await openActions(wrapper)
+    await chooseCopy(wrapper, 'opencode')
+    await wrapper.get('[data-testid="install-confirm"]').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.get('[data-testid="install-sheet"]').text()).toContain('copies from the same Installation')
+
+    await wrapper.get('[data-testid="install-preview-again"]').trigger('click')
+    await flushPromises()
+
+    expect(bridge.writes.previewInstall).toHaveBeenCalledTimes(2)
+    expect(bridge.writes.previewInstall).toHaveBeenLastCalledWith({
+      agentId: 'opencode',
+      from: { agentId: 'claude-code', sourceId: 'skills-native', resourceName: 'deploy' },
+    })
+  })
+
+  it('says the Installation is gone rather than naming a folder that was never chosen', async () => {
+    const bridge = bridgeNow()
+    bridge.writes.previewInstall.mockResolvedValueOnce({ ok: false, error: { code: 'not-found' } })
+    const { wrapper } = await mountSkills(withClaudeInstallation(), '/skills/deploy')
+
+    await openActions(wrapper)
+    await chooseCopy(wrapper, 'opencode')
+
+    expect(wrapper.get('[data-testid="install-refused"]').text()).toContain('gone from the last scan')
+    expect(wrapper.get('[data-testid="install-refused"]').text()).not.toContain('pick a folder')
+  })
+
+  it('reveals the source Installation when the copy could not read it', async () => {
+    const bridge = bridgeNow()
+    bridge.writes.previewInstall.mockResolvedValueOnce({
+      ok: true,
+      data: {
+        kind: 'planned',
+        planId: 'plan_1',
+        plan: plan({ conflicts: [{ code: 'source-unreadable', message: 'permission denied' }] }),
+      },
+    })
+    const { wrapper } = await mountSkills(withClaudeInstallation(), '/skills/deploy')
+
+    await openActions(wrapper)
+    await chooseCopy(wrapper, 'opencode')
+    await wrapper.get('[data-testid="install-reveal"]').trigger('click')
+    await flushPromises()
+
+    expect(bridge.system.reveal).toHaveBeenCalledWith({
+      kind: 'installation',
+      agentId: 'claude-code',
+      sourceId: 'skills-native',
+      resourceName: 'deploy',
+    })
   })
 })

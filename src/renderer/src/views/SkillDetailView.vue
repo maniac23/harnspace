@@ -66,6 +66,9 @@
             >
               Status
             </th>
+            <th class="px-(--ah-space-3) py-(--ah-space-2)">
+              <span class="sr-only">Actions</span>
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -112,6 +115,19 @@
             </td>
             <td class="px-(--ah-space-3) py-(--ah-space-3)" data-testid="installation-status">
               <SkillStatus :status="installation.status" />
+            </td>
+            <td class="whitespace-nowrap px-(--ah-space-3) py-(--ah-space-3)">
+              <button
+                type="button"
+                class="flex size-(--ah-size-control-sm) items-center justify-center rounded-sm text-text-muted hover:bg-accent-tint"
+                aria-haspopup="menu"
+                :aria-expanded="menu?.installation.key === installation.key"
+                :aria-label="`Actions for ${installation.agentName}`"
+                data-testid="installation-actions"
+                @click="openMenu($event, installation)"
+              >
+                ⋯
+              </button>
             </td>
           </tr>
         </tbody>
@@ -164,6 +180,56 @@
       </dl>
       <p v-else class="mt-(--ah-space-3) text-small text-text-subtle">No frontmatter keys were read.</p>
     </details>
+
+    <div v-if="menu !== null" class="fixed inset-0 z-20" data-testid="installation-menu-scrim" @click="closeMenu" />
+
+    <div
+      v-if="menu !== null"
+      ref="menuPanel"
+      class="fixed z-30 w-(--ah-size-popover-width) -translate-x-full rounded-xl border border-glass-hairline bg-glass-tint p-(--ah-space-3) shadow-popover backdrop-blur-(--ah-glass-blur) backdrop-saturate-(--ah-glass-saturate)"
+      role="menu"
+      aria-label="Installation actions"
+      tabindex="-1"
+      data-testid="installation-menu"
+      :style="{ left: `${menu.x}px`, top: `${menu.y}px` }"
+      @keydown.esc.stop.prevent="closeMenu"
+    >
+      <template v-if="menu.mode === 'actions'">
+        <p
+          class="px-(--ah-space-3) pt-(--ah-space-2) pb-(--ah-space-3) text-caption tracking-overline text-text-subtle uppercase"
+        >
+          {{ menu.installation.agentName }}
+        </p>
+        <button
+          type="button"
+          role="menuitem"
+          class="flex w-full flex-col gap-(--ah-space-1) rounded-sm px-(--ah-space-3) py-(--ah-space-2) text-left text-base text-text hover:bg-accent-tint"
+          data-testid="installation-reveal"
+          @click="revealInstallation"
+        >
+          Reveal in Finder
+        </button>
+        <button
+          v-if="copyTargets.length > 0"
+          type="button"
+          role="menuitem"
+          class="flex w-full flex-col gap-(--ah-space-1) rounded-sm px-(--ah-space-3) py-(--ah-space-2) text-left text-base text-text hover:bg-accent-tint"
+          data-testid="installation-install-from"
+          @click="showCopyTargets"
+        >
+          Install to another agent…
+        </button>
+      </template>
+
+      <template v-else>
+        <p
+          class="px-(--ah-space-3) pt-(--ah-space-2) pb-(--ah-space-3) text-caption tracking-overline text-text-subtle uppercase"
+        >
+          Install {{ detail.name }} into
+        </p>
+        <InstallTargetList :targets="copyTargets" test-id="installation-target" @select="copyTo" />
+      </template>
+    </div>
   </article>
 
   <SkillsPlaceholderView v-else-if="isUnavailable" />
@@ -175,10 +241,15 @@ import { ChevronRight, TriangleAlert } from '@lucide/vue'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
+import type { InstallationRef } from '../../../shared/ipc/state'
 import { normaliseResourceName } from '../../../shared/scan'
+import { revealInFinder } from '../bridge/client'
+import InstallTargetList from '../components/InstallTargetList/InstallTargetList.vue'
 import SkillStatus from '../components/SkillStatus/SkillStatus.vue'
+import { useProvidedInstallFlow } from '../composables/useInstallFlow'
 import { useHighlight } from '../composables/useHighlight'
-import { deriveSkillDetail } from '../derive/skills'
+import { deriveCopyTargets, type InstallTarget } from '../derive/install'
+import { deriveSkillDetail, type SkillInstallationView } from '../derive/skills'
 import { formatBytes } from '../derive/format'
 import { problemCopy } from '../derive/problem-copy'
 import { useAppStateStore } from '../stores/app-state'
@@ -240,4 +311,78 @@ const emphasizeInstallation = async (): Promise<void> => {
 }
 
 watch(() => [route.query.agent, route.query.source, detail.value?.key], emphasizeInstallation, { immediate: true })
+
+// The row menu is the entry point `skills-ux.md` gives the copy variant: its
+// source is the Installation named here, never a folder the renderer chose.
+interface MenuState {
+  readonly installation: SkillInstallationView
+  readonly mode: 'actions' | 'targets'
+  readonly x: number
+  readonly y: number
+}
+
+const installFlow = useProvidedInstallFlow()
+const menu = ref<MenuState | null>(null)
+const menuPanel = ref<HTMLElement | null>(null)
+
+/** The popover's gap below the button it hangs from. */
+const MENU_OFFSET_Y = 6
+
+const copyTargets = computed<readonly InstallTarget[]>(() => {
+  if (detail.value === undefined) return []
+  return deriveCopyTargets(store.state?.adapters ?? [], store.state?.scan ?? null, detail.value.key)
+})
+
+const closeMenu = (): void => {
+  menu.value = null
+}
+
+/** The menu hangs from the button's trailing edge, so the last column never overflows. */
+const openMenu = (event: MouseEvent, installation: SkillInstallationView): void => {
+  if (!(event.currentTarget instanceof HTMLElement)) return
+  const rect = event.currentTarget.getBoundingClientRect()
+  menu.value = {
+    installation,
+    mode: 'actions',
+    x: rect.right,
+    y: rect.bottom + MENU_OFFSET_Y,
+  }
+  void nextTick(() => menuPanel.value?.focus())
+}
+
+const showCopyTargets = (): void => {
+  if (menu.value === null) return
+  menu.value = { ...menu.value, mode: 'targets' }
+}
+
+/** The Installation the menu names, as the bridge names one: never a path. */
+const installationRefOf = (installation: SkillInstallationView): InstallationRef | undefined =>
+  detail.value === undefined
+    ? undefined
+    : { agentId: installation.agentId, sourceId: installation.sourceId, resourceName: detail.value.name }
+
+const revealInstallation = (): void => {
+  const current = menu.value
+  if (current === null) return
+  const installation = installationRefOf(current.installation)
+  if (installation === undefined) return
+  closeMenu()
+  void revealInFinder({ kind: 'installation', ...installation })
+}
+
+/** The agent was chosen first; main resolves the Installation itself. */
+const copyTo = (target: InstallTarget): void => {
+  const current = menu.value
+  if (current === null || !target.isAvailable) return
+  const installation = installationRefOf(current.installation)
+  if (installation === undefined) return
+  closeMenu()
+  void installFlow.preview(target.agentId, installation)
+}
+
+// A menu opened against one skill must never act on another.
+watch(
+  () => detail.value?.key,
+  () => closeMenu(),
+)
 </script>

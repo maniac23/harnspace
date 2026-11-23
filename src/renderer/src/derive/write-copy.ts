@@ -58,7 +58,7 @@ export const WRITE_STEP_LABELS: Readonly<Record<WriteStep, string>> = {
 export const REFUSED_COPY: Readonly<Record<IpcErrorCode, string>> = {
   conflict: 'A scan is running, so a write cannot start. Wait for it to finish and preview again.',
   'not-permitted': 'That agent cannot be written to.',
-  'not-found': 'The Installation to copy from is gone. Preview again to pick a folder.',
+  'not-found': 'The Installation to copy from is gone from the last scan. Rescan, or cancel and choose another row.',
   'plan-stale': 'The plan was replaced before it could run. Preview again to rebuild it.',
   'invalid-request': 'Agent Hub could not prepare this preview. Preview again, and check the log if it keeps failing.',
   'untrusted-sender': 'Agent Hub refused the request. Preview again from this window.',

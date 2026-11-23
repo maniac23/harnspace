@@ -2,7 +2,7 @@ import { admits } from '../../../shared/adapters/admits'
 import { nativeSkillSource } from '../../../shared/adapters/source'
 import type { AdapterDescriptor } from '../../../shared/adapters/types'
 import type { AgentId } from '../../../shared/agents'
-import type { HomePath, ScanResult } from '../../../shared/scan'
+import { normaliseResourceName, type HomePath, type ScanResult } from '../../../shared/scan'
 
 /**
  * The agents a skill can be installed into, derived from the registry's
@@ -45,4 +45,29 @@ export const deriveInstallTargets = (
   }
 
   return targets
+}
+
+/**
+ * The agents an existing Installation can be copied into (`skills-ux.md`,
+ * Install): every writable target whose agent does not already hold the skill
+ * for any of its sources. Offering an agent that has a live copy would only
+ * shadow one of the two, so the menu item is hidden rather than shown blocked.
+ */
+export const deriveCopyTargets = (
+  adapters: readonly AdapterDescriptor[],
+  scan: ScanResult | null,
+  skillKey: string,
+): InstallTarget[] => {
+  const targets = deriveInstallTargets(adapters, scan)
+  if (scan === null) return targets
+
+  return targets.filter(
+    (target) =>
+      !scan.installations.some(
+        (installation) =>
+          installation.kind === 'skill' &&
+          installation.agentId === target.agentId &&
+          normaliseResourceName(installation.name) === skillKey,
+      ),
+  )
 }

@@ -171,7 +171,7 @@
 
         <PlanRows v-if="expiredRows.length > 0" :rows="expiredRows" class="mb-(--ah-space-5)" />
 
-        <p class="text-small text-text-subtle">Previewing again asks you to choose the folder a second time.</p>
+        <p class="text-small text-text-subtle">{{ previewAgainCopy }}</p>
 
         <footer class="mt-(--ah-space-6) flex justify-end gap-(--ah-space-3)">
           <Button variant="ghost" size="md" data-testid="install-cancel" @click="emit('close')">Cancel</Button>
@@ -339,6 +339,13 @@ const currentStep = computed(() => {
 })
 
 const refusedCopy = computed(() => (props.sheet.kind === 'refused' ? REFUSED_COPY[props.sheet.code] : ''))
+
+/** A copy needs no picker, so trying it again costs nothing (`skills-ux.md`). */
+const previewAgainCopy = computed(() =>
+  props.sheet.from === undefined
+    ? 'Previewing again asks you to choose the folder a second time.'
+    : 'Previewing again copies from the same Installation.',
+)
 
 const onEscape = (): void => {
   if (props.sheet.kind === 'running') return

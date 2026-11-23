@@ -1,7 +1,8 @@
-import { computed, ref, watch } from 'vue'
+import { computed, inject, provide, ref, watch, type InjectionKey } from 'vue'
 
 import type { AgentId } from '../../../shared/agents'
 import type { IpcErrorCode } from '../../../shared/ipc/envelope'
+import type { InstallationRef } from '../../../shared/ipc/state'
 import type { WritePlan, WriteStep } from '../../../shared/write'
 import { executeWrite, previewInstall } from '../bridge/client'
 import { deriveInstallTargets } from '../derive/install'
@@ -12,48 +13,57 @@ import { useAppStateStore } from '../stores/app-state'
  * let main pick the folder and build the plan, show it, execute it once, and
  * close on the state push that proves the scan saw the result.
  *
+ * The variant that starts from an existing Installation (`Install to another
+ * agent…`) names that Installation instead of a folder, and previewing again
+ * after a stale plan costs nothing because main copies from the same row.
+ *
  * The renderer never holds a path it chose and never re-sends a plan; it holds
  * the `planId` main returned (`docs/architecture/ipc.md`).
  */
 
-export type InstallSheet =
-  | {
-      readonly kind: 'preview'
-      readonly agentId: AgentId
-      readonly planId: string
-      readonly plan: WritePlan
-    }
-  | {
-      readonly kind: 'running'
-      readonly agentId: AgentId
-      readonly planId: string
-      readonly plan: WritePlan
-      /** The revision when the write started; the first push above it closes the sheet. */
-      readonly revision: number
-    }
-  | {
-      readonly kind: 'committed'
-      readonly agentId: AgentId
-      readonly plan: WritePlan
-      readonly revision: number
-    }
-  | {
-      readonly kind: 'failed'
-      readonly agentId: AgentId
-      readonly plan: WritePlan
-      readonly step: WriteStep
-      readonly backupId?: string
-    }
-  | {
-      readonly kind: 'expired'
-      readonly agentId: AgentId
-      readonly plan?: WritePlan
-    }
-  | {
-      readonly kind: 'refused'
-      readonly agentId: AgentId
-      readonly code: IpcErrorCode
-    }
+interface SheetRequest {
+  readonly agentId: AgentId
+  /** Present when the copy begins from an Installation rather than a folder. */
+  readonly from?: InstallationRef
+}
+
+export type InstallSheet = SheetRequest &
+  (
+    | {
+        readonly kind: 'preview'
+        readonly planId: string
+        readonly plan: WritePlan
+      }
+    | {
+        readonly kind: 'running'
+        readonly planId: string
+        readonly plan: WritePlan
+        /** The revision when the write started; the first push above it closes the sheet. */
+        readonly revision: number
+      }
+    | {
+        readonly kind: 'committed'
+        readonly plan: WritePlan
+        readonly revision: number
+      }
+    | {
+        readonly kind: 'failed'
+        readonly plan: WritePlan
+        readonly step: WriteStep
+        readonly backupId?: string
+      }
+    | {
+        readonly kind: 'expired'
+        readonly plan?: WritePlan
+      }
+    | {
+        readonly kind: 'refused'
+        readonly code: IpcErrorCode
+      }
+  )
+
+const requestOf = (agentId: AgentId, from?: InstallationRef): SheetRequest =>
+  from === undefined ? { agentId } : { agentId, from }
 
 export const useInstallFlow = () => {
   const store = useAppStateStore()
@@ -64,10 +74,11 @@ export const useInstallFlow = () => {
   const isOpen = computed(() => sheet.value !== null)
   const isRunning = computed(() => sheet.value?.kind === 'running')
 
-  const preview = async (agentId: AgentId): Promise<void> => {
-    const reply = await previewInstall({ agentId })
+  const preview = async (agentId: AgentId, from?: InstallationRef): Promise<void> => {
+    const request = requestOf(agentId, from)
+    const reply = await previewInstall(request)
     if (!reply.ok) {
-      sheet.value = { kind: 'refused', agentId, code: reply.error.code }
+      sheet.value = { kind: 'refused', ...request, code: reply.error.code }
       return
     }
     if (reply.data.kind === 'cancelled') {
@@ -77,7 +88,7 @@ export const useInstallFlow = () => {
 
     sheet.value = {
       kind: 'preview',
-      agentId,
+      ...request,
       planId: reply.data.planId,
       plan: reply.data.plan,
     }
@@ -90,7 +101,7 @@ export const useInstallFlow = () => {
     const revision = store.state?.revision ?? 0
     sheet.value = {
       kind: 'running',
-      agentId: current.agentId,
+      ...requestOf(current.agentId, current.from),
       planId: current.planId,
       plan: current.plan,
       revision,
@@ -99,11 +110,11 @@ export const useInstallFlow = () => {
     const reply = await executeWrite(current.planId)
     if (!reply.ok) {
       if (reply.error.code === 'plan-stale') {
-        sheet.value = { kind: 'expired', agentId: current.agentId, plan: current.plan }
+        sheet.value = { kind: 'expired', ...requestOf(current.agentId, current.from), plan: current.plan }
       } else {
         sheet.value = {
           kind: 'refused',
-          agentId: current.agentId,
+          ...requestOf(current.agentId, current.from),
           code: reply.error.code,
         }
       }
@@ -113,7 +124,7 @@ export const useInstallFlow = () => {
     if (reply.data.status === 'committed') {
       sheet.value = {
         kind: 'committed',
-        agentId: current.agentId,
+        ...requestOf(current.agentId, current.from),
         plan: current.plan,
         revision,
       }
@@ -125,7 +136,7 @@ export const useInstallFlow = () => {
 
     sheet.value = {
       kind: 'failed',
-      agentId: current.agentId,
+      ...requestOf(current.agentId, current.from),
       plan: current.plan,
       step: reply.data.step,
       ...(reply.data.backupId === undefined ? {} : { backupId: reply.data.backupId }),
@@ -150,11 +161,14 @@ export const useInstallFlow = () => {
     sheet.value = null
   }
 
-  /** `preview again` costs the folder picker a second time for a path install. */
+  /**
+   * `Preview again` costs the folder picker a second time for a path install;
+   * for a copy from an Installation it reuses the same row and asks nothing.
+   */
   const previewAgain = async (): Promise<void> => {
     const current = sheet.value
     if (current === null) return
-    await preview(current.agentId)
+    await preview(current.agentId, current.from)
   }
 
   return {
@@ -167,4 +181,21 @@ export const useInstallFlow = () => {
     previewAgain,
     close,
   }
+}
+
+export type InstallFlow = ReturnType<typeof useInstallFlow>
+
+const INSTALL_FLOW: InjectionKey<InstallFlow> = Symbol('install-flow')
+
+/** The Skills section owns one flow; the detail pane's row menu starts it too. */
+export const provideInstallFlow = (): InstallFlow => {
+  const flow = useInstallFlow()
+  provide(INSTALL_FLOW, flow)
+  return flow
+}
+
+export const useProvidedInstallFlow = (): InstallFlow => {
+  const flow = inject(INSTALL_FLOW)
+  if (flow === undefined) throw new Error('the install flow is provided by the Skills section')
+  return flow
 }
