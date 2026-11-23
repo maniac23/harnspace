@@ -199,7 +199,7 @@ Each milestone names what it is for, what it needs first, what is demoable, whic
 
 **Inputs.** Everything above. Copy and tone sweep.
 
-**Work.** Performance instrumentation on the packaged app; the scan re-measured on the real home; the offline assertion; the round-trip checklist with exact commands; keyboard reach over the core paths; an empty-and-error-state sweep per section; the format re-check for all five agents; log rotation and suppression tests.
+**Work.** Performance instrumentation on the packaged app; the scan re-measured on the real home; the offline assertion; the round-trip checklist with exact commands ([`round-trip.md`](round-trip.md): Claude Code, Codex and OpenCode were exercised through install → agent confirmation → remove → restore, Cursor is unverified, and the in-app run is blocked by #66); keyboard reach over the core paths; an empty-and-error-state sweep per section; the format re-check for all five agents; log rotation and suppression tests.
 
 **Demo.**
 
@@ -228,7 +228,7 @@ Each milestone names what it is for, what it needs first, what is demoable, whic
 | Writes                 | M3           | M4, M6       | Mechanics before UI; the pipeline is the never-cut core                 |
 | Index                  | M1           | M6           | Reset loses rebuild time only; file deletion is #67                     |
 | Offline                | M0           | M6           | The CSP and the absent updater are the policy; one session confirms it  |
-| Round-trip             | M4           | M6           | Three writable agents; Cursor's read path recorded separately           |
+| Round-trip             | M4           | M6           | Three writable agents; Cursor unverified; in-app walk blocked by #66    |
 | First run              | M5           | M6           | Skip on every step converges; zero agents still lands                   |
 | Selection              | M1, M5       | M6           | Scan behaviour then the Settings surface                                |
 | Keyboard               | M6           | M6           | Core paths only; Skills is unreachable, #66                             |
