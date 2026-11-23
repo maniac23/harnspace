@@ -37,6 +37,13 @@
       >
         Backups
       </RouterLink>
+      <RouterLink
+        to="/settings/about"
+        class="text-base-medium text-accent-strong hover:underline"
+        data-testid="dashboard-about-link"
+      >
+        About
+      </RouterLink>
     </header>
 
     <div class="mx-auto flex w-full max-w-5xl flex-col gap-(--ah-space-8) px-(--ah-space-9) py-(--ah-space-9)">

@@ -12,7 +12,7 @@ import { logPath } from './diagnostics/paths'
 import { resolveTheme } from './design-tokens'
 import { pushScanProgress, pushState, pushWriteProgress, registerChannels } from './ipc/channels'
 import { handleAppScheme, registerAppSchemePrivileges, RENDERER_ORIGIN } from './renderer-host/scheme'
-import { createMainWindow, type MainWindowOptions } from './window'
+import { createMainWindow, START_ROUTES, type MainWindowOptions, type StartRoute } from './window'
 
 // Privileges must be granted before `app` is ready; the handler needs a ready
 // session, so the two halves of the scheme are registered at different times.
@@ -161,10 +161,15 @@ const startApplication = (paths: AppPaths, log: LogSink): void => {
     allowedOrigins: devUrl === undefined ? [RENDERER_ORIGIN] : [new URL(devUrl).origin, RENDERER_ORIGIN],
   })
 
-  createMainWindow(windowOptions)
+  // Main decides the first URL, before the window is shown (`renderer-host.md`,
+  // Startup ordering). A first run opens Setup; every later launch and a
+  // reopened window read the flag again rather than caching it.
+  const startRoute = (): StartRoute => (composition.isSetupCompleted() ? START_ROUTES.dashboard : START_ROUTES.setup)
+
+  createMainWindow({ ...windowOptions, startRoute: startRoute() })
 
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createMainWindow(windowOptions)
+    if (BrowserWindow.getAllWindows().length === 0) createMainWindow({ ...windowOptions, startRoute: startRoute() })
   })
 }
 

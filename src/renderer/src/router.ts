@@ -1,6 +1,7 @@
 import { createRouter, type RouteRecordRaw, type RouterHistory } from 'vue-router'
 
 import { SHIPPED_ROUTE_PATHS } from './routes'
+import AboutView from './views/AboutView.vue'
 import AgentsView from './views/AgentsView.vue'
 import BackupsView from './views/BackupsView.vue'
 import DashboardView from './views/DashboardView.vue'
@@ -8,6 +9,7 @@ import McpDetailView from './views/McpDetailView.vue'
 import McpView from './views/McpView.vue'
 import NotFoundView from './views/NotFoundView.vue'
 import PluginsView from './views/PluginsView.vue'
+import SetupView from './views/SetupView.vue'
 import SkillDetailView from './views/SkillDetailView.vue'
 import SkillsPlaceholderView from './views/SkillsPlaceholderView.vue'
 import SkillsView from './views/SkillsView.vue'
@@ -34,7 +36,9 @@ export const routes: RouteRecordRaw[] = [
   { path: SHIPPED_ROUTE_PATHS.plugins, name: 'plugins', component: PluginsView },
   { path: SHIPPED_ROUTE_PATHS.mcp, name: 'mcp', component: McpView },
   { path: SHIPPED_ROUTE_PATHS.mcpDetail, name: 'mcp-detail', component: McpDetailView },
+  { path: SHIPPED_ROUTE_PATHS.settingsAbout, name: 'settings-about', component: AboutView },
   { path: SHIPPED_ROUTE_PATHS.settingsBackups, name: 'settings-backups', component: BackupsView },
+  { path: SHIPPED_ROUTE_PATHS.setup, name: 'setup', component: SetupView },
   { path: '/:pathMatch(.*)*', name: 'not-found', component: NotFoundView },
 ]
 

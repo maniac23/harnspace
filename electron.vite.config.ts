@@ -10,6 +10,20 @@ import { defineConfig, externalizeDepsPlugin } from 'electron-vite'
 const CHROME_TARGET = 'chrome156'
 const NODE_TARGET = 'node24'
 
+/**
+ * electron-vite forces `base: './'` for a production renderer, which is right
+ * for a `file://` document and wrong for the `app://` scheme: a deep route such
+ * as `/setup/1` resolves `./assets/…` under `/setup/`, so the document loads
+ * without its script or stylesheet. The scheme serves `index.html` from the
+ * root for every route, so absolute asset URLs are the only correct base.
+ * Enforced after electron-vite's preset, which is what the order buys.
+ */
+const absoluteRendererBase = {
+  name: 'agent-hub:absolute-renderer-base',
+  enforce: 'post' as const,
+  config: () => ({ base: '/' }),
+}
+
 export default defineConfig({
   main: {
     build: { target: NODE_TARGET },
@@ -28,6 +42,6 @@ export default defineConfig({
       // admits none. Chromium 156 supports modulepreload natively.
       modulePreload: { polyfill: false },
     },
-    plugins: [vue(), tailwindcss()],
+    plugins: [vue(), tailwindcss(), absoluteRendererBase],
   },
 })

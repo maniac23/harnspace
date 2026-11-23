@@ -90,11 +90,25 @@ test.afterAll(async () => {
   rmSync(homeRoot, { recursive: true, force: true })
 })
 
-test('boots the first route from the app scheme', async () => {
+test('boots Setup on a first run from the app scheme', async () => {
   expect(await app.evaluate(({ app: electronApp }) => electronApp.isPackaged)).toBe(true)
   expect(page.url().startsWith('app://agent-hub/')).toBe(true)
+  expect(page.url()).toBe('app://agent-hub/setup/1')
+  await expect(page.getByTestId('setup')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'What Agent Hub reads' })).toBeVisible()
+  await expect(page.getByTestId('setup-agent')).toHaveCount(5)
+
+  const claude = page.locator('[data-agent-id="claude-code"]')
+  await expect(claude.getByTestId('setup-agent-name')).toHaveText('Claude Code')
+  await expect(claude.getByTestId('setup-agent-path').first()).toContainText('~/.claude/skills')
+  await expect(page.getByTestId('setup-log-disclosure')).toContainText('~/Library/Logs/Agent Hub')
+})
+
+test('Skip lands on the same scanned Dashboard as finishing', async () => {
+  await page.getByTestId('setup-skip').click()
+
   await expect(page.getByTestId('dashboard')).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible()
+  expect(page.url()).toBe(DASHBOARD_URL)
 })
 
 test('the first paint already carries the version, the scan and its counts from main', async () => {
@@ -296,6 +310,24 @@ test('the MCP table and drill-down render masked entries from the pushed state',
   await expect(page.getByTestId('mcp-snippet')).toContainText('"kind": "masked"')
   await expect(page.getByTestId('mcp-detail')).not.toContainText('literal-e2e-secret')
   await expect(page.getByRole('button', { name: 'Copy as JSON' })).toBeVisible()
+})
+
+test('About runs Setup again without touching the index', async () => {
+  await app.evaluate(async ({ BrowserWindow }) => {
+    await BrowserWindow.getAllWindows()[0]?.loadURL('app://agent-hub/settings/about')
+  })
+  const indexBefore = indexFiles()
+
+  await expect(page.getByTestId('about')).toBeVisible()
+  await expect(page.getByTestId('about-version')).toContainText('Version')
+  await page.getByTestId('about-run-setup').click()
+
+  await expect(page).toHaveURL('app://agent-hub/setup/1?restart=1')
+  await expect(page.getByTestId('setup')).toBeVisible()
+
+  await page.getByTestId('setup-skip').click()
+  await expect(page.getByTestId('dashboard')).toBeVisible()
+  expect(indexFiles()).toEqual(indexBefore)
 })
 
 test('a second instance exits without acquiring the lock or touching the index', async () => {

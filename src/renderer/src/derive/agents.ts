@@ -71,6 +71,27 @@ export interface AgentsSurface {
   readonly summary: AgentSummary
 }
 
+export type AgentAvailability = 'available' | 'unavailable' | 'unknown'
+
+export type AgentDisplayState = AgentAvailability | 'not-selected'
+
+/** Availability is a fact about the directory, whichever way the selection is set. */
+export const agentAvailabilityOf = (agent: AgentRow): AgentAvailability => {
+  if (agent.isAvailable === null) return 'unknown'
+  return agent.isAvailable ? 'available' : 'unavailable'
+}
+
+/** The Agents screen's label adds selection to the availability fact. */
+export const agentDisplayStateOf = (agent: AgentRow): AgentDisplayState =>
+  agent.isSelected ? agentAvailabilityOf(agent) : 'not-selected'
+
+export const AGENT_AVAILABILITY_LABELS: Readonly<Record<AgentDisplayState, string>> = {
+  available: 'Available',
+  unavailable: 'Not available',
+  'not-selected': 'Not selected',
+  unknown: 'Not scanned yet',
+}
+
 const ZERO_COUNTS: Readonly<Record<ResourceKind, number>> = { skill: 0, plugin: 0, mcp: 0 }
 
 /** The display name the registry carries, or the id when it has no descriptor. */

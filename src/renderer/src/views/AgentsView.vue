@@ -44,11 +44,11 @@
             <h2 class="text-title-3 text-text" data-testid="agent-name">{{ agent.name }}</h2>
             <span
               class="inline-flex items-center rounded-pill border border-border px-(--ah-space-3) py-(--ah-space-1) text-caption"
-              :class="AVAILABILITY_TONE[displayStateOf(agent)]"
+              :class="AVAILABILITY_TONE[agentDisplayStateOf(agent)]"
               data-testid="agent-availability"
-              :data-availability="displayStateOf(agent)"
+              :data-availability="agentDisplayStateOf(agent)"
             >
-              {{ AVAILABILITY_LABELS[displayStateOf(agent)] }}
+              {{ AGENT_AVAILABILITY_LABELS[agentDisplayStateOf(agent)] }}
             </span>
             <span class="ml-auto whitespace-nowrap text-small text-text-subtle">
               <span v-for="(kind, index) in RESOURCE_KINDS" :key="kind">
@@ -141,7 +141,13 @@ import { RESOURCE_KINDS } from '../../../shared/scan'
 import { revealInFinder } from '../bridge/client'
 import Button from '../components/ui/Button/Button.vue'
 import { useScanFreshness } from '../composables/useScanFreshness'
-import { type AgentKindGroup, type AgentRow, type AgentSourcePath } from '../derive/agents'
+import {
+  type AgentDisplayState,
+  type AgentKindGroup,
+  type AgentSourcePath,
+  agentDisplayStateOf,
+  AGENT_AVAILABILITY_LABELS,
+} from '../derive/agents'
 import { RESOURCE_KIND_PLURALS } from '../derive/resource-kinds'
 import { useAppStateStore } from '../stores/app-state'
 
@@ -154,26 +160,6 @@ import { useAppStateStore } from '../stores/app-state'
  */
 const store = useAppStateStore()
 const freshness = useScanFreshness()
-
-type AgentDisplayState = 'available' | 'unavailable' | 'not-selected' | 'unknown'
-
-/**
- * Selection and scan coverage are not availability (`GLOSSARY.md`), so the
- * label is chosen here from both facts. The row's `isAvailable` stays a plain
- * boolean-or-unknown.
- */
-const displayStateOf = (agent: AgentRow): AgentDisplayState => {
-  if (!agent.isSelected) return 'not-selected'
-  if (agent.isAvailable === null) return 'unknown'
-  return agent.isAvailable ? 'available' : 'unavailable'
-}
-
-const AVAILABILITY_LABELS: Readonly<Record<AgentDisplayState, string>> = {
-  available: 'Available',
-  unavailable: 'Not available',
-  'not-selected': 'Not selected',
-  unknown: 'Not scanned yet',
-}
 
 // Availability is a fact, not an action: the accent belongs to buttons and
 // links, so these differ by text tone only.

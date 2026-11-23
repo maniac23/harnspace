@@ -7,12 +7,19 @@ import type { LogSink } from './diagnostics/log'
 import { registerWindow } from './ipc/channels'
 import { ERROR_PAGE_PATH, RENDERER_ORIGIN } from './renderer-host/scheme'
 
-/** Where every launch starts until Setup exists (#43). */
-const FIRST_ROUTE = '/dashboard'
+/** Where every launch starts, and the only exception: a first run. */
+export const START_ROUTES = {
+  dashboard: '/dashboard',
+  setup: '/setup/1',
+} as const
+
+export type StartRoute = (typeof START_ROUTES)[keyof typeof START_ROUTES]
 
 export interface MainWindowOptions {
   /** The Vite dev server's base URL. Absent in a packaged app. */
   readonly devUrl?: string
+  /** The route main chose before creating the window; main owns startup ordering. */
+  readonly startRoute?: StartRoute
   /** When boot cannot open the database, the window shows the failure page. */
   readonly failureCode?: string
   /** The window's own failures go to the one sink; main resolves it first. */
@@ -106,7 +113,7 @@ export const createMainWindow = (options: MainWindowOptions): BrowserWindow => {
   if (options.failureCode !== undefined) {
     void window.loadURL(failureUrl(options.failureCode))
   } else {
-    void window.loadURL(`${options.devUrl ?? RENDERER_ORIGIN}${FIRST_ROUTE}`)
+    void window.loadURL(`${options.devUrl ?? RENDERER_ORIGIN}${options.startRoute ?? START_ROUTES.dashboard}`)
   }
 
   return window

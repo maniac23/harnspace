@@ -5,6 +5,7 @@ import type { ScanProgress } from '../shared/ipc/events'
 import type { AppState } from '../shared/ipc/state'
 import { mcpClipboardJson } from '../shared/mcp'
 import { findMcpEntry } from '../shared/mcp-lookup'
+import type { ScanResult } from '../shared/scan'
 import type { WriteOperation, WriteOutcome, WritePlan, WriteProgress } from '../shared/write'
 import { adapters } from './adapters/registry'
 import { clearIndex, readIndex } from './db/importer'
@@ -73,6 +74,8 @@ export interface Composition {
   readonly invoker: Invoker
   /** Plan executed unchanged, then the scan that makes its files visible. */
   readonly writes: WriteService
+  /** Main decides the first route from this flag, before the window exists. */
+  readonly isSetupCompleted: () => boolean
 }
 
 export const createComposition = (options: CompositionOptions): Composition => {
@@ -209,9 +212,15 @@ export const createComposition = (options: CompositionOptions): Composition => {
     'app:completeSetup': async () => {
       settings.completeSetup()
       options.push(state.markChanged())
-      // Setup's own fourth step is the initial scan; a scan that already
-      // finished (the launch's) is not repeated (`ipc.md`).
-      if (readIndex(options.db) === null && !scans.isRunning()) await scans.start()
+
+      // Setup's own fourth step is the initial scan, and a selection changed on
+      // step 2 starts nothing while Setup is incomplete. Completion therefore
+      // has to read what the selection now names — otherwise skip would land on
+      // the launch scan's counts for a deselected agent, while finishing would
+      // land on a scoped pass (`ipc.md`, `scope.md` Selection).
+      const scan = readIndex(options.db)
+      const selection = settings.read().settings.agentSelection
+      if (scan === null || !scanCoversSelection(scan, selection)) await scans.start({ supersede: true })
       return null
     },
     'app:resetIndex': async () => {
@@ -291,9 +300,15 @@ export const createComposition = (options: CompositionOptions): Composition => {
   }
 
   const invoker = createInvoker({ handlers, log: options.log })
-  return { invoker, writes }
+  return { invoker, writes, isSetupCompleted: () => settings.read().setupCompleted }
 }
 
 /** Order is not meaning: the selection is a set of agents. */
 const hasSelectionChanged = (before: readonly AgentId[], after: readonly AgentId[]): boolean =>
   before.length !== after.length || after.some((agentId) => !before.includes(agentId))
+
+/** A pass's observations name exactly the agents it read, so they say what it covered. */
+const scanCoversSelection = (scan: ScanResult, selection: readonly AgentId[]): boolean => {
+  const covered = new Set(scan.agents.map((agent) => agent.agentId))
+  return covered.size === selection.length && selection.every((agentId) => covered.has(agentId))
+}
