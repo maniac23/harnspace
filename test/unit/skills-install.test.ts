@@ -6,6 +6,8 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 
 import { claudeCodeDescriptor } from '../../src/main/adapters/claude-code/descriptor'
 import { codexDescriptor } from '../../src/main/adapters/codex/descriptor'
+import { copilotVscodeDescriptor } from '../../src/main/adapters/copilot-vscode/descriptor'
+import { cursorDescriptor } from '../../src/main/adapters/cursor/descriptor'
 import { opencodeDescriptor } from '../../src/main/adapters/opencode/descriptor'
 import type { AppState } from '../../src/shared/ipc/state'
 import type { AgentObservation, Installation, ParsedResource, ScanResult } from '../../src/shared/scan'
@@ -22,7 +24,7 @@ import { useAppStateStore } from '../../src/renderer/src/stores/app-state'
  * Preview again.
  */
 
-const adapters = [claudeCodeDescriptor, codexDescriptor, opencodeDescriptor]
+const adapters = [claudeCodeDescriptor, codexDescriptor, opencodeDescriptor, cursorDescriptor, copilotVscodeDescriptor]
 
 const observation = (agentId: AgentObservation['agentId'], isAvailable = true): AgentObservation => ({
   agentId,
@@ -185,9 +187,10 @@ describe('the install flow', () => {
     await openTargets(wrapper)
 
     const targets = wrapper.findAll('[data-testid="install-target"]')
-    expect(targets.map((target) => target.attributes('data-agent-id'))).toEqual(['claude-code', 'opencode'])
+    expect(targets.map((target) => target.attributes('data-agent-id'))).toEqual(['claude-code', 'codex', 'opencode'])
     expect(targets[0]?.text()).toContain('~/.claude/skills')
-    expect(targets[1]?.text()).toContain('~/.config/opencode/skills')
+    expect(targets[1]?.text()).toContain('~/.agents/skills')
+    expect(targets[2]?.text()).toContain('~/.config/opencode/skills')
     expect(bridge.writes.previewInstall).not.toHaveBeenCalled()
 
     await chooseOpencode(wrapper)
@@ -212,6 +215,37 @@ describe('the install flow', () => {
 
     expect(bridge.writes.previewInstall).toHaveBeenCalledWith({ agentId: 'claude-code' })
     expect(wrapper.get('[data-testid="install-target-path"]').text()).toBe('~/.claude/skills/deploy')
+  })
+
+  it('names the other agents that read the target folder before the write', async () => {
+    const bridge = bridgeNow()
+    bridge.writes.previewInstall.mockResolvedValueOnce({
+      ok: true,
+      data: {
+        kind: 'planned',
+        planId: 'plan_1',
+        plan: plan({
+          agentId: 'codex',
+          sourceId: 'skills-native',
+          targetPath: '/fixture/.agents/skills/deploy',
+          otherReaders: [
+            { agentId: 'copilot-vscode', sourceId: 'skills-compat-agents' },
+            { agentId: 'cursor', sourceId: 'skills-compat-agents' },
+            { agentId: 'opencode', sourceId: 'skills-compat-agents' },
+          ],
+        }),
+      },
+    })
+    const { wrapper } = await mountSkills()
+
+    await openTargets(wrapper)
+    await wrapper.get('[data-testid="install-target"][data-agent-id="codex"]').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.get('[data-testid="install-target-path"]').text()).toBe('~/.agents/skills/deploy')
+    const sentence = wrapper.get('[data-testid="install-readers"]').text()
+    expect(sentence).toContain('Copilot in VS Code, Cursor and OpenCode')
+    expect(sentence).toContain('each of them')
   })
 
   it('closes the agent picker with Esc and leaves the selection alone', async () => {
@@ -425,11 +459,10 @@ describe('installing an existing skill to another agent', () => {
     await flushPromises()
 
     const targets = wrapper.findAll('[data-testid="installation-target"]')
-    expect(targets).toHaveLength(1)
-    expect(targets[0]?.attributes('data-agent-id')).toBe('opencode')
+    expect(targets.map((target) => target.attributes('data-agent-id'))).toEqual(['codex', 'opencode'])
     expect(bridge.writes.previewInstall).not.toHaveBeenCalled()
 
-    await targets[0]?.trigger('click')
+    await wrapper.get('[data-testid="installation-target"][data-agent-id="opencode"]').trigger('click')
     await flushPromises()
 
     expect(bridge.writes.previewInstall).toHaveBeenCalledWith({
@@ -444,6 +477,12 @@ describe('installing an existing skill to another agent', () => {
       scanOf({
         installations: [
           installation(),
+          installation({
+            agentId: 'codex',
+            sourceId: 'skills-native',
+            resourcePath: '~/.agents/skills/deploy',
+            resolvedPath: '/fixture/.agents/skills/deploy',
+          }),
           installation({
             agentId: 'opencode',
             sourceId: 'skills-native',

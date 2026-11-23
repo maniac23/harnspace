@@ -12,7 +12,7 @@ export const codexDescriptor: AdapterDescriptor = {
   displayName: 'Codex',
   rootPath: ['~/.codex'],
   capabilities: {
-    skill: 'read',
+    skill: 'read+write',
     plugin: 'read',
     pluginDetail: 'full',
     mcp: 'read',

@@ -17,7 +17,7 @@ Discovery is wider than writing: all five agents are read, three accept writes.
 | Copilot in VS Code | read-only                                  | read-only | read-only   |
 
 - Scan scope is the user level only: the app reads nothing outside the home directory, and no project or repository directories are ever scanned.
-- `~/.agents/skills` is Codex's own directory but is also read by Cursor and OpenCode as a compatibility directory. After Agent Hub installs there, one directory yields three Installations — Managed for Codex, Detected for Cursor and OpenCode — so removing the Managed one deletes files the other two were reading. Which agents a neutral directory counts for is #4's decision; the MVP attributes it to every agent that loads it and says so in write previews.
+- `~/.agents/skills` is Codex's own directory but is also read by Cursor, OpenCode and Copilot as a compatibility directory. After Agent Hub installs there, one directory yields four Installations — Managed for Codex, Detected for Cursor, OpenCode and Copilot — so removing the Managed one deletes files the other three were reading. Which agents a neutral directory counts for is #4's decision; the MVP attributes it to every agent that loads it and says so in write previews.
 - OpenCode plugins are JavaScript/TypeScript modules rather than bundles, so its plugin inventory is limited to name and location.
 
 ## Feature set
