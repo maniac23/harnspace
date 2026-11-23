@@ -73,11 +73,11 @@
             </span>
             <span class="flex-1" />
             <Button
-              v-if="group.unreadableSourceId !== undefined"
+              v-if="group.degradedSource !== undefined"
               variant="secondary"
               size="sm"
               data-testid="agent-error-reveal"
-              @click="reveal(agent.agentId, group.unreadableSourceId)"
+              @click="reveal(agent.agentId, group.degradedSource.sourceId)"
             >
               Reveal in Finder
             </Button>
@@ -202,7 +202,7 @@ const zeroState = computed<{ title: string; message: string } | undefined>(() =>
 })
 
 const isUnreadablePath = (group: AgentKindGroup, path: AgentSourcePath): boolean =>
-  group.state === 'unreadable' && (path.isUnreadable || group.unreadableSourceId === path.sourceId)
+  group.state === 'unreadable' && (path.isUnreadable || group.degradedSource?.sourceId === path.sourceId)
 
 const reveal = (agentId: AgentId, sourceId: string): void => {
   void revealInFinder({ kind: 'source', agentId, sourceId })

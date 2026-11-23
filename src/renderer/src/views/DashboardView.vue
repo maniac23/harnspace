@@ -45,11 +45,48 @@
           v-for="kind in RESOURCE_KINDS"
           :key="kind"
           class="flex flex-col gap-(--ah-space-2) rounded-lg border border-border bg-surface p-(--ah-space-6)"
+          data-testid="dashboard-kind-card"
+          :data-kind="kind"
         >
           <dt class="text-caption uppercase tracking-overline text-text-muted">{{ RESOURCE_KIND_PLURALS[kind] }}</dt>
           <dd class="font-mono text-display tabular-nums text-text" :data-testid="`dashboard-count-${kind}`">
             {{ store.counts[kind] }}
           </dd>
+
+          <dd
+            v-for="issue in degradations[kind]"
+            :key="`${issue.agentId}:${issue.sourceId ?? issue.state}`"
+            class="flex flex-col gap-(--ah-space-2) border-l-2 bg-surface-raised px-(--ah-space-3) py-(--ah-space-2)"
+            :class="DEGRADATION_STYLES[issue.state].border"
+            data-testid="dashboard-kind-error"
+            :data-agent-id="issue.agentId"
+            :data-state="issue.state"
+          >
+            <span class="flex items-center gap-(--ah-space-2)">
+              <TriangleAlert
+                class="size-(--ah-type-caption-size) shrink-0"
+                :class="DEGRADATION_STYLES[issue.state].tone"
+                aria-hidden="true"
+              />
+              <span class="text-caption" :class="DEGRADATION_STYLES[issue.state].tone">
+                {{ DEGRADATION_STYLES[issue.state].label }}
+              </span>
+            </span>
+            <p class="text-small text-text-muted">{{ degradationMessage(issue, kind) }}</p>
+            <template v-if="issue.path !== undefined">
+              <code class="font-mono text-mono break-all text-text-subtle">{{ issue.path }}</code>
+              <Button
+                variant="secondary"
+                size="sm"
+                class="self-start"
+                data-testid="dashboard-kind-reveal"
+                @click="reveal(issue)"
+              >
+                Reveal in Finder
+              </Button>
+            </template>
+          </dd>
+
           <dd class="text-small text-text-subtle">across selected agents</dd>
         </div>
 
@@ -84,13 +121,18 @@
 </template>
 
 <script setup lang="ts">
+import { TriangleAlert } from '@lucide/vue'
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 
-import { RESOURCE_KINDS } from '../../../shared/scan'
+import { RESOURCE_KINDS, type ResourceKind } from '../../../shared/scan'
+import { revealInFinder } from '../bridge/client'
 import AttentionList from '../components/AttentionList/AttentionList.vue'
+import Button from '../components/ui/Button/Button.vue'
 import { useScanFreshness } from '../composables/useScanFreshness'
-import { RESOURCE_KIND_PLURALS } from '../derive/resource-kinds'
+import { type KindDegradation, type KindDegradationState, kindDegradations } from '../derive/agents'
+import { problemCodeCopy } from '../derive/problem-copy'
+import { RESOURCE_KIND_NOUNS, RESOURCE_KIND_PLURALS } from '../derive/resource-kinds'
 import { useAppStateStore } from '../stores/app-state'
 
 /**
@@ -98,9 +140,37 @@ import { useAppStateStore } from '../stores/app-state'
  * counts and the availability line are already filled while a newer scan is
  * running and before the first one has finished. A zero is only shown as a
  * zero when it is known; no-scan and no-selection say which absence it is.
+ *
+ * A kind the scan could not read whole is unknown, not empty
+ * (`docs/product/dashboard-ux.md`): its card keeps the count of what was read
+ * and names the source that failed, with Reveal for that source.
  */
 const store = useAppStateStore()
 const freshness = useScanFreshness()
+
+const DEGRADATION_STYLES: Readonly<
+  Record<KindDegradationState, { readonly label: string; readonly border: string; readonly tone: string }>
+> = {
+  unreadable: { label: 'Unreadable', border: 'border-l-status-broken', tone: 'text-status-broken' },
+  partial: { label: 'Partial', border: 'border-l-status-drifted', tone: 'text-status-drifted' },
+}
+
+const degradations = computed(() => kindDegradations(store.agents))
+
+const degradationMessage = (issue: KindDegradation, kind: ResourceKind): string => {
+  const noun = RESOURCE_KIND_NOUNS[kind]
+  if (issue.state === 'unreadable') {
+    return `Could not read ${issue.agentName}’s ${noun} source. That kind is unknown, not empty, and the count is only what was read.`
+  }
+
+  const reason = issue.problemCode === undefined ? '' : ` ${problemCodeCopy(issue.problemCode, kind)}`
+  return `Only part of ${issue.agentName}’s ${noun} source was read, so the count may be incomplete.${reason}`
+}
+
+const reveal = (issue: KindDegradation): void => {
+  if (issue.sourceId === undefined) return
+  void revealInFinder({ kind: 'source', agentId: issue.agentId, sourceId: issue.sourceId })
+}
 
 const availabilityNote = computed(() => {
   switch (store.agents.summary.kind) {

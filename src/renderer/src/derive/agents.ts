@@ -5,11 +5,14 @@ import {
   type HomePath,
   type KindState,
   type Problem,
+  type ProblemCode,
+  type ProblemSeverity,
   type ResourceKind,
   type ScanResult,
   type SourceRole,
 } from '../../../shared/scan'
 import { RESOURCE_KIND_LABELS, RESOURCE_KIND_PLURALS } from './resource-kinds'
+import { isPathOwnedBySource } from './source-path'
 
 /**
  * The Dashboard's availability line and the Agents screen read the same
@@ -33,6 +36,14 @@ export interface AgentSourcePath {
   readonly isUnreadable: boolean
 }
 
+/** The source the scan could not read whole, named so a screen can reveal it. */
+export interface AgentKindSource {
+  readonly sourceId: string
+  readonly path: HomePath
+  /** The problem that degraded the kind, so its code's own copy can explain it. */
+  readonly problemCode: ProblemCode
+}
+
 export interface AgentKindGroup {
   readonly kind: ResourceKind
   readonly label: string
@@ -41,8 +52,8 @@ export interface AgentKindGroup {
   readonly count: number
   readonly state: KindState | null
   readonly paths: readonly AgentSourcePath[]
-  /** The source the scan failed to read, when it named one. */
-  readonly unreadableSourceId?: string
+  /** The source an `unreadable` or `partial` kind came from, when the scan named one. */
+  readonly degradedSource?: AgentKindSource
 }
 
 export interface AgentRow {
@@ -69,6 +80,19 @@ export interface AgentSummary {
 export interface AgentsSurface {
   readonly agents: readonly AgentRow[]
   readonly summary: AgentSummary
+}
+
+export type KindDegradationState = Extract<KindState, 'unreadable' | 'partial'>
+
+/** One selected agent's kind that the scan could not read whole. */
+export interface KindDegradation {
+  readonly agentId: AgentId
+  readonly agentName: string
+  readonly state: KindDegradationState
+  /** Absent when the scan gave no problem to attribute to a source. */
+  readonly sourceId?: string
+  readonly path?: HomePath
+  readonly problemCode?: ProblemCode
 }
 
 /**
@@ -112,9 +136,36 @@ const pathsOf = (source: SourceDescriptor, unreadablePaths: ReadonlySet<HomePath
   isUnreadable: unreadablePaths.has(source.path),
 })
 
+const problemSeverityOf = (state: KindState | null): ProblemSeverity | undefined =>
+  state === 'unreadable' ? 'kind-unavailable' : state === 'partial' ? 'kind-partial' : undefined
+
+/** The degraded kind's source, so a screen reveals the folder the scan failed on. */
+const degradedSourceOf = (
+  sources: readonly SourceDescriptor[],
+  problems: readonly Problem[],
+  state: KindState | null,
+): AgentKindSource | undefined => {
+  const severity = problemSeverityOf(state)
+  if (severity === undefined) return undefined
+
+  const matches = sources.flatMap((source) => {
+    const problem = problems.find(
+      (candidate) => candidate.severity === severity && isPathOwnedBySource(source, candidate.path),
+    )
+    return problem === undefined ? [] : [{ source, problem }]
+  })
+  // An exact path names the source itself; a subpath only says it is inside.
+  const match = matches.find(({ source, problem }) => problem.path === source.path) ?? matches[0]
+
+  return match === undefined
+    ? undefined
+    : { sourceId: match.source.id, path: match.source.path, problemCode: match.problem.code }
+}
+
 const groupsOf = (
   descriptor: AdapterDescriptor,
   observation: ScanResult['agents'][number] | undefined,
+  problems: readonly Problem[],
   unreadablePaths: ReadonlySet<HomePath>,
 ): AgentKindGroup[] =>
   RESOURCE_KINDS.flatMap((kind) => {
@@ -123,7 +174,7 @@ const groupsOf = (
     if (sources.length === 0) return []
 
     const paths = sources.map((source) => pathsOf(source, unreadablePaths))
-    const failed = state === 'unreadable' ? (paths.find((path) => path.isUnreadable) ?? paths[0]) : undefined
+    const degradedSource = degradedSourceOf(sources, problems, state)
 
     const group: AgentKindGroup = {
       kind,
@@ -132,7 +183,7 @@ const groupsOf = (
       count: observation?.counts[kind] ?? 0,
       state,
       paths,
-      ...(failed === undefined ? {} : { unreadableSourceId: failed.sourceId }),
+      ...(degradedSource === undefined ? {} : { degradedSource }),
     }
     return [group]
   })
@@ -152,13 +203,14 @@ export const deriveAgentsSurface = (
 ): AgentsSurface => {
   const selected = new Set(selection)
   const observations = new Map((scan?.agents ?? []).map((observation) => [observation.agentId, observation]))
-  const unreadablePaths = unreadablePathsOf(scan?.problems ?? [])
+  const problems = scan?.problems ?? []
+  const unreadablePaths = unreadablePathsOf(problems)
 
   const agents: AgentRow[] = [...adapters]
     .sort((left, right) => agentRank(left.agentId) - agentRank(right.agentId))
     .map((descriptor) => {
       const observation = observations.get(descriptor.agentId)
-      const groups = groupsOf(descriptor, observation, unreadablePaths)
+      const groups = groupsOf(descriptor, observation, problems, unreadablePaths)
 
       return {
         agentId: descriptor.agentId,
@@ -190,4 +242,38 @@ export const deriveAgentsSurface = (
   }
 
   return { agents, summary: { kind: 'none-available', ...summary } }
+}
+
+const isDegraded = (state: KindState | null): state is KindDegradationState =>
+  state === 'unreadable' || state === 'partial'
+
+/**
+ * The Dashboard's per-card error state. Only a selected agent is being read, so
+ * only a selected agent's degradation belongs there, and it stays with its own
+ * kind: one unreadable skills source never marks plugins unreadable.
+ */
+export const kindDegradations = (
+  surface: AgentsSurface,
+): Readonly<Record<ResourceKind, readonly KindDegradation[]>> => {
+  const byKind: Record<ResourceKind, KindDegradation[]> = { skill: [], plugin: [], mcp: [] }
+
+  for (const agent of surface.agents) {
+    if (!agent.isSelected) continue
+
+    for (const group of agent.groups) {
+      if (!isDegraded(group.state)) continue
+
+      const source = group.degradedSource
+      byKind[group.kind].push({
+        agentId: agent.agentId,
+        agentName: agent.name,
+        state: group.state,
+        ...(source === undefined
+          ? {}
+          : { sourceId: source.sourceId, path: source.path, problemCode: source.problemCode }),
+      })
+    }
+  }
+
+  return byKind
 }

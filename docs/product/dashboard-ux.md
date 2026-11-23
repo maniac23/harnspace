@@ -116,13 +116,16 @@ this build registers, and the pending ones above, are one constant in
 
 ## Interaction tests this implies
 
-Written when the screens existed; the unit matrix is `test/unit/agents-derive.test.ts`.
+Written when the screens existed; the derive matrix is `test/unit/agents-derive.test.ts` and the
+Dashboard's own rendering is `test/unit/dashboard-view.test.ts`.
 
 - Availability is `null`, and the label `Not scanned yet`, for a selected agent with no
   observation — never `Not available` and never a `none-available` notice.
 - Changing the selection does not rewrite the counts of an agent the last scan observed.
 - A deselected agent keeps its card, its paths and its last counts, and reads `Not selected`.
 - The freshness line advances while the window is open, with no new push.
+- A Dashboard kind card keeps the count the scan read, labels the kind `Unreadable` or
+  `Partial`, names the failed source and marks no other kind.
 - An unreadable kind's Reveal names the source the scan failed to read, not the group's first
   path.
 - Every attention href matches a route in `renderer-host.md`'s table or a pending entry in

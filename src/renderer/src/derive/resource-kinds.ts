@@ -15,3 +15,10 @@ export const RESOURCE_KIND_PLURALS: Readonly<Record<ResourceKind, string>> = {
   plugin: 'Plugins',
   mcp: 'MCP servers',
 }
+
+/** The same nouns mid-sentence, where the label's capital would read wrongly. */
+export const RESOURCE_KIND_NOUNS: Readonly<Record<ResourceKind, string>> = {
+  skill: 'skill',
+  plugin: 'plugin',
+  mcp: 'MCP server',
+}

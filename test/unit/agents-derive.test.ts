@@ -4,7 +4,7 @@ import { claudeCodeDescriptor } from '../../src/main/adapters/claude-code/descri
 import { codexDescriptor } from '../../src/main/adapters/codex/descriptor'
 import type { AdapterDescriptor } from '../../src/shared/adapters/types'
 import type { AgentObservation, Problem, ScanResult } from '../../src/shared/scan'
-import { deriveAgentsSurface } from '../../src/renderer/src/derive/agents'
+import { deriveAgentsSurface, kindDegradations } from '../../src/renderer/src/derive/agents'
 
 const adapters: readonly AdapterDescriptor[] = [codexDescriptor, claudeCodeDescriptor]
 
@@ -160,11 +160,120 @@ describe('the Agents surface', () => {
 
     const claude = surface.agents.find((agent) => agent.agentId === 'claude-code')
     expect(claude?.unreadableGroups.map((group) => group.kind)).toEqual(['skill'])
-    expect(claude?.unreadableGroups[0]?.unreadableSourceId).toBe('skills-native')
+    expect(claude?.unreadableGroups[0]?.degradedSource).toEqual({
+      sourceId: 'skills-native',
+      path: '~/.claude/skills',
+      problemCode: 'source-unreadable',
+    })
     expect(claude?.groups.map((group) => [group.kind, group.state])).toEqual([
       ['skill', 'unreadable'],
       ['plugin', 'ok'],
       ['mcp', 'ok'],
+    ])
+    expect(claude?.groups.find((group) => group.kind === 'plugin')?.degradedSource).toBeUndefined()
+  })
+
+  it('names the source each degraded kind came from and keeps the kinds apart', () => {
+    const surface = deriveAgentsSurface(
+      scanOf(
+        [
+          observation({
+            kinds: { skill: 'unreadable', plugin: 'partial', mcp: 'ok' },
+            counts: { skill: 3, plugin: 1, mcp: 2 },
+          }),
+        ],
+        [
+          {
+            code: 'source-unreadable',
+            severity: 'kind-unavailable',
+            path: '~/.claude/skills',
+            message: 'permission denied',
+          },
+          {
+            code: 'truncated-listing',
+            severity: 'kind-partial',
+            path: '~/.claude/plugins',
+            message: 'more than 10,000 entries',
+          },
+        ],
+      ),
+      adapters,
+      ['claude-code'],
+    )
+
+    expect(kindDegradations(surface)).toEqual({
+      skill: [
+        {
+          agentId: 'claude-code',
+          agentName: 'Claude Code',
+          state: 'unreadable',
+          sourceId: 'skills-native',
+          path: '~/.claude/skills',
+          problemCode: 'source-unreadable',
+        },
+      ],
+      plugin: [
+        {
+          agentId: 'claude-code',
+          agentName: 'Claude Code',
+          state: 'partial',
+          sourceId: 'plugins-root',
+          path: '~/.claude/plugins',
+          problemCode: 'truncated-listing',
+        },
+      ],
+      mcp: [],
+    })
+  })
+
+  it('reports a degradation only for an agent that is selected now', () => {
+    const surface = deriveAgentsSurface(
+      scanOf(
+        [
+          observation({ agentId: 'claude-code', kinds: { skill: 'unreadable', plugin: 'ok', mcp: 'ok' } }),
+          observation({ agentId: 'codex', kinds: { skill: 'partial', plugin: 'ok', mcp: 'ok' } }),
+        ],
+        [
+          {
+            code: 'source-unreadable',
+            severity: 'kind-unavailable',
+            path: '~/.claude/skills',
+            message: 'permission denied',
+          },
+          {
+            code: 'truncated-listing',
+            severity: 'kind-partial',
+            path: '~/.agents/skills',
+            message: 'more than 10,000 entries',
+          },
+        ],
+      ),
+      adapters,
+      ['claude-code'],
+    )
+
+    expect(kindDegradations(surface).skill).toEqual([
+      {
+        agentId: 'claude-code',
+        agentName: 'Claude Code',
+        state: 'unreadable',
+        sourceId: 'skills-native',
+        path: '~/.claude/skills',
+        problemCode: 'source-unreadable',
+      },
+    ])
+    expect(surface.agents.find((agent) => agent.agentId === 'codex')?.isSelected).toBe(false)
+  })
+
+  it('still marks a degraded kind when the scan named no source', () => {
+    const surface = deriveAgentsSurface(
+      scanOf([observation({ kinds: { skill: 'partial', plugin: 'ok', mcp: 'ok' } })]),
+      adapters,
+      ['claude-code'],
+    )
+
+    expect(kindDegradations(surface).skill).toEqual([
+      { agentId: 'claude-code', agentName: 'Claude Code', state: 'partial' },
     ])
   })
 })

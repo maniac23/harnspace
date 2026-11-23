@@ -10,6 +10,7 @@ import {
   type Problem,
   type ScanResult,
 } from '../../../shared/scan'
+import { isPathOwnedBySource } from './source-path'
 
 /**
  * The Plugins section's own derivation (`docs/product/scope.md`, Plugins): a
@@ -102,19 +103,12 @@ const rowOf = (
   }
 }
 
-/**
- * The problem names a path, not a source, so a source owns every path beneath
- * it. A bundle source reports an unreadable subdirectory this way, and a
- * plain directory source reports its own path.
- */
-const ownsPath = (source: { readonly path: HomePath }, problemPath: HomePath): boolean =>
-  problemPath === source.path || problemPath.startsWith(`${source.path}/`)
-
+/** The plugin source a `kind-unavailable` problem belongs to, when one does. */
 const unreadableSourceOf = (descriptor: AdapterDescriptor, problems: readonly Problem[]): string | undefined =>
   descriptor.sources
     .filter((source) => source.kind === 'plugin')
     .find((source) =>
-      problems.some((problem) => problem.severity === 'kind-unavailable' && ownsPath(source, problem.path)),
+      problems.some((problem) => problem.severity === 'kind-unavailable' && isPathOwnedBySource(source, problem.path)),
     )?.id
 
 /**

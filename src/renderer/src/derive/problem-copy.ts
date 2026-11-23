@@ -48,5 +48,8 @@ const KIND_COPY: Readonly<Record<ResourceKind, Partial<Record<ProblemCode, strin
   },
 }
 
+export const problemCodeCopy = (code: ProblemCode, kind: ResourceKind = 'skill'): string =>
+  KIND_COPY[kind][code] ?? GENERIC_COPY[code]
+
 export const problemCopy = (problem: Problem, kind: ResourceKind = 'skill'): string =>
-  KIND_COPY[kind][problem.code] ?? GENERIC_COPY[problem.code]
+  problemCodeCopy(problem.code, kind)
