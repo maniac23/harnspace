@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Generates tokens.css from ../../design/tokens.json. Zero dependencies, no build step.
+// Generates tokens.css from ../../../src/tokens/tokens.json. Zero dependencies, no build step.
 // Usage: node build.mjs   (writes tokens.css beside this file)
 //
 // A copy of the visual-language prototype's builder rather than a shared module:
@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url'
 
 const here = dirname(fileURLToPath(import.meta.url))
 // The canonical token file lives with the design docs, not with the prototype.
-const tokens = JSON.parse(readFileSync(join(here, '..', '..', 'design', 'tokens.json'), 'utf8'))
+const tokens = JSON.parse(readFileSync(join(here, '..', '..', '..', 'src', 'tokens', 'tokens.json'), 'utf8'))
 
 const fails = []
 

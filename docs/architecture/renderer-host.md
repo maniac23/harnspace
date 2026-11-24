@@ -169,7 +169,7 @@ Rules that keep the table honest:
 Every route whose record carries `meta.hasNavigation` renders the shared `AppSidebar` from `App.vue`: Dashboard, Skills, Plugins, MCP servers, Agents and Settings, including their detail and Settings child routes. Setup and NotFound do not — the first is a flow rather than a section, and the second is not a destination.
 
 - **Six links, in that order, and no other navigation.** Each row is a real `<a>`, so Tab reaches the column before the screen's own content and Enter navigates. A section stays current for its children: `/skills/:name`, `/mcp/:name` and every Settings pane mark their parent with `aria-current="page"`.
-- **The column uses no new value.** It is `size-sidebar-width` wide, a row is `size-row-sidebar`, and its top offset is `size-toolbar`, all from [`tokens.json`](../design/tokens.json).
+- **The column uses no new value.** It is `size-sidebar-width` wide, a row is `size-row-sidebar`, and its top offset is `size-toolbar`, all from [`tokens.json`](../../src/tokens/tokens.json).
 - **The column paints no background.** The window's vibrancy material shows through (`visual-language.md`, Glass); the content column paints `canvas`, and the per-screen header links remain content links rather than a second navigation.
 - **The column sits outside `RouterView`,** so changing a skill selection or an MCP drill-down never remounts it.
 

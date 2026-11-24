@@ -7,7 +7,7 @@
   "main": "out/main/index.js",
   "license": "UNLICENSED",
   "scripts": {
-    "tokens": "node scripts/build-tokens.mjs",
+    "tokens": "node src/tokens/build.mjs",
     "db:generate": "drizzle-kit generate",
     "dev": "pnpm tokens && electron-vite dev",
     "build": "pnpm tokens && electron-vite build",

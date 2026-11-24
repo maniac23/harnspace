@@ -2,7 +2,7 @@
 
 How the Skills section is composed, what one row says, how the four statuses read, what the detail pane shows, and what happens between clicking `Install skill…` and a new Managed Installation appearing. The prototype this document was agreed through is [`docs/prototypes/skills`](../prototypes/skills/index.html).
 
-Vocabulary is in [`GLOSSARY.md`](../../GLOSSARY.md); the statuses and their precedence are [`discovery.md`](../architecture/discovery.md)'s; the plan a preview shows is [`write-path.md`](../architecture/write-path.md)'s; the bridge, the `planId` handshake and the error codes are [`ipc.md`](../architecture/ipc.md)'s; routes and their params are [`renderer-host.md`](../architecture/renderer-host.md)'s; every colour, type step, radius, elevation and duration is [`visual-language.md`](../design/visual-language.md)'s, with values in [`tokens.json`](../design/tokens.json).
+Vocabulary is in [`GLOSSARY.md`](../../GLOSSARY.md); the statuses and their precedence are [`discovery.md`](../architecture/discovery.md)'s; the plan a preview shows is [`write-path.md`](../architecture/write-path.md)'s; the bridge, the `planId` handshake and the error codes are [`ipc.md`](../architecture/ipc.md)'s; routes and their params are [`renderer-host.md`](../architecture/renderer-host.md)'s; every colour, type step, radius, elevation and duration is [`visual-language.md`](../design/visual-language.md)'s, with values in [`tokens.json`](../../src/tokens/tokens.json).
 
 ## Scope
 
@@ -198,7 +198,7 @@ A condition in the Dashboard's attention list links to `/skills/<normalised name
 
 ## The prototype
 
-`docs/prototypes/skills/index.html`, opened directly or over any static server. `node build.mjs` regenerates `tokens.css` from [`tokens.json`](../design/tokens.json); no value is restated by hand. No framework, no build of the app, no screenshots in git.
+`docs/prototypes/skills/index.html`, opened directly or over any static server. `node build.mjs` regenerates `tokens.css` from [`tokens.json`](../../src/tokens/tokens.json); no value is restated by hand. No framework, no build of the app, no screenshots in git.
 
 A fixed bar at the top of the page — part of the prototype, not the app — sets the five environment states, toggles the unreadable-source strip, and opens each sheet at a chosen step, so every state above is one click away. The theme toggle is the visual language's.
 

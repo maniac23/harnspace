@@ -2,7 +2,7 @@
 
 How the MCP Servers section presents five agents' entries as one name-keyed table, what one cell says, and what the drill-down and Copy as JSON contain. The prototype this document was agreed through is [`docs/prototypes/mcp`](../prototypes/mcp/index.html).
 
-Vocabulary is in [`GLOSSARY.md`](../../GLOSSARY.md); the entry's shape, transport derivation, enablement, masking and the snippet are [`mcp.md`](../architecture/mcp.md)'s; grouping by normalised name and shadowing are [`discovery.md`](../architecture/discovery.md)'s; the pushed state and the `mcp:copyJson` channel are [`ipc.md`](../architecture/ipc.md)'s; routes and their params are [`renderer-host.md`](../architecture/renderer-host.md)'s; every colour, type step, radius and duration is [`visual-language.md`](../design/visual-language.md)'s, with values in [`tokens.json`](../design/tokens.json).
+Vocabulary is in [`GLOSSARY.md`](../../GLOSSARY.md); the entry's shape, transport derivation, enablement, masking and the snippet are [`mcp.md`](../architecture/mcp.md)'s; grouping by normalised name and shadowing are [`discovery.md`](../architecture/discovery.md)'s; the pushed state and the `mcp:copyJson` channel are [`ipc.md`](../architecture/ipc.md)'s; routes and their params are [`renderer-host.md`](../architecture/renderer-host.md)'s; every colour, type step, radius and duration is [`visual-language.md`](../design/visual-language.md)'s, with values in [`tokens.json`](../../src/tokens/tokens.json).
 
 ## Scope
 
@@ -130,7 +130,7 @@ A Broken MCP Installation in the Dashboard's attention list links to `/mcp/<norm
 
 ## The prototype
 
-[`docs/prototypes/mcp/index.html`](../prototypes/mcp/index.html), opened directly or over any static server. `node build.mjs` regenerates `tokens.css` from [`tokens.json`](../design/tokens.json); no value is restated by hand. No framework, no build of the app, no screenshots in git.
+[`docs/prototypes/mcp/index.html`](../prototypes/mcp/index.html), opened directly or over any static server. `node build.mjs` regenerates `tokens.css` from [`tokens.json`](../../src/tokens/tokens.json); no value is restated by hand. No framework, no build of the app, no screenshots in git.
 
 A fixed bar at the top — part of the prototype, not the app — switches between the table and the drill-down and sets five environment states: Ready, No scan, No agents selected, Nothing configured, and One unreadable. The theme toggle is the visual language's. Clicking a row opens its drill-down; `Copy as JSON` reports the mask in the prototype bar, because a prototype owns no clipboard.
 

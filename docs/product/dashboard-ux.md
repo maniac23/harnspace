@@ -12,7 +12,7 @@ are [`discovery.md`](../architecture/discovery.md)'s; the pushed state and what 
 derives from it are [`ipc.md`](../architecture/ipc.md)'s; routes and their params are
 [`renderer-host.md`](../architecture/renderer-host.md)'s; every colour, type step and duration
 is [`visual-language.md`](../design/visual-language.md)'s, with values in
-[`tokens.json`](../design/tokens.json).
+[`tokens.json`](../../src/tokens/tokens.json).
 
 ## Scope
 

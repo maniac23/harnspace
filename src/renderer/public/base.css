@@ -9,32 +9,32 @@
 */
 @layer base {
   html {
-    font-size: var(--ah-font-size-base);
-    background-color: var(--ah-canvas);
+    font-size: var(--ds-type-base-size);
+    background-color: var(--ds-canvas);
   }
 
   body {
     margin: 0;
     min-height: 100vh;
-    background-color: var(--ah-canvas);
-    color: var(--ah-text);
-    font-family: var(--ah-font-ui);
-    font-size: var(--ah-type-base-size);
-    line-height: var(--ah-type-base-line-height);
+    background-color: var(--ds-canvas);
+    color: var(--ds-text);
+    font-family: var(--ds-font-ui);
+    font-size: var(--ds-type-base-size);
+    line-height: var(--ds-type-base-line-height);
     -webkit-font-smoothing: antialiased;
   }
 
   code {
-    font-family: var(--ah-font-mono);
+    font-family: var(--ds-font-mono);
   }
 
   ::selection {
-    background-color: var(--ah-accent-tint);
+    background-color: var(--ds-accent-tint);
   }
 
   /* `accent-strong`, not `accent`: the ring is the pair the design measures. */
   :focus-visible {
-    outline: 2px solid var(--ah-accent-strong);
+    outline: 2px solid var(--ds-accent-strong);
     outline-offset: 2px;
   }
 
@@ -42,8 +42,10 @@
     *,
     *::before,
     *::after {
-      animation-duration: var(--ah-motion-reduced) !important;
-      transition-duration: var(--ah-motion-reduced) !important;
+      /* `motion-fast` is 0ms here: tokens.css zeroes every duration inside
+         this same media query. */
+      animation-duration: var(--ds-motion-fast) !important;
+      transition-duration: var(--ds-motion-fast) !important;
     }
   }
 }

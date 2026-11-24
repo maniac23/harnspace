@@ -4,7 +4,7 @@ dist/
 test-results/
 playwright-report/
 
-# Generated from docs/design/tokens.json by scripts/build-tokens.mjs.
+# Generated from src/tokens/tokens.json by src/tokens/build.mjs.
 src/renderer/src/styles/tokens.css
 src/renderer/public/tokens.css
 

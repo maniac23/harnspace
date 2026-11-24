@@ -1,5 +1,6 @@
 @import 'tailwindcss';
 @import './tokens.css';
+@import './theme.css';
 @import '../../public/base.css';
 
 /* Explicit sources: the classes are in SFCs beside this stylesheet and in the
@@ -8,132 +9,71 @@
 @source '../../index.html';
 
 /*
- * The one place Tailwind's vocabulary meets the token file. Every value below
- * is a reference to a generated `--ah-*` variable, so a utility cannot exist
- * without a token behind it, and a token change reaches every screen.
+ * Compatibility block — temporary, deleted in #74 once the last view has
+ * migrated. It keeps the twelve views rendering on the new system by aliasing
+ * the old utility and variable names they still use. Nothing here may be used
+ * by new code: every alias points at a `--ds-*` token from
+ * `src/tokens/tokens.json`, except the three retained pane widths marked below.
  *
- * shadcn-vue's names are mapped onto the same values: a vendored component that
- * asks for `bg-background` gets the surface colour, not a second palette.
+ * The list is enumerated from `src/renderer/src/{views,components}`; if a view
+ * starts using an `--ah-*` name that is not here, the view is reading from the
+ * deleted pipeline and must migrate instead.
  */
+
+/* Old colour, radius and family utility names. */
 @theme inline {
-  /* colour */
-  --color-canvas: var(--ah-canvas);
-  --color-surface: var(--ah-surface);
-  --color-surface-raised: var(--ah-surface-raised);
-  --color-border: var(--ah-border);
-  --color-border-strong: var(--ah-border-strong);
-  --color-border-control: var(--ah-border-control);
-  --color-text: var(--ah-text);
-  --color-text-muted: var(--ah-text-muted);
-  --color-text-subtle: var(--ah-text-subtle);
-  --color-accent: var(--ah-accent);
-  --color-accent-hover: var(--ah-accent-hover);
-  --color-accent-press: var(--ah-accent-press);
-  --color-accent-strong: var(--ah-accent-strong);
-  --color-accent-tint: var(--ah-accent-tint);
-  --color-on-accent: var(--ah-on-accent);
-  --color-status-broken: var(--ah-status-broken);
-  --color-status-drifted: var(--ah-status-drifted);
-  --color-scrim: var(--ah-scrim);
-  --color-glass-tint: var(--ah-glass-tint);
-  --color-glass-hairline: var(--ah-glass-hairline);
+  --color-text: var(--ds-text);
+  --color-text-muted: var(--ds-text-muted);
+  --color-text-subtle: var(--ds-text-subtle);
+  --color-border-control: var(--ds-border-control);
+  --color-glass-tint: var(--ds-glass-tint);
+  --color-glass-hairline: var(--ds-glass-hairline);
 
-  /* shadcn-vue's vocabulary, pointed at the tokens above */
-  --color-background: var(--ah-surface);
-  --color-foreground: var(--ah-text);
-  --color-primary: var(--ah-accent);
-  --color-primary-foreground: var(--ah-on-accent);
-  --color-secondary: var(--ah-accent-tint);
-  --color-secondary-foreground: var(--ah-text);
-  --color-muted: var(--ah-surface-raised);
-  --color-muted-foreground: var(--ah-text-muted);
-  --color-destructive: var(--ah-status-broken);
-  --color-destructive-foreground: var(--ah-on-accent);
-  --color-input: var(--ah-border-control);
-  --color-ring: var(--ah-accent-strong);
-  --color-card: var(--ah-surface-raised);
-  --color-card-foreground: var(--ah-text);
-  --color-popover: var(--ah-surface-raised);
-  --color-popover-foreground: var(--ah-text);
+  --font-sans: var(--ds-font-ui);
 
-  /* type */
-  --font-sans: var(--ah-font-ui);
-  --font-mono: var(--ah-font-mono);
+  /* old step → the role it named: control 4 → control, input 6 → control,
+     card 8 → card, popover 10 → popover, sheet 12 → sheet */
+  --radius-sm: var(--ds-radius-control);
+  --radius-md: var(--ds-radius-control);
+  --radius-lg: var(--ds-radius-card);
+  --radius-xl: var(--ds-radius-popover);
+  --radius-2xl: var(--ds-radius-sheet);
+}
 
-  --text-display: var(--ah-type-display-size);
-  --text-display--line-height: var(--ah-type-display-line-height);
-  --text-display--font-weight: var(--ah-type-display-weight);
-  --text-title-1: var(--ah-type-title-1-size);
-  --text-title-1--line-height: var(--ah-type-title-1-line-height);
-  --text-title-1--font-weight: var(--ah-type-title-1-weight);
-  --text-title-2: var(--ah-type-title-2-size);
-  --text-title-2--line-height: var(--ah-type-title-2-line-height);
-  --text-title-2--font-weight: var(--ah-type-title-2-weight);
-  --text-title-3: var(--ah-type-title-3-size);
-  --text-title-3--line-height: var(--ah-type-title-3-line-height);
-  --text-title-3--font-weight: var(--ah-type-title-3-weight);
-  --text-body: var(--ah-type-body-size);
-  --text-body--line-height: var(--ah-type-body-line-height);
-  --text-body--font-weight: var(--ah-type-body-weight);
-  --text-body-medium: var(--ah-type-body-medium-size);
-  --text-body-medium--line-height: var(--ah-type-body-medium-line-height);
-  --text-body-medium--font-weight: var(--ah-type-body-medium-weight);
-  --text-base: var(--ah-type-base-size);
-  --text-base--line-height: var(--ah-type-base-line-height);
-  --text-base--font-weight: var(--ah-type-base-weight);
-  --text-base-medium: var(--ah-type-base-medium-size);
-  --text-base-medium--line-height: var(--ah-type-base-medium-line-height);
-  --text-base-medium--font-weight: var(--ah-type-base-medium-weight);
-  --text-small: var(--ah-type-small-size);
-  --text-small--line-height: var(--ah-type-small-line-height);
-  --text-small--font-weight: var(--ah-type-small-weight);
-  --text-caption: var(--ah-type-caption-size);
-  --text-caption--line-height: var(--ah-type-caption-line-height);
-  --text-caption--font-weight: var(--ah-type-caption-weight);
-  --text-mono: var(--ah-type-mono-size);
-  --text-mono--line-height: var(--ah-type-mono-line-height);
-  --text-mono--font-weight: var(--ah-type-mono-weight);
+/* Old custom-property names, read directly by utilities such as
+   `p-(--ah-space-5)` and `w-(--ah-size-list-width)`. */
+:root {
+  --ah-glass-blur: var(--ds-glass-blur);
+  --ah-glass-saturate: var(--ds-glass-saturate);
+  --ah-motion-fast: var(--ds-motion-fast);
 
-  --tracking-overline: var(--ah-tracking-overline);
+  --ah-space-1: var(--ds-space-1);
+  --ah-space-2: var(--ds-space-2);
+  --ah-space-3: var(--ds-space-3);
+  --ah-space-4: var(--ds-space-4);
+  --ah-space-5: var(--ds-space-5);
+  --ah-space-6: var(--ds-space-6);
+  --ah-space-7: var(--ds-space-7);
+  --ah-space-8: var(--ds-space-8);
+  --ah-space-9: var(--ds-space-9);
+  --ah-space-11: var(--ds-space-11);
 
-  /* space and size */
-  --spacing-1: var(--ah-space-1);
-  --spacing-2: var(--ah-space-2);
-  --spacing-3: var(--ah-space-3);
-  --spacing-4: var(--ah-space-4);
-  --spacing-5: var(--ah-space-5);
-  --spacing-6: var(--ah-space-6);
-  --spacing-7: var(--ah-space-7);
-  --spacing-8: var(--ah-space-8);
-  --spacing-9: var(--ah-space-9);
-  --spacing-10: var(--ah-space-10);
-  --spacing-11: var(--ah-space-11);
-  --spacing-12: var(--ah-space-12);
-  --spacing-control-sm: var(--ah-size-control-sm);
-  --spacing-control-md: var(--ah-size-control-md);
-  --spacing-control-lg: var(--ah-size-control-lg);
-  --spacing-control-xl: var(--ah-size-control-xl);
-  --spacing-row-sidebar: var(--ah-size-row-sidebar);
-  --spacing-row-list: var(--ah-size-row-list);
-  --spacing-toolbar: var(--ah-size-toolbar);
-  --spacing-sidebar: var(--ah-size-sidebar-width);
-  --spacing-list: var(--ah-size-list-width);
+  --ah-size-control-sm: var(--ds-control-sm);
+  --ah-size-control-md: var(--ds-control-md);
+  --ah-size-control-lg: var(--ds-control-lg);
+  --ah-size-row-sidebar: var(--ds-row-sidebar);
+  --ah-size-row-list: var(--ds-row-list);
+  --ah-size-toolbar: var(--ds-toolbar);
+  --ah-size-sidebar-width: var(--ds-sidebar);
+  --ah-size-popover-width: var(--ds-popover);
+  --ah-size-sheet-width: var(--ds-sheet);
 
-  /* radii */
-  --radius-sm: var(--ah-radius-sm);
-  --radius-md: var(--ah-radius-md);
-  --radius-lg: var(--ah-radius-lg);
-  --radius-xl: var(--ah-radius-xl);
-  --radius-2xl: var(--ah-radius-2xl);
-  --radius-pill: var(--ah-radius-pill);
+  /* The new system has no token for these three: the components that own
+     those columns carry their own widths. The values are the old geometry,
+     kept only until the views that still ask for them migrate. */
+  --ah-size-list-width: 320px;
+  --ah-size-filter-width: 200px;
+  --ah-size-key-column-width: 160px;
 
-  /* elevation */
-  --shadow-flat: var(--ah-shadow-flat);
-  --shadow-popover: var(--ah-shadow-popover);
-  --shadow-sheet: var(--ah-shadow-sheet);
-
-  /* motion */
-  --ease-enter: var(--ah-ease-enter);
-  --ease-exit: var(--ah-ease-exit);
-  --default-transition-duration: var(--ah-motion-base);
+  --ah-type-caption-size: var(--ds-type-caption-size);
 }

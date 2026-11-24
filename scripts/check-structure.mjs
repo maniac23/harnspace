@@ -89,7 +89,7 @@ const checkArbitraryValues = (directory) => {
     for (const attribute of source.matchAll(CLASS_ATTRIBUTE)) {
       for (const utility of attribute[1].matchAll(ARBITRARY_UTILITY)) {
         const line = source.slice(0, attribute.index + attribute[0].indexOf(attribute[1])).split('\n').length
-        failures.push(`no arbitrary value: ${path}:${line} — "${utility[0]}" belongs in docs/design/tokens.json`)
+        failures.push(`no arbitrary value: ${path}:${line} — "${utility[0]}" belongs in src/tokens/tokens.json`)
       }
     }
   }

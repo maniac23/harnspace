@@ -2,7 +2,7 @@
 
 Graphite & Sage: a cool-neutral interface with a single desaturated sage accent, in light and dark, styled so a macOS user reads it as a native app rather than a web page. "Liquid Glass" here means an _imitation_ with stated limits — Electron exposes `vibrancy` and CSS `backdrop-filter`, not `NSGlassEffectView`.
 
-**Values live in [`tokens.json`](tokens.json) and nowhere else.** This document fixes roles, rules and scales; it does not restate hex codes, and neither should any screen. [`docs/prototypes/visual-language`](../prototypes/visual-language/index.html) renders every token, both themes, three sample surfaces and a live contrast meter.
+**Values live in [`src/tokens/tokens.json`](../../src/tokens/tokens.json) and nowhere else.** This document fixes roles, rules and scales; it does not restate hex codes, and neither should any screen. [`docs/prototypes/visual-language`](../prototypes/visual-language/index.html) renders every token, both themes, three sample surfaces and a live contrast meter.
 
 ## Scope
 

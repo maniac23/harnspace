@@ -1,7 +1,7 @@
 import { nativeTheme } from 'electron'
 import type { BrowserWindowConstructorOptions } from 'electron'
 
-import tokens from '../../docs/design/tokens.json'
+import tokens from '../tokens/tokens.json'
 
 export type ThemeName = 'light' | 'dark'
 

@@ -115,7 +115,7 @@ Plus the specified-but-unimplemented craft items: the ⌘K command palette, keyb
 
 **"Instrument, not dashboard."** The personality is a precision instrument for a shared filesystem: restrained, quiet, data-forward — monochrome plus one accent, SF-typographic hierarchy tuned to macOS, vibrancy and native chrome patterns (toolbar, source list, sheets) used honestly, motion only to explain state. What to avoid is as strategic as what to adopt: generic SaaS dashboard layout, web-app chrome inside a desktop frame, gradient-heavy "AI product" aesthetics. In a field of SwiftUI natives, an Electron app that looks templated concedes the craft argument before the write path ever speaks.
 
-The existing token pipeline (`scripts/build-tokens.mjs`) and the `screens` script make a token-disciplined system and its portfolio evidence cheap to maintain. The bar: **a stranger's screenshot of a write sheet should make the transaction legible with no explanation** — plan, readers, backup, verify, in that order.
+The existing token pipeline (`src/tokens/build.mjs`) and the `screens` script make a token-disciplined system and its portfolio evidence cheap to maintain. The bar: **a stranger's screenshot of a write sheet should make the transaction legible with no explanation** — plan, readers, backup, verify, in that order.
 
 ---
 
