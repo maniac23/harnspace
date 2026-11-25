@@ -1,0 +1,31 @@
+import { fileURLToPath, URL } from 'node:url'
+
+import tailwindcss from '@tailwindcss/vite'
+import vue from '@vitejs/plugin-vue'
+import { defineConfig } from 'vite'
+
+/**
+ * The section prototypes are docs artifacts, served and built on their own, the
+ * same arrangement as the design guide: one HTML page per screen, and every
+ * component imported through the app's `@` alias, so a prototype shows the code
+ * that ships rather than a copy of it.
+ *
+ * Values come from `src/tokens/tokens.json` through the app's own stylesheet;
+ * `pnpm prototypes` regenerates them first. No page restates one.
+ */
+export default defineConfig({
+  root: fileURLToPath(new URL('.', import.meta.url)),
+  base: './',
+  resolve: {
+    alias: { '@': fileURLToPath(new URL('../../../src/renderer/src', import.meta.url)) },
+  },
+  plugins: [vue(), tailwindcss()],
+  build: {
+    outDir: 'dist',
+    emptyOutDir: true,
+    rollupOptions: {
+      // One entry per screen; the next section prototype adds its own.
+      input: { dashboard: fileURLToPath(new URL('dashboard/index.html', import.meta.url)) },
+    },
+  },
+})

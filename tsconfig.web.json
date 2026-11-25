@@ -23,6 +23,8 @@
     "src/renderer/src/**/*.vue",
     "src/renderer/src/**/*.d.ts",
     "docs/design/guide/**/*.ts",
-    "docs/design/guide/**/*.vue"
+    "docs/design/guide/**/*.vue",
+    "docs/prototypes/**/*.ts",
+    "docs/prototypes/**/*.vue"
   ]
 }

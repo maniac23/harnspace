@@ -21,6 +21,7 @@
     "vitest.config.mts",
     "playwright.config.ts",
     "docs/design/guide/vite.config.mts",
+    "docs/prototypes/screens/vite.config.mts",
     "scripts/**/*.ts",
     "src/main/**/*.ts",
     "src/preload/**/*.ts",
