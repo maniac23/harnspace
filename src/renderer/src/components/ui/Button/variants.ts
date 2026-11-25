@@ -1,37 +1,42 @@
 import { cva, type VariantProps } from 'class-variance-authority'
 
 /**
- * From `shadcn-vue add button`, patched per `docs/design/components.md`:
- * the variants live here rather than in a barrel, the palette and the control
- * sizes are tokens, and the `dark:` overrides are gone because the tokens
- * already carry both themes.
+ * The design system's Button, kept on this repo's prop vocabulary.
  *
- * The registry's contribution that survives is its behaviour: `data-slot`,
- * `data-variant` and `data-size` for styling hooks, the `[&_svg]` sizing rules,
- * `aria-invalid` handling and the disabled/transition defaults.
+ * `default` is the sage primary, `outline` and `secondary` are the two
+ * hairline variants the views already ask for, and `destructive` stays an
+ * outlined rust rather than a filled one. The sizes are this repo's three:
+ * 20 / 24 / 28, one step below the standalone's four. A control is never
+ * smaller than the 20px spacing exception (`docs/design/visual-language.md`).
+ *
+ * Behaviour comes from the registry: `data-slot`, `data-variant`, `data-size`,
+ * `[&_svg]` sizing, `aria-invalid` and the disabled defaults.
  */
 export const buttonVariants = cva(
   [
-    'inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-md',
-    'text-base-medium font-medium select-none',
-    'transition-colors duration-(--ah-motion-fast) ease-enter',
-    'disabled:pointer-events-none disabled:opacity-50',
+    'ds-interactive inline-flex shrink-0 select-none items-center justify-center gap-2 whitespace-nowrap rounded-pill',
+    'font-medium',
+    'disabled:pointer-events-none',
     'aria-invalid:border-status-broken',
     '[&_svg]:pointer-events-none [&_svg:not([class*=size-])]:size-4 [&_svg]:shrink-0',
   ].join(' '),
   {
     variants: {
       variant: {
-        default: 'bg-accent text-on-accent hover:bg-accent-hover active:bg-accent-press',
-        outline: 'border border-border-control bg-surface text-text hover:bg-accent-tint',
-        secondary: 'border border-border bg-surface-raised text-text hover:bg-accent-tint',
-        ghost: 'text-text-muted hover:bg-accent-tint hover:text-text',
-        destructive: 'bg-status-broken text-on-accent hover:bg-status-broken/90',
+        default:
+          'bg-accent text-on-accent hover:bg-accent-hover active:bg-accent-press disabled:bg-accent-tint disabled:text-ink-muted',
+        outline:
+          'border border-input bg-transparent text-ink hover:bg-accent-tint active:bg-accent-tint disabled:text-ink-subtle',
+        secondary:
+          'border border-border bg-surface-raised text-ink hover:bg-accent-tint active:bg-accent-tint disabled:text-ink-subtle',
+        ghost: 'bg-transparent text-ink hover:bg-accent-tint active:bg-accent-tint disabled:text-ink-subtle',
+        destructive:
+          'border border-status-broken/45 bg-transparent text-status-broken hover:bg-status-broken-tint active:bg-status-broken-tint disabled:text-ink-subtle',
       },
       size: {
-        sm: 'h-(--ah-size-control-sm) px-(--ah-space-4)',
-        md: 'h-(--ah-size-control-md) px-(--ah-space-5)',
-        lg: 'h-(--ah-size-control-lg) px-(--ah-space-6)',
+        sm: 'h-control-sm px-2 text-caption',
+        md: 'h-control-md px-3 text-small',
+        lg: 'h-control-lg px-3.5 text-base',
       },
     },
     defaultVariants: { variant: 'default', size: 'md' },

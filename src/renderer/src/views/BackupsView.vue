@@ -95,9 +95,8 @@
                 >Reveal</Button
               >
               <Button
-                variant="ghost"
+                variant="destructive"
                 size="sm"
-                class="text-status-broken"
                 :data-testid="`backup-delete-${row.id}`"
                 @click="askDelete(row.id)"
                 >Delete…</Button

@@ -1,0 +1,333 @@
+// @vitest-environment happy-dom
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { defineComponent, nextTick } from 'vue'
+import { createMemoryHistory, createRouter, RouterLink, type Router } from 'vue-router'
+
+import SkillStatus from '../../src/renderer/src/components/SkillStatus/SkillStatus.vue'
+import Button from '../../src/renderer/src/components/ui/Button/Button.vue'
+import Card from '../../src/renderer/src/components/ui/Card/Card.vue'
+import CountCard from '../../src/renderer/src/components/ui/CountCard/CountCard.vue'
+import Dialog from '../../src/renderer/src/components/ui/Dialog/Dialog.vue'
+import EmptyState from '../../src/renderer/src/components/ui/EmptyState/EmptyState.vue'
+import FormRow from '../../src/renderer/src/components/ui/FormRow/FormRow.vue'
+import IconTile from '../../src/renderer/src/components/ui/IconTile/IconTile.vue'
+import Input from '../../src/renderer/src/components/ui/Input/Input.vue'
+import ListRow from '../../src/renderer/src/components/ui/ListRow/ListRow.vue'
+import Menu from '../../src/renderer/src/components/ui/Menu/Menu.vue'
+import MenuItem from '../../src/renderer/src/components/ui/MenuItem/MenuItem.vue'
+import Notice from '../../src/renderer/src/components/ui/Notice/Notice.vue'
+import PageHeader from '../../src/renderer/src/components/ui/PageHeader/PageHeader.vue'
+import Pill from '../../src/renderer/src/components/ui/Pill/Pill.vue'
+import SearchField from '../../src/renderer/src/components/ui/SearchField/SearchField.vue'
+import Select from '../../src/renderer/src/components/ui/Select/Select.vue'
+import Sidebar from '../../src/renderer/src/components/ui/Sidebar/Sidebar.vue'
+import SidebarBrand from '../../src/renderer/src/components/ui/SidebarBrand/SidebarBrand.vue'
+import SidebarGroup from '../../src/renderer/src/components/ui/SidebarGroup/SidebarGroup.vue'
+import SidebarItem from '../../src/renderer/src/components/ui/SidebarItem/SidebarItem.vue'
+import StatusLabel from '../../src/renderer/src/components/ui/StatusLabel/StatusLabel.vue'
+import { SIDEBAR_RAIL_STORAGE_KEY, useSidebarStore } from '../../src/renderer/src/stores/sidebar'
+
+/**
+ * The ported components' public contracts, not their internals: a field is
+ * `v-model`-able, a control never submits by accident, a row with a `to` is a
+ * real link, and the rail is one persisted boolean shared by its rows and the
+ * keyboard shortcut.
+ */
+
+const Stub = { template: '<div />' }
+
+const routerAt = async (path: string): Promise<Router> => {
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: '/dashboard', component: Stub },
+      { path: '/skills', component: Stub },
+      { path: '/skills/:name', component: Stub },
+    ],
+  })
+  await router.push(path)
+  await router.isReady()
+  return router
+}
+
+const mounted: VueWrapper[] = []
+
+beforeEach(() => {
+  setActivePinia(createPinia())
+})
+
+afterEach(() => {
+  for (const wrapper of mounted.splice(0)) wrapper.unmount()
+  document.documentElement.removeAttribute('data-theme')
+})
+
+const mountWith = (component: Parameters<typeof mount>[0], options: Record<string, unknown> = {}) => {
+  const wrapper = mount(component, options)
+  mounted.push(wrapper)
+  return wrapper
+}
+
+describe('Button', () => {
+  it('is a non-submitting button by default and carries its styling hooks', () => {
+    const wrapper = mountWith(Button, { slots: { default: 'Install' } })
+    const button = wrapper.get('button')
+
+    expect(button.attributes('type')).toBe('button')
+    expect(button.attributes('data-variant')).toBe('default')
+    expect(button.attributes('data-size')).toBe('md')
+    expect(button.classes()).toContain('rounded-pill')
+  })
+
+  it('passes data-testid through and keeps the destructive variant outlined', () => {
+    const wrapper = mountWith(Button, {
+      props: { variant: 'destructive', size: 'sm' },
+      attrs: { 'data-testid': 'remove-confirm' },
+      slots: { default: 'Remove' },
+    })
+    const button = wrapper.get('[data-testid="remove-confirm"]')
+
+    expect(button.attributes('data-variant')).toBe('destructive')
+    expect(button.classes()).toContain('text-status-broken')
+    expect(button.classes()).toContain('border')
+  })
+
+  it('renders its child through as-child without giving a link a type', async () => {
+    const router = await routerAt('/dashboard')
+    const wrapper = mountWith(Button, {
+      props: { asChild: true },
+      global: { plugins: [router] },
+      slots: { default: { components: { RouterLink }, template: '<RouterLink to="/skills">Skills</RouterLink>' } },
+    })
+    const link = wrapper.get('a')
+
+    expect(link.attributes('href')).toBe('/skills')
+    expect(link.attributes('type')).toBeUndefined()
+    expect(link.classes()).toContain('rounded-pill')
+  })
+})
+
+describe('fields', () => {
+  it('Input is v-model-able and forwards data-testid and aria-invalid', async () => {
+    const wrapper = mountWith(Input, {
+      props: { modelValue: '' },
+      attrs: { 'data-testid': 'skill-name', 'aria-invalid': 'true' },
+    })
+    const input = wrapper.get('input')
+
+    expect(input.attributes('data-testid')).toBe('skill-name')
+    expect(input.attributes('aria-invalid')).toBe('true')
+    expect(input.classes()).toContain('aria-invalid:border-status-broken')
+
+    await input.setValue('deploy')
+    expect(wrapper.emitted('update:modelValue')?.[0]).toEqual(['deploy'])
+  })
+
+  it('Select is v-model-able', async () => {
+    const wrapper = mountWith(Select, {
+      props: { modelValue: 'a' },
+      slots: { default: '<option value="a">A</option><option value="b">B</option>' },
+    })
+    const select = wrapper.get('select')
+
+    await select.setValue('b')
+    expect(wrapper.emitted('update:modelValue')?.[0]).toEqual(['b'])
+  })
+
+  it('SearchField is v-model-able and shows its shortcut', async () => {
+    const wrapper = mountWith(SearchField, {
+      props: { modelValue: '', placeholder: 'Search skills', shortcut: '⌘K' },
+    })
+
+    await wrapper.get('input').setValue('deploy')
+    expect(wrapper.emitted('update:modelValue')?.[0]).toEqual(['deploy'])
+    expect(wrapper.get('kbd').text()).toBe('⌘K')
+  })
+})
+
+describe('rows and controls', () => {
+  it('MenuItem never submits a form', () => {
+    const wrapper = mountWith(MenuItem, { slots: { default: 'Reveal' } })
+
+    expect(wrapper.get('button').attributes('type')).toBe('button')
+    expect(wrapper.get('button').attributes('role')).toBe('menuitem')
+  })
+
+  it('ListRow is a plain box until it has a destination, then a RouterLink', async () => {
+    const plain = mountWith(ListRow)
+    expect(plain.element.tagName).toBe('DIV')
+
+    const router = await routerAt('/skills')
+    const link = mountWith(ListRow, {
+      props: { to: '/skills' },
+      global: { plugins: [router] },
+    })
+
+    expect(link.element.tagName).toBe('A')
+    expect(link.attributes('href')).toBe('/skills')
+    expect(link.attributes('aria-current')).toBe('page')
+  })
+
+  it('StatusLabel carries the tone and the shape, never colour alone', () => {
+    const wrapper = mountWith(StatusLabel, {
+      props: { tone: 'drifted', icon: 'warning' },
+      attrs: { 'data-testid': 'status' },
+      slots: { default: 'Drifted' },
+    })
+
+    expect(wrapper.get('[data-testid="status"]').classes()).toContain('text-status-drifted')
+    expect(wrapper.find('svg').exists()).toBe(true)
+    expect(wrapper.text()).toBe('Drifted')
+  })
+
+  it('SkillStatus is a StatusLabel, not a Pill', () => {
+    const wrapper = mountWith(SkillStatus, { props: { status: 'broken' } })
+
+    expect(wrapper.get('[data-testid="skill-status"]').attributes('data-status')).toBe('broken')
+    expect(wrapper.classes()).toContain('text-status-broken')
+    expect(wrapper.find('svg').exists()).toBe(true)
+  })
+})
+
+describe('the rail', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    const sidebar = useSidebarStore()
+    if (sidebar.isCollapsed) sidebar.toggle()
+  })
+
+  const mountShell = async (): Promise<VueWrapper> => {
+    const router = await routerAt('/skills')
+    const Shell = defineComponent({
+      components: { Sidebar, SidebarBrand, SidebarGroup, SidebarItem },
+      template: `
+        <Sidebar>
+          <template #brand><SidebarBrand name="Agent Hub" /></template>
+          <SidebarGroup label="Inventory">
+            <SidebarItem to="/skills"><template #icon><span /></template>Skills</SidebarItem>
+          </SidebarGroup>
+        </Sidebar>
+      `,
+    })
+    return mountWith(Shell, { global: { plugins: [router] } })
+  }
+
+  it('starts at 280 and collapses to the 80px rail with ⌘\\, persisting the answer', async () => {
+    const wrapper = await mountShell()
+    const aside = wrapper.get('aside')
+
+    expect(aside.classes()).toContain('w-sidebar')
+    expect(aside.classes()).not.toContain('w-rail')
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { metaKey: true, code: 'Backslash' }))
+    await nextTick()
+
+    expect(aside.classes()).toContain('w-rail')
+    expect(aside.classes()).toContain('pt-rail-top')
+    expect(localStorage.getItem(SIDEBAR_RAIL_STORAGE_KEY)).toBe('true')
+    expect(wrapper.get('a').attributes('aria-current')).toBe('page')
+    expect(wrapper.get('a > span:last-child').classes()).toContain('sr-only')
+  })
+
+  it('keeps the label in the accessibility tree in the rail', async () => {
+    const wrapper = await mountShell()
+    const sidebar = useSidebarStore()
+    sidebar.toggle()
+    await nextTick()
+
+    expect(wrapper.get('a').text()).toContain('Skills')
+    expect(wrapper.text()).toContain('Agent Hub')
+  })
+
+  it('leaves the page alone for other shortcuts', async () => {
+    const wrapper = await mountShell()
+    window.dispatchEvent(new KeyboardEvent('keydown', { metaKey: true, code: 'KeyK' }))
+    await flushPromises()
+
+    expect(wrapper.get('aside').classes()).toContain('w-sidebar')
+  })
+
+  it('remembers the rail across launches', async () => {
+    const first = useSidebarStore()
+    first.toggle()
+    await nextTick()
+
+    setActivePinia(createPinia())
+    expect(useSidebarStore().isCollapsed).toBe(true)
+  })
+
+  it('puts the restore control on the page header’s breadcrumb line only in the rail', async () => {
+    const header = mountWith(PageHeader, { props: { title: 'Skills' } })
+
+    expect(header.find('[aria-label="Show sidebar"]').exists()).toBe(false)
+
+    const sidebar = useSidebarStore()
+    sidebar.toggle()
+    await nextTick()
+
+    const restore = header.get('[aria-label="Show sidebar"]')
+    expect(restore.attributes('type')).toBe('button')
+
+    await restore.trigger('click')
+    expect(header.find('[aria-label="Show sidebar"]').exists()).toBe(false)
+  })
+})
+
+describe('the ported set', () => {
+  const renderCases = [
+    { component: Button, options: { slots: { default: 'Install' } } },
+    { component: Card, options: { props: { title: 'Card' }, slots: { default: 'Body' } } },
+    {
+      component: CountCard,
+      options: { props: { label: 'Skills', value: 12, caption: 'across 5 agents' } },
+    },
+    { component: Dialog, options: { props: { open: false }, slots: { default: 'Body' } } },
+    {
+      component: EmptyState,
+      options: {
+        slots: {
+          icon: '<span />',
+          title: 'Nothing here',
+          description: 'Nothing was found.',
+        },
+      },
+    },
+    {
+      component: FormRow,
+      options: { props: { label: 'Theme', hint: 'Light, dark or system.' }, slots: { default: '<span />' } },
+    },
+    { component: IconTile, options: { slots: { default: '<span />' } } },
+    { component: Input, options: { props: { modelValue: '' } } },
+    { component: ListRow, options: { props: { to: '/skills' }, slots: { name: 'deploy' } } },
+    { component: Menu, options: { slots: { default: '<button type="button">Reveal</button>' } } },
+    { component: MenuItem, options: { slots: { default: 'Reveal' } } },
+    { component: Notice, options: { slots: { default: 'Warning' } } },
+    { component: PageHeader, options: { props: { title: 'Skills' } } },
+    { component: Pill, options: { slots: { default: 'Installation present' } } },
+    { component: SearchField, options: { props: { modelValue: '' } } },
+    { component: Select, options: { props: { modelValue: 'system' }, slots: { default: '<option>System</option>' } } },
+    {
+      component: Sidebar,
+      options: { slots: { brand: '<div>Agent Hub</div>', default: '<div>Row</div>', footer: '<div>Rescan</div>' } },
+    },
+    { component: SidebarBrand, options: { props: { name: 'Agent Hub' }, slots: { default: '<span />' } } },
+    { component: SidebarGroup, options: { props: { label: 'Inventory' }, slots: { default: '<div>Row</div>' } } },
+    {
+      component: SidebarItem,
+      options: { props: { to: '/skills' }, slots: { icon: '<span />', default: 'Skills' } },
+    },
+    { component: StatusLabel, options: { slots: { default: 'Managed' } } },
+    { component: SkillStatus, options: { props: { status: 'managed' } } },
+  ] as const
+
+  it.each(['light', 'dark'])('renders every ported component in the %s theme', async (theme) => {
+    document.documentElement.dataset.theme = theme
+    const router = await routerAt('/skills')
+
+    for (const { component, options } of renderCases) {
+      const wrapper = mountWith(component, { ...options, global: { plugins: [router] } })
+      expect(wrapper.html().length).toBeGreaterThan(0)
+    }
+  })
+})

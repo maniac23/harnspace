@@ -1,6 +1,7 @@
 @import 'tailwindcss';
 @import './tokens.css';
 @import './theme.css';
+@import './utilities.css';
 @import '../../public/base.css';
 
 /* Explicit sources: the classes are in SFCs beside this stylesheet and in the

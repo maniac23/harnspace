@@ -1,0 +1,25 @@
+/*
+  The design system's three shared utilities. They live here rather than in
+  `public/base.css` because that file is also linked raw by the script-free
+  error page, which has no Tailwind to expand an `@utility` at-rule.
+*/
+
+/* Interaction transition: colour, background, border, opacity. Never layout. */
+@utility ds-interactive {
+  transition-property: color, background-color, border-color, box-shadow, opacity;
+  transition-duration: var(--ds-motion-fast);
+  transition-timing-function: var(--ds-ease-enter);
+}
+
+/* Uppercase section labels. The only letter-spaced text in the system. */
+@utility ds-overline {
+  font: var(--ds-type-caption);
+  letter-spacing: var(--ds-tracking-overline);
+  text-transform: uppercase;
+  color: var(--ds-text-subtle);
+}
+
+/* Numbers a user compares: counts, sizes, hashes. */
+@utility ds-tabular {
+  font-variant-numeric: tabular-nums;
+}

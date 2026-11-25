@@ -197,6 +197,8 @@ describe('the Backups screen', () => {
   it('asks for confirmation before deleting, and cancelling changes nothing', async () => {
     const { wrapper } = await mountBackups()
 
+    expect(wrapper.get('[data-testid="backup-delete-bkp_1"]').attributes('data-variant')).toBe('destructive')
+
     await wrapper.get('[data-testid="backup-delete-bkp_1"]').trigger('click')
     expect(wrapper.get('[data-testid="backup-delete-confirm"]').text()).toContain('cannot be undone')
 
