@@ -45,7 +45,7 @@
 
     <template #footer>
       <div class="flex flex-col gap-1" :class="isCollapsed ? 'items-center' : ''">
-        <p v-if="!isCollapsed" class="px-1 py-0.5 text-small text-ink-subtle">{{ freshness }}</p>
+        <p v-if="!isCollapsed" class="px-1 pt-0.5 pb-2 text-small text-ink-subtle">{{ freshness }}</p>
         <Button
           variant="secondary"
           :class="isCollapsed ? 'size-8 justify-center px-0' : 'w-full'"
