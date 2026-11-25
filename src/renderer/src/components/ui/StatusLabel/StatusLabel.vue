@@ -14,7 +14,7 @@ import { computed } from 'vue'
 /**
  * The one carrier of a status: a tone, an optional shape, and the label in the
  * slot. Managed and Detected stay neutral; Drifted and Broken add the warning
- * triangle, so status is never colour alone (`docs/design/visual-language.md`).
+ * triangle, so status is never colour alone (`docs/design/DESIGN.md`).
  */
 interface Props {
   tone?: 'neutral' | 'subtle' | 'drifted' | 'broken'

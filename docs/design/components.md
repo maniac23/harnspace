@@ -1,8 +1,23 @@
 # UI components
 
-Every component under `src/renderer/src/components/ui/` comes from the shadcn-vue registry and is then patched to this repo's rules. The registry is a source of behaviour — primitives, accessibility, composition — not of values: its colours and its type and space steps belong to another project's palette.
+Every component under `src/renderer/src/components/ui/` comes from the shadcn-vue registry and is then patched to this repo's contracts. The registry is a source of behaviour — primitives, accessibility, composition — not of values: its colours and its type and space steps belong to another project's palette. Values come from [`tokens.json`](../../src/tokens/tokens.json), and [`DESIGN.md`](DESIGN.md) owns how a component looks and is used.
 
-Two of the patches are not preferences. `interface Props extends PrimitiveProps` does not compile: the SFC compiler cannot resolve an imported base interface, and the build fails with `Failed to resolve extends base type`. A barrel is banned by [`rules/vue.md`](../../../.config/opencode/rules/vue.md) as this repo applies it. A component added without those two patches either breaks the build or lands in review as a known violation.
+A component added straight from the registry breaks the build or lands in review as a known violation. These are the contracts it keeps.
+
+## Contracts
+
+- **Script shape.** `<script setup lang="ts">`, blocks in template → script → style order (eslint `vue/block-order`), arrow functions throughout (`func-style`).
+- **Folder per component, no barrel.** `ui/Dialog/Dialog.vue`; variants live in `Dialog/variants.ts`; call sites import the `.vue` file by path. macOS is case-insensitive, so a case-only rename goes through a temporary name and `git ls-files` proves it landed — two folders that differ only in case check out as one shadowing the other on Linux.
+- **Flat props.** A local interface carries `as?: string | Component`, `asChild?: boolean` and the component's own props. `interface Props extends PrimitiveProps` does not compile — the SFC compiler cannot resolve an imported base interface, and the build fails with `Failed to resolve extends base type` — so the two composition props are spelled out instead.
+- **`type="button"` by default**, so a button inside a form never submits. An `asChild` button renders its child and passes no `type` at all.
+- **`data-testid` passes through.** Attributes land on the element a caller means; a wrapper that would swallow them sets `inheritAttrs: false` and binds `$attrs` to that element.
+- **A navigable row is a link.** A row with `to` renders `RouterLink` and gains `aria-current`; a row without one is a `div`, not a click handler on a box.
+- **Fields are `v-model`-able** and carry this repo's focus ring, `aria-invalid` border and disabled treatment.
+- **`Button` keeps `as`/`asChild`** (`AboutView` and `NotFoundView` use it), plus `data-variant` (`test/unit/skills-remove.test.ts`) and `data-size` (`test/unit/ui-components.test.ts`).
+- **Tokens only.** Every colour, type step, radius, elevation and duration is a `--ds-*` token reached through [`theme.css`](../../src/renderer/src/styles/theme.css); nothing introduces a value the token file does not have, and `scripts/check-structure.mjs` rejects an arbitrary Tailwind value outside the vendored `components/ui` set.
+- **One theme mechanism.** `data-theme` selects both palettes, so `dark:` utilities are stripped; a second mechanism would be a second palette.
+- **One focus ring.** [`base.css`](../../src/renderer/public/base.css) draws it on `accent-strong`, which is the pair the design measures. A component that strips `outline-none` or carries its own `focus-visible:ring-*` removes the ring for keyboard users the moment that class is dropped.
+- **`cn` is a seam, not a place for logic.** New registries import `cn` from the `cn` package; older ones emit `@/lib/utils`, which is why that file exists as a one-line alias.
 
 ## Adding one
 
@@ -10,22 +25,11 @@ Two of the patches are not preferences. `interface Props extends PrimitiveProps`
 pnpm dlx shadcn-vue@2.9.0 add <name> --yes --overwrite
 ```
 
-Then, in this order:
-
-1. **Rename the folder to PascalCase.** The registry writes `ui/dialog/`; this repo uses `ui/Dialog/`. macOS is case-insensitive, so a plain `mv` is not enough — rename through a temporary name, and check `git ls-files` afterwards. A case-only rename that git misses checks out as two directories on Linux, one shadowing the other.
-2. **Delete the barrel.** Move the `*Variants` constant out of `index.ts` into `<Component>/variants.ts`, delete `index.ts`, and import from `./variants`. Components import the `.vue` file by path.
-3. **Template first.** Move `<template>` above `<script setup>`. `vue/block-order` enforces it.
-4. **Flatten the props.** Replace `interface Props extends PrimitiveProps` with a local interface carrying `as?: string | Component`, `asChild?: boolean`, plus the component's own props.
-5. **Map the values to tokens.** Colours: `bg-primary` → `bg-accent`, `text-primary-foreground` → `text-on-accent`, `border-input` → `border-border-control`, `bg-background` → `bg-surface`, `ring-ring` → the focus ring from `base.css`. Type: `text-sm` → `text-base-medium`. Controls: `h-9` → `h-(--ah-size-control-md)`, `px-4` → `px-(--ah-space-5)`. Elevation: `shadow-xs`/`shadow-sm` → `shadow-flat` or nothing. Nothing may introduce a colour, a step or a radius that [`tokens.json`](../../src/tokens/tokens.json) does not have.
-6. **Strip `dark:` utilities.** The tokens already carry both themes and `data-theme` selects them; a second mechanism is a second palette.
-7. **Strip `outline-none` and the `focus-visible:ring-*` classes.** `base.css` draws the focus ring, on `accent-strong`, which is the pair the visual language measures. A component that removes the outline for its own ring also removes it for keyboard users the moment the ring is dropped.
-8. **Check `cn`.** New registries import `cn` from the `cn` package; older ones emit `@/lib/utils`, which is why that file exists as a one-line alias. `lib/utils.ts` is the seam, not a place for logic.
-
-Then `pnpm check`, and `pnpm screens` when the change is visible: it writes one PNG per route to `test-results/screens/` from the packaged app.
+Then hold it to the contracts above — folder and file names, template first, flat props, token mapping, no `dark:`, no ring classes, `cn` checked — and run `pnpm check`. When the change is visible, `pnpm screens` writes one PNG per route to `test-results/screens/` from the packaged app.
 
 ## Why not run `init`
 
-`shadcn-vue init` rewrites the CSS entry with its own `:root` variable block. That is exactly the second source of truth [`visual-language.md`](visual-language.md) bans, and it would replace the mapping in `styles/app.css` that points the shadcn vocabulary at the tokens.
+`shadcn-vue init` rewrites the CSS entry with its own `:root` variable block. That is exactly the second source of truth [`DESIGN.md`](DESIGN.md) bans, and it would replace the mapping in `theme.css` that points the shadcn vocabulary at the tokens.
 
 ## Configuration the CLI needs
 

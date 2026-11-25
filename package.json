@@ -10,6 +10,8 @@
     "tokens": "node src/tokens/build.mjs",
     "db:generate": "drizzle-kit generate",
     "dev": "pnpm tokens && electron-vite dev",
+    "guide": "pnpm tokens && vite --config docs/design/guide/vite.config.mts",
+    "guide:build": "pnpm tokens && vite build --config docs/design/guide/vite.config.mts",
     "build": "pnpm tokens && electron-vite build",
     "build:dir": "pnpm build && electron-builder --dir",
     "typecheck": "vue-tsc --noEmit -p tsconfig.web.json && tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.test.json",

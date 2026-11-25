@@ -17,7 +17,7 @@ import StatusLabel from '../ui/StatusLabel/StatusLabel.vue'
 /**
  * `StatusLabel` is the one carrier of a status. Managed and Detected stay
  * neutral; Drifted and Broken add the warning triangle, so status is never
- * colour alone (`docs/design/visual-language.md`). One record holds both facts
+ * colour alone (`docs/design/DESIGN.md`). One record holds both facts
  * so the tone and the shape cannot drift apart.
  */
 interface Props {

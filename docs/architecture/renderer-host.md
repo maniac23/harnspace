@@ -10,16 +10,16 @@ Owned here: the scheme and its handler, the renderer origins, the window contrac
 
 Owned elsewhere, and not restated:
 
-| Concern                                                          | Owner                                                        |
-| ---------------------------------------------------------------- | ------------------------------------------------------------ |
-| IPC channels, payloads, preload API, streaming progress          | [`ipc.md`](ipc.md)                                           |
-| Persistence, ids used in routes, the setup-completed flag        | [`data.md`](data.md)                                         |
-| Log sink, format, redaction, retention, Copy diagnostics         | [`diagnostics.md`](diagnostics.md)                           |
-| Titlebar, vibrancy, traffic lights, scroll-edge fade, all tokens | [`visual-language.md`](../design/visual-language.md)         |
-| What each screen contains, split-view composition, install flow  | [`skills-ux.md`](../product/skills-ux.md)                    |
-| Packaging, asar rules, version matrix                            | [`stack-verification.md`](../research/stack-verification.md) |
-| Build sequence and when the tests below get written              | #13                                                          |
-| Empty and error copy                                             | map's Not yet specified                                      |
+| Concern                                                         | Owner                                                                                       |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| IPC channels, payloads, preload API, streaming progress         | [`ipc.md`](ipc.md)                                                                          |
+| Persistence, ids used in routes, the setup-completed flag       | [`data.md`](data.md)                                                                        |
+| Log sink, format, redaction, retention, Copy diagnostics        | [`diagnostics.md`](diagnostics.md)                                                          |
+| Titlebar, vibrancy, traffic lights, scroll-edge fade, roles     | [`DESIGN.md`](../design/DESIGN.md), values in [`tokens.json`](../../src/tokens/tokens.json) |
+| What each screen contains, split-view composition, install flow | [`skills-ux.md`](../product/skills-ux.md)                                                   |
+| Packaging, asar rules, version matrix                           | [`stack-verification.md`](../research/stack-verification.md)                                |
+| Build sequence and when the tests below get written             | #13                                                                                         |
+| Empty and error copy                                            | map's Not yet specified                                                                     |
 
 ## Terms
 
@@ -112,7 +112,7 @@ One `BrowserWindow`. No child windows, no `<webview>`, no iframes, no `WebConten
 - `will-attach-webview` is cancelled outright, so the no-webview rule survives a future template mistake.
 - Permission requests are all denied. There is no camera, microphone, notification or clipboard-read need.
 - The scheme being `standard` means `localStorage`, `sessionStorage` and IndexedDB exist. They are **unused**: state lives in SQLite ([`data.md`](data.md)) and the theme in app metadata. No second, unaudited settings store is permitted.
-- Chrome — `titleBarStyle: 'hiddenInset'`, traffic-light position, `vibrancy: 'sidebar'`, `backgroundColor`, `-electron-corner-smoothing` — belongs to [`visual-language.md`](../design/visual-language.md) and is not restated here.
+- Chrome — `titleBarStyle: 'hiddenInset'`, traffic-light position, `vibrancy: 'sidebar'`, `backgroundColor`, `-electron-corner-smoothing` — belongs to [`DESIGN.md`](../design/DESIGN.md) — with the values in [`tokens.json`](../../src/tokens/tokens.json) — and is not restated here.
 
 ## The trusted-sender guard
 
@@ -170,7 +170,7 @@ Every route whose record carries `meta.hasNavigation` renders the shared `AppSid
 
 - **Six links, in that order, and no other navigation.** Each row is a real `<a>`, so Tab reaches the column before the screen's own content and Enter navigates. A section stays current for its children: `/skills/:name`, `/mcp/:name` and every Settings pane mark their parent with `aria-current="page"`.
 - **The column uses no new value.** It is `size-sidebar-width` wide, a row is `size-row-sidebar`, and its top offset is `size-toolbar`, all from [`tokens.json`](../../src/tokens/tokens.json).
-- **The column paints no background.** The window's vibrancy material shows through (`visual-language.md`, Glass); the content column paints `canvas`, and the per-screen header links remain content links rather than a second navigation.
+- **The column paints no background.** The window's vibrancy material shows through ([`DESIGN.md`](../design/DESIGN.md), Themes, window and glass); the content column paints `canvas`, and the per-screen header links remain content links rather than a second navigation.
 - **The column sits outside `RouterView`,** so changing a skill selection or an MCP drill-down never remounts it.
 
 ## Startup ordering

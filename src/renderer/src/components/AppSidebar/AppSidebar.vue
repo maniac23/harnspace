@@ -31,7 +31,7 @@ import { SHIPPED_ROUTE_PATHS } from '../../routes'
  * table's; a section stays current for its children (`/skills/:name`,
  * `/mcp/:name`, every Settings pane). The column paints no background of its
  * own — the window's vibrancy is what shows through
- * (`docs/design/visual-language.md`, Glass).
+ * (`docs/design/DESIGN.md`, Themes, window and glass).
  */
 const ITEMS = [
   { section: 'dashboard', label: 'Dashboard', to: SHIPPED_ROUTE_PATHS.dashboard },

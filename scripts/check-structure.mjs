@@ -69,7 +69,7 @@ walk(COMPONENTS)
 checkDependencyPins()
 
 /**
- * `visual-language.md`: values live in `tokens.json` and nowhere else. A
+ * `DESIGN.md`: values live in `tokens.json` and nowhere else. A
  * Tailwind arbitrary value is a value restated in a class attribute, where no
  * test and no token change can reach it. Vendored registry components are
  * excluded: their arbitrary values are the registry's, not this repo's.

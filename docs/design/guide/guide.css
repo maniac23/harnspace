@@ -1,0 +1,25 @@
+/*
+  The app's stylesheet, plus the guide's own sources so Tailwind sees the
+  classes in this folder. Values still come from `src/tokens/tokens.json`
+  through `app.css`; nothing here restates one.
+
+  The app's `@source` rules are relative to `app.css`; these are relative to
+  this file. Two extra sources, one cascade.
+*/
+@import '../../../src/renderer/src/styles/app.css';
+
+@source './**/*.{vue,ts}';
+@source './index.html';
+
+/*
+ * The audit runs with transitions off. A colour caught mid-transition is not a
+ * pair, and measuring one reports a failure the system does not have. The class
+ * goes on the root before a theme change (useGuideTheme) and comes off after the
+ * audit (ContrastTable), so no transition starts at all.
+ */
+.guide-measuring *,
+.guide-measuring *::before,
+.guide-measuring *::after {
+  transition-duration: 0s !important;
+  animation-duration: 0s !important;
+}

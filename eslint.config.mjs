@@ -61,7 +61,7 @@ export default withVueTs(
     ignores: [
       'node_modules/**',
       'out/**',
-      'dist/**',
+      '**/dist/**',
       'test-results/**',
       'playwright-report/**',
       // Throwaway prototypes, with their own zero-dependency build scripts.

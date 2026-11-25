@@ -2,7 +2,7 @@
 
 How the MCP Servers section presents five agents' entries as one name-keyed table, what one cell says, and what the drill-down and Copy as JSON contain. The prototype this document was agreed through is [`docs/prototypes/mcp`](../prototypes/mcp/index.html).
 
-Vocabulary is in [`GLOSSARY.md`](../../GLOSSARY.md); the entry's shape, transport derivation, enablement, masking and the snippet are [`mcp.md`](../architecture/mcp.md)'s; grouping by normalised name and shadowing are [`discovery.md`](../architecture/discovery.md)'s; the pushed state and the `mcp:copyJson` channel are [`ipc.md`](../architecture/ipc.md)'s; routes and their params are [`renderer-host.md`](../architecture/renderer-host.md)'s; every colour, type step, radius and duration is [`visual-language.md`](../design/visual-language.md)'s, with values in [`tokens.json`](../../src/tokens/tokens.json).
+Vocabulary is in [`GLOSSARY.md`](../../GLOSSARY.md); the entry's shape, transport derivation, enablement, masking and the snippet are [`mcp.md`](../architecture/mcp.md)'s; grouping by normalised name and shadowing are [`discovery.md`](../architecture/discovery.md)'s; the pushed state and the `mcp:copyJson` channel are [`ipc.md`](../architecture/ipc.md)'s; routes and their params are [`renderer-host.md`](../architecture/renderer-host.md)'s; every colour, type step, radius and duration is [`DESIGN.md`](../design/DESIGN.md)'s, with values in [`tokens.json`](../../src/tokens/tokens.json).
 
 ## Scope
 
@@ -17,7 +17,7 @@ Owned elsewhere, and not restated:
 | `AppState`, the `mcp:copyJson` request, clipboard as a main-side effect              | [`ipc.md`](../architecture/ipc.md)                                        |
 | `/mcp` and `/mcp/:name`, the `:name` param, NotFound                                 | [`renderer-host.md`](../architecture/renderer-host.md)                    |
 | Attention rows and the link contract                                                 | [`dashboard-ux.md`](dashboard-ux.md)                                      |
-| Values, tokens and the ban on restating them                                         | [`visual-language.md`](../design/visual-language.md)                      |
+| Values, tokens and the ban on restating them                                         | [`DESIGN.md`](../design/DESIGN.md)                                        |
 | Empty and error copy and tone                                                        | the plan's copy-and-tone sweep (M6)                                       |
 | Secrets handling beyond masking, connection testing, any write                       | [`scope.md`](scope.md)'s Out of scope, [`mcp.md`](../architecture/mcp.md) |
 

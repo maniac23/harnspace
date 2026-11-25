@@ -20,9 +20,11 @@
     "drizzle.config.ts",
     "vitest.config.mts",
     "playwright.config.ts",
+    "docs/design/guide/vite.config.mts",
     "scripts/**/*.ts",
     "src/main/**/*.ts",
     "src/preload/**/*.ts",
-    "src/shared/**/*.ts"
+    "src/shared/**/*.ts",
+    "src/tokens/**/*.ts"
   ]
 }

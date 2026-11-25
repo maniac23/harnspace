@@ -7,7 +7,7 @@ import { cva, type VariantProps } from 'class-variance-authority'
  * hairline variants the views already ask for, and `destructive` stays an
  * outlined rust rather than a filled one. The sizes are this repo's three:
  * 20 / 24 / 28, one step below the standalone's four. A control is never
- * smaller than the 20px spacing exception (`docs/design/visual-language.md`).
+ * smallest control, and the one spacing-exception control (`docs/design/DESIGN.md`).
  *
  * Behaviour comes from the registry: `data-slot`, `data-variant`, `data-size`,
  * `[&_svg]` sizing, `aria-invalid` and the disabled defaults.

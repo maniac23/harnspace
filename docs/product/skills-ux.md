@@ -2,7 +2,7 @@
 
 How the Skills section is composed, what one row says, how the four statuses read, what the detail pane shows, and what happens between clicking `Install skill…` and a new Managed Installation appearing. The prototype this document was agreed through is [`docs/prototypes/skills`](../prototypes/skills/index.html).
 
-Vocabulary is in [`GLOSSARY.md`](../../GLOSSARY.md); the statuses and their precedence are [`discovery.md`](../architecture/discovery.md)'s; the plan a preview shows is [`write-path.md`](../architecture/write-path.md)'s; the bridge, the `planId` handshake and the error codes are [`ipc.md`](../architecture/ipc.md)'s; routes and their params are [`renderer-host.md`](../architecture/renderer-host.md)'s; every colour, type step, radius, elevation and duration is [`visual-language.md`](../design/visual-language.md)'s, with values in [`tokens.json`](../../src/tokens/tokens.json).
+Vocabulary is in [`GLOSSARY.md`](../../GLOSSARY.md); the statuses and their precedence are [`discovery.md`](../architecture/discovery.md)'s; the plan a preview shows is [`write-path.md`](../architecture/write-path.md)'s; the bridge, the `planId` handshake and the error codes are [`ipc.md`](../architecture/ipc.md)'s; routes and their params are [`renderer-host.md`](../architecture/renderer-host.md)'s; every colour, type step, radius, elevation and duration is [`DESIGN.md`](../design/DESIGN.md)'s, with values in [`tokens.json`](../../src/tokens/tokens.json).
 
 ## Scope
 
@@ -10,16 +10,16 @@ Owned here: the section's composition, the list row and its Skill status summary
 
 Owned elsewhere, and not restated:
 
-| Concern                                                                                         | Owner                                                  |
-| ----------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| Installation statuses, their precedence, shadowing, name normalisation, ordering within a scan  | [`discovery.md`](../architecture/discovery.md)         |
-| `WritePlan` fields, conflicts, warnings, staging, backup, verification, rollback                | [`write-path.md`](../architecture/write-path.md)       |
-| Preview handshake, `plan-stale`, the directory picker's placement, progress events, error codes | [`ipc.md`](../architecture/ipc.md)                     |
-| Routes, the `:name` param, `?agent=&source=`, NotFound                                          | [`renderer-host.md`](../architecture/renderer-host.md) |
-| All values and the rules for using them                                                         | [`visual-language.md`](../design/visual-language.md)   |
-| Empty and error copy and tone                                                                   | the map's Not yet specified                            |
-| Dashboard composition, including its attention list                                             | no ticket yet                                          |
-| Icon set                                                                                        | `@lucide/vue`, the settled set's maintained package    |
+| Concern                                                                                         | Owner                                                                                       |
+| ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Installation statuses, their precedence, shadowing, name normalisation, ordering within a scan  | [`discovery.md`](../architecture/discovery.md)                                              |
+| `WritePlan` fields, conflicts, warnings, staging, backup, verification, rollback                | [`write-path.md`](../architecture/write-path.md)                                            |
+| Preview handshake, `plan-stale`, the directory picker's placement, progress events, error codes | [`ipc.md`](../architecture/ipc.md)                                                          |
+| Routes, the `:name` param, `?agent=&source=`, NotFound                                          | [`renderer-host.md`](../architecture/renderer-host.md)                                      |
+| All values and the rules for using them                                                         | [`DESIGN.md`](../design/DESIGN.md), values in [`tokens.json`](../../src/tokens/tokens.json) |
+| Empty and error copy and tone                                                                   | the map's Not yet specified                                                                 |
+| Dashboard composition, including its attention list                                             | no ticket yet                                                                               |
+| Icon set                                                                                        | `@lucide/vue`, the settled set's maintained package                                         |
 
 Three things are already fixed and are not reopened here: the route is `/skills` with `/skills/:name` as a child route so the list stays mounted; the filter is in memory; nothing is persisted, including the selection and the scroll position.
 

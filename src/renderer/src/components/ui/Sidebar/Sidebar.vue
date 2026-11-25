@@ -12,7 +12,7 @@
           title="Hide sidebar — ⌘\"
           @click="toggle"
         >
-          <PanelLeft :size="16" :stroke-width="1.5" aria-hidden="true" />
+          <PanelLeft :size="22" :stroke-width="1.5" aria-hidden="true" />
         </button>
       </slot>
     </div>

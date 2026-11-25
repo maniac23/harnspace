@@ -11,7 +11,7 @@ source, which [`adapters.md`](../architecture/adapters.md) owns; statuses and th
 are [`discovery.md`](../architecture/discovery.md)'s; the pushed state and what the renderer
 derives from it are [`ipc.md`](../architecture/ipc.md)'s; routes and their params are
 [`renderer-host.md`](../architecture/renderer-host.md)'s; every colour, type step and duration
-is [`visual-language.md`](../design/visual-language.md)'s, with values in
+is [`DESIGN.md`](../design/DESIGN.md)'s, with values in
 [`tokens.json`](../../src/tokens/tokens.json).
 
 ## Scope
@@ -27,7 +27,7 @@ Owned elsewhere, and not restated:
 | Availability of an agent, and its descriptor paths               | [`adapters.md`](../architecture/adapters.md)           |
 | The pushed `AppState`, revisions and scan progress               | [`ipc.md`](../architecture/ipc.md)                     |
 | Routes, params, NotFound                                         | [`renderer-host.md`](../architecture/renderer-host.md) |
-| Values, tokens and the ban on restating them                     | [`visual-language.md`](../design/visual-language.md)   |
+| Values, tokens and the ban on restating them                     | [`DESIGN.md`](../design/DESIGN.md)                     |
 | Empty and error copy and tone                                    | the plan's copy-and-tone sweep (M6)                    |
 | Skill detail and MCP drill-down                                  | #27, #28                                               |
 | Plugin detail                                                    | none: the scope gives plugins no drill-down            |
