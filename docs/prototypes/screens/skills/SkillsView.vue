@@ -2,7 +2,7 @@
   <div class="flex min-h-0 flex-1 flex-col overflow-hidden">
     <!-- Persistent, not a toast: absence must not read as "you have none of
          these", and it sits above both panes because it qualifies both. -->
-    <Notice v-if="warning !== null" tone="warning" class="mx-5 mt-5 shrink-0" data-testid="skills-source-warning">
+    <Notice v-if="warning !== null" tone="warning" class="mx-5 mt-5 mb-5 shrink-0" data-testid="skills-source-warning">
       {{ warningCopy }}
       <template #action>
         <Button variant="secondary" size="sm" :title="REVEAL_TITLE">Reveal in Finder</Button>
