@@ -115,9 +115,9 @@
   }
 
   /* Shares the traffic-light row: the toggle is where macOS puts a sidebar
-     control, so it never competes with the one in the page header. Both
-     instances are 32px tall and centred on y=24, the vertical centre of the
-     12px traffic lights, so the control never moves when the sidebar does. */
+     control, so it never competes with the one in the page header. The open
+     instance is 32px tall and centred on y=24, the vertical centre of the 12px
+     traffic lights; the collapsed instance rides the breadcrumb line below it. */
   .sidetop {
     display: flex; align-items: center; justify-content: flex-end; height: 32px;
     -webkit-app-region: drag;
@@ -184,7 +184,7 @@
     margin-top: auto; display: flex; flex-direction: column; gap: var(--space-2);
     padding-top: var(--space-3); border-top: 1px solid var(--color-border);
   }
-  .fresh { font: var(--type-small); color: var(--color-text-subtle); padding: 0 var(--space-4); white-space: nowrap; }
+  .fresh { font: var(--type-small); color: var(--color-text-subtle); padding: var(--space-2) var(--space-4); white-space: nowrap; }
 
   html[data-rail="true"] .brand-title,
   html[data-rail="true"] .search span,
@@ -237,12 +237,12 @@
   /* The header is the window drag region. It holds no controls except the
      toggle and the actions, which opt out. */
   .pagehead {
-    padding: 0 var(--space-9) var(--space-6);
+    padding: var(--space-5) var(--space-9) var(--space-6);
     display: flex; flex-direction: column; gap: var(--space-1);
     -webkit-app-region: drag;
   }
-  /* Breadcrumb line: base size, not small, and 32px tall so its centre lands on
-     the traffic lights' centre at every window size. */
+  /* Breadcrumb line: base size, not small, and 32px tall so the collapsed
+     toggle keeps a 32px target on the line. */
   .crumbs {
     display: flex; align-items: center; gap: var(--space-2); min-height: 32px;
     font: var(--type-base); color: var(--color-text-subtle);
@@ -599,7 +599,7 @@
               Replaces the 52px toolbar on all 12 views. The header itself is the window drag
               region — no dead strip above it, so content starts at the panel's rounded top edge.
               The sidebar toggle sits beside the traffic lights while the sidebar is open and
-              moves onto this breadcrumb line, still level with them, once it is collapsed.
+              moves onto this breadcrumb line once it is collapsed.
               No filter button: a filter belongs beside the list it filters. A failed scan pins
               flush above this header and does not scroll away from the numbers it qualifies.
             </p>
