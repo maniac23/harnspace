@@ -146,6 +146,36 @@ const skillsShots = async (outputDir, theme) => {
   await page.waitForTimeout(60)
   await shot(outputDir, 'installation-menu', theme)
 
+  // The install flow past the bar: the header chooses an agent, and the agent
+  // previews the plan before any write starts. A state alone would not prove
+  // the two controls are connected.
+  await page.click('[data-state="selected"]')
+  await page.click('[data-testid="skills-install"]')
+  await page.waitForSelector('[data-testid="install-target"]')
+  await page.click('[data-testid="install-target"][data-agent-id="codex"]')
+  await page.waitForSelector('[data-testid="write-sheet"][data-phase="preview"]')
+  await shot(outputDir, 'install-flow', theme)
+
+  // Remove past the bar: the card names the copy, so its preview is the only
+  // place the destructive action exists.
+  await page.click('[data-state="selected"]')
+  await page.click('[data-skill-key="figma-to-code"]')
+  await page.click('[data-testid="installation-actions"]')
+  await page.waitForSelector('[data-testid="installation-remove"]')
+  await page.click('[data-testid="installation-remove"]')
+  await page.waitForSelector('[data-testid="remove-paths"]')
+  await shot(outputDir, 'remove-flow', theme)
+
+  // The remove sheet's cap: 200 paths drawn, then the true remainder. A still
+  // of the top of the list cannot show the sentence at its end.
+  await page.click('[data-state="remove-preview"]')
+  await page.evaluate(() => {
+    const paths = document.querySelector('[data-testid="remove-paths"]')
+    if (paths !== null) paths.scrollTop = paths.scrollHeight
+  })
+  await page.waitForTimeout(60)
+  await shot(outputDir, 'remove-paths-end', theme)
+
   // The rail with the split inside it, not an empty shell.
   await page.click('[data-state="selected"]')
   await page.click('[data-rail-toggle]')

@@ -4,7 +4,8 @@
  * states bar and the view share; the facts each state says are `views.ts`.
  *
  * All eight canonical states apply here — this is the screen the matrix was
- * written for — so none is marked `N/A`.
+ * written for — so none is marked `N/A`. The filter's state narrows the list
+ * and leaves the detail pane unchanged, which is exactly what it draws.
  */
 import type { StateEntry } from '../shared/state-entry'
 
@@ -69,9 +70,49 @@ export const EXTRA_STATES: readonly StateEntry[] = [
     title: 'Extra — the strip’s other wording: a source that was only partly read.',
   },
   {
-    id: 'write-running',
-    label: 'Write running',
-    title: 'Extra — the same sheet while the write is running; it cannot be cancelled.',
+    id: 'install-targets',
+    label: 'Install targets',
+    title: 'Extra — step one of an install: choose the agent and see the folder it writes into.',
+  },
+  {
+    id: 'install-preview',
+    label: 'Install preview',
+    title: 'Extra — the plan before it runs: target, path, contents, the target’s status and every other reader.',
+  },
+  {
+    id: 'install-blocked',
+    label: 'Install blocked',
+    title: 'Extra — a conflict removes the Install button and says why there is no overwrite path.',
+  },
+  {
+    id: 'install-running',
+    label: 'Install running',
+    title: 'Extra — the sheet mid-write; a write cannot be cancelled once it starts.',
+  },
+  {
+    id: 'install-complete',
+    label: 'Install complete',
+    title: 'Extra — the install committed and the skill is Managed for its new agent.',
+  },
+  {
+    id: 'remove-preview',
+    label: 'Remove preview',
+    title: 'Extra — every path the remove deletes, who created them, and the agents that read the folder.',
+  },
+  {
+    id: 'remove-running',
+    label: 'Remove running',
+    title: 'Extra — the remove’s three journal steps, with one indeterminate indicator on the current one.',
+  },
+  {
+    id: 'remove-failed',
+    label: 'Remove failed',
+    title: 'Extra — a remove that failed keeps its sheet and names the step that stopped.',
+  },
+  {
+    id: 'remove-complete',
+    label: 'Remove complete',
+    title: 'Extra — the copy is gone and the note points at Settings → Backups.',
   },
 ]
 
@@ -89,7 +130,15 @@ export const SKILLS_STATES = [
   'nothing-selected',
   'stale-selection',
   'partial',
-  'write-running',
+  'install-targets',
+  'install-preview',
+  'install-blocked',
+  'install-running',
+  'install-complete',
+  'remove-preview',
+  'remove-running',
+  'remove-failed',
+  'remove-complete',
 ] as const
 
 export type SkillsState = (typeof SKILLS_STATES)[number]

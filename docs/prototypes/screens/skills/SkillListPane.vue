@@ -23,16 +23,18 @@
           <span class="ds-tabular inline-flex h-6 items-center rounded-pill bg-canvas px-2.5 text-small text-ink-muted">
             {{ skillCountLabel }}
           </span>
-          <Button
-            variant="secondary"
-            size="md"
-            :disabled="!canInstall"
-            :title="INSTALL_TITLE"
-            data-testid="skills-install"
-            @click="install"
-          >
-            Install skill…
-          </Button>
+          <span ref="installWrap" class="inline-flex">
+            <Button
+              variant="secondary"
+              size="md"
+              :disabled="!canInstall"
+              :title="INSTALL_TITLE"
+              data-testid="skills-install"
+              @click="install"
+            >
+              Install skill…
+            </Button>
+          </span>
         </div>
       </div>
 
@@ -149,7 +151,7 @@
 <script setup lang="ts">
 import { ChevronRight, PanelLeft, Search } from '@lucide/vue'
 import { storeToRefs } from 'pinia'
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
 import Button from '@/components/ui/Button/Button.vue'
@@ -160,11 +162,11 @@ import { useSidebarStore } from '@/stores/sidebar'
 
 import { RESCAN_TITLE } from '../shared/no-ops'
 import { normaliseResourceName } from '../../../../src/shared/scan'
-import { summaryStatus, type SkillFixture } from './fixtures'
+import { INSTALL_TARGETS, summaryStatus, type SkillFixture } from './fixtures'
 import SkillGlyph from './SkillGlyph.vue'
 import SkillStatusChip from './SkillStatusChip.vue'
 import { STATUS_FACETS, useSkillsPrototypeStore, type StatusFacet } from './store'
-import { INSTALL_RUNNING } from './views'
+import { NEW_SKILL } from './views'
 
 /**
  * The list column: the section title, the text field, the status chips, then
@@ -191,6 +193,7 @@ const facts = computed(() => store.facts)
 const emptyList = computed(() => facts.value.emptyList ?? null)
 const canInstall = computed(() => facts.value.canInstall)
 
+const installWrap = ref<HTMLElement | null>(null)
 const filterWrap = ref<HTMLElement | null>(null)
 const rowsArea = ref<HTMLElement | null>(null)
 
@@ -206,7 +209,7 @@ const FACET_LABELS = {
 const FACETS = STATUS_FACETS.map((id) => ({ id, label: FACET_LABELS[id] }))
 
 const INSTALL_TITLE =
-  'Install skill… — this prototype skips the folder picker and opens the write sheet in progress'
+  'Install skill… — choose an agent; this prototype skips the folder picker and previews a folder called terraform-plan'
 
 const skillCountLabel = computed(() => {
   const count = store.inventory.length
@@ -297,7 +300,30 @@ const closeMenus = (): void => {
   store.closeSkillMenu()
 }
 
+/**
+ * Step one is the agent, not the folder: the preview explains the folder each
+ * agent would receive. The prototype skips the picker, so the chosen agent
+ * previews a fixed new skill (`skills-ux.md`, Install).
+ */
 const install = (): void => {
-  store.openSheet(INSTALL_RUNNING)
+  const rect = installWrap.value?.getBoundingClientRect()
+  if (rect === undefined) return
+  store.openInstallTargets({
+    x: rect.right,
+    y: rect.bottom + 6,
+    targets: INSTALL_TARGETS,
+    resourceName: NEW_SKILL.name,
+    folder: NEW_SKILL.folder,
+    fileCount: NEW_SKILL.fileCount,
+    totalBytes: NEW_SKILL.totalBytes,
+  })
 }
+
+// The bar reaches the popover the same way the button does, from the control
+// it belongs to rather than a coordinate kept in the state table. The request
+// is a counter, so choosing the same state twice re-opens it.
+watch(
+  () => store.installTargetsRequest,
+  () => void nextTick(install),
+)
 </script>

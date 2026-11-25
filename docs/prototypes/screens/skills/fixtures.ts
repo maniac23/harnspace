@@ -1,4 +1,5 @@
 import type { AgentId } from '../../../../src/shared/agents'
+import type { InstallTarget } from '../../../../src/renderer/src/derive/install'
 import {
   installationStatusRank,
   type HomePath,
@@ -48,6 +49,8 @@ export interface SkillFixture {
   readonly lastModified: string
   readonly description?: string
   readonly fileCount: number
+  /** What the install and remove previews print beside the count. */
+  readonly totalBytes: number
   readonly problem?: ProblemCode
   readonly installations: readonly InstallationFixture[]
 }
@@ -85,6 +88,7 @@ export const SKILLS: readonly SkillFixture[] = [
     lastModified: '25 Nov 2026, 16:42',
     description: 'Writes release notes from the commits since the last tag.',
     fileCount: 1,
+    totalBytes: 512,
     installations: [
       {
         agentId: 'opencode',
@@ -103,6 +107,7 @@ export const SKILLS: readonly SkillFixture[] = [
     lastModified: '24 Nov 2026, 09:18',
     description: 'Reviews a diff against the repository’s own standards before it is committed.',
     fileCount: 5,
+    totalBytes: 5120,
     installations: [
       {
         agentId: 'claude-code',
@@ -136,6 +141,7 @@ export const SKILLS: readonly SkillFixture[] = [
     lastModified: '23 Nov 2026, 14:05',
     description: 'Deploys the current branch to staging and reports the result.',
     fileCount: 7,
+    totalBytes: 14336,
     installations: [
       {
         agentId: 'codex',
@@ -177,6 +183,7 @@ export const SKILLS: readonly SkillFixture[] = [
     description:
       'A staging-only variant kept beside the main deploy skill, with a much longer description so the list has to truncate it somewhere.',
     fileCount: 3,
+    totalBytes: 4096,
     installations: [
       {
         agentId: 'codex',
@@ -194,14 +201,16 @@ export const SKILLS: readonly SkillFixture[] = [
     icon: 'component',
     lastModified: '21 Nov 2026, 18:47',
     description: 'Generates a Vue component from a selected Figma frame.',
-    fileCount: 140,
+    fileCount: 240,
+    totalBytes: 61440,
     installations: [
       {
-        agentId: 'opencode',
-        sourceId: 'opencode-native',
+        agentId: 'codex',
+        sourceId: 'codex-native',
         role: 'native',
-        path: '~/.config/opencode/skills/figma-to-code',
-        status: 'detected',
+        path: '~/.agents/skills/figma-to-code',
+        status: 'managed',
+        managed: { origin: '~/Developer/skills/figma-to-code', installedOn: '16 Nov 2026' },
       },
     ],
   },
@@ -212,6 +221,7 @@ export const SKILLS: readonly SkillFixture[] = [
     icon: 'swap',
     lastModified: '20 Nov 2026, 10:12',
     fileCount: 2,
+    totalBytes: 2048,
     installations: [
       {
         agentId: 'claude-code',
@@ -230,6 +240,7 @@ export const SKILLS: readonly SkillFixture[] = [
     lastModified: '19 Nov 2026, 16:03',
     description: 'Turns a supplier invoice PDF into a line-item table.',
     fileCount: 4,
+    totalBytes: 8192,
     installations: [
       {
         agentId: 'claude-code',
@@ -256,6 +267,7 @@ export const SKILLS: readonly SkillFixture[] = [
     lastModified: '18 Nov 2026, 08:55',
     description: 'Reads, splits and merges PDFs without leaving the terminal.',
     fileCount: 8,
+    totalBytes: 10240,
     installations: [
       {
         agentId: 'codex',
@@ -289,6 +301,7 @@ export const SKILLS: readonly SkillFixture[] = [
     icon: 'clock',
     lastModified: '17 Nov 2026, 13:26',
     fileCount: 6,
+    totalBytes: 6144,
     problem: 'missing-required-field',
     installations: [
       {
@@ -332,10 +345,57 @@ export const agentCount = (skill: SkillFixture): number => liveInstallations(ski
 export const primaryPath = (skill: SkillFixture): HomePath =>
   liveInstallations(skill)[0]?.path ?? skill.installations[0]?.path ?? '~/'
 
-/** The first writable agent that does not already hold a live copy. */
-export const installTargetFor = (skill: SkillFixture): { readonly agentId: AgentId; readonly path: HomePath } | null => {
+/**
+ * Every agent that reads a skills folder, owner included (`adapters.md`). A
+ * preview names them because a write into a shared folder changes the skill for
+ * every reader; the acting agent is removed from the sentence by the caller.
+ */
+const FOLDER_READERS: readonly { readonly root: HomePath; readonly readers: readonly AgentId[] }[] = [
+  { root: '~/.claude/skills', readers: ['claude-code', 'opencode', 'cursor', 'copilot-vscode'] },
+  { root: '~/.agents/skills', readers: ['codex', 'opencode', 'cursor', 'copilot-vscode'] },
+  { root: '~/.config/opencode/skills', readers: ['opencode'] },
+  { root: '~/.cursor/skills', readers: ['cursor'] },
+  { root: '~/.copilot/skills', readers: ['copilot-vscode'] },
+]
+
+/** The readers of the folder a target or an Installation path lives in. */
+export const readersOfPath = (path: HomePath): readonly AgentId[] =>
+  FOLDER_READERS.find((entry) => path === entry.root || path.startsWith(`${entry.root}/`))?.readers ?? []
+
+export const otherReadersFor = (path: HomePath, actingAgent: AgentId): readonly AgentId[] =>
+  readersOfPath(path).filter((agentId) => agentId !== actingAgent)
+
+/** The writable agents as the install popover's menu draws them, in registry order. */
+export const INSTALL_TARGETS: readonly InstallTarget[] = WRITABLE_AGENTS.map((agent) => ({
+  agentId: agent.agentId,
+  name: AGENT_NAMES[agent.agentId],
+  sourceId: `${agent.agentId}-native`,
+  path: agent.root,
+  isAvailable: true,
+}))
+
+/** The writable agents that do not already hold a live copy, as the card's menu lists them. */
+export const copyTargetsFor = (skill: SkillFixture): readonly InstallTarget[] => {
   const liveAgents = new Set(liveInstallations(skill).map((installation) => installation.agentId))
-  const target = WRITABLE_AGENTS.find((agent) => !liveAgents.has(agent.agentId))
-  if (target === undefined) return null
-  return { agentId: target.agentId, path: `${target.root}/${skill.folder}` }
+  return INSTALL_TARGETS.filter((target) => !liveAgents.has(target.agentId))
+}
+
+/**
+ * The remove preview's path list. The count is the fixture's file count, so a
+ * 240-file skill draws 240 paths while a seven-file one draws seven; the sheet
+ * applies the 200-path cap, not this helper. A flat `.md` skill is one entry:
+ * its path is the file, not a directory that contains one.
+ */
+const CORE_PATHS = ['SKILL.md', 'assets', 'assets/diagram.png', 'examples/usage.md', 'reference.md', 'scripts', 'scripts/run.sh']
+
+export const removePathsFor = (fileCount: number, targetPath: HomePath): readonly HomePath[] => {
+  if (targetPath.endsWith('.md')) return [targetPath]
+  const paths = Array.from({ length: Math.max(fileCount, 1) }, (_, index): HomePath => {
+    const core = CORE_PATHS[index]
+    if (core !== undefined) return `${targetPath}/${core}`
+    const reference = String(index - CORE_PATHS.length + 1).padStart(3, '0')
+    return `${targetPath}/references/ref-${reference}.md`
+  })
+  // The plan's entries are sorted by path in byte order (`write-path.md`).
+  return paths.sort()
 }

@@ -1,14 +1,20 @@
 import type { AgentId } from '../../../../src/shared/agents'
 import type { HomePath } from '../../../../src/shared/scan'
-import type { WriteOperation, WriteStep } from '../../../../src/shared/write'
+import type {
+  ConflictCode,
+  InstallationStatusOrAbsent,
+  WarningCode,
+  WriteOperation,
+  WriteStep,
+} from '../../../../src/shared/write'
 
-import { FOLDERS } from './fixtures'
+import { FOLDERS, removePathsFor } from './fixtures'
 import type { SkillsState } from './state'
 
 /**
  * What each state says, in one table. A reviewer compares rows here the way the
- * states bar compares screens; spreading the same eleven states across a switch
- * per field is how two answers to one question drift apart.
+ * states bar compares screens; spreading the same states across a switch per
+ * field is how two answers to one question drift apart.
  */
 
 /** A source the scan could not read whole, named so the strip can say which one. */
@@ -17,13 +23,31 @@ export interface SourceWarningFact {
   readonly reason: 'unreadable' | 'partial'
 }
 
-/** The write sheet's two drawn phases; the preview and outcomes belong to #78. */
+/**
+ * The write sheet, as the prototype draws it: the preview a user reads, the
+ * journal's own steps while it runs, the failure that names its step, and the
+ * outcome. Restore is not here — its sheet belongs to `Settings → Backups`.
+ */
 export interface SheetScenario {
   readonly operation: WriteOperation
-  readonly phase: 'running' | 'failed'
+  readonly phase: 'preview' | 'running' | 'failed' | 'committed'
   readonly resourceName: string
   readonly agentId: AgentId
   readonly targetPath: HomePath
+  /** Install preview and committed: the count and size the decision needs. */
+  readonly fileCount?: number
+  readonly totalBytes?: number
+  /** Install preview: the target's state as of the last scan. */
+  readonly targetStatus?: InstallationStatusOrAbsent
+  /** Both previews: every other agent that reads the folder. */
+  readonly otherReaders?: readonly AgentId[]
+  /** A blocked preview carries reasons and no execute button. */
+  readonly conflicts?: readonly ConflictCode[]
+  readonly warnings?: readonly WarningCode[]
+  /** Remove preview and committed: the whole path list, before the sheet's cap. */
+  readonly removePaths?: readonly HomePath[]
+  /** Remove preview: the managed origin, present only when Agent Hub wrote the files. */
+  readonly origin?: HomePath
   readonly failedStep?: WriteStep
   readonly backupId?: string
 }
@@ -48,19 +72,53 @@ export interface StateFacts {
   /** The route this scenario opens; the selection itself is the URL, not state. */
   readonly route: string | null
   readonly sheet: SheetScenario | null
+  /** The agent popover the list header's `Install skill…` opens. */
+  readonly installTargets?: boolean
   readonly warning?: SourceWarningFact
   readonly progressLabel?: string
   readonly emptyList?: EmptyListFact
   readonly canInstall: boolean
 }
 
-/** The page header's one primary action, opened before the folder picker is drawn. */
+/** A new skill whose folder picker the prototype skips; the header install flow previews this. */
+export const NEW_SKILL = {
+  name: 'terraform-plan',
+  folder: 'terraform-plan',
+  fileCount: 4,
+  totalBytes: 6144,
+} as const
+
+/** From the detail header's `⋯`: code-review into Codex, the one writable agent without it. */
+export const INSTALL_PREVIEW: SheetScenario = {
+  operation: 'install',
+  phase: 'preview',
+  resourceName: 'code-review',
+  agentId: 'codex',
+  targetPath: '~/.agents/skills/code-review',
+  fileCount: 5,
+  totalBytes: 5120,
+  targetStatus: 'absent',
+  otherReaders: ['opencode', 'cursor', 'copilot-vscode'],
+}
+
+/** A stale preview: another write took the name after the plan was built. */
+export const INSTALL_BLOCKED: SheetScenario = {
+  operation: 'install',
+  phase: 'preview',
+  resourceName: 'deploy',
+  agentId: 'codex',
+  targetPath: '~/.agents/skills/deploy',
+  targetStatus: 'managed',
+  otherReaders: ['opencode', 'cursor', 'copilot-vscode'],
+  conflicts: ['target-exists'],
+}
+
 export const INSTALL_RUNNING: SheetScenario = {
   operation: 'install',
   phase: 'running',
-  resourceName: 'terraform-plan',
+  resourceName: 'code-review',
   agentId: 'codex',
-  targetPath: '~/.agents/skills/terraform-plan',
+  targetPath: '~/.agents/skills/code-review',
 }
 
 /** Canonical 8: code-review into Codex, stopped at the step that reads back. */
@@ -72,6 +130,58 @@ export const INSTALL_FAILED: SheetScenario = {
   targetPath: '~/.agents/skills/code-review',
   failedStep: 'verify',
   backupId: 'bkp_20261117_1014',
+}
+
+export const INSTALL_COMMITTED: SheetScenario = {
+  operation: 'install',
+  phase: 'committed',
+  resourceName: 'code-review',
+  agentId: 'codex',
+  targetPath: '~/.agents/skills/code-review',
+  fileCount: 5,
+  totalBytes: 5120,
+  otherReaders: ['opencode', 'cursor', 'copilot-vscode'],
+}
+
+/** figma-to-code's 240 paths draw the cap: 200 listed, then `and 40 more`. */
+const FIGMA_PATHS = removePathsFor(240, '~/.agents/skills/figma-to-code')
+
+export const REMOVE_PREVIEW: SheetScenario = {
+  operation: 'remove',
+  phase: 'preview',
+  resourceName: 'figma-to-code',
+  agentId: 'codex',
+  targetPath: '~/.agents/skills/figma-to-code',
+  removePaths: FIGMA_PATHS,
+  origin: '~/Developer/skills/figma-to-code',
+  otherReaders: ['opencode', 'cursor', 'copilot-vscode'],
+}
+
+export const REMOVE_RUNNING: SheetScenario = {
+  operation: 'remove',
+  phase: 'running',
+  resourceName: 'figma-to-code',
+  agentId: 'codex',
+  targetPath: '~/.agents/skills/figma-to-code',
+}
+
+export const REMOVE_FAILED: SheetScenario = {
+  operation: 'remove',
+  phase: 'failed',
+  resourceName: 'figma-to-code',
+  agentId: 'codex',
+  targetPath: '~/.agents/skills/figma-to-code',
+  failedStep: 'swap',
+  backupId: 'bkp_20261117_1031',
+}
+
+export const REMOVE_COMMITTED: SheetScenario = {
+  operation: 'remove',
+  phase: 'committed',
+  resourceName: 'figma-to-code',
+  agentId: 'codex',
+  targetPath: '~/.agents/skills/figma-to-code',
+  removePaths: FIGMA_PATHS,
 }
 
 const RESCAN = { label: 'Rescan' } as const
@@ -207,19 +317,86 @@ export const STATE_FACTS: Readonly<Record<SkillsState, StateFacts>> = {
     warning: { agentName: 'Copilot in VS Code', reason: 'partial' },
     canInstall: true,
   },
-  'write-running': {
+  'install-targets': {
+    freshness: 'Scanned 2 minutes ago',
+    list: 'rows',
+    hasInventory: true,
+    filter: '',
+    route: 'changelog',
+    sheet: null,
+    installTargets: true,
+    canInstall: true,
+  },
+  'install-preview': {
     freshness: 'Scanned 2 minutes ago',
     list: 'rows',
     hasInventory: true,
     filter: '',
     route: 'code-review',
-    sheet: {
-      operation: 'install',
-      phase: 'running',
-      resourceName: 'code-review',
-      agentId: 'codex',
-      targetPath: '~/.agents/skills/code-review',
-    },
+    sheet: INSTALL_PREVIEW,
+    canInstall: true,
+  },
+  'install-blocked': {
+    freshness: 'Scanned 2 minutes ago',
+    list: 'rows',
+    hasInventory: true,
+    filter: '',
+    route: 'deploy',
+    sheet: INSTALL_BLOCKED,
+    canInstall: true,
+  },
+  'install-running': {
+    freshness: 'Scanned 2 minutes ago',
+    list: 'rows',
+    hasInventory: true,
+    filter: '',
+    route: 'code-review',
+    sheet: INSTALL_RUNNING,
+    canInstall: true,
+  },
+  'install-complete': {
+    freshness: 'Scanned 2 minutes ago',
+    list: 'rows',
+    hasInventory: true,
+    filter: '',
+    route: 'code-review',
+    sheet: INSTALL_COMMITTED,
+    canInstall: true,
+  },
+  'remove-preview': {
+    freshness: 'Scanned 2 minutes ago',
+    list: 'rows',
+    hasInventory: true,
+    filter: '',
+    route: 'figma-to-code',
+    sheet: REMOVE_PREVIEW,
+    canInstall: true,
+  },
+  'remove-running': {
+    freshness: 'Scanned 2 minutes ago',
+    list: 'rows',
+    hasInventory: true,
+    filter: '',
+    route: 'figma-to-code',
+    sheet: REMOVE_RUNNING,
+    canInstall: true,
+  },
+  'remove-failed': {
+    freshness: 'Scanned 2 minutes ago',
+    list: 'rows',
+    hasInventory: true,
+    filter: '',
+    route: 'figma-to-code',
+    sheet: REMOVE_FAILED,
+    canInstall: true,
+  },
+  'remove-complete': {
+    freshness: 'Scanned 2 minutes ago',
+    list: 'rows',
+    hasInventory: true,
+    filter: '',
+    route: 'figma-to-code',
+    sheet: REMOVE_COMMITTED,
     canInstall: true,
   },
 }

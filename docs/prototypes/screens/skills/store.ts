@@ -1,7 +1,15 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 
-import { SKILLS_BY_KEY, summaryStatus, type InstallationFixture, type SkillFixture } from './fixtures'
+import type { AgentId } from '../../../../src/shared/agents'
+import type { InstallTarget } from '../../../../src/renderer/src/derive/install'
+import {
+  otherReadersFor,
+  SKILLS_BY_KEY,
+  summaryStatus,
+  type InstallationFixture,
+  type SkillFixture,
+} from './fixtures'
 import { isSkillsState, type SkillsState } from './state'
 import { STATE_FACTS, type SheetScenario } from './views'
 
@@ -16,6 +24,22 @@ export interface OpenMenuState {
 export interface OpenSkillMenuState {
   readonly x: number
   readonly y: number
+}
+
+/**
+ * Step one of an install: the writable agents, anchored to whichever control
+ * opened the list. `resourceName` and `folder` are the skill the next sheet
+ * previews — a chosen folder for the header's new skill, or the selected skill
+ * for a copy from an Installation card.
+ */
+export interface InstallTargetsState {
+  readonly x: number
+  readonly y: number
+  readonly targets: readonly InstallTarget[]
+  readonly resourceName: string
+  readonly folder: string
+  readonly fileCount: number
+  readonly totalBytes: number
 }
 
 /** The status chips above the list. `issues` is Drifted plus Broken. */
@@ -33,9 +57,9 @@ const matchesFacet = (skill: SkillFixture, facet: StatusFacet): boolean => {
 /**
  * Which state the prototype is drawing, plus the pieces a reviewer can move
  * without the bar: the text filter, the status facet, an open Installation
- * menu, the detail header's menu and the write sheet. It is page state, not app
- * state: no main process, no bridge, nothing persisted. The selection is not
- * here — it is the route, as it is in the app.
+ * menu, the detail header's menu, the install target list and the write sheet.
+ * It is page state, not app state: no main process, no bridge, nothing
+ * persisted. The selection is not here — it is the route, as it is in the app.
  */
 export const useSkillsPrototypeStore = defineStore('skills-prototype', () => {
   const state = ref<SkillsState>('selected')
@@ -44,6 +68,9 @@ export const useSkillsPrototypeStore = defineStore('skills-prototype', () => {
   const filter = ref(facts.value.filter)
   const facet = ref<StatusFacet>('all')
   const sheet = ref<SheetScenario | null>(facts.value.sheet)
+  const installTargets = ref<InstallTargetsState | null>(null)
+  /** Bumped by the bar so the same state can re-open the target list from its control. */
+  const installTargetsRequest = ref(0)
   const openMenu = ref<OpenMenuState | null>(null)
   const openSkillMenu = ref<OpenSkillMenuState | null>(null)
 
@@ -62,6 +89,8 @@ export const useSkillsPrototypeStore = defineStore('skills-prototype', () => {
     filter.value = next.filter
     facet.value = 'all'
     sheet.value = next.sheet
+    installTargets.value = null
+    if (next.installTargets === true) installTargetsRequest.value += 1
     openMenu.value = null
     openSkillMenu.value = null
   }
@@ -79,6 +108,7 @@ export const useSkillsPrototypeStore = defineStore('skills-prototype', () => {
   }
 
   const openSheet = (scenario: SheetScenario): void => {
+    installTargets.value = null
     openMenu.value = null
     openSkillMenu.value = null
     sheet.value = scenario
@@ -88,8 +118,44 @@ export const useSkillsPrototypeStore = defineStore('skills-prototype', () => {
     sheet.value = null
   }
 
+  /** A preview's confirm starts the write; the prototype stops at running. */
+  const runSheet = (): void => {
+    const current = sheet.value
+    if (current === null) return
+    sheet.value = { ...current, phase: 'running' }
+  }
+
+  const openInstallTargets = (input: InstallTargetsState): void => {
+    openMenu.value = null
+    openSkillMenu.value = null
+    installTargets.value = input
+  }
+
+  const closeInstallTargets = (): void => {
+    installTargets.value = null
+  }
+
+  const chooseInstallTarget = (agentId: AgentId): void => {
+    const current = installTargets.value
+    if (current === null) return
+    const target = current.targets.find((candidate) => candidate.agentId === agentId)
+    if (target === undefined) return
+    openSheet({
+      operation: 'install',
+      phase: 'preview',
+      resourceName: current.resourceName,
+      agentId: target.agentId,
+      targetPath: `${target.path}/${current.folder}`,
+      fileCount: current.fileCount,
+      totalBytes: current.totalBytes,
+      targetStatus: 'absent',
+      otherReaders: otherReadersFor(target.path, target.agentId),
+    })
+  }
+
   const toggleMenu = (installation: InstallationFixture, x: number, y: number): void => {
     openSkillMenu.value = null
+    installTargets.value = null
     openMenu.value = openMenu.value?.installation === installation ? null : { installation, x, y }
   }
 
@@ -99,6 +165,7 @@ export const useSkillsPrototypeStore = defineStore('skills-prototype', () => {
 
   const toggleSkillMenu = (x: number, y: number): void => {
     openMenu.value = null
+    installTargets.value = null
     openSkillMenu.value = openSkillMenu.value === null ? { x, y } : null
   }
 
@@ -118,6 +185,8 @@ export const useSkillsPrototypeStore = defineStore('skills-prototype', () => {
     filter,
     facet,
     sheet,
+    installTargets,
+    installTargetsRequest,
     openMenu,
     openSkillMenu,
     inventory,
@@ -126,6 +195,10 @@ export const useSkillsPrototypeStore = defineStore('skills-prototype', () => {
     markNothingSelected,
     openSheet,
     closeSheet,
+    runSheet,
+    openInstallTargets,
+    closeInstallTargets,
+    chooseInstallTarget,
     toggleMenu,
     closeMenu,
     toggleSkillMenu,

@@ -174,7 +174,7 @@
       aria-label="Skill actions"
     >
       <MenuItem :title="REVEAL_TITLE">Reveal in Finder</MenuItem>
-      <MenuItem v-if="installTarget !== null" @click="installIntoAnotherAgent">Install to another agent…</MenuItem>
+      <MenuItem v-if="canInstallToAnotherAgent" @click="installIntoAnotherAgent">Install to another agent…</MenuItem>
     </Menu>
 
     <!-- Reveal is a menu item, not a row button, because three inline buttons
@@ -188,7 +188,7 @@
       aria-label="Installation actions"
     >
       <MenuItem :title="REVEAL_TITLE">Reveal in Finder</MenuItem>
-      <MenuItem v-if="installTarget !== null" @click="installIntoAnotherAgent">Install to another agent…</MenuItem>
+      <MenuItem v-if="canInstallToAnotherAgent" @click="installIntoAnotherAgent">Install to another agent…</MenuItem>
       <button
         type="button"
         role="menuitem"
@@ -254,8 +254,10 @@ import { normaliseResourceName } from '../../../../src/shared/scan'
 import {
   AGENT_NAMES,
   agentCount,
-  installTargetFor,
+  copyTargetsFor,
   liveInstallations,
+  otherReadersFor,
+  removePathsFor,
   summaryStatus,
   type InstallationFixture,
 } from './fixtures'
@@ -283,7 +285,9 @@ const router = useRouter()
 const name = computed(() => normaliseResourceName(String(route.params.name ?? '')))
 const skill = computed(() => store.skillByName(name.value))
 
-const installTarget = computed(() => (skill.value === undefined ? null : installTargetFor(skill.value)))
+/** The writable agents without a live copy; the row menu hides when there are none. */
+const copyTargets = computed(() => (skill.value === undefined ? [] : copyTargetsFor(skill.value)))
+const canInstallToAnotherAgent = computed(() => copyTargets.value.length > 0)
 
 const FORMAT = 'Markdown'
 
@@ -405,31 +409,44 @@ const clearSelection = (): void => {
   void router.replace({ name: 'skills' })
 }
 
-/** The agent was chosen first; the sheet is drawn in progress, not previewed, in #77. */
+/**
+ * The agent was chosen first. Both entry points open the same target list at
+ * the control that carried the click, so the target a user picks reads the
+ * same whether it came from the header or from an Installation card.
+ */
 const installIntoAnotherAgent = (): void => {
   const current = skill.value
-  const target = installTarget.value
-  if (current === undefined || target === null) return
-  store.openSheet({
-    operation: 'install',
-    phase: 'running',
+  const anchor = skillMenu.value ?? openMenu.value
+  if (current === undefined || anchor === null) return
+  store.openInstallTargets({
+    x: anchor.x,
+    y: anchor.y,
+    targets: copyTargets.value,
     resourceName: current.name,
-    agentId: target.agentId,
-    targetPath: target.path,
+    folder: current.folder,
+    fileCount: current.fileCount,
+    totalBytes: current.totalBytes,
   })
 }
 
-/** Remove acts on the row the menu names, never on the skill as a whole. */
+/**
+ * Remove acts on the row the menu names, never on the skill as a whole. The
+ * preview lists every path, the creator, and every other agent that reads the
+ * folder before the destructive button is enabled.
+ */
 const remove = (): void => {
   const current = skill.value
   const installation = openInstallation.value
   if (current === undefined || installation === null) return
   store.openSheet({
     operation: 'remove',
-    phase: 'running',
+    phase: 'preview',
     resourceName: current.name,
     agentId: installation.agentId,
     targetPath: installation.path,
+    removePaths: removePathsFor(current.fileCount, installation.path),
+    ...(installation.managed === undefined ? {} : { origin: installation.managed.origin }),
+    otherReaders: otherReadersFor(installation.path, installation.agentId),
   })
 }
 

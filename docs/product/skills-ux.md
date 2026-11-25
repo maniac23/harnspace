@@ -138,6 +138,8 @@ Order, top to bottom:
 2. **The destructive button is the explicit confirm.** `scope.md`'s "backup → explicit confirm → delete" is satisfied by the sheet: it has already listed every path and named every reader, so a second modal or a typed confirmation would be ceremony that teaches nothing. When other agents read the folder the label is `Remove anyway`.
 3. **Execution and outcome** are the install's, with three steps instead of five, and a `Removed` state whose note points at `Settings → Backups`.
 
+**Restore is not this section's flow.** It is entered from `Settings → Backups`, so its preview, its outcomes and F-03's cases belong to that screen (#82), not to an Installation card or this sheet.
+
 ## The command palette
 
 `⌘K` opens a floating overlay — glass over the window with the `scrim` behind it — with a field and a list.
@@ -214,7 +216,7 @@ A condition in the Dashboard's attention list links to `/skills/<normalised name
 
 `docs/prototypes/screens/skills/index.html`, served by `pnpm prototypes` at `/skills/`. It is a standalone Vite page that imports the app's components through `@`, so it shows the code that ships rather than a copy of it. `pnpm prototypes:shots` writes every state in both themes to `test-results/prototypes/skills/`; the PNGs are not committed.
 
-A fixed bar above the window — prototype chrome, not the app — sets the eight canonical states and five extras (Selected, Nothing selected, Stale selection, Partial source and Write running), toggles the theme and the rail, and records the no-op reveals. The theme toggle is the visual language's.
+A fixed bar above the window — prototype chrome, not the app — sets the eight canonical states and thirteen extras, toggles the theme and the rail, and records the no-op reveals. The extras are the three selection shapes, Partial source, and the write flow's phases: Install targets, Install preview, Install blocked, Install running, Install complete, Remove preview, Remove running, Remove failed and Remove complete. None of the canonical eight is marked `N/A`: the filter's state narrows the list and leaves the detail unchanged, which is what the screen shows. The theme toggle is the visual language's.
 
 Nine fixtures, each proving one rule:
 
@@ -226,11 +228,13 @@ Nine fixtures, each proving one rule:
 | `invoice-parser`   | Detected only, with the same-content caption                                                                                           |
 | `pdf-tools`        | a Shadowed Managed Installation beside its live winner, and a skill whose Managed copy is shadowed                                     |
 | `deploy / staging` | a name with a slash and spaces, and a description long enough to truncate                                                              |
-| `figma-to-code`    | 140 files: `and 40 more`, and a 140-path remove list                                                                                   |
+| `figma-to-code`    | 240 files, a 200-path list then `and 40 more`, a Managed origin and a folder three other agents read                                   |
 | `changelog`        | OpenCode's flat `.md` skill: one file, no directory                                                                                    |
 | `handoff`          | no description at all, on an agent that does not require one                                                                           |
 
 Three honest gaps, marked in the page: the folder picker is skipped between the agent popover and the preview; `Reveal in Finder` is a no-op reported in the prototype bar; and the agent marks are Lucide glyphs standing in for the vendored trademarks, which the real app draws.
+
+Two further states are implemented but not reachable from this fixture home: the preview's warning branch, because every writable folder exists and no skill is near the 5,000-file cap, and a disabled agent in the target list, because every writable agent is present. The remove preview's other creator branch is reachable by opening `Remove…` on a Detected skill such as `handoff`; the bar's remove states use the Managed `figma-to-code` copy so the origin and the 200-path cap read in one sheet.
 
 ## Interaction tests this implies
 

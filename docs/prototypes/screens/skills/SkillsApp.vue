@@ -30,9 +30,10 @@
           {{ entry.label }}
         </Button>
         <span class="text-small text-ink-subtle">
-          All eight canonical states apply. Selection has three shapes: Selected, Nothing selected and Stale selection.
-          The chips filter by status; the field searches names and descriptions. Install to another agent… and Remove…
-          are per-Installation ⋯ actions; the sheet’s preview and outcomes are #78’s.
+          All eight canonical states apply; none is N/A, because the filter narrows the list and leaves this pane
+          unchanged. Selection has three shapes: Selected, Nothing selected and Stale selection. The chips filter by
+          status; the field searches names and descriptions. Install and Remove open the sheet in its preview, running,
+          failed and committed phases; Restore belongs to Settings → Backups.
         </span>
       </template>
     </ApparatusBar>
@@ -43,10 +44,16 @@
       <main class="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-canvas">
         <RouterView />
 
-        <!-- The sheet belongs to the split, not the window: it is centred over
-             the list and the detail, and its scrim stops at the navigation
-             column. -->
-        <WriteSheetSurface v-if="sheet !== null" :scenario="sheet" @close="store.closeSheet()" />
+        <!-- Both layers belong to the split, not the window: the target list
+             hangs from its control, and the sheet is centred over the list and
+             the detail with its scrim stopping at the navigation column. -->
+        <InstallTargetsMenu />
+        <WriteSheetSurface
+          v-if="sheet !== null"
+          :scenario="sheet"
+          @close="store.closeSheet()"
+          @execute="store.runSheet()"
+        />
       </main>
     </div>
   </div>
@@ -60,6 +67,7 @@ import Button from '@/components/ui/Button/Button.vue'
 
 import ApparatusBar from '../shared/ApparatusBar.vue'
 import ShellSidebar from '../shared/ShellSidebar.vue'
+import InstallTargetsMenu from './InstallTargetsMenu.vue'
 import { CANONICAL_STATES, EXTRA_STATES } from './state'
 import { useSkillsPrototypeStore } from './store'
 import WriteSheetSurface from './WriteSheetSurface.vue'
@@ -96,8 +104,9 @@ const filterInput = (): HTMLInputElement | null =>
 
 /**
  * `Esc` is contextual and does exactly one thing. A write sheet owns the
- * keyboard first (and a running write cannot be cancelled); then an open
- * Installation menu; then the filter if it holds focus; then the selection.
+ * keyboard first (and a running write cannot be cancelled); then the install
+ * target list or an open Installation menu; then the filter if it holds focus;
+ * then the selection.
  */
 const onKeydown = (event: KeyboardEvent): void => {
   if (store.sheet !== null) {
@@ -105,6 +114,12 @@ const onKeydown = (event: KeyboardEvent): void => {
       event.preventDefault()
       store.closeSheet()
     }
+    return
+  }
+
+  if (event.key === 'Escape' && store.installTargets !== null) {
+    event.preventDefault()
+    store.closeInstallTargets()
     return
   }
 
