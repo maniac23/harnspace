@@ -33,6 +33,8 @@ export interface InstallationFixture {
   readonly managed?: ManagedFixture
 }
 
+export type SkillIcon = 'file' | 'code' | 'upload' | 'component' | 'swap' | 'clock'
+
 export interface SkillFixture {
   /** The normalised name: the row key, the sort key and the route param. */
   readonly key: string
@@ -40,6 +42,10 @@ export interface SkillFixture {
   readonly name: string
   /** The folder's own name, which a target path is built from. */
   readonly folder: string
+  /** The row and detail tile's glyph; a skill's body is not read for one. */
+  readonly icon: SkillIcon
+  /** The one date the detail's Skill details block prints. */
+  readonly lastModified: string
   readonly description?: string
   readonly fileCount: number
   readonly problem?: ProblemCode
@@ -75,6 +81,8 @@ export const SKILLS: readonly SkillFixture[] = [
     key: 'changelog',
     name: 'changelog',
     folder: 'changelog',
+    icon: 'file',
+    lastModified: '25 Nov 2026, 16:42',
     description: 'Writes release notes from the commits since the last tag.',
     fileCount: 1,
     installations: [
@@ -91,6 +99,8 @@ export const SKILLS: readonly SkillFixture[] = [
     key: 'code-review',
     name: 'code-review',
     folder: 'code-review',
+    icon: 'code',
+    lastModified: '24 Nov 2026, 09:18',
     description: 'Reviews a diff against the repository’s own standards before it is committed.',
     fileCount: 5,
     installations: [
@@ -122,6 +132,8 @@ export const SKILLS: readonly SkillFixture[] = [
     key: 'deploy',
     name: 'deploy',
     folder: 'deploy',
+    icon: 'upload',
+    lastModified: '23 Nov 2026, 14:05',
     description: 'Deploys the current branch to staging and reports the result.',
     fileCount: 7,
     installations: [
@@ -160,6 +172,8 @@ export const SKILLS: readonly SkillFixture[] = [
     key: 'deploy / staging',
     name: 'deploy / staging',
     folder: 'deploy-staging',
+    icon: 'upload',
+    lastModified: '22 Nov 2026, 11:30',
     description:
       'A staging-only variant kept beside the main deploy skill, with a much longer description so the list has to truncate it somewhere.',
     fileCount: 3,
@@ -177,6 +191,8 @@ export const SKILLS: readonly SkillFixture[] = [
     key: 'figma-to-code',
     name: 'figma-to-code',
     folder: 'figma-to-code',
+    icon: 'component',
+    lastModified: '21 Nov 2026, 18:47',
     description: 'Generates a Vue component from a selected Figma frame.',
     fileCount: 140,
     installations: [
@@ -193,6 +209,8 @@ export const SKILLS: readonly SkillFixture[] = [
     key: 'handoff',
     name: 'handoff',
     folder: 'handoff',
+    icon: 'swap',
+    lastModified: '20 Nov 2026, 10:12',
     fileCount: 2,
     installations: [
       {
@@ -208,6 +226,8 @@ export const SKILLS: readonly SkillFixture[] = [
     key: 'invoice-parser',
     name: 'invoice-parser',
     folder: 'invoice-parser',
+    icon: 'file',
+    lastModified: '19 Nov 2026, 16:03',
     description: 'Turns a supplier invoice PDF into a line-item table.',
     fileCount: 4,
     installations: [
@@ -232,6 +252,8 @@ export const SKILLS: readonly SkillFixture[] = [
     key: 'pdf-tools',
     name: 'pdf-tools',
     folder: 'pdf-tools',
+    icon: 'file',
+    lastModified: '18 Nov 2026, 08:55',
     description: 'Reads, splits and merges PDFs without leaving the terminal.',
     fileCount: 8,
     installations: [
@@ -264,6 +286,8 @@ export const SKILLS: readonly SkillFixture[] = [
     key: 'release-notes',
     name: 'release-notes',
     folder: 'release-notes',
+    icon: 'clock',
+    lastModified: '17 Nov 2026, 13:26',
     fileCount: 6,
     problem: 'missing-required-field',
     installations: [

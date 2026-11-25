@@ -82,7 +82,7 @@ export const STATE_FACTS: Readonly<Record<SkillsState, StateFacts>> = {
     list: 'rows',
     hasInventory: true,
     filter: '',
-    route: 'code-review',
+    route: 'changelog',
     sheet: null,
     canInstall: true,
   },

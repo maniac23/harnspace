@@ -69,8 +69,9 @@
   --ah-size-popover-width: var(--ds-popover);
   --ah-size-sheet-width: var(--ds-sheet);
 
-  /* The new system has no token for these three: the components that own
-     those columns carry their own widths. The values are the old geometry,
+  /* `list` now exists in the new system (352px); `SkillsView` and
+     `NotFoundView` still read the old 320px name until they migrate. The
+     filter and key columns have no token yet. All three are the old geometry,
      kept only until the views that still ask for them migrate. */
   --ah-size-list-width: 320px;
   --ah-size-filter-width: 200px;

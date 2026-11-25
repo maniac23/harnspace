@@ -98,7 +98,11 @@ const skillsShots = async (outputDir, theme) => {
   // The focus ring, reached with the keyboard so it is `:focus-visible`.
   await page.click('[data-state="selected"]')
   await page.click('[data-testid="skills-filter"]')
-  await page.keyboard.press('Tab')
+  for (let tabs = 0; tabs < 20; tabs += 1) {
+    await page.keyboard.press('Tab')
+    const isRow = await page.evaluate(() => document.activeElement?.hasAttribute('data-skill-key') ?? false)
+    if (isRow) break
+  }
   await page.waitForTimeout(60)
   const focusedRow = await page.evaluate(() => document.activeElement?.getAttribute('data-skill-key') ?? null)
   if (focusedRow === null) failures.push('skills: Tab from the filter did not reach a row')

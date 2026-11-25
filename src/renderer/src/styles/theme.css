@@ -14,6 +14,7 @@
   --spacing-row-table: var(--ds-row-table);
   --spacing-toolbar: var(--ds-toolbar);
   --spacing-sidebar: var(--ds-sidebar);
+  --spacing-list: var(--ds-list);
   --spacing-rail: var(--ds-rail);
   --spacing-rail-top: var(--ds-rail-top);
   --spacing-popover: var(--ds-popover);

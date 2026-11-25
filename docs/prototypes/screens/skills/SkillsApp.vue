@@ -31,8 +31,8 @@
         </Button>
         <span class="text-small text-ink-subtle">
           All eight canonical states apply. Selection has three shapes: Selected, Nothing selected and Stale selection.
-          Install to another agent… and Remove… are per-Installation ⋯ actions; the sheet’s preview and outcomes are
-          #78’s.
+          The chips filter by status; the field searches names and descriptions. Install to another agent… and Remove…
+          are per-Installation ⋯ actions; the sheet’s preview and outcomes are #78’s.
         </span>
       </template>
     </ApparatusBar>
@@ -40,11 +40,14 @@
     <div class="relative flex min-h-0 flex-1">
       <ShellSidebar :freshness="store.facts.freshness" />
 
-      <main class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-canvas">
+      <main class="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-canvas">
         <RouterView />
-      </main>
 
-      <WriteSheetSurface v-if="sheet !== null" :scenario="sheet" @close="store.closeSheet()" />
+        <!-- The sheet belongs to the split, not the window: it is centred over
+             the list and the detail, and its scrim stops at the navigation
+             column. -->
+        <WriteSheetSurface v-if="sheet !== null" :scenario="sheet" @close="store.closeSheet()" />
+      </main>
     </div>
   </div>
 </template>
@@ -108,6 +111,12 @@ const onKeydown = (event: KeyboardEvent): void => {
   if (event.key === 'Escape' && store.openMenu !== null) {
     event.preventDefault()
     store.closeMenu()
+    return
+  }
+
+  if (event.key === 'Escape' && store.openSkillMenu !== null) {
+    event.preventDefault()
+    store.closeSkillMenu()
     return
   }
 

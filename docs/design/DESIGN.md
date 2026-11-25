@@ -53,7 +53,7 @@ Semantic names only. A raw ramp may exist inside `tokens.json`, but nothing outs
 | `accent-strong`                                          | **all accent-coloured text**, and the focus ring                                     |
 | `accent-tint`                                            | selection and hover wash behind content                                              |
 | `on-accent`                                              | the label on an accent fill                                                          |
-| `status-ok`, `status-ok-dot`, `status-ok-tint`           | installed and available                                                              |
+| `status-ok`, `status-ok-dot`, `status-ok-tint`           | installed, available, and a healthy or detected chip                                 |
 | `status-drifted`, `status-broken` (+ their tints)        | the two statuses that demand attention                                               |
 | `glass-tint`, `glass-sidebar`, `glass-hairline`, `scrim` | the glass surfaces and the dialog scrim                                              |
 
@@ -62,7 +62,7 @@ Rules that make the palette safe:
 - **Small text is never `accent`.** The fill is a mid-luminance sage that clears the non-text floor against a surface, not the text floor. Links, small icon-plus-label text and anything text-sized use `accent-strong`. This is the pair the design fails on first if it is ignored.
 - **`on-accent` is a label, so it must clear the text floor on `accent`, `accent-hover` and `accent-press`.** That is why the accent ramp sits where it does: a lighter sage forces a dark label, and a dark label loses contrast as the fill darkens on hover and press. Changing the accent means re-checking all three states, not just the base.
 - **A control's boundary is `border-control`, never `border-strong`.** Separators need no floor; the outline that tells a user "this is a field" is measured on both `surface` and `canvas`.
-- **Status is never colour alone.** Managed and Detected are neutral text; Drifted and Broken carry a shape and a label as well as a colour.
+- **Status is never colour alone.** Managed and Detected keep their word and a dot; Drifted and Broken add a shape as well as a colour.
 - **`text-subtle` is dim, not disabled.** It sits at the text floor rather than below it.
 
 ### Contrast
@@ -163,25 +163,25 @@ Limits, stated rather than discovered: no lensing or refraction at the window ed
 
 Every component under `src/renderer/src/components/ui/` follows the contracts in [`components.md`](components.md). What each one is for:
 
-| Component                        | Rule                                                                                                                                                             |
-| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Button`                         | pill; primary sage, `outline` and `secondary` hairline, `ghost` text, `destructive` outlined. Disabled keeps the tint and drops to muted ink.                    |
-| `Input`, `SearchField`, `Select` | control height, `border-control`, one focus ring on `accent-strong`. Search may carry a shortcut hint.                                                           |
-| `FormRow`                        | label and hint left, control right, a hairline between rows.                                                                                                     |
-| `Card`                           | surface, hairline, card radius; optional title row and action.                                                                                                   |
-| `CountCard`                      | one neutral tile, an icon chip, a muted label, the display step for the value, a caption. No multi-hue.                                                          |
-| `IconTile`                       | three sizes and three tones, accent tint by default. The tile is the only place a glyph sits on colour.                                                          |
-| `Pill`                           | `ok` (the status pair, with a dot), `neutral` (hairline), `skill` (uppercase caption on the tint).                                                               |
-| `StatusLabel`                    | text plus an optional shape. Managed and Detected neutral, Drifted ochre, Broken red. Never a pill.                                                              |
-| `ListRow`                        | name, optional inline description, optional meta line, status, trailing action. Grouped by hairlines or separated.                                               |
-| `PageHeader`                     | breadcrumb, title, description, local actions. Nothing reserved above it, no toolbar strip.                                                                      |
-| `Notice`                         | persistent inline banner; a warning carries the attention icon, a neutral one the info glyph.                                                                    |
-| `EmptyState`                     | icon, title, one-sentence reason, one action. Zero always carries a reason.                                                                                      |
-| `Dialog`                         | native `<dialog>`; an opaque raised sheet, a scrim, a footer hairline. Esc and the focus trap come free.                                                         |
-| `Menu`, `MenuItem`               | popover elevation and width; a disabled item is muted, not hidden.                                                                                               |
-| `Sidebar`                        | two widths, brand, search, groups, footer. The toggle rides the traffic-light row or the page header ([ADR 0014](../adr/0014-shell-chrome-rail-header-drag.md)). |
+| Component                        | Rule                                                                                                                                                                                                                                                                    |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Button`                         | pill; primary sage, `outline` and `secondary` hairline, `ghost` text, `destructive` outlined. Disabled keeps the tint and drops to muted ink.                                                                                                                           |
+| `Input`, `SearchField`, `Select` | control height, `border-control`, one focus ring on `accent-strong`. Search may carry a shortcut hint.                                                                                                                                                                  |
+| `FormRow`                        | label and hint left, control right, a hairline between rows.                                                                                                                                                                                                            |
+| `Card`                           | surface, hairline, card radius; optional title row and action.                                                                                                                                                                                                          |
+| `CountCard`                      | one neutral tile, an icon chip, a muted label, the display step for the value, a caption. No multi-hue.                                                                                                                                                                 |
+| `IconTile`                       | three sizes and three tones, accent tint by default. The tile is the only place a glyph sits on colour.                                                                                                                                                                 |
+| `Pill`                           | `ok` (the presence pair, with a dot), `neutral` (hairline), `skill` (uppercase caption on the tint). A skill status chip is a separate tinted chip; it is not a `Pill` variant.                                                                                         |
+| `StatusLabel`                    | inline status text with an optional shape. The Skills screen's status and health chips are tinted pills; `StatusLabel` carries a status where a pill would be too heavy.                                                                                                |
+| `ListRow`                        | name, optional inline description, optional meta line, status, trailing action. Grouped by hairlines or separated.                                                                                                                                                      |
+| `PageHeader`                     | breadcrumb, title, description, local actions. Nothing reserved above it, no toolbar strip.                                                                                                                                                                             |
+| `Notice`                         | persistent inline banner; a warning carries the attention icon, a neutral one the info glyph.                                                                                                                                                                           |
+| `EmptyState`                     | icon, title, one-sentence reason, one action. Zero always carries a reason.                                                                                                                                                                                             |
+| `Dialog`                         | native `<dialog>`; an opaque raised sheet, a scrim, a footer hairline. Esc and the focus trap come free.                                                                                                                                                                |
+| `Menu`, `MenuItem`               | popover elevation and width; a disabled item is muted, not hidden.                                                                                                                                                                                                      |
+| `Sidebar`                        | two widths, brand, search, groups, footer. The open column's toggle rides the traffic-light row; collapsed, the restore control rides the page header — or the screen's own header where a section has none ([ADR 0014](../adr/0014-shell-chrome-rail-header-drag.md)). |
 
-**Status deviation, deliberate:** a tinted `● Installed` pill belongs to installation presence, and the newer spec sheet bans pills for a skill status. So installed and available may take the pill; Drifted and Broken are an icon plus a label with no fill.
+**Status chips:** a skill status is a tinted chip carrying its word and, for Drifted and Broken, the warning triangle; Managed and Detected carry a dot. The tints are `status-ok-tint`, `status-drifted-tint` and `status-broken-tint`, with Managed on neutral `canvas`. Installation presence keeps the `ok` pill. Status colours never decorate, and no chip relies on colour alone.
 
 Icons, their sizes and the agent marks are [`icons.md`](icons.md)'s.
 
