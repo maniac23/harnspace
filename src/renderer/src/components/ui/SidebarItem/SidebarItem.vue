@@ -2,7 +2,7 @@
   <RouterLink
     :to="to"
     :aria-current="isSectionCurrent ? 'page' : undefined"
-    class="ds-interactive flex items-center rounded-row text-ink-muted hover:bg-accent-tint/60 hover:text-ink aria-[current=page]:bg-accent-tint aria-[current=page]:font-medium aria-[current=page]:text-ink"
+    class="ds-interactive flex items-center rounded-row text-ink-muted hover:bg-accent-tint/60 hover:text-ink aria-[current=page]:bg-accent-tint aria-[current=page]:font-medium aria-[current=page]:text-ink aria-[current=page]:shadow-flat"
     :class="isCollapsed ? 'h-10 justify-center' : 'h-row-sidebar gap-2.5 px-2.5'"
   >
     <span class="grid size-4 shrink-0 place-items-center">
