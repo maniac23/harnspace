@@ -20,6 +20,10 @@ export default defineConfig({
     alias: { '@': fileURLToPath(new URL('../../../src/renderer/src', import.meta.url)) },
   },
   plugins: [vue(), tailwindcss()],
+  // A port of its own, clear of the app on 5173 and of the guide. Override with
+  // PROTOTYPES_PORT when even this one is busy; Vite shifts to the next free
+  // port only when the chosen one is taken and the override is not set.
+  server: { port: Number(process.env.PROTOTYPES_PORT ?? 5387) },
   build: {
     outDir: 'dist',
     emptyOutDir: true,
