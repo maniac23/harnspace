@@ -153,6 +153,16 @@ _Avoid_ (all four): installed, unmanaged, modified, corrupt
 The worst Installation status among a skill's non-shadowed Installations, ordered Broken > Drifted > Managed > Detected. A summary for lists: each agent's Installation remains the fact, so a detail view breaks it down rather than restating the summary.
 _Avoid_: overall status, aggregate status, health
 
+## Design system
+
+**Design system**:
+The project's single source of visual truth: values, components, and the rules they obey. Normative — where a screen and the design system disagree, the design system is right.
+_Avoid_: visual language (the prose document it supersedes), style guide, UI kit, theme
+
+**Rail**:
+The sidebar's collapsed form: icon-only navigation, reached from beside the traffic lights, with its restore control on the page header's breadcrumb line.
+_Avoid_: mini sidebar, icon bar, collapsed nav, drawer
+
 ## Rejected terms
 
 **Library**:

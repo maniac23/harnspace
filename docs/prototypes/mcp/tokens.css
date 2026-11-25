@@ -55,6 +55,8 @@
   --size-list-width: 320px;
   --size-filter-width: 200px;
   --size-key-column-width: 160px;
+  --size-sheet-width: 480px;
+  --size-popover-width: 288px;
 
   /* radii */
   --radius-sm: 4px;
@@ -91,7 +93,7 @@
   --color-border: #DADBD4;
   --color-border-strong: #C2C6BC;
   --color-text: #272625;
-  --color-text-muted: #4D5552;
+  --color-text-muted: #464E4B;
   --color-text-subtle: #666E66;
   --color-accent: #6B786C;
   --color-accent-hover: #5F6C61;
@@ -114,7 +116,7 @@
   --color-border: #3B443E;
   --color-border-strong: #505B53;
   --color-text: #E6E3DB;
-  --color-text-muted: #BAC1B3;
+  --color-text-muted: #C4CBBE;
   --color-text-subtle: #929B91;
   --color-accent: #AAB7A8;
   --color-accent-hover: #BAC1B3;
