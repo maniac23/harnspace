@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="light" data-base="13" data-density="36" data-rail="false" data-palette="false" data-failure="false" data-vibrancy="true">
+<html lang="en" data-theme="light" data-rail="false" data-palette="false" data-failure="false" data-vibrancy="true">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -7,54 +7,14 @@
 <link rel="stylesheet" href="tokens.css">
 <style>
   /* ------------------------------------------------------------------------
-     PROBE BLOCK. Candidates under test, not tokens. Each one either moves to
-     src/tokens/tokens.json after this page is agreed, or is deleted with the
-     page. Nothing here is a value the app may ship yet.
-
-       --p-base / --p-small / --p-caption / --p-mono   type base probe 12/13/14
-       --p-row                                          density probe 32/36/40
-       --p-icon-*                                       new icon size tokens
-       --p-rail / --p-gap                                chrome sizes
-       radius overrides                                  agreed scale 6/8/12/14/16
+     PROBE BLOCK. The one thing this page still measures: icon sizes are not
+     tokens (docs/design/icons.md), so the prototype names them here. Values
+     settled by the token port — sidebar 280, list row 48, base 13, the AAA
+     palette and the 6/8/12/14/16 radius scale — come from tokens.css.
      ------------------------------------------------------------------------ */
   :root {
-    --p-base-size: 13px;  --p-base-lh: 18px;
-    --p-small-size: 12px; --p-small-lh: 16px;
-    --p-caption-size: 11px; --p-caption-lh: 14px;
-    --p-mono-size: 12px;  --p-mono-lh: 16px;
-    --p-row: 36px;
     --p-icon-sm: 14px; --p-icon-md: 16px; --p-icon-lg: 20px;
     --p-icon-control: 22px;
-    --p-rail: 80px;
-    --p-gap: 8px;
-  }
-  html[data-base="12"] {
-    --p-base-size: 12px; --p-base-lh: 17px;
-    --p-small-size: 11px; --p-small-lh: 15px;
-    --p-caption-size: 10px; --p-caption-lh: 13px;
-    --p-mono-size: 11px; --p-mono-lh: 15px;
-  }
-  html[data-base="14"] {
-    --p-base-size: 14px; --p-base-lh: 19px;
-    --p-small-size: 13px; --p-small-lh: 17px;
-    --p-caption-size: 12px; --p-caption-lh: 15px;
-    --p-mono-size: 13px; --p-mono-lh: 17px;
-  }
-  html[data-density="32"] { --p-row: 32px; }
-  html[data-density="40"] { --p-row: 40px; }
-
-  /* Agreed radius scale, replacing 4/6/8/10/12. Overrides the generated file. */
-  :root {
-    --radius-sm: 6px;
-    --radius-md: 8px;
-    --radius-lg: 12px;
-    --radius-xl: 14px;
-    --radius-2xl: 16px;
-    --type-base: 400 var(--p-base-size)/var(--p-base-lh) var(--font-ui);
-    --type-base-medium: 500 var(--p-base-size)/var(--p-base-lh) var(--font-ui);
-    --type-small: 400 var(--p-small-size)/var(--p-small-lh) var(--font-ui);
-    --type-caption: 500 var(--p-caption-size)/var(--p-caption-lh) var(--font-ui);
-    --type-mono: 400 var(--p-mono-size)/var(--p-mono-lh) var(--font-mono);
   }
 
   /* ---------------------------------------------------------------- base -- */
@@ -88,7 +48,7 @@
   #proto .spacer { flex: 1; }
   #proto .pill {
     height: 22px; padding: 0 var(--space-3);
-    border: 1px solid var(--color-border-control); border-radius: var(--radius-sm);
+    border: 1px solid var(--color-border-control); border-radius: var(--radius-control);
     font: var(--type-small); color: var(--color-text-muted); background: transparent;
     transition: background var(--motion-fast) var(--ease-enter);
   }
@@ -120,9 +80,9 @@
       linear-gradient(160deg, #16191a 0%, #101312 100%);
   }
   #window {
-    position: relative; display: flex; gap: var(--p-gap);
-    height: 100%; padding: var(--p-gap);
-    border-radius: var(--radius-xl);
+    position: relative; display: flex; gap: var(--space-4);
+    height: 100%; padding: var(--space-4);
+    border-radius: var(--radius-popover);
     background: var(--color-canvas);
     box-shadow:
       0 0 0 1px color-mix(in srgb, var(--color-border) 80%, transparent),
@@ -138,10 +98,10 @@
 
   /* ------------------------------------------------------------- sidebar -- */
   #sidebar {
-    position: relative; flex: 0 0 auto; width: 240px;
+    position: relative; flex: 0 0 auto; width: var(--size-sidebar);
     display: flex; flex-direction: column;
     padding: 0 var(--space-3) var(--space-3);
-    border-radius: var(--radius-lg);
+    border-radius: var(--radius-card);
     background: linear-gradient(180deg,
       color-mix(in srgb, var(--color-accent-tint) 88%, var(--color-surface-raised)) 0%,
       var(--color-surface-raised) 78%);
@@ -150,7 +110,7 @@
   }
   html[data-vibrancy="false"] #sidebar { background: var(--color-canvas); }
   html[data-rail="true"] #sidebar {
-    width: var(--p-rail); padding-top: 44px;
+    width: var(--size-rail); padding-top: var(--size-rail-top);
     padding-left: var(--space-3); padding-right: var(--space-3);
   }
 
@@ -165,7 +125,7 @@
 
   .brand { display: flex; align-items: center; gap: var(--space-3); height: 32px; margin-top: 4px; padding: 0 var(--space-2); }
   .brand-mark {
-    width: 26px; height: 26px; border-radius: var(--radius-md);
+    width: 26px; height: 26px; border-radius: var(--radius-row);
     background: var(--color-text); color: var(--color-canvas);
     display: grid; place-items: center; flex: 0 0 auto;
   }
@@ -173,7 +133,7 @@
   .brand-title { font: var(--type-base-medium); white-space: nowrap; }
   .collapse {
     color: var(--color-text-muted); display: grid; place-items: center;
-    width: 32px; height: 32px; border-radius: var(--radius-md);
+    width: 32px; height: 32px; border-radius: var(--radius-control);
     -webkit-app-region: no-drag;
   }
   .collapse:hover { background: var(--color-accent-tint); color: var(--color-text); }
@@ -190,14 +150,14 @@
   .search {
     display: flex; align-items: center; gap: var(--space-2);
     height: 30px; margin: var(--space-3) 0 var(--space-1); padding: 0 var(--space-3);
-    border: 1px solid var(--color-border-control); border-radius: var(--radius-md);
+    border: 1px solid var(--color-border-control); border-radius: var(--radius-row);
     color: var(--color-text-muted); font: var(--type-small); white-space: nowrap;
   }
   .search:hover { background: var(--color-accent-tint); }
   .search svg { width: var(--p-icon-sm); height: var(--p-icon-sm); flex: 0 0 auto; }
   .kbd {
     margin-left: auto; padding: 0 5px; border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm); font: var(--type-caption); color: var(--color-text-subtle);
+    border-radius: var(--radius-control); font: var(--type-caption); color: var(--color-text-subtle);
   }
 
   .group { margin-top: var(--space-5); }
@@ -208,8 +168,8 @@
   .nav { display: flex; flex-direction: column; gap: 1px; }
   .nav a {
     display: flex; align-items: center; gap: var(--space-3);
-    height: var(--p-row); padding: 0 var(--space-2);
-    border-radius: var(--radius-md); border: 1px solid transparent;
+    height: var(--size-row-sidebar); padding: 0 var(--space-2);
+    border-radius: var(--radius-row); border: 1px solid transparent;
     color: var(--color-text); font: var(--type-base); white-space: nowrap;
   }
   .nav a:hover { background: var(--color-accent-tint); }
@@ -224,7 +184,7 @@
     margin-top: auto; display: flex; flex-direction: column; gap: var(--space-2);
     padding-top: var(--space-3); border-top: 1px solid var(--color-border);
   }
-  .fresh { font: var(--type-small); color: var(--color-text-subtle); padding: 0 var(--space-2); white-space: nowrap; }
+  .fresh { font: var(--type-small); color: var(--color-text-subtle); padding: 0 var(--space-4); white-space: nowrap; }
 
   html[data-rail="true"] .brand-title,
   html[data-rail="true"] .search span,
@@ -251,7 +211,7 @@
   #content {
     position: relative; flex: 1 1 auto; min-width: 0;
     display: flex; flex-direction: column; overflow: hidden;
-    background: var(--color-surface); border-radius: var(--radius-lg);
+    background: var(--color-surface); border-radius: var(--radius-card);
     box-shadow: inset 0 0 0 1px var(--color-border);
   }
   /* No reserved strip at the top: the first child of the panel is whatever the
@@ -323,7 +283,7 @@
 
   .field {
     height: 32px; padding: 0 var(--space-4); width: 100%;
-    border: 1px solid var(--color-border-control); border-radius: var(--radius-md);
+    border: 1px solid var(--color-border-control); border-radius: var(--radius-row);
     background: var(--color-surface); color: var(--color-text); font: var(--type-base);
   }
   .field::placeholder { color: var(--color-text-subtle); }
@@ -352,10 +312,10 @@
   .card {
     display: flex; flex-direction: column; gap: var(--space-2);
     padding: var(--space-6); border: 1px solid var(--color-border);
-    border-radius: var(--radius-lg); background: var(--color-surface);
+    border-radius: var(--radius-card); background: var(--color-surface);
   }
   .tile {
-    width: 28px; height: 28px; border-radius: var(--radius-md);
+    width: 28px; height: 28px; border-radius: var(--radius-row);
     background: var(--color-accent-tint); color: var(--color-accent-strong);
     display: grid; place-items: center;
   }
@@ -363,8 +323,8 @@
   .big { font: var(--type-display); font-variant-numeric: tabular-nums; line-height: 1; }
   .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-4); }
 
-  .list { border: 1px solid var(--color-border); border-radius: var(--radius-lg); overflow: hidden; background: var(--color-surface); }
-  .list-row { display: flex; align-items: center; gap: var(--space-4); height: var(--p-row); padding: 0 var(--space-4); border-bottom: 1px solid var(--color-border); }
+  .list { border: 1px solid var(--color-border); border-radius: var(--radius-card); overflow: hidden; background: var(--color-surface); }
+  .list-row { display: flex; align-items: center; gap: var(--space-4); height: var(--size-row-list); padding: 0 var(--space-4); border-bottom: 1px solid var(--color-border); }
   .list-row:last-child { border-bottom: 0; }
   .list-row:hover { background: var(--color-accent-tint); }
   .list-row .name { font: var(--type-base-medium); flex: 0 0 auto; }
@@ -378,7 +338,7 @@
     font: var(--type-caption); text-transform: uppercase; letter-spacing: .06em;
     color: var(--color-text-subtle); border-bottom: 1px solid var(--color-border); font-weight: 500;
   }
-  td { padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--color-border); font: var(--type-base); }
+  td { height: var(--size-row-table); padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--color-border); font: var(--type-base); }
   tr:last-child td { border-bottom: 0; }
 
   .formrow { display: flex; align-items: flex-start; gap: var(--space-6); padding: var(--space-4) 0; border-bottom: 1px solid var(--color-border); }
@@ -392,7 +352,7 @@
   .notice {
     display: flex; align-items: center; gap: var(--space-3);
     padding: var(--space-4); border: 1px solid var(--color-border);
-    border-radius: var(--radius-md); background: var(--color-surface-raised);
+    border-radius: var(--radius-row); background: var(--color-surface-raised);
     font: var(--type-small); color: var(--color-text-muted);
   }
   .notice svg { width: var(--p-icon-sm); height: var(--p-icon-sm); color: var(--color-status-drifted); flex: 0 0 auto; }
@@ -401,7 +361,7 @@
   .empty {
     display: flex; flex-direction: column; align-items: center; gap: var(--space-3);
     padding: var(--space-9) var(--space-6); text-align: center;
-    border: 1px solid var(--color-border); border-radius: var(--radius-lg);
+    border: 1px solid var(--color-border); border-radius: var(--radius-card);
     background: var(--color-surface);
   }
   .empty svg { width: 28px; height: 28px; color: var(--color-text-subtle); }
@@ -409,7 +369,7 @@
   .empty .d { font: var(--type-small); color: var(--color-text-muted); max-width: 42ch; }
 
   .surface-sheet {
-    border-radius: var(--radius-2xl); border: .5px solid var(--color-glass-hairline);
+    border-radius: var(--radius-sheet); border: .5px solid var(--color-glass-hairline);
     background: var(--color-glass-tint); backdrop-filter: blur(20px) saturate(180%);
     box-shadow: var(--shadow-sheet); overflow: hidden; max-width: 420px;
   }
@@ -417,20 +377,20 @@
   .sheet-body { padding: var(--space-5) var(--space-6); display: flex; flex-direction: column; gap: var(--space-3); }
   .sheet-foot { display: flex; justify-content: flex-end; gap: var(--space-2); padding: var(--space-4) var(--space-6); border-top: 1px solid var(--color-border); }
   .surface-popover {
-    border-radius: var(--radius-xl); border: .5px solid var(--color-glass-hairline);
+    border-radius: var(--radius-popover); border: .5px solid var(--color-glass-hairline);
     background: var(--color-surface-raised); box-shadow: var(--shadow-popover);
     padding: var(--space-2); width: 260px;
   }
-  .popover-item { display: flex; align-items: center; gap: var(--space-3); padding: 0 var(--space-3); height: 30px; border-radius: var(--radius-sm); font: var(--type-base); }
+  .popover-item { display: flex; align-items: center; gap: var(--space-3); padding: 0 var(--space-3); height: 30px; border-radius: var(--radius-control); font: var(--type-base); }
   .popover-item:hover { background: var(--color-accent-tint); }
 
   /* ---------------------------------------------------------- agent marks -- */
   .mark-tile {
-    width: 24px; height: 24px; border-radius: var(--radius-sm);
+    width: 24px; height: 24px; border-radius: var(--radius-control);
     display: grid; place-items: center; flex: 0 0 auto;
     background: transparent;
   }
-  .mark-tile[data-brand="opencode"] { border-radius: var(--radius-sm); overflow: hidden; }
+  .mark-tile[data-brand="opencode"] { border-radius: var(--radius-control); overflow: hidden; }
   .mark-tile img { width: 16px; height: 16px; display: block; }
   /* OpenCode's asset is a full-bleed chip, not a glyph: at an equal 16px its
      solid block reads a size larger than the marks with transparent edges.
@@ -451,7 +411,7 @@
   html[data-palette="true"] #palette { display: flex; }
   .palette-panel {
     width: 560px; overflow: hidden;
-    border-radius: var(--radius-xl);
+    border-radius: var(--radius-popover);
     background: var(--color-glass-tint);
     backdrop-filter: blur(20px) saturate(180%);
     border: .5px solid var(--color-glass-hairline);
@@ -462,7 +422,7 @@
   .palette-field input { border: 0; background: transparent; outline: none; font: var(--type-body); color: var(--color-text); flex: 1; }
   .palette-list { padding: var(--space-2); display: flex; flex-direction: column; gap: 1px; }
   .palette-group { font: var(--type-caption); text-transform: uppercase; letter-spacing: .06em; color: var(--color-text-subtle); padding: var(--space-2) var(--space-3); }
-  .cmd { display: flex; align-items: center; gap: var(--space-3); height: 32px; padding: 0 var(--space-3); border-radius: var(--radius-sm); font: var(--type-base); }
+  .cmd { display: flex; align-items: center; gap: var(--space-3); height: 32px; padding: 0 var(--space-3); border-radius: var(--radius-control); font: var(--type-base); }
   .cmd svg { width: var(--p-icon-sm); height: var(--p-icon-sm); color: var(--color-text-muted); }
   .cmd[aria-selected="true"] { background: var(--color-accent-tint); }
   .cmd .hint { margin-left: auto; font: var(--type-caption); color: var(--color-text-subtle); }
@@ -534,18 +494,6 @@
   <div class="group">
     <button class="pill" data-k="theme" data-v="light">Light</button>
     <button class="pill" data-k="theme" data-v="dark">Dark</button>
-  </div>
-  <span class="label">Base</span>
-  <div class="group">
-    <button class="pill" data-k="base" data-v="12">12</button>
-    <button class="pill" data-k="base" data-v="13">13</button>
-    <button class="pill" data-k="base" data-v="14">14</button>
-  </div>
-  <span class="label">Row</span>
-  <div class="group">
-    <button class="pill" data-k="density" data-v="32">32</button>
-    <button class="pill" data-k="density" data-v="36">36</button>
-    <button class="pill" data-k="density" data-v="40">40</button>
   </div>
   <span class="spacer"></span>
   <button class="pill" data-toggle="rail">Rail</button>
@@ -710,7 +658,7 @@
           <section class="sink-section">
             <div class="sink-head">
               <span class="sink-title">List row</span>
-              <span class="sink-note">height follows the row probe · grid/name/description/status/chevron</span>
+              <span class="sink-note">height 48 · grid/name/description/status/chevron</span>
             </div>
             <div class="list">
               <div class="list-row">
@@ -769,6 +717,8 @@
           </section>
 
           <!-- ------------------------------------------------ agent marks -- -->
+          <!-- Byte-for-byte copies of src/renderer/src/assets/agents/, vendored
+               beside this page so it opens standalone from disk. -->
           <section class="sink-section">
             <div class="sink-head">
               <span class="sink-title">Agent marks</span>
@@ -777,35 +727,35 @@
             <div class="marks">
               <div class="mark-stack">
                 <span class="mark-tile" data-brand="claude-code">
-                  <img class="on-light" src="../../../src/renderer/src/assets/agents/claude-code.svg" alt="">
-                  <img class="on-dark" src="../../../src/renderer/src/assets/agents/claude-code.svg" alt="">
+                  <img class="on-light" src="marks/claude-code.svg" alt="">
+                  <img class="on-dark" src="marks/claude-code.svg" alt="">
                 </span>
                 <span class="mono">claude</span>
               </div>
               <div class="mark-stack">
                 <span class="mark-tile" data-brand="codex">
-                  <img class="on-light" src="../../../src/renderer/src/assets/agents/codex-on-light.svg" alt="">
-                  <img class="on-dark" src="../../../src/renderer/src/assets/agents/codex-on-dark.svg" alt="">
+                  <img class="on-light" src="marks/codex-on-light.svg" alt="">
+                  <img class="on-dark" src="marks/codex-on-dark.svg" alt="">
                 </span>
                 <span class="mono">codex</span>
               </div>
               <div class="mark-stack">
                 <span class="mark-tile" data-brand="opencode">
-                  <img src="../../../src/renderer/src/assets/agents/opencode.svg" alt="">
+                  <img src="marks/opencode.svg" alt="">
                 </span>
                 <span class="mono">opencode</span>
               </div>
               <div class="mark-stack">
                 <span class="mark-tile" data-brand="cursor">
-                  <img class="on-light" src="../../../src/renderer/src/assets/agents/cursor-on-light.svg" alt="">
-                  <img class="on-dark" src="../../../src/renderer/src/assets/agents/cursor-on-dark.svg" alt="">
+                  <img class="on-light" src="marks/cursor-on-light.svg" alt="">
+                  <img class="on-dark" src="marks/cursor-on-dark.svg" alt="">
                 </span>
                 <span class="mono">cursor</span>
               </div>
               <div class="mark-stack">
                 <span class="mark-tile" data-brand="copilot">
-                  <img class="on-light" src="../../../src/renderer/src/assets/agents/copilot-on-light.svg" alt="">
-                  <img class="on-dark" src="../../../src/renderer/src/assets/agents/copilot-on-dark.svg" alt="">
+                  <img class="on-light" src="marks/copilot-on-light.svg" alt="">
+                  <img class="on-dark" src="marks/copilot-on-dark.svg" alt="">
                 </span>
                 <span class="mono">copilot</span>
               </div>
@@ -839,17 +789,17 @@
                 <tbody>
                   <tr>
                     <td><span class="name" style="font:var(--type-base-medium)">github</span></td>
-                    <td><span class="mark-tile" data-brand="claude-code"><img class="on-light" src="../../../src/renderer/src/assets/agents/claude-code.svg" alt=""><img class="on-dark" src="../../../src/renderer/src/assets/agents/claude-code.svg" alt=""></span></td>
-                    <td><span class="mark-tile" data-brand="codex"><img class="on-light" src="../../../src/renderer/src/assets/agents/codex-on-light.svg" alt=""><img class="on-dark" src="../../../src/renderer/src/assets/agents/codex-on-dark.svg" alt=""></span></td>
+                    <td><span class="mark-tile" data-brand="claude-code"><img class="on-light" src="marks/claude-code.svg" alt=""><img class="on-dark" src="marks/claude-code.svg" alt=""></span></td>
+                    <td><span class="mark-tile" data-brand="codex"><img class="on-light" src="marks/codex-on-light.svg" alt=""><img class="on-dark" src="marks/codex-on-dark.svg" alt=""></span></td>
                     <td><span class="subtle">—</span></td>
-                    <td><span class="mark-tile" data-brand="cursor"><img class="on-light" src="../../../src/renderer/src/assets/agents/cursor-on-light.svg" alt=""><img class="on-dark" src="../../../src/renderer/src/assets/agents/cursor-on-dark.svg" alt=""></span></td>
-                    <td><span class="mark-tile" data-brand="copilot"><img class="on-light" src="../../../src/renderer/src/assets/agents/copilot-on-light.svg" alt=""><img class="on-dark" src="../../../src/renderer/src/assets/agents/copilot-on-dark.svg" alt=""></span></td>
+                    <td><span class="mark-tile" data-brand="cursor"><img class="on-light" src="marks/cursor-on-light.svg" alt=""><img class="on-dark" src="marks/cursor-on-dark.svg" alt=""></span></td>
+                    <td><span class="mark-tile" data-brand="copilot"><img class="on-light" src="marks/copilot-on-light.svg" alt=""><img class="on-dark" src="marks/copilot-on-dark.svg" alt=""></span></td>
                   </tr>
                   <tr>
                     <td><span class="name" style="font:var(--type-base-medium)">filesystem</span></td>
                     <td><span class="subtle">—</span></td>
-                    <td><span class="mark-tile" data-brand="codex"><img class="on-light" src="../../../src/renderer/src/assets/agents/codex-on-light.svg" alt=""><img class="on-dark" src="../../../src/renderer/src/assets/agents/codex-on-dark.svg" alt=""></span></td>
-                    <td><span class="mark-tile" data-brand="opencode"><img src="../../../src/renderer/src/assets/agents/opencode.svg" alt=""></span></td>
+                    <td><span class="mark-tile" data-brand="codex"><img class="on-light" src="marks/codex-on-light.svg" alt=""><img class="on-dark" src="marks/codex-on-dark.svg" alt=""></span></td>
+                    <td><span class="mark-tile" data-brand="opencode"><img src="marks/opencode.svg" alt=""></span></td>
                     <td><span class="subtle">—</span></td>
                     <td><span class="subtle">—</span></td>
                   </tr>
@@ -931,7 +881,7 @@
           <section class="sink-section">
             <div class="sink-head">
               <span class="sink-title">Scale samplers</span>
-              <span class="sink-note">radius 6 / 8 / 12 / 14 / 16 · type as set by the base probe</span>
+              <span class="sink-note">radius 6 / 8 / 12 / 14 / 16 · type at the settled 13 base</span>
             </div>
             <div class="scale">
               <div class="scale-row">

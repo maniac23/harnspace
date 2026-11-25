@@ -70,7 +70,12 @@ for (const [key, value] of Object.entries(tokens.radius)) {
 
 structural.push('', '  /* elevation */')
 for (const [key, value] of Object.entries(tokens.elevation)) {
-  structural.push(`  --shadow-${key}: ${value};`)
+  // The app namespaces tokens with `--ds-`; this page does not. The one
+  // elevation that references another token is `flat`, so the edge lands on
+  // this page's own border name rather than a namespace it never defines.
+  const shadow = value.replaceAll('var(--ds-border)', 'var(--color-border)')
+  if (shadow.includes('--ds-')) fails.push(`unmapped token reference in elevation.${key}: ${value}`)
+  structural.push(`  --shadow-${key}: ${shadow};`)
 }
 
 structural.push('', '  /* motion */')
