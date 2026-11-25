@@ -25,7 +25,9 @@
           <SkillStatus :status="row.status" />
           <span class="truncate text-base-medium text-text" data-testid="attention-name">{{ row.name }}</span>
           <span class="text-small text-text-subtle">{{ row.agentName }} · {{ row.kindLabel }}</span>
-          <span class="ml-auto text-text-subtle" aria-hidden="true">›</span>
+          <span class="ml-auto shrink-0 self-center text-text-subtle" aria-hidden="true">
+            <ChevronRight :size="14" :stroke-width="1.5" />
+          </span>
         </span>
         <span
           v-if="row.problemMessage !== undefined"
@@ -41,6 +43,7 @@
 </template>
 
 <script setup lang="ts">
+import { ChevronRight } from '@lucide/vue'
 import { RouterLink } from 'vue-router'
 
 import type { AttentionSurface } from '../../derive/attention'
