@@ -1,13 +1,13 @@
 #!/usr/bin/env node
-// Screenshots of the Dashboard prototype in every state it has, in both themes,
-// plus the focus ring, the pinned banner while the content scrolls, and the rail
-// at both header positions. Run by `pnpm prototypes:shots`.
+// Screenshots of the section prototypes in every state they have, in both
+// themes, plus the shots a still is needed for: the focus ring, the pinned
+// banner, keyboard behaviour and the rail. Run by `pnpm prototypes:shots`.
 //
-// The PNGs land in `test-results/prototypes/dashboard/` and are never committed:
+// The PNGs land in `test-results/prototypes/<screen>/` and are never committed:
 // a prototype is judged by eye, in both themes, and the screenshots are the
 // review artefacts (`#75`, Testing Decisions).
 //
-// The states come from the page's own bar, not from a list here, so a state the
+// The states come from each page's own bar, not from a list here, so a state a
 // screen gains is captured without this script changing. Chrome is the system's
 // installed browser: a docs page needs no Playwright browser download, and the
 // app's own e2e seam is the packaged Electron build.
@@ -20,7 +20,7 @@ import { chromium } from '@playwright/test'
 import { createServer } from 'vite'
 
 const here = fileURLToPath(new URL('.', import.meta.url))
-const outputDir = join(process.cwd(), 'test-results', 'prototypes', 'dashboard')
+const outputRoot = join(process.cwd(), 'test-results', 'prototypes')
 const themes = ['light', 'dark']
 const server = await createServer({
   configFile: join(here, 'vite.config.mts'),
@@ -36,8 +36,6 @@ if (localUrl === undefined) {
   throw new Error('Vite did not report a local URL')
 }
 
-mkdirSync(outputDir, { recursive: true })
-
 const browser = await chromium.launch({ channel: 'chrome' })
 const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 2 })
 const page = await context.newPage()
@@ -48,67 +46,137 @@ page.on('console', (message) => {
   if (message.type() === 'error') failures.push(`console error: ${message.text()}`)
 })
 
-try {
-  await page.goto(new URL('dashboard/', localUrl).href, { waitUntil: 'networkidle' })
-  await page.waitForSelector('[data-state]')
-  await page.evaluate(() => document.fonts.ready)
+const shot = async (outputDir, name, theme) => {
+  const file = join(outputDir, `${name}-${theme}.png`)
+  await page.screenshot({ path: file, animations: 'disabled' })
+  console.log(file)
+}
 
-  const states = await page.$$eval('[data-state]', (nodes) => nodes.map((node) => node.dataset.state))
-  console.log(`${states.length} states × ${themes.length} themes → ${outputDir}`)
+/** The focus ring, a scrolled pinned banner, and the rail at both header positions. */
+const dashboardShots = async (outputDir, theme) => {
+  // A screenshot cannot show that Tab reaches things unless something is
+  // focused when it is taken. Script focus does not match `:focus-visible`,
+  // so the ring is reached the way a keyboard user reaches it.
+  await page.click('[data-state="attention"]')
+  await page.evaluate(() => {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+  })
+  for (let tabs = 0; tabs < 40; tabs += 1) {
+    await page.keyboard.press('Tab')
+    const isRow = await page.evaluate(
+      () => document.activeElement?.getAttribute('data-testid') === 'attention-link',
+    )
+    if (isRow) break
+  }
+  await shot(outputDir, 'focus-attention', theme)
 
-  for (const theme of themes) {
-    await page.click(`[data-theme-set="${theme}"]`)
+  // The pinned banner stays above the content it qualifies. A shorter window
+  // with the scroller at its end is what makes that visible in a still.
+  await page.click('[data-state="failed-scan"]')
+  await page.setViewportSize({ width: 1280, height: 520 })
+  await page.evaluate(() => {
+    const scroller = document.querySelector('[data-scroller]')
+    if (scroller !== null) scroller.scrollTop = scroller.scrollHeight
+  })
+  await page.waitForTimeout(120)
+  await shot(outputDir, 'failed-scan-scrolled', theme)
+  await page.setViewportSize({ width: 1280, height: 900 })
 
-    for (const state of states) {
-      await page.click(`[data-state="${state}"]`)
-      await page.waitForTimeout(60)
-      const file = join(outputDir, `${state}-${theme}.png`)
-      await page.screenshot({ path: file, animations: 'disabled' })
-      console.log(file)
-    }
-
-    // A screenshot cannot show that Tab reaches things unless something is
-    // focused when it is taken. Script focus does not match `:focus-visible`,
-    // so the ring is reached the way a keyboard user reaches it.
-    await page.click('[data-state="attention"]')
-    await page.evaluate(() => {
-      if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
-    })
-    for (let tabs = 0; tabs < 40; tabs += 1) {
-      await page.keyboard.press('Tab')
-      const isRow = await page.evaluate(
-        () => document.activeElement?.getAttribute('data-testid') === 'attention-link',
-      )
-      if (isRow) break
-    }
-    const focusFile = join(outputDir, `focus-attention-${theme}.png`)
-    await page.screenshot({ path: focusFile, animations: 'disabled' })
-    console.log(focusFile)
-
-    // The pinned banner stays above the content it qualifies. A shorter window
-    // with the scroller at its end is what makes that visible in a still.
-    await page.click('[data-state="failed-scan"]')
-    await page.setViewportSize({ width: 1280, height: 520 })
-    await page.evaluate(() => {
-      const scroller = document.querySelector('[data-scroller]')
-      if (scroller !== null) scroller.scrollTop = scroller.scrollHeight
-    })
+  // The rail at both header positions: no banner, and the banner that shifts
+  // the header — and its toggle — down by its own height (ADR 0014).
+  for (const state of ['attention', 'failed-scan']) {
+    await page.click(`[data-state="${state}"]`)
+    await page.click('[data-rail-toggle]')
     await page.waitForTimeout(120)
-    const pinnedFile = join(outputDir, `failed-scan-scrolled-${theme}.png`)
-    await page.screenshot({ path: pinnedFile, animations: 'disabled' })
-    console.log(pinnedFile)
-    await page.setViewportSize({ width: 1280, height: 900 })
+    await shot(outputDir, `rail-${state}`, theme)
+    await page.click('[data-rail-toggle]')
+  }
+}
 
-    // The rail at both header positions: no banner, and the banner that shifts
-    // the header — and its toggle — down by its own height (ADR 0014).
-    for (const state of ['attention', 'failed-scan']) {
-      await page.click(`[data-state="${state}"]`)
-      await page.click('[data-rail-toggle]')
-      await page.waitForTimeout(120)
-      const railFile = join(outputDir, `rail-${state}-${theme}.png`)
-      await page.screenshot({ path: railFile, animations: 'disabled' })
-      console.log(railFile)
-      await page.click('[data-rail-toggle]')
+/** The three selection shapes, the two Esc meanings, the row menu and the rail. */
+const skillsShots = async (outputDir, theme) => {
+  // The focus ring, reached with the keyboard so it is `:focus-visible`.
+  await page.click('[data-state="selected"]')
+  await page.click('[data-testid="skills-filter"]')
+  await page.keyboard.press('Tab')
+  await page.waitForTimeout(60)
+  const focusedRow = await page.evaluate(() => document.activeElement?.getAttribute('data-skill-key') ?? null)
+  if (focusedRow === null) failures.push('skills: Tab from the filter did not reach a row')
+  await shot(outputDir, 'focus-row', theme)
+
+  // Arrow keys move the selection and replace the history entry. A row click
+  // is a link and may push; the arrows after it must not add another entry.
+  await page.click('[data-state="selected"]')
+  await page.click('[data-skill-key="code-review"]')
+  await page.mouse.move(0, 0)
+  await page.waitForTimeout(60)
+  const before = await page.evaluate(() => history.length)
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('ArrowDown')
+  await page.waitForTimeout(80)
+  const after = await page.evaluate(() => history.length)
+  if (after !== before) failures.push(`skills: arrow keys changed history ${before} → ${after}`)
+  const currentRow = await page.evaluate(
+    () => document.querySelector('[aria-current="page"][data-skill-key]')?.getAttribute('data-skill-key') ?? null,
+  )
+  if (currentRow !== 'deploy / staging') failures.push(`skills: two arrows from code-review landed on ${currentRow}`)
+  await shot(outputDir, 'arrow-selection', theme)
+
+  // `Esc` does exactly one thing: the filter first, the selection second.
+  await page.click('[data-state="filter-empty"]')
+  await page.click('[data-testid="skills-filter"]')
+  await page.keyboard.press('Escape')
+  await page.waitForTimeout(60)
+  const filterValue = await page.inputValue('[data-testid="skills-filter"]')
+  if (filterValue !== '') failures.push('skills: the first Esc did not clear the filter')
+  await shot(outputDir, 'esc-filter', theme)
+
+  await page.keyboard.press('Escape')
+  await page.waitForTimeout(60)
+  if (!page.url().endsWith('#/skills')) failures.push(`skills: the second Esc did not clear the selection (${page.url()})`)
+  await shot(outputDir, 'esc-selection', theme)
+
+  // The row menu, where `Install to another agent…` and `Remove…` live.
+  await page.click('[data-state="selected"]')
+  await page.click('[data-testid="installation-actions"]')
+  await page.waitForTimeout(60)
+  await shot(outputDir, 'installation-menu', theme)
+
+  // The rail with the split inside it, not an empty shell.
+  await page.click('[data-state="selected"]')
+  await page.click('[data-rail-toggle]')
+  await page.waitForTimeout(120)
+  await shot(outputDir, 'rail', theme)
+  await page.click('[data-rail-toggle]')
+}
+
+const pages = [
+  { name: 'dashboard', entry: 'dashboard/', shots: dashboardShots },
+  { name: 'skills', entry: 'skills/', shots: skillsShots },
+]
+
+try {
+  for (const definition of pages) {
+    const outputDir = join(outputRoot, definition.name)
+    mkdirSync(outputDir, { recursive: true })
+
+    await page.goto(new URL(definition.entry, localUrl).href, { waitUntil: 'networkidle' })
+    await page.waitForSelector('[data-state]')
+    await page.evaluate(() => document.fonts.ready)
+
+    const states = await page.$$eval('[data-state]', (nodes) => nodes.map((node) => node.dataset.state))
+    console.log(`${definition.name}: ${states.length} states × ${themes.length} themes → ${outputDir}`)
+
+    for (const theme of themes) {
+      await page.click(`[data-theme-set="${theme}"]`)
+
+      for (const state of states) {
+        await page.click(`[data-state="${state}"]`)
+        await page.waitForTimeout(60)
+        await shot(outputDir, state, theme)
+      }
+
+      await definition.shots(outputDir, theme)
     }
   }
 } finally {
@@ -117,7 +185,7 @@ try {
 }
 
 if (failures.length > 0) {
-  console.error(`\nThe page reported ${failures.length} error(s):`)
+  console.error(`\nThe pages reported ${failures.length} problem(s):`)
   for (const failure of failures) console.error(`- ${failure}`)
   process.exitCode = 1
 }

@@ -29,7 +29,10 @@ export default defineConfig({
     emptyOutDir: true,
     rollupOptions: {
       // One entry per screen; the next section prototype adds its own.
-      input: { dashboard: fileURLToPath(new URL('dashboard/index.html', import.meta.url)) },
+      input: {
+        dashboard: fileURLToPath(new URL('dashboard/index.html', import.meta.url)),
+        skills: fileURLToPath(new URL('skills/index.html', import.meta.url)),
+      },
     },
   },
 })

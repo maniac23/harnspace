@@ -1,0 +1,102 @@
+/**
+ * The Skills screen's states: story 2's canonical eight in the order
+ * `skills-ux.md` writes them, then this screen's own extras. Ids are what the
+ * states bar and the view share; the facts each state says are `views.ts`.
+ *
+ * All eight canonical states apply here — this is the screen the matrix was
+ * written for — so none is marked `N/A`.
+ */
+export interface StateEntry {
+  readonly id: string
+  readonly label: string
+  readonly title: string
+}
+
+export const CANONICAL_STATES: readonly StateEntry[] = [
+  {
+    id: 'scanning',
+    label: '1 · Scan running',
+    title: 'Canonical 1 — a scan is running; the list below is from the last completed scan.',
+  },
+  { id: 'no-scan', label: '2 · No scan', title: 'Canonical 2 — no scan has finished yet, so nothing can be listed.' },
+  {
+    id: 'nothing-found',
+    label: '3 · Nothing found',
+    title: 'Canonical 3 — the scan finished and found no skills in the folders the selected agents read.',
+  },
+  {
+    id: 'no-agents',
+    label: '4 · No agents',
+    title: 'Canonical 4 — no agents are selected, so no skill folder was read.',
+  },
+  {
+    id: 'filter-empty',
+    label: '5 · Filter matches nothing',
+    title: 'Canonical 5 — the filter matches nothing; its row stays inside the list and the detail does not change.',
+  },
+  {
+    id: 'unreadable',
+    label: '6 · Unreadable source',
+    title: 'Canonical 6 — Cursor’s skills folder could not be read; the strip names it above both panes.',
+  },
+  {
+    id: 'broken',
+    label: '7 · Broken skill',
+    title: 'Canonical 7 — release-notes is Broken; its problem reads in the pane and the table still stands.',
+  },
+  {
+    id: 'write-failed',
+    label: '8 · Write failed',
+    title: 'Canonical 8 — the write sheet stays over the split and names the step that failed.',
+  },
+]
+
+export const EXTRA_STATES: readonly StateEntry[] = [
+  {
+    id: 'selected',
+    label: 'Selected',
+    title: 'Extra — the ordinary screen: one skill selected, its Installations below.',
+  },
+  {
+    id: 'nothing-selected',
+    label: 'Nothing selected',
+    title: 'Extra — the first selection shape: `/skills` with nothing chosen.',
+  },
+  {
+    id: 'stale-selection',
+    label: 'Stale selection',
+    title: 'Extra — the third selection shape: a skill the last scan did not find.',
+  },
+  {
+    id: 'partial',
+    label: 'Partial source',
+    title: 'Extra — the strip’s other wording: a source that was only partly read.',
+  },
+  {
+    id: 'write-running',
+    label: 'Write running',
+    title: 'Extra — the same sheet while the write is running; it cannot be cancelled.',
+  },
+]
+
+/** The selectable states. Every canonical state is one, unlike the Dashboard's two N/A entries. */
+export const SKILLS_STATES = [
+  'scanning',
+  'no-scan',
+  'nothing-found',
+  'no-agents',
+  'filter-empty',
+  'unreadable',
+  'broken',
+  'write-failed',
+  'selected',
+  'nothing-selected',
+  'stale-selection',
+  'partial',
+  'write-running',
+] as const
+
+export type SkillsState = (typeof SKILLS_STATES)[number]
+
+export const isSkillsState = (value: string): value is SkillsState =>
+  (SKILLS_STATES as readonly string[]).includes(value)

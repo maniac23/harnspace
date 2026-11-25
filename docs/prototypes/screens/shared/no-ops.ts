@@ -5,3 +5,4 @@
  */
 export const RESCAN_TITLE = 'Rescan — a no-op in this prototype'
 export const REVEAL_TITLE = 'Reveal in Finder — a no-op in this prototype'
+export const REVEAL_BACKUP_TITLE = 'Reveal backup — a no-op in this prototype'

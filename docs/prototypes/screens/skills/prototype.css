@@ -1,0 +1,19 @@
+/*
+  The app's stylesheet, plus this project's sources so Tailwind sees the classes
+  in the prototype. Every value comes from `src/tokens/tokens.json` through
+  `app.css`; nothing here restates one.
+*/
+@import '../../../../src/renderer/src/styles/app.css';
+
+@source '../**/*.{vue,ts}';
+
+/*
+  The page is the window here, not a document inside one: the window's own
+  scroll lives in the panes, exactly as the shell lays it out. Without this the
+  browser adds a second scrollbar under the whole frame.
+*/
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+}
