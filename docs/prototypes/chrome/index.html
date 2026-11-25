@@ -355,10 +355,12 @@
 
   .list { border: 1px solid var(--color-border); border-radius: var(--radius-card); overflow: hidden; background: var(--color-surface); }
   .list.rows { padding: var(--space-7) var(--space-5); }
-  .list-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-6); padding: 10px 12px; border-bottom: 1px solid var(--color-border); }
+  .list-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; min-height: 43px; gap: var(--space-6); padding: 10px 12px; border-bottom: 1px solid var(--color-border); }
   .list-row:last-child { border-bottom: 0; }
   .list-row:hover { background: var(--color-accent-tint); }
-  .list-row .main { display: flex; align-items: baseline; gap: var(--space-4); min-width: 0; }
+  .list-row .main { min-width: 0; }
+  .list-row .titleline { display: flex; align-items: baseline; gap: var(--space-4); min-width: 0; }
+  .list-row .meta { margin: var(--space-1) 0 0; font: var(--type-small); color: var(--color-text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .list-row .name { font: var(--type-base-medium); flex: 0 0 auto; }
   .list-row .desc { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--type-base); color: var(--color-text-muted); }
   .list-row .end { display: flex; align-items: center; gap: var(--space-5); flex: 0 0 auto; }
@@ -698,13 +700,16 @@
           <section class="sink-section">
             <div class="sink-head">
               <span class="sink-title">List row</span>
-              <span class="sink-note">height follows content · name/description/status/chevron</span>
+              <span class="sink-note">min 43 · grows with content · name/description/status/chevron</span>
             </div>
             <div class="list rows">
               <div class="list-row">
                 <div class="main">
-                  <span class="name">deploy</span>
-                  <span class="desc">Ship a release to staging and production.</span>
+                  <div class="titleline">
+                    <span class="name">deploy</span>
+                    <span class="desc">Ship a release to staging and production.</span>
+                  </div>
+                  <p class="meta">Claude Code · ~/.claude/skills/deploy</p>
                 </div>
                 <div class="end">
                   <span class="status muted">Managed</span>
@@ -713,8 +718,10 @@
               </div>
               <div class="list-row">
                 <div class="main">
-                  <span class="name">code-review</span>
-                  <span class="desc">Review a diff against the repo's standards.</span>
+                  <div class="titleline">
+                    <span class="name">code-review</span>
+                    <span class="desc">Review a diff against the repo's standards.</span>
+                  </div>
                 </div>
                 <div class="end">
                   <span class="status drifted"><svg><use href="#i-alert-circle"/></svg>Drifted</span>
@@ -723,8 +730,10 @@
               </div>
               <div class="list-row">
                 <div class="main">
-                  <span class="name">release-notes</span>
-                  <span class="desc">No description</span>
+                  <div class="titleline">
+                    <span class="name">release-notes</span>
+                    <span class="desc">No description</span>
+                  </div>
                 </div>
                 <div class="end">
                   <span class="status broken"><svg><use href="#i-alert-triangle"/></svg>Broken</span>
