@@ -53,6 +53,9 @@ for (const [name, v] of Object.entries(tokens.type.scale)) {
   structural.push(`  --type-${name}-size: ${px(v.size)};`)
 }
 
+structural.push('', '  /* type tracking */')
+structural.push(`  --tracking-overline: ${tokens.type.tracking.overline}em;`)
+
 structural.push('', '  /* space */')
 for (const [key, value] of Object.entries(tokens.space)) {
   structural.push(`  --space-${key}: ${px(value)};`)
@@ -90,6 +93,13 @@ structural.push('', '  /* glass */')
 structural.push(`  --glass-blur: ${px(tokens.glass.blur)};`)
 structural.push(`  --glass-saturate: ${tokens.glass.saturate}%;`)
 structural.push(`  --glass-scroll-edge: ${px(tokens.glass['scroll-edge'])};`)
+structural.push(`  --traffic-x: ${px(tokens.glass.trafficLightPosition.x)};`)
+structural.push(`  --traffic-y: ${px(tokens.glass.trafficLightPosition.y)};`)
+
+structural.push('', '  /* window chrome (the window server\'s colours) */')
+for (const [key, value] of Object.entries(tokens.color.chrome)) {
+  structural.push(`  --color-chrome-${key}: ${value};`)
+}
 
 const css = `/* Generated from tokens.json by build.mjs — do not edit. */
 
