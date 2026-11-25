@@ -14,7 +14,7 @@
             </div>
 
             <div class="flex shrink-0 items-center gap-2">
-              <SkillStatusChip :status="health" />
+              <StatusChip :status="health" />
               <button
                 type="button"
                 :class="ICON_BUTTON"
@@ -99,7 +99,7 @@
           </div>
 
           <div class="flex shrink-0 items-center gap-1.5">
-            <SkillStatusChip :status="installation.status" />
+            <StatusChip :status="installation.status" />
             <button
               type="button"
               :class="ICON_BUTTON"
@@ -264,7 +264,7 @@ import {
 import { REVEAL_TITLE } from '../shared/no-ops'
 import AgentGlyph from './AgentGlyph.vue'
 import SkillGlyph from './SkillGlyph.vue'
-import SkillStatusChip from './SkillStatusChip.vue'
+import StatusChip from '../shared/StatusChip.vue'
 import { useSkillsPrototypeStore } from './store'
 
 /**

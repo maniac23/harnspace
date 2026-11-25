@@ -17,17 +17,16 @@ import { STATUS_LABELS } from '@/derive/skills'
 import type { InstallationStatus } from '../../../../src/shared/scan'
 
 /**
- * The list's and the detail's status chip. The shipping `SkillStatus` is a
- * `StatusLabel` — neutral text, no fill — because the spec sheet banned pills
- * for a skill status; this prototype puts the same words and shapes on a tint
- * instead, which is the composition the current review is testing. Status is
- * still never colour alone: Drifted and Broken keep the triangle, and every
- * chip keeps its word.
+ * The status chip every prototype uses: same words and shapes on a tint. The
+ * shipping `SkillStatus` is a `StatusLabel` — neutral text, no fill — because
+ * an older spec banned pills for a status; this is the composition the current
+ * review is testing, shared so Skills and Plugins cannot drift apart.
  *
- * `healthy` is the detail header's summary of a skill with nothing to fix; it
- * is not an Installation status and never appears in a row.
+ * Status is never colour alone: Drifted and Broken keep the triangle, and
+ * every chip keeps its word. `healthy` is a skill's summary of a skill with
+ * nothing to fix; it is not an Installation status and never appears in a row.
  */
-export type SkillStatusKey = InstallationStatus | 'healthy'
+export type StatusChipKey = InstallationStatus | 'healthy'
 
 interface Appearance {
   readonly label: string
@@ -36,7 +35,7 @@ interface Appearance {
   readonly dot?: string
 }
 
-const APPEARANCE: Readonly<Record<SkillStatusKey, Appearance>> = {
+const APPEARANCE: Readonly<Record<StatusChipKey, Appearance>> = {
   healthy: { label: 'Healthy', tint: 'bg-status-ok-tint text-status-ok', shape: 'dot', dot: 'bg-status-ok-dot' },
   detected: {
     label: STATUS_LABELS.detected,
@@ -50,7 +49,7 @@ const APPEARANCE: Readonly<Record<SkillStatusKey, Appearance>> = {
 }
 
 interface Props {
-  status: SkillStatusKey
+  status: StatusChipKey
 }
 
 const props = defineProps<Props>()

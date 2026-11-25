@@ -184,9 +184,76 @@ const skillsShots = async (outputDir, theme) => {
   await page.click('[data-rail-toggle]')
 }
 
+/** The keyboard on a row's one action, the linked group, the end of the list and the rail. */
+const pluginsShots = async (outputDir, theme) => {
+  // The focus ring, reached with the keyboard so it is `:focus-visible`.
+  await page.click('[data-state="all-plugins"]')
+  await page.evaluate(() => {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+  })
+  let hasRevealFocus = false
+  for (let tabs = 0; tabs < 60; tabs += 1) {
+    await page.keyboard.press('Tab')
+    hasRevealFocus = await page.evaluate(
+      () => document.activeElement?.getAttribute('data-testid') === 'plugin-reveal',
+    )
+    if (hasRevealFocus) break
+  }
+  if (!hasRevealFocus) failures.push('plugins: Tab did not reach a row’s Reveal')
+  await page.waitForTimeout(60)
+  await shot(outputDir, 'focus-reveal', theme)
+
+  // The Dashboard's link names a group; it is emphasised once and the query
+  // stays evidence rather than becoming a filter.
+  await page.goto(new URL('plugins/#/plugins?agent=codex&source=plugins-root', localUrl).href, {
+    waitUntil: 'networkidle',
+  })
+  await page.click(`[data-theme-set="${theme}"]`)
+  await page.waitForSelector('[data-plugin-agent="codex"]')
+  await page.evaluate(() => {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+  })
+  await shot(outputDir, 'linked-group', theme)
+  // Let the one-time emphasis fade before the next state is drawn; the tint is
+  // evidence for the link, not a selection this screen keeps.
+  await page.waitForTimeout(1700)
+
+  // The unreadable group sits at the end of the list; a still of the top cannot
+  // show the sentence that says the kind is unknown, not empty.
+  await page.click('[data-state="unreadable"]')
+  await page.evaluate(() => {
+    const scroller = document.querySelector('[data-scroller]')
+    if (scroller !== null) scroller.scrollTop = scroller.scrollHeight
+  })
+  await page.waitForTimeout(80)
+  await shot(outputDir, 'unreadable-group', theme)
+
+  // The end of the ordinary list: the OpenCode module, which has no manifest
+  // or contents list, and a Cursor bundle.
+  await page.click('[data-state="all-plugins"]')
+  await page.evaluate(() => {
+    const scroller = document.querySelector('[data-scroller]')
+    if (scroller !== null) scroller.scrollTop = scroller.scrollHeight
+  })
+  await page.waitForTimeout(80)
+  await shot(outputDir, 'list-end', theme)
+  await page.evaluate(() => {
+    const scroller = document.querySelector('[data-scroller]')
+    if (scroller !== null) scroller.scrollTop = 0
+  })
+
+  // The rail with the list inside it, not an empty shell.
+  await page.click('[data-state="all-plugins"]')
+  await page.click('[data-rail-toggle]')
+  await page.waitForTimeout(120)
+  await shot(outputDir, 'rail', theme)
+  await page.click('[data-rail-toggle]')
+}
+
 const pages = [
   { name: 'dashboard', entry: 'dashboard/', shots: dashboardShots },
   { name: 'skills', entry: 'skills/', shots: skillsShots },
+  { name: 'plugins', entry: 'plugins/', shots: pluginsShots },
 ]
 
 try {

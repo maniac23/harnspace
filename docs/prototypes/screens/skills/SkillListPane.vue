@@ -140,7 +140,7 @@
             </span>
           </span>
 
-          <SkillStatusChip :status="summaryStatus(skill)" />
+          <StatusChip :status="summaryStatus(skill)" />
           <ChevronRight :size="14" :stroke-width="1.5" class="shrink-0 text-ink-subtle" aria-hidden="true" />
         </RouterLink>
       </div>
@@ -164,7 +164,7 @@ import { RESCAN_TITLE } from '../shared/no-ops'
 import { normaliseResourceName } from '../../../../src/shared/scan'
 import { INSTALL_TARGETS, summaryStatus, type SkillFixture } from './fixtures'
 import SkillGlyph from './SkillGlyph.vue'
-import SkillStatusChip from './SkillStatusChip.vue'
+import StatusChip from '../shared/StatusChip.vue'
 import { STATUS_FACETS, useSkillsPrototypeStore, type StatusFacet } from './store'
 import { NEW_SKILL } from './views'
 
