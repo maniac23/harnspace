@@ -4,7 +4,8 @@ The Dashboard answers "what do I have" in one push: counts per kind, availabilit
 selected agents, how old the scan is, and the conditions a person has to look at. The Agents
 screen answers "what is being read": one card per agent, the paths the scanner will read, and
 what the last scan made of them. The prototype they were agreed through is
-[`docs/prototypes/dashboard`](../prototypes/dashboard/index.html).
+[`docs/prototypes/screens/dashboard`](../prototypes/screens/dashboard/index.html), served by
+`pnpm prototypes`.
 
 Vocabulary is in [`GLOSSARY.md`](../../GLOSSARY.md); availability is the directory, not a
 source, which [`adapters.md`](../architecture/adapters.md) owns; statuses and their precedence
