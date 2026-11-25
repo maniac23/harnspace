@@ -184,66 +184,64 @@ const skillsShots = async (outputDir, theme) => {
   await page.click('[data-rail-toggle]')
 }
 
-/** The keyboard on a row's one action, the linked group, the end of the list and the rail. */
+/** The keyboard on a row link, the long-description scroll, the linked agent, the list end and the rail. */
 const pluginsShots = async (outputDir, theme) => {
   // The focus ring, reached with the keyboard so it is `:focus-visible`.
-  await page.click('[data-state="all-plugins"]')
+  await page.click('[data-state="selected"]')
   await page.evaluate(() => {
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
   })
-  let hasRevealFocus = false
-  for (let tabs = 0; tabs < 60; tabs += 1) {
+  let hasRowFocus = false
+  for (let tabs = 0; tabs < 80; tabs += 1) {
     await page.keyboard.press('Tab')
-    hasRevealFocus = await page.evaluate(
-      () => document.activeElement?.getAttribute('data-testid') === 'plugin-reveal',
+    hasRowFocus = await page.evaluate(
+      () => document.activeElement?.getAttribute('data-testid') === 'plugin-row-link',
     )
-    if (hasRevealFocus) break
+    if (hasRowFocus) break
   }
-  if (!hasRevealFocus) failures.push('plugins: Tab did not reach a row’s Reveal')
+  if (!hasRowFocus) failures.push('plugins: Tab did not reach a row link')
   await page.waitForTimeout(60)
-  await shot(outputDir, 'focus-reveal', theme)
+  await shot(outputDir, 'focus-row', theme)
 
-  // The Dashboard's link names a group; it is emphasised once and the query
-  // stays evidence rather than becoming a filter.
+  // The long description is clamped in the list and wraps whole in the detail;
+  // a still of the top of the detail cannot show where it ends.
+  await page.click('[data-state="long-description"]')
+  await page.evaluate(() => {
+    const pane = document.querySelector('[data-testid="plugins-detail-pane"]')
+    if (pane !== null) pane.scrollTop = pane.scrollHeight
+  })
+  await page.waitForTimeout(80)
+  await shot(outputDir, 'long-description-scrolled', theme)
+
+  // The Dashboard's link names an agent; the chip narrows the list and the
+  // detail stays on its placeholder.
   await page.goto(new URL('plugins/#/plugins?agent=codex&source=plugins-root', localUrl).href, {
     waitUntil: 'networkidle',
   })
   await page.click(`[data-theme-set="${theme}"]`)
-  await page.waitForSelector('[data-plugin-agent="codex"]')
+  await page.waitForSelector('[data-facet="codex"]')
   await page.evaluate(() => {
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
   })
-  await shot(outputDir, 'linked-group', theme)
-  // Let the one-time emphasis fade before the next state is drawn; the tint is
-  // evidence for the link, not a selection this screen keeps.
+  await shot(outputDir, 'linked-agent', theme)
   await page.waitForTimeout(1700)
 
-  // The unreadable group sits at the end of the list; a still of the top cannot
-  // show the sentence that says the kind is unknown, not empty.
-  await page.click('[data-state="unreadable"]')
+  // The end of the ordinary list, where the summary-only module and the long
+  // name sit.
+  await page.click('[data-state="nothing-selected"]')
   await page.evaluate(() => {
-    const scroller = document.querySelector('[data-scroller]')
-    if (scroller !== null) scroller.scrollTop = scroller.scrollHeight
-  })
-  await page.waitForTimeout(80)
-  await shot(outputDir, 'unreadable-group', theme)
-
-  // The end of the ordinary list: the OpenCode module, which has no manifest
-  // or contents list, and a Cursor bundle.
-  await page.click('[data-state="all-plugins"]')
-  await page.evaluate(() => {
-    const scroller = document.querySelector('[data-scroller]')
-    if (scroller !== null) scroller.scrollTop = scroller.scrollHeight
+    const rows = document.querySelector('[data-testid="plugins-rows-area"]')
+    if (rows !== null) rows.scrollTop = rows.scrollHeight
   })
   await page.waitForTimeout(80)
   await shot(outputDir, 'list-end', theme)
   await page.evaluate(() => {
-    const scroller = document.querySelector('[data-scroller]')
-    if (scroller !== null) scroller.scrollTop = 0
+    const rows = document.querySelector('[data-testid="plugins-rows-area"]')
+    if (rows !== null) rows.scrollTop = 0
   })
 
-  // The rail with the list inside it, not an empty shell.
-  await page.click('[data-state="all-plugins"]')
+  // The rail with the split inside it, not an empty shell.
+  await page.click('[data-state="selected"]')
   await page.click('[data-rail-toggle]')
   await page.waitForTimeout(120)
   await shot(outputDir, 'rail', theme)

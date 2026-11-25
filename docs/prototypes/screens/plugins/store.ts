@@ -1,66 +1,126 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 
-import type { AgentId } from '../../../../src/shared/agents'
-import type { KindState } from '../../../../src/shared/scan'
+import { AGENT_IDS, type AgentId } from '../../../../src/shared/agents'
 
-import { PLUGIN_GROUPS, type PluginDetail, type PluginFixture } from './fixtures'
+import { PLUGINS, type PluginFixture } from './fixtures'
 import { isPluginsState, type PluginsState } from './state'
-import { STATE_FACTS, sourceWarning, type SourceWarningFact } from './views'
+import { STATE_FACTS } from './views'
 
-/** One agent's group as this state draws it: its rows, and how much was read. */
-export interface VisiblePluginGroup {
-  readonly agentId: AgentId
-  readonly agentName: string
-  readonly sourceIds: readonly string[]
-  readonly sourcePath: string
-  readonly pluginDetail: PluginDetail
-  readonly sourceState: KindState
-  /** Non-shadowed rows: the group's own count, the rule the shipping derive uses. */
-  readonly count: number
-  readonly warning: SourceWarningFact | null
-  readonly rows: readonly PluginFixture[]
+/** A source facet above the list; `null` means the source could not be read, not zero. */
+export interface AgentFacet {
+  readonly agentId: AgentId | 'all'
+  readonly count: number | null
 }
 
 /**
- * Which state the prototype is drawing. It is page state, not app state: no
- * main process, no bridge, nothing persisted. There is no selection — plugins
- * have no detail route — so the route is not part of this store.
+ * Which state the prototype is drawing, plus the pieces a reviewer can move
+ * without the bar: the text filter and the agent chip. It is page state, not
+ * app state: no main process, no bridge, nothing persisted. The selection is
+ * not here — it is the route, as it is in the app.
  */
 export const usePluginsPrototypeStore = defineStore('plugins-prototype', () => {
-  const state = ref<PluginsState>('all-plugins')
+  const state = ref<PluginsState>('selected')
   const facts = computed(() => STATE_FACTS[state.value])
 
-  /**
-   * The groups a state shows. A clean group with no rows is not drawn, because
-   * five empty cards would say nothing; a degraded group is drawn even with no
-   * rows, because "could not read" is not "has none".
-   */
-  const groups = computed<readonly VisiblePluginGroup[]>(() => {
-    const current = facts.value
-    if (current.mode !== 'list') return []
+  const filter = ref(facts.value.filter)
+  const facet = ref<AgentId | 'all'>(facts.value.facet)
 
-    const rowKeys = new Set(current.rowKeys)
-    return PLUGIN_GROUPS.flatMap((group): VisiblePluginGroup[] => {
-      const sourceState = current.sourceStates?.[group.agentId] ?? 'ok'
-      const rows = sourceState === 'unreadable' ? [] : group.rows.filter((row) => rowKeys.has(row.key))
-      if (rows.length === 0 && sourceState === 'ok') return []
-      return [
-        {
-          ...group,
-          sourceState,
-          count: rows.filter((row) => row.isShadowed !== true).length,
-          warning: sourceWarning(group.agentName, sourceState),
-          rows,
-        },
-      ]
-    })
+  const warning = computed(() => facts.value.sourceWarning ?? null)
+  const empty = computed(() => facts.value.empty ?? null)
+
+  /** The rows this state's scan produced; an unreadable source contributes none. */
+  const inventory = computed<readonly PluginFixture[]>(() => {
+    if (facts.value.mode !== 'list') return []
+    const rowKeys = new Set(facts.value.rowKeys)
+    return PLUGINS.filter((plugin) => rowKeys.has(plugin.key) && warning.value?.agentId !== plugin.agentId)
   })
+
+  /** The list's one order: registry order and then name, preserved by the fixtures. */
+  const textRows = computed<readonly PluginFixture[]>(() => {
+    const query = filter.value.trim().toLowerCase()
+    if (query === '') return inventory.value
+    return inventory.value.filter(
+      (plugin) =>
+        plugin.name.toLowerCase().includes(query) ||
+        (plugin.description !== undefined && plugin.description.toLowerCase().includes(query)),
+    )
+  })
+
+  /** Every agent that has a row, plus a degraded source so its facet can say it is unknown. */
+  const facetAgents = computed<readonly AgentId[]>(() => {
+    const present = new Set<AgentId>(inventory.value.map((plugin) => plugin.agentId))
+    if (warning.value !== null) present.add(warning.value.agentId)
+    return AGENT_IDS.filter((agentId) => present.has(agentId))
+  })
+
+  const facetCounts = computed<readonly AgentFacet[]>(() => {
+    const counts: AgentFacet[] = [{ agentId: 'all', count: textRows.value.length }]
+    for (const agentId of facetAgents.value) {
+      const isUnknown = warning.value?.agentId === agentId && warning.value.reason === 'unreadable'
+      counts.push({
+        agentId,
+        count: isUnknown ? null : textRows.value.filter((plugin) => plugin.agentId === agentId).length,
+      })
+    }
+    return counts
+  })
+
+  const visibleRows = computed<readonly PluginFixture[]>(() =>
+    facet.value === 'all' ? textRows.value : textRows.value.filter((plugin) => plugin.agentId === facet.value),
+  )
+
+  const pluginCount = computed(() => inventory.value.length)
 
   const select = (id: string): void => {
     if (!isPluginsState(id)) return
     state.value = id
+    filter.value = STATE_FACTS[id].filter
+    facet.value = STATE_FACTS[id].facet
   }
 
-  return { state, facts, groups, select }
+  const clearFilter = (): void => {
+    filter.value = ''
+    facet.value = 'all'
+    // The bar must not keep claiming a query that has been cleared.
+    if (state.value === 'filter-empty') state.value = 'selected'
+  }
+
+  const markNothingSelected = (): void => {
+    state.value = 'nothing-selected'
+  }
+
+  const setFacet = (next: AgentId | 'all'): void => {
+    facet.value = next
+  }
+
+  /** A Dashboard link names an agent; the chip narrows the list to it. */
+  const focusAgent = (agentId: AgentId): void => {
+    facet.value = agentId
+  }
+
+  const pluginBy = (agentId: string, name: string, version?: string): PluginFixture | undefined =>
+    inventory.value.find(
+      (plugin) =>
+        plugin.agentId === agentId && plugin.name === name && (version === undefined || plugin.version === version),
+    )
+
+  return {
+    state,
+    facts,
+    filter,
+    facet,
+    warning,
+    empty,
+    inventory,
+    visibleRows,
+    facetCounts,
+    pluginCount,
+    select,
+    clearFilter,
+    markNothingSelected,
+    setFacet,
+    focusAgent,
+    pluginBy,
+  }
 })

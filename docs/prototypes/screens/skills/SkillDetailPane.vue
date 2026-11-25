@@ -262,7 +262,7 @@ import {
   type InstallationFixture,
 } from './fixtures'
 import { REVEAL_TITLE } from '../shared/no-ops'
-import AgentGlyph from './AgentGlyph.vue'
+import AgentGlyph from '../shared/AgentGlyph.vue'
 import SkillGlyph from './SkillGlyph.vue'
 import StatusChip from '../shared/StatusChip.vue'
 import { useSkillsPrototypeStore } from './store'

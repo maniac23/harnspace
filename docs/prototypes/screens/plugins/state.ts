@@ -3,10 +3,9 @@
  * `skills-ux.md` writes them, then this screen's own extras. Ids are what the
  * states bar and the view share; the facts each state says are `views.ts`.
  *
- * Two canonical states are `N/A`. The screen has no filter, because a list of
- * bundles is short enough to read and the scope never gave it one; and it is
- * read-only, so it cannot be in a write. Nothing else is skipped: a source can
- * be unreadable and a bundle can be Broken.
+ * Seven canonical states apply. A write cannot happen here, so only state 8 is
+ * `N/A`; the filter, the unreadable source and the Broken plugin are all parts
+ * of this screen.
  */
 import type { StateEntry } from '../shared/state-entry'
 
@@ -29,20 +28,19 @@ export const CANONICAL_STATES: readonly StateEntry[] = [
   },
   {
     id: 'filter-empty',
-    label: '5 · Filter — N/A',
-    title: 'Canonical 5 — N/A: the Plugins screen has no filter. A list of bundles is short enough to read whole.',
-    isNotApplicable: true,
+    label: '5 · Filter matches nothing',
+    title: 'Canonical 5 — the filter matches nothing; the list says so and the detail keeps its plugin.',
   },
   {
     id: 'unreadable',
     label: '6 · Unreadable source',
-    title: 'Canonical 6 — Cursor’s plugin folder could not be read; its group says the kind is unknown, not empty.',
+    title: 'Canonical 6 — Cursor’s plugin folder could not be read; the strip names it above both panes.',
   },
   {
     id: 'broken',
     label: '7 · Broken plugin',
     title:
-      'Canonical 7 — store has no readable manifest; noop has a readable manifest and nothing inside. They are drawn together, because they are different absences.',
+      'Canonical 7 — store has no readable manifest and is selected; noop sits beside it in the list with a readable manifest and nothing inside.',
   },
   {
     id: 'write-failed',
@@ -54,14 +52,39 @@ export const CANONICAL_STATES: readonly StateEntry[] = [
 
 export const EXTRA_STATES: readonly StateEntry[] = [
   {
-    id: 'all-plugins',
-    label: 'Ordinary list',
-    title: 'Extra — the ordinary screen: every readable bundle, its source, and what it contains.',
+    id: 'selected',
+    label: 'Selected',
+    title: 'Extra — the ordinary screen: superpowers selected, its details and manifest below.',
+  },
+  {
+    id: 'nothing-selected',
+    label: 'Nothing selected',
+    title: 'Extra — the first selection shape: `/plugins` with nothing chosen.',
+  },
+  {
+    id: 'stale-selection',
+    label: 'Stale selection',
+    title: 'Extra — the third selection shape: a plugin the last scan did not find.',
+  },
+  {
+    id: 'empty-selected',
+    label: 'Empty plugin selected',
+    title: 'Extra — noop has a readable manifest and nothing inside; its detail says so.',
+  },
+  {
+    id: 'summary-detail',
+    label: 'Summary detail',
+    title: 'Extra — OpenCode’s module: a name and a location, with no manifest to preview.',
+  },
+  {
+    id: 'long-description',
+    label: 'Long description',
+    title: 'Extra — engineering-handbook: the list clamps the description and the detail wraps it whole.',
   },
   {
     id: 'partial',
     label: 'Partial source',
-    title: 'Extra — only part of Codex’s plugin folder was read, so its group may be missing bundles.',
+    title: 'Extra — only part of Codex’s plugin folder was read, so the strip says the list may be missing bundles.',
   },
   {
     id: 'shadowed',
@@ -75,15 +98,21 @@ export const EXTRA_STATES: readonly StateEntry[] = [
   },
 ]
 
-/** The selectable states; the two `N/A` entries are not among them. */
+/** The selectable states; the write state is the only `N/A` entry. */
 export const PLUGINS_STATES = [
   'scanning',
   'no-scan',
   'nothing-found',
   'no-agents',
+  'filter-empty',
   'unreadable',
   'broken',
-  'all-plugins',
+  'selected',
+  'nothing-selected',
+  'stale-selection',
+  'empty-selected',
+  'summary-detail',
+  'long-description',
   'partial',
   'shadowed',
   'none-available',
