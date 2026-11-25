@@ -33,8 +33,8 @@
         <span class="text-small text-ink-subtle">
           Seven canonical states apply; only <span class="font-medium text-ink-muted">Write</span> is N/A, because
           plugins are read-only. Selection has three shapes: Selected, Nothing selected and Stale selection. The list
-          clamps a long description; the detail wraps it whole. Contents, Last modified and the manifest preview are
-          facts this screen asks the scan to add; the scan does not carry them yet.
+          clamps a long description; the detail wraps it whole. Contents and Last modified are the scan facts
+          ADR-0015 adds; the scan does not carry them yet. The manifest preview is the three fields it does carry.
         </span>
       </template>
     </ApparatusBar>
@@ -134,8 +134,9 @@ onMounted(async () => {
   }
 
   if (typeof namedAgent === 'string' && isAgentId(namedAgent)) {
-    // The Dashboard's link names an agent; it narrows the list and leaves the
-    // detail on its placeholder rather than choosing a plugin for the user.
+    // A prototype-only query narrows the list by agent and leaves the detail
+    // on its placeholder. The app's Dashboard link goes to a bundle's detail;
+    // this frame exists to judge the agent chip on its own.
     store.select('nothing-selected')
     store.focusAgent(namedAgent)
     return

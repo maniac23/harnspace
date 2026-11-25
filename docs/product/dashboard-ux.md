@@ -31,7 +31,7 @@ Owned elsewhere, and not restated:
 | Values, tokens and the ban on restating them                     | [`DESIGN.md`](../design/DESIGN.md)                     |
 | Empty and error copy and tone                                    | the plan's copy-and-tone sweep (M6)                    |
 | Skill detail and MCP drill-down                                  | #27, #28                                               |
-| Plugin detail                                                    | none: the scope gives plugins no drill-down            |
+| Plugin detail                                                    | [`plugins-ux.md`](plugins-ux.md)                       |
 
 ## The Dashboard
 
@@ -91,19 +91,23 @@ The first matching row is the state; a later one never overrides an earlier one.
 
 ## The attention list's link contract
 
-Each row carries `agentId`, `sourceId`, kind, normalised name and path. The href names the
-Installation, never an opaque id and never a filesystem path:
+Each row carries `agentId`, `sourceId`, kind, normalised name and path; a plugin row
+also carries the manifest version when it has one, because one name can hold two
+cached versions. The href names the Installation, never an opaque id and never a
+filesystem path:
 
-| Kind   | Href                                               | Destination                   |
-| ------ | -------------------------------------------------- | ----------------------------- |
-| Skill  | `/skills/<normalised name>?agent=<id>&source=<id>` | skill detail, #27             |
-| MCP    | `/mcp/<normalised name>?agent=<id>&source=<id>`    | MCP drill-down, #28           |
-| Plugin | `/plugins?agent=<id>&source=<id>`                  | plugin group; no detail route |
+| Kind   | Href                                                       | Destination         |
+| ------ | ---------------------------------------------------------- | ------------------- |
+| Skill  | `/skills/<normalised name>?agent=<id>&source=<id>`         | skill detail, #27   |
+| MCP    | `/mcp/<normalised name>?agent=<id>&source=<id>`            | MCP drill-down, #28 |
+| Plugin | `/plugins/<agent>/<normalised name>/<version>?source=<id>` | plugin detail       |
 
 Screens that have not shipped resolve to NotFound, so a stale link leaves evidence. The routes
 this build registers, and the pending ones above, are one constant in
 [`routes.ts`](../../src/renderer/src/routes.ts); the test that each row matches one of them is
-[`renderer-host.md`](../architecture/renderer-host.md) test 4.
+[`renderer-host.md`](../architecture/renderer-host.md) test 4. A plugin's version segment is
+omitted when its manifest has none, and `source` names the Source that held the bundle when an
+agent has more than one plugin source.
 
 ## Deferrals
 

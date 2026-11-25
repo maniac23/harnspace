@@ -1,5 +1,5 @@
 <template>
-  <div class="flex min-h-0 w-list shrink-0 flex-col border-r border-border bg-surface" aria-label="Plugins" data-testid="plugins-list">
+  <div class="flex min-h-0 w-list-wide max-w-1/2 shrink-0 flex-col border-r border-border bg-surface" aria-label="Plugins" data-testid="plugins-list">
     <div class="shrink-0 px-5 pt-6 pb-3">
       <PageHeader>
         <template #title>

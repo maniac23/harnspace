@@ -9,9 +9,9 @@ import type { HomePath, InstallationStatus, Problem } from '../../../../src/shar
  * A plugin is a bundle, so a row records what ships inside it as counts. That
  * fact is not on `ParsedResource` today — the manifest carries a name, a
  * version and a description, not contents — so the prototype draws the fact the
- * section needs and records the gap for the docs sweep rather than pretending
- * the scan already has it. The same is true of `lastModified` and the raw
- * manifest preview.
+ * section needs and records the gap ADR-0015 closes rather than pretending the
+ * scan already has it. The same is true of `lastModified` and the raw manifest
+ * preview.
  */
 export interface PluginContents {
   readonly skills: number

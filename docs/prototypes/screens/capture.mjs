@@ -213,8 +213,8 @@ const pluginsShots = async (outputDir, theme) => {
   await page.waitForTimeout(80)
   await shot(outputDir, 'long-description-scrolled', theme)
 
-  // The Dashboard's link names an agent; the chip narrows the list and the
-  // detail stays on its placeholder.
+  // A prototype-only query narrows the list to one agent and leaves the
+  // detail on its placeholder, so the agent chip can be judged on its own.
   await page.goto(new URL('plugins/#/plugins?agent=codex&source=plugins-root', localUrl).href, {
     waitUntil: 'networkidle',
   })
@@ -223,7 +223,7 @@ const pluginsShots = async (outputDir, theme) => {
   await page.evaluate(() => {
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
   })
-  await shot(outputDir, 'linked-agent', theme)
+  await shot(outputDir, 'agent-query', theme)
   await page.waitForTimeout(1700)
 
   // The end of the ordinary list, where the summary-only module and the long

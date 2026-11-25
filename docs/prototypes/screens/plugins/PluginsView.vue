@@ -13,7 +13,7 @@
       <PluginListPane />
 
       <section
-        class="min-w-0 flex-1 overflow-y-auto bg-canvas p-5"
+        class="min-w-0 flex-1 overflow-y-auto bg-canvas p-4"
         aria-label="Plugin detail"
         tabindex="-1"
         data-testid="plugins-detail-pane"
@@ -41,9 +41,10 @@ import { usePluginsPrototypeStore } from './store'
  * above both panes. The list and the detail scroll independently.
  *
  * The layout is the screenshot's split, cut to the design system's values: the
- * list column is `size-list` wide, the rows are cards, and the detail is a card
- * on `canvas`. The plugin detail itself is this prototype's ask; the existing
- * docs give plugins no drill-down.
+ * list column is `size-list-wide` wide (capped at half the split), the rows
+ * are cards, and the detail is a card on `canvas`. The plugin detail is
+ * `plugins-ux.md`'s; this page draws it so the split and the bundle facts can be
+ * judged together.
  */
 const store = usePluginsPrototypeStore()
 

@@ -17,8 +17,8 @@ import './prototype.css'
  *
  * `:agent` and `:version` exist because one plugin name can appear under more
  * than one agent, and a cache can hold two versions of the same bundle. The
- * shipping docs give plugins no drill-down route; this prototype draws one so
- * the split can be judged, and that is recorded as a docs conflict.
+ * shipping route and its params are `renderer-host.md`'s, and the screen is
+ * `plugins-ux.md`'s.
  *
  * The destinations the screen names are routes this page really has: the
  * sidebar's sections and Settings → Agents. The screens themselves are later

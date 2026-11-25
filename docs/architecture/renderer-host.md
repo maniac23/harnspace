@@ -10,16 +10,16 @@ Owned here: the scheme and its handler, the renderer origins, the window contrac
 
 Owned elsewhere, and not restated:
 
-| Concern                                                         | Owner                                                                                       |
-| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| IPC channels, payloads, preload API, streaming progress         | [`ipc.md`](ipc.md)                                                                          |
-| Persistence, ids used in routes, the setup-completed flag       | [`data.md`](data.md)                                                                        |
-| Log sink, format, redaction, retention, Copy diagnostics        | [`diagnostics.md`](diagnostics.md)                                                          |
-| Titlebar, vibrancy, traffic lights, scroll-edge fade, roles     | [`DESIGN.md`](../design/DESIGN.md), values in [`tokens.json`](../../src/tokens/tokens.json) |
-| What each screen contains, split-view composition, install flow | [`skills-ux.md`](../product/skills-ux.md)                                                   |
-| Packaging, asar rules, version matrix                           | [`stack-verification.md`](../research/stack-verification.md)                                |
-| Build sequence and when the tests below get written             | #13                                                                                         |
-| Empty and error copy                                            | map's Not yet specified                                                                     |
+| Concern                                                         | Owner                                                                                                                       |
+| --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| IPC channels, payloads, preload API, streaming progress         | [`ipc.md`](ipc.md)                                                                                                          |
+| Persistence, ids used in routes, the setup-completed flag       | [`data.md`](data.md)                                                                                                        |
+| Log sink, format, redaction, retention, Copy diagnostics        | [`diagnostics.md`](diagnostics.md)                                                                                          |
+| Titlebar, vibrancy, traffic lights, scroll-edge fade, roles     | [`DESIGN.md`](../design/DESIGN.md), values in [`tokens.json`](../../src/tokens/tokens.json)                                 |
+| What each screen contains, split-view composition, install flow | [`skills-ux.md`](../product/skills-ux.md), [`plugins-ux.md`](../product/plugins-ux.md), [`mcp-ux.md`](../product/mcp-ux.md) |
+| Packaging, asar rules, version matrix                           | [`stack-verification.md`](../research/stack-verification.md)                                                                |
+| Build sequence and when the tests below get written             | #13                                                                                                                         |
+| Empty and error copy                                            | map's Not yet specified                                                                                                     |
 
 ## Terms
 
@@ -137,29 +137,30 @@ The allowlist is one value: the production origin when `app.isPackaged`, and the
 
 ## Routes
 
-| Route               | Screen                               | Notes                                                                                                                |
-| ------------------- | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
-| `/`                 | —                                    | redirect to `/dashboard`                                                                                             |
-| `/dashboard`        | Dashboard                            | counts per kind, agent availability, attention list                                                                  |
-| `/skills`           | Skills list                          | filter is in-memory, case-insensitive substring over name and description                                            |
-| `/skills/:name`     | Skill detail                         | `:name` is the percent-encoded **normalised name**; detail is a child of the section route so the list stays mounted |
-| `/plugins`          | Plugins                              | grouped by agent; no detail route, because the scope gives it no drill-down                                          |
-| `/mcp`              | MCP servers                          | rows keyed by trimmed, case-insensitive name                                                                         |
-| `/mcp/:name`        | MCP drill-down                       | per-agent snippets, Copy as JSON                                                                                     |
-| `/agents`           | Agents                               | availability, resolved paths, counts, Reveal in Finder                                                               |
-| `/settings`         | —                                    | redirect to `/settings/general`                                                                                      |
-| `/settings/general` | Settings: theme, rescan, reset index |                                                                                                                      |
-| `/settings/backups` | Settings: backups                    | restore and delete live here                                                                                         |
-| `/settings/agents`  | Settings: agent selection            |                                                                                                                      |
-| `/settings/about`   | Settings: version, Run setup again   |                                                                                                                      |
-| `/setup/:step`      | Setup, steps 1–4                     | entered from main at launch, or from About with `?restart=1`                                                         |
-| `/:pathMatch(.*)*`  | NotFound                             | renders; never redirects                                                                                             |
+| Route                             | Screen                               | Notes                                                                                                                                         |
+| --------------------------------- | ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/`                               | —                                    | redirect to `/dashboard`                                                                                                                      |
+| `/dashboard`                      | Dashboard                            | counts per kind, agent availability, attention list                                                                                           |
+| `/skills`                         | Skills list                          | filter is in-memory, case-insensitive substring over name and description                                                                     |
+| `/skills/:name`                   | Skill detail                         | `:name` is the percent-encoded **normalised name**; detail is a child of the section route so the list stays mounted                          |
+| `/plugins`                        | Plugins list                         | flat list in agent registry order; search and agent facet are in-memory; the detail is a child so the list stays mounted                      |
+| `/plugins/:agent/:name/:version?` | Plugin detail                        | `:agent` is the agent id, `:name` the percent-encoded normalised name, `:version` the manifest version; `?source=<sourceId>` names the source |
+| `/mcp`                            | MCP servers                          | rows keyed by trimmed, case-insensitive name                                                                                                  |
+| `/mcp/:name`                      | MCP drill-down                       | per-agent snippets, Copy as JSON                                                                                                              |
+| `/agents`                         | Agents                               | availability, resolved paths, counts, Reveal in Finder                                                                                        |
+| `/settings`                       | —                                    | redirect to `/settings/general`                                                                                                               |
+| `/settings/general`               | Settings: theme, rescan, reset index |                                                                                                                                               |
+| `/settings/backups`               | Settings: backups                    | restore and delete live here                                                                                                                  |
+| `/settings/agents`                | Settings: agent selection            |                                                                                                                                               |
+| `/settings/about`                 | Settings: version, Run setup again   |                                                                                                                                               |
+| `/setup/:step`                    | Setup, steps 1–4                     | entered from main at launch, or from About with `?restart=1`                                                                                  |
+| `/:pathMatch(.*)*`                | NotFound                             | renders; never redirects                                                                                                                      |
 
 Rules that keep the table honest:
 
 - **The implemented subset is one constant.** `src/renderer/src/routes.ts` holds the paths this build registers and the table's routes that no screen has shipped for yet, each with its issue. `router.ts` builds from the first list; a derived link may use the second only while that issue is open.
-- **Params are human-readable.** A skill's identity is its normalised name, and an Installation is `(agent, source, path)`, so the detail query is `?agent=<agentId>&source=<sourceId>` — unique for one name, and readable in a log. No opaque id, and never a filesystem path: a path in a URL is an invitation to deep-link to something that has moved.
-- **Names must round-trip.** Skill and MCP names may contain spaces, `%` or `/`. Both are tested against the param; if vue-router cannot carry a name, those two routes switch to `?name=` rather than growing an id.
+- **Params are human-readable.** A skill's identity is its normalised name, and an Installation is `(agent, source, path)`, so the detail query is `?agent=<agentId>&source=<sourceId>` — unique for one name, and readable in a log. No opaque id, and never a filesystem path: a path in a URL is an invitation to deep-link to something that has moved. A plugin is one bundle rather than a name across agents, so its route carries the agent, the normalised name and, when the cache holds more than one, the manifest version; `?source=<sourceId>` names the folder when an agent has more than one plugin source. The detail's path row distinguishes two cached copies that the route cannot.
+- **Names must round-trip.** Skill, MCP and plugin names may contain spaces, `%` or `/`. Each is tested against its param; if vue-router cannot carry a name, those routes switch to `?name=` rather than growing an id.
 - **NotFound is a screen, not a redirect.** An unknown path and an unknown skill name land on the same screen, which offers the way back to Dashboard. A redirect would erase the evidence that a link was stale.
 - **Detail routes exist for addressability, not for history chrome.** There is no back/forward affordance in the UI; the window has no such buttons and the app menu is post-MVP. History mode buys reload, logs and the attention list's links, and nothing else.
 - **Nothing is persisted.** No last-route restore, no route in app metadata, no OS-registered URL scheme. A relaunch starts where every launch starts.
@@ -168,7 +169,7 @@ Rules that keep the table honest:
 
 Every route whose record carries `meta.hasNavigation` renders the shared `AppSidebar` from `App.vue`: Dashboard, Skills, Plugins, MCP servers, Agents and Settings, including their detail and Settings child routes. Setup and NotFound do not — the first is a flow rather than a section, and the second is not a destination.
 
-- **Six links, in that order, and no other navigation.** Each row is a real `<a>`, so Tab reaches the column before the screen's own content and Enter navigates. A section stays current for its children: `/skills/:name`, `/mcp/:name` and every Settings pane mark their parent with `aria-current="page"`.
+- **Six links, in that order, and no other navigation.** Each row is a real `<a>`, so Tab reaches the column before the screen's own content and Enter navigates. A section stays current for its children: `/skills/:name`, `/mcp/:name`, `/plugins/:agent/:name/:version?` and every Settings pane mark their parent with `aria-current="page"`.
 - **The column uses no new value.** It is `size-sidebar-width` wide, a row is `size-row-sidebar`, and its top offset is `size-toolbar`, all from [`tokens.json`](../../src/tokens/tokens.json).
 - **The column paints no background.** The window's vibrancy material shows through ([`DESIGN.md`](../design/DESIGN.md), Themes, window and glass); the content column paints `canvas`, and the per-screen header links remain content links rather than a second navigation.
 - **The column sits outside `RouterView`,** so changing a skill selection or an MCP drill-down never remounts it.
@@ -204,7 +205,7 @@ Failures _inside_ a screen — an unreadable source, a Broken Installation, a fa
 Written when application code exists; #13 owns when.
 
 1. **Policy match** — a unit test asserting the CSP string main ships equals the directive table in this document, so a loosened policy cannot pass review unseen.
-2. **Param round-trip** — skill and MCP names containing `/`, `%` and spaces survive `/skills/:name` and `/mcp/:name`, or fail loudly enough that the `?name=` fallback is taken.
+2. **Param round-trip** — skill, MCP and plugin names containing `/`, `%` and spaces survive `/skills/:name`, `/mcp/:name` and `/plugins/:agent/:name/:version?`, or fail loudly enough that the `?name=` fallback is taken.
 3. **Packaged load** — one Playwright `_electron` test that the built app reaches `/dashboard` from inside `app.asar` over `app://`. This is the only environment where rule 5's asar read and the scheme registration can be wrong.
 4. **Derived links resolve** — every href the renderer's derive layer emits matches a path in this table or a pending entry in `src/renderer/src/routes.ts`. A dead link fails a test instead of waiting for a review opinion.
 5. **Navigation column** — a mounted test asserts the six links, their order and the current section on every section route, and that Setup and NotFound render without it. The packaged boot suite proves Tab reaches the column and Enter opens each section.

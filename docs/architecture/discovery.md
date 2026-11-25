@@ -142,6 +142,8 @@ Resources are parsed **once** and shared: frontmatter, description and file list
 
 `ParsedResource.files` carries each file's display path and size, because the detail pane prints both and the renderer cannot stat the tree. `frontmatter` carries the top-level keys and their display values verbatim, including keys the app does not know. `treeHash` is present only where the content hint needs it: a skill name with more than one copy on disk.
 
+A plugin whose manifest and own content were read also carries `bundle`: counts of the contents it really holds and the newest file time the walk saw ([`adapters.md`](adapters.md), [ADR-0015](../adr/0015-plugin-detail-reads-the-bundle.md)). A manifest that could not be read, or a bundle the cap stopped, leaves `bundle` absent, so the detail says contents are unknown rather than zero. OpenCode's modules are summary detail and carry neither a manifest nor a bundle.
+
 A deselected agent appears nowhere in the result. `Settings → Agents` renders from the registry, which is why selection costs no restart.
 
 **Ordering** is explicit everywhere: agents by registry order, sources by descriptor order, installations by (agentId, kind, name, resolvedPath), resources by resolvedPath. Two scans of an unchanged home differ only in generation, timestamps and counters, which lets fixture tests assert whole results and makes the import idempotent.
@@ -150,10 +152,10 @@ A deselected agent appears nowhere in the result. `Settings → Agents` renders 
 
 ## Caps
 
-| Cap                            | Value  | On hit                                                                       |
-| ------------------------------ | ------ | ---------------------------------------------------------------------------- |
-| Entries listed from one source | 10,000 | `truncated-listing` for that source; the kind is `partial`                   |
-| Files in one installation      | 5,000  | the installation is listed, its hash is skipped, `too-large` on the resource |
+| Cap                            | Value  | On hit                                                                                                       |
+| ------------------------------ | ------ | ------------------------------------------------------------------------------------------------------------ |
+| Entries listed from one source | 10,000 | `truncated-listing` for that source; the kind is `partial`                                                   |
+| Files in one installation      | 5,000  | the installation is listed, its hash is skipped, a plugin's `bundle` is omitted, `too-large` on the resource |
 
 Both exist so that a vendored skill with an absurd tree cannot turn a scan into a hang. They are starting values, and hitting them is visible rather than silent.
 
@@ -166,6 +168,7 @@ Against a fixture home, `HOME` overridden (`AGENT_HUB_HOME`; [ADR-0007](../adr/0
 - precedence follows descriptor order, not read-completion order (asserted by a fixture where the lower-precedence source is read later);
 - the shadowed copy is recorded with `shadowedBy`, excluded from counts, and still removable;
 - a managed install whose file changes is Drifted; whose `SKILL.md` breaks is Broken; whose directory is deleted produces no installation;
+- a plugin bundle's contents come from the folders and MCP declaration on disk, not from its manifest; a bundle over the file cap carries no `bundle`, and two scans of an unchanged bundle report the same counts and modified time;
 - resetting the index preserves statuses; deleting the database degrades them to Detected;
 - a `.DS_Store` written into a Managed skill after the scan, and no other change, leaves it Managed on the next scan, and a `.DS_Store` created before the scan never appears in the resource's file list;
 - two scans of an unchanged home are identical apart from generation, timestamps and counters;

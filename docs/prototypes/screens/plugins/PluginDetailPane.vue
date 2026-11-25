@@ -1,5 +1,5 @@
 <template>
-  <div class="flex min-h-full flex-col rounded-card border border-border bg-surface p-6">
+  <div class="flex min-h-full flex-col rounded-card border border-border bg-surface p-5">
     <template v-if="plugin !== undefined">
       <header class="flex gap-4">
         <IconTile size="lg" tone="neutral">
@@ -164,9 +164,9 @@ import { usePluginsPrototypeStore } from './store'
  * Healthy chip and no `⋯`: a plugin has no health summary of its own and no
  * action beyond Reveal.
  *
- * The detail is this prototype's ask. The existing docs give plugins no
- * drill-down, so the route, the contents, the modified date and the manifest
- * preview are all recorded gaps rather than shipped facts.
+ * The detail is documented in `docs/product/plugins-ux.md`. The route is
+ * `renderer-host.md`'s; the contents and the modified time are the scan facts
+ * ADR-0015 adds, which the scan does not carry yet.
  */
 const store = usePluginsPrototypeStore()
 const route = useRoute()

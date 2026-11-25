@@ -10,17 +10,17 @@ Owned here: the bridge surface and its naming, the envelope and error taxonomy, 
 
 Owned elsewhere, and not restated:
 
-| Concern                                                                        | Owner                                     |
-| ------------------------------------------------------------------------------ | ----------------------------------------- |
-| Renderer origins, scheme handler, CSP, window settings, the guard's definition | [`renderer-host.md`](renderer-host.md)    |
-| Scan algorithm, result shape, generation, progress emission points             | [`discovery.md`](discovery.md)            |
-| Write plan, journal states, staging, recovery, retention                       | [`write-path.md`](write-path.md)          |
-| Backup manifest and verification levels                                        | [`backup-format.md`](backup-format.md)    |
-| Storing the index, managed records, settings and the setup flag                | [`data.md`](data.md)                      |
-| What each screen contains, and its empty state                                 | [`skills-ux.md`](../product/skills-ux.md) |
-| MCP snippet composition and Copy as JSON's content                             | [`mcp.md`](mcp.md)                        |
-| Log sink, format, redaction, retention, Copy diagnostics                       | [`diagnostics.md`](diagnostics.md)        |
-| Error and empty copy                                                           | map's Not yet specified                   |
+| Concern                                                                        | Owner                                                                                                                       |
+| ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| Renderer origins, scheme handler, CSP, window settings, the guard's definition | [`renderer-host.md`](renderer-host.md)                                                                                      |
+| Scan algorithm, result shape, generation, progress emission points             | [`discovery.md`](discovery.md)                                                                                              |
+| Write plan, journal states, staging, recovery, retention                       | [`write-path.md`](write-path.md)                                                                                            |
+| Backup manifest and verification levels                                        | [`backup-format.md`](backup-format.md)                                                                                      |
+| Storing the index, managed records, settings and the setup flag                | [`data.md`](data.md)                                                                                                        |
+| What each screen contains, and its empty state                                 | [`skills-ux.md`](../product/skills-ux.md), [`plugins-ux.md`](../product/plugins-ux.md), [`mcp-ux.md`](../product/mcp-ux.md) |
+| MCP snippet composition and Copy as JSON's content                             | [`mcp.md`](mcp.md)                                                                                                          |
+| Log sink, format, redaction, retention, Copy diagnostics                       | [`diagnostics.md`](diagnostics.md)                                                                                          |
+| Error and empty copy                                                           | map's Not yet specified                                                                                                     |
 
 ## Terms
 

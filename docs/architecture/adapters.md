@@ -121,9 +121,23 @@ type ParsedResource = {
   frontmatter?: Readonly<Record<string, string>> // skills: top-level keys and display values
   treeHash?: string // skills: only where more than one copy of the name exists
   manifest?: PluginManifest // plugins: { name, version?, description? }
+  bundle?: PluginBundle // plugins: contents and newest file time, when the manifest was read
   mcp?: McpServerEntry // mcp
 }
+
+type PluginBundle = {
+  contents: {
+    skills: number
+    commands: number
+    agents: number
+    hooks: number
+    mcpServers: number
+  }
+  modifiedAt: string // ISO 8601, newest file time the walk saw
+}
 ```
+
+**A bundle's own facts.** A plugin resource whose manifest was read also carries `bundle`, because the detail pane prints what is inside and when it changed and the renderer cannot walk the tree ([ADR-0015](../adr/0015-plugin-detail-reads-the-bundle.md)). The walk visits every file in the bundle within the cap, so `modifiedAt` is the newest mtime it saw; the counts come from the folders and files above. `skills`, `commands` and `agents` count immediate entries in the bundle folders of those names; `hooks` counts the entries in `hooks/hooks.json`'s `hooks` object; `mcpServers` counts the entries in the bundle's root `mcp.json` or `.mcp.json`, read with the same rules as [`mcp.md`](mcp.md). An absent folder or file counts zero. `modifiedAt` is never the bundle directory's own mtime. On the cap, or on a nested file that cannot be parsed, `bundle` is absent and the resource carries the problem, so the detail says contents are unknown rather than printing a partial count. OpenCode's modules are `pluginDetail: 'summary'` and never carry a `bundle`: there is no manifest and no bundle to walk.
 
 Three rules on outcomes:
 
@@ -186,12 +200,12 @@ type Capabilities = {
 
 A closed vocabulary, and the only source of affordances. No screen may test an agent id, a path, or a file's existence to decide what to offer. `pluginDetail` is meaningless when `plugin` is `none`, and `mcpView` when `mcp` is `none`; the schema refuses the combination rather than leaving it to the reader.
 
-| Action                      | Requires                                                                                                                          |
-| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| Install skill, Remove skill | `capabilities.skill === 'read+write'`                                                                                             |
-| Reveal in Finder            | runtime: the path exists. Never a capability, so it cannot contradict the matrix                                                  |
-| Plugin detail               | `plugin === 'read'`; `pluginDetail` selects manifest name, version and description (`full`) or name and location only (`summary`) |
-| MCP snippet, Copy as JSON   | `mcpView === 'snippet'`                                                                                                           |
+| Action                      | Requires                                                                                                                                                                        |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Install skill, Remove skill | `capabilities.skill === 'read+write'`                                                                                                                                           |
+| Reveal in Finder            | runtime: the path exists. Never a capability, so it cannot contradict the matrix                                                                                                |
+| Plugin detail               | `plugin === 'read'`; `pluginDetail` selects manifest name, version and description plus the bundle's contents and modified time (`full`), or name and location only (`summary`) |
+| MCP snippet, Copy as JSON   | `mcpView === 'snippet'`                                                                                                                                                         |
 
 Because removal requires `read+write`, Cursor and Copilot installations are Reveal-only. Their files still disappear when a Managed Installation in a shared compatibility source is removed — the removal preview names every path and every other reader, which is the safety story, and no exception to this rule is needed.
 
@@ -255,6 +269,7 @@ Unit tests run against a fixture home, with `HOME` overridden (`AGENT_HUB_HOME`;
 - an unreadable source yields `kind-unavailable` for that kind and does not affect the agent's other kinds;
 - a vendor-managed pack yields no Installation for any agent: fixture trees for `~/.cursor/skills-cursor` and `~/.codex/skills` produce zero rows, including no Broken one;
 - a Codex plugin cache laid out as `<marketplace>/<plugin>/<version>/.codex-plugin/plugin.json` yields one plugin per version directory, found at depth 3, and a plugin without that manifest is Broken rather than absent;
+- a readable plugin bundle reports its own folder counts, its MCP declarations and the newest file time; an absent `skills/` counts zero, a manifest that cannot be read yields no `bundle` at all, and an OpenCode module carries none;
 - every capability in the matrix has a matching hook, and every hook has a matching capability;
 - a resource-broken problem that names an MCP `entry` makes only that Installation Broken; its siblings in the same config file stay Detected;
 - the affordance function agrees with the matrix for all five agents, so a disabled control can never come from anywhere else.

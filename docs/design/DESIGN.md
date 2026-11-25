@@ -115,6 +115,7 @@ One spacing scale with a half step. Gaps inside a row come from its small steps,
 | `control-sm` … `control-xl`            | control heights; the smallest is the one spacing-exception control |
 | `row-sidebar`, `row-list`, `row-table` | the three row heights                                              |
 | `sidebar`                              | the open navigation column                                         |
+| `list`, `list-wide`                    | the two list-column widths: the default, and the wide split's      |
 | `rail`, `rail-top`                     | the collapsed column, and the traffic-light row it reserves        |
 | `popover`, `sheet`                     | overlay widths                                                     |
 

@@ -44,8 +44,10 @@ Composition, the install and remove flows, the palette and the states this secti
 
 ### Plugins
 
-- **In**: read-only inventory grouped by agent — manifest name, version, description, Reveal in Finder.
-- **Out**: enable/disable; marketplace browsing; any write.
+- **In**: read-only split view — a flat list of plugin bundles in agent registry order, searchable over name and description, with an agent facet; a detail pane with the manifest's name, version and description, what the bundle contains, its source and path, when it last changed, a manifest preview, and Reveal in Finder.
+- **Out**: enable/disable; installing, removing or editing a plugin; marketplace browsing; sorting; a file-level contents list; the manifest's raw bytes; any write.
+
+Composition, the row and detail, the states this section must have and the facts the scan adds for it are [`plugins-ux.md`](plugins-ux.md). OpenCode's modules remain a name and a location, because they are JavaScript/TypeScript modules rather than bundles.
 
 ### MCP Servers
 
