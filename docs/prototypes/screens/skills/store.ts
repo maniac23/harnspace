@@ -1,9 +1,16 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 
-import { SKILLS_BY_KEY, type SkillFixture } from './fixtures'
+import { SKILLS_BY_KEY, type InstallationFixture, type SkillFixture } from './fixtures'
 import { isSkillsState, type SkillsState } from './state'
 import { STATE_FACTS, type SheetScenario } from './views'
+
+/** The row menu is anchored to its trigger's viewport edge, outside the table's paint order. */
+export interface OpenMenuState {
+  readonly installation: InstallationFixture
+  readonly x: number
+  readonly y: number
+}
 
 /**
  * Which state the prototype is drawing, plus the three pieces a reviewer can
@@ -17,7 +24,7 @@ export const useSkillsPrototypeStore = defineStore('skills-prototype', () => {
 
   const filter = ref(facts.value.filter)
   const sheet = ref<SheetScenario | null>(facts.value.sheet)
-  const openMenuKey = ref<string | null>(null)
+  const openMenu = ref<OpenMenuState | null>(null)
 
   /** The rows this state's scan produced; empty when it read nothing. */
   const inventory = computed<readonly SkillFixture[]>(() => {
@@ -33,7 +40,7 @@ export const useSkillsPrototypeStore = defineStore('skills-prototype', () => {
     const next = STATE_FACTS[id]
     filter.value = next.filter
     sheet.value = next.sheet
-    openMenuKey.value = null
+    openMenu.value = null
   }
 
   const clearFilter = (): void => {
@@ -42,8 +49,13 @@ export const useSkillsPrototypeStore = defineStore('skills-prototype', () => {
     if (state.value === 'filter-empty') state.value = 'selected'
   }
 
+  /** `Esc` on a selection returns the route to `/skills`; the bar follows it. */
+  const markNothingSelected = (): void => {
+    state.value = 'nothing-selected'
+  }
+
   const openSheet = (scenario: SheetScenario): void => {
-    openMenuKey.value = null
+    openMenu.value = null
     sheet.value = scenario
   }
 
@@ -51,12 +63,13 @@ export const useSkillsPrototypeStore = defineStore('skills-prototype', () => {
     sheet.value = null
   }
 
-  const toggleMenu = (key: string): void => {
-    openMenuKey.value = openMenuKey.value === key ? null : key
+  const toggleMenu = (installation: InstallationFixture, x: number, y: number): void => {
+    openMenu.value =
+      openMenu.value?.installation === installation ? null : { installation, x, y }
   }
 
   const closeMenu = (): void => {
-    openMenuKey.value = null
+    openMenu.value = null
   }
 
   /** The stale shape is a route that this scan's inventory cannot answer. */
@@ -68,10 +81,11 @@ export const useSkillsPrototypeStore = defineStore('skills-prototype', () => {
     facts,
     filter,
     sheet,
-    openMenuKey,
+    openMenu,
     inventory,
     select,
     clearFilter,
+    markNothingSelected,
     openSheet,
     closeSheet,
     toggleMenu,

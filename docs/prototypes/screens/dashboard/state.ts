@@ -3,13 +3,7 @@
  * `skills-ux.md` writes them, then this screen's own extras. Ids are what the
  * states bar and the view share; the copy each state says is `views.ts`.
  */
-export interface StateEntry {
-  readonly id: string
-  readonly label: string
-  readonly title: string
-  /** `true` when this screen genuinely cannot be in that state. */
-  readonly isNotApplicable?: true
-}
+import type { StateEntry } from '../shared/state-entry'
 
 export const CANONICAL_STATES: readonly StateEntry[] = [
   {

@@ -43,11 +43,11 @@ import PageHeader from '@/components/ui/PageHeader/PageHeader.vue'
  */
 interface Props {
   /** The screen whose links land here, so the way back is never a dead end. */
-  backTo?: string
-  backLabel?: string
+  backTo: string
+  backLabel: string
 }
 
-withDefaults(defineProps<Props>(), { backTo: '/dashboard', backLabel: 'Back to Dashboard' })
+defineProps<Props>()
 
 const route = useRoute()
 

@@ -19,21 +19,27 @@ import './prototype.css'
  * which is what makes an attention row's link honest; the screens themselves
  * are later prototypes.
  */
+const destination = (group: string, section: string) => ({
+  component: DestinationView,
+  props: { backTo: '/dashboard', backLabel: 'Back to Dashboard' },
+  meta: { group, section },
+})
+
 const router = createRouter({
   history: createWebHashHistory(),
   routes: [
     { path: '/', redirect: '/dashboard' },
     { path: '/dashboard', component: DashboardView },
-    { path: '/skills', component: DestinationView, meta: { group: 'Inventory', section: 'Skills' } },
-    { path: '/skills/:name', component: DestinationView, meta: { group: 'Inventory', section: 'Skills' } },
-    { path: '/plugins', component: DestinationView, meta: { group: 'Inventory', section: 'Plugins' } },
-    { path: '/mcp', component: DestinationView, meta: { group: 'Inventory', section: 'MCP servers' } },
-    { path: '/mcp/:name', component: DestinationView, meta: { group: 'Inventory', section: 'MCP servers' } },
-    { path: '/agents', component: DestinationView, meta: { group: 'Inventory', section: 'Agents' } },
+    { path: '/skills', ...destination('Inventory', 'Skills') },
+    { path: '/skills/:name', ...destination('Inventory', 'Skills') },
+    { path: '/plugins', ...destination('Inventory', 'Plugins') },
+    { path: '/mcp', ...destination('Inventory', 'MCP servers') },
+    { path: '/mcp/:name', ...destination('Inventory', 'MCP servers') },
+    { path: '/agents', ...destination('Inventory', 'Agents') },
     { path: '/settings', redirect: '/settings/general' },
-    { path: '/settings/general', component: DestinationView, meta: { group: 'System', section: 'Settings' } },
-    { path: '/settings/backups', component: DestinationView, meta: { group: 'System', section: 'Backups' } },
-    { path: '/settings/agents', component: DestinationView, meta: { group: 'System', section: 'Agents' } },
+    { path: '/settings/general', ...destination('System', 'Settings') },
+    { path: '/settings/backups', ...destination('System', 'Backups') },
+    { path: '/settings/agents', ...destination('System', 'Agents') },
     { path: '/:pathMatch(.*)*', component: NotFoundView },
   ],
 })

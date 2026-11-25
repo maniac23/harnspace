@@ -6,11 +6,7 @@
  * All eight canonical states apply here — this is the screen the matrix was
  * written for — so none is marked `N/A`.
  */
-export interface StateEntry {
-  readonly id: string
-  readonly label: string
-  readonly title: string
-}
+import type { StateEntry } from '../shared/state-entry'
 
 export const CANONICAL_STATES: readonly StateEntry[] = [
   {

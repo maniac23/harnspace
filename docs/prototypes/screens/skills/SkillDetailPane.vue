@@ -5,7 +5,9 @@
         <h2 class="text-title-2 text-ink" data-testid="skill-detail-name">{{ skill.name }}</h2>
         <p class="flex flex-wrap items-center gap-x-3 gap-y-1 text-small text-ink-subtle">
           <span>{{ agentCountLabel }}</span>
+          <span aria-hidden="true">·</span>
           <span>{{ fileCountLabel }}</span>
+          <span aria-hidden="true">·</span>
           <span class="font-mono text-mono">{{ primaryPath(skill) }}</span>
         </p>
         <p
@@ -17,14 +19,16 @@
         </p>
       </header>
 
-      <!-- The chip says something is wrong; this says what. The rest of the
-           pane — name, meta, the table — is not repainted by it. -->
+      <!-- The shipping detail and write sheet draw a resource problem as a
+           left-bordered block, not `Notice` (a rounded card with an icon).
+           This copies that treatment; a problem variant of `Notice` is a
+           recorded component gap, not this page's to invent. -->
       <div
         v-if="problem !== undefined"
         class="flex gap-1.5 border border-border border-l-2 border-l-status-broken bg-surface p-2 px-3"
         data-testid="skill-broken-notice"
       >
-        <TriangleAlert class="mt-px size-3.5 shrink-0 text-status-broken" aria-hidden="true" />
+        <TriangleAlert :size="14" :stroke-width="1.5" class="mt-px shrink-0 text-status-broken" aria-hidden="true" />
         <p class="text-small text-ink-muted">
           <span class="text-base-medium text-ink">Broken.</span>
           {{ problem }}
@@ -96,40 +100,18 @@
                 <SkillStatus :status="installation.status" />
               </td>
               <td class="whitespace-nowrap px-3 py-1.5">
-                <div class="relative flex justify-end">
+                <div class="flex justify-end">
                   <button
                     type="button"
-                    class="flex size-5 items-center justify-center rounded-control text-ink-muted hover:bg-accent-tint"
+                    class="flex size-control-sm items-center justify-center rounded-control text-ink-muted hover:bg-accent-tint"
                     aria-haspopup="menu"
                     :aria-expanded="isMenuOpen(installation)"
                     :aria-label="`Actions for ${AGENT_NAMES[installation.agentId]}`"
                     data-testid="installation-actions"
-                    @click="store.toggleMenu(menuKeyOf(installation))"
+                    @click="openActions($event, installation)"
                   >
                     ⋯
                   </button>
-
-                  <!-- Reveal is a menu item, not a row button, because three
-                       inline buttons per row cost the path column its width. -->
-                  <Menu
-                    v-if="isMenuOpen(installation)"
-                    class="absolute top-full right-0 z-30 mt-1"
-                    aria-label="Installation actions"
-                  >
-                    <MenuItem :title="REVEAL_TITLE">Reveal in Finder</MenuItem>
-                    <MenuItem v-if="installTarget !== null" @click="installIntoAnotherAgent">
-                      Install to another agent…
-                    </MenuItem>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      class="ds-interactive flex h-control-lg w-full items-center rounded-row px-3 text-left text-base text-status-broken hover:bg-accent-tint"
-                      data-testid="installation-remove"
-                      @click="remove(installation)"
-                    >
-                      Remove…
-                    </button>
-                  </Menu>
                 </div>
               </td>
             </tr>
@@ -138,8 +120,31 @@
       </section>
     </article>
 
+    <!-- Reveal is a menu item, not a row button, because three inline buttons
+         per row cost the path column its width. The menu is positioned from the
+         trigger in the viewport rather than nested in the table: a table cell
+         paints its text over an absolutely positioned descendant. -->
+    <Menu
+      v-if="openMenu !== null"
+      class="fixed z-30 -translate-x-full"
+      :style="{ left: `${openMenu.x}px`, top: `${openMenu.y}px` }"
+      aria-label="Installation actions"
+    >
+      <MenuItem :title="REVEAL_TITLE">Reveal in Finder</MenuItem>
+      <MenuItem v-if="installTarget !== null" @click="installIntoAnotherAgent">Install to another agent…</MenuItem>
+      <button
+        type="button"
+        role="menuitem"
+        class="ds-interactive flex h-control-lg w-full items-center rounded-row px-3 text-left text-base text-status-broken hover:bg-accent-tint"
+        data-testid="installation-remove"
+        @click="remove"
+      >
+        Remove…
+      </button>
+    </Menu>
+
     <div
-      v-if="store.openMenuKey !== null"
+      v-if="openMenu !== null"
       class="absolute inset-0 z-20"
       data-testid="installation-menu-scrim"
       @click="store.closeMenu()"
@@ -224,10 +229,17 @@ const problem = computed(() =>
 
 const installationKey = (installation: InstallationFixture): string => `${installation.agentId}:${installation.sourceId}`
 
-const menuKeyOf = (installation: InstallationFixture): string =>
-  `${skill.value?.key ?? ''}:${installationKey(installation)}`
+const openMenu = computed(() => store.openMenu)
+const openInstallation = computed(() => openMenu.value?.installation ?? null)
 
-const isMenuOpen = (installation: InstallationFixture): boolean => store.openMenuKey === menuKeyOf(installation)
+const isMenuOpen = (installation: InstallationFixture): boolean => openMenu.value?.installation === installation
+
+/** The menu hangs from the button's trailing edge, so the last column never overflows. */
+const openActions = (event: MouseEvent, installation: InstallationFixture): void => {
+  if (!(event.currentTarget instanceof HTMLElement)) return
+  const rect = event.currentTarget.getBoundingClientRect()
+  store.toggleMenu(installation, rect.right, rect.bottom + 6)
+}
 
 const clearSelection = (): void => {
   void router.replace({ name: 'skills' })
@@ -248,9 +260,10 @@ const installIntoAnotherAgent = (): void => {
 }
 
 /** Remove acts on the row the menu names, never on the skill as a whole. */
-const remove = (installation: InstallationFixture): void => {
+const remove = (): void => {
   const current = skill.value
-  if (current === undefined) return
+  const installation = openInstallation.value
+  if (current === undefined || installation === null) return
   store.openSheet({
     operation: 'remove',
     phase: 'running',

@@ -45,7 +45,8 @@ export interface StateFacts {
   /** Names the last scan did not find, so a stale selection resolves to nothing. */
   readonly hiddenKeys?: readonly string[]
   readonly filter: string
-  readonly selection: string | null
+  /** The route this scenario opens; the selection itself is the URL, not state. */
+  readonly route: string | null
   readonly sheet: SheetScenario | null
   readonly warning?: SourceWarningFact
   readonly progressLabel?: string
@@ -81,7 +82,7 @@ export const STATE_FACTS: Readonly<Record<SkillsState, StateFacts>> = {
     list: 'rows',
     hasInventory: true,
     filter: '',
-    selection: 'code-review',
+    route: 'code-review',
     sheet: null,
     canInstall: true,
   },
@@ -90,7 +91,7 @@ export const STATE_FACTS: Readonly<Record<SkillsState, StateFacts>> = {
     list: 'scanning',
     hasInventory: true,
     filter: '',
-    selection: 'code-review',
+    route: 'code-review',
     sheet: null,
     progressLabel: 'Claude Code · skills-native',
     canInstall: true,
@@ -100,9 +101,9 @@ export const STATE_FACTS: Readonly<Record<SkillsState, StateFacts>> = {
     list: 'no-scan',
     hasInventory: false,
     filter: '',
-    selection: null,
+    route: null,
     sheet: null,
-    canInstall: false,
+    canInstall: true,
     emptyList: {
       title: 'No scan yet',
       description: 'Nothing has been read yet. The first scan fills this list in.',
@@ -114,7 +115,7 @@ export const STATE_FACTS: Readonly<Record<SkillsState, StateFacts>> = {
     list: 'nothing-found',
     hasInventory: false,
     filter: '',
-    selection: null,
+    route: null,
     sheet: null,
     canInstall: true,
     emptyList: {
@@ -129,7 +130,7 @@ export const STATE_FACTS: Readonly<Record<SkillsState, StateFacts>> = {
     list: 'no-agents',
     hasInventory: false,
     filter: '',
-    selection: null,
+    route: null,
     sheet: null,
     canInstall: false,
     emptyList: {
@@ -145,7 +146,7 @@ export const STATE_FACTS: Readonly<Record<SkillsState, StateFacts>> = {
     filter: 'terraform',
     // The selected skill does not match, and keeps its pane: the filter hides
     // rows, it never clears the selection (`skills-ux.md`).
-    selection: 'code-review',
+    route: 'code-review',
     sheet: null,
     canInstall: true,
   },
@@ -154,7 +155,7 @@ export const STATE_FACTS: Readonly<Record<SkillsState, StateFacts>> = {
     list: 'rows',
     hasInventory: true,
     filter: '',
-    selection: 'code-review',
+    route: 'code-review',
     sheet: null,
     warning: { agentName: 'Cursor', reason: 'unreadable' },
     canInstall: true,
@@ -164,7 +165,7 @@ export const STATE_FACTS: Readonly<Record<SkillsState, StateFacts>> = {
     list: 'rows',
     hasInventory: true,
     filter: '',
-    selection: 'release-notes',
+    route: 'release-notes',
     sheet: null,
     canInstall: true,
   },
@@ -173,7 +174,7 @@ export const STATE_FACTS: Readonly<Record<SkillsState, StateFacts>> = {
     list: 'rows',
     hasInventory: true,
     filter: '',
-    selection: 'code-review',
+    route: 'code-review',
     sheet: INSTALL_FAILED,
     canInstall: true,
   },
@@ -182,7 +183,7 @@ export const STATE_FACTS: Readonly<Record<SkillsState, StateFacts>> = {
     list: 'rows',
     hasInventory: true,
     filter: '',
-    selection: null,
+    route: null,
     sheet: null,
     canInstall: true,
   },
@@ -192,7 +193,7 @@ export const STATE_FACTS: Readonly<Record<SkillsState, StateFacts>> = {
     hasInventory: true,
     hiddenKeys: ['release-notes'],
     filter: '',
-    selection: 'release-notes',
+    route: 'release-notes',
     sheet: null,
     canInstall: true,
   },
@@ -201,7 +202,7 @@ export const STATE_FACTS: Readonly<Record<SkillsState, StateFacts>> = {
     list: 'rows',
     hasInventory: true,
     filter: '',
-    selection: 'code-review',
+    route: 'code-review',
     sheet: null,
     warning: { agentName: 'Copilot in VS Code', reason: 'partial' },
     canInstall: true,
@@ -211,7 +212,7 @@ export const STATE_FACTS: Readonly<Record<SkillsState, StateFacts>> = {
     list: 'rows',
     hasInventory: true,
     filter: '',
-    selection: 'code-review',
+    route: 'code-review',
     sheet: {
       operation: 'install',
       phase: 'running',

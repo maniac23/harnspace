@@ -4,6 +4,9 @@
     aria-label="Skills"
     data-testid="skills-list"
   >
+    <!-- The design system has no list-column width: `w-80` is Tailwind's 320px,
+         the app's retained pane width. A `list` size token is the recorded gap,
+         not this page's to invent (`docs/design/DESIGN.md`). -->
     <!-- The filter lives in the list it filters, not in the page header: it is
          view state over this column, and the section title above is the shell's. -->
     <div class="shrink-0 border-b border-border px-3 py-3">
@@ -73,7 +76,7 @@
         >
           <span class="flex min-w-0 flex-1 items-baseline gap-2">
             <span class="max-w-3/5 shrink-0 truncate text-base-medium text-ink">{{ skill.name }}</span>
-            <span v-if="skill.description !== undefined" class="min-w-0 truncate text-base text-ink-muted">
+            <span v-if="skill.description !== undefined" class="min-w-0 truncate text-small text-ink-muted">
               {{ skill.description }}
             </span>
           </span>
@@ -110,6 +113,8 @@ import { useSkillsPrototypeStore } from './store'
 const store = useSkillsPrototypeStore()
 const route = useRoute()
 const router = useRouter()
+
+const emit = defineEmits<{ focusDetail: [] }>()
 
 const facts = computed(() => store.facts)
 const emptyList = computed(() => facts.value.emptyList ?? null)
@@ -159,6 +164,12 @@ const moveSelection = (delta: 1 | -1): void => {
 }
 
 const onKeydown = (event: KeyboardEvent): void => {
+  if (event.key === 'Enter') {
+    // `Return` hands the pane over for scrolling and reading (`skills-ux.md`).
+    event.preventDefault()
+    emit('focusDetail')
+    return
+  }
   if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
   event.preventDefault()
   moveSelection(event.key === 'ArrowDown' ? 1 : -1)

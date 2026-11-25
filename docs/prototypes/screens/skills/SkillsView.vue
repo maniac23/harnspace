@@ -1,5 +1,10 @@
 <template>
   <div class="flex min-h-0 flex-1 flex-col overflow-hidden">
+    <!-- A split view is the one page where the header cannot scroll with the
+         content: the list and the detail scroll independently, so a header
+         inside either scroller would be a second pane's. It stays above them,
+         which keeps ADR 0014's rule that there is no toolbar strip inside the
+         page. -->
     <div class="shrink-0 px-8 pt-8 pb-4">
       <PageHeader title="Skills">
         <template #breadcrumbs>
@@ -26,9 +31,10 @@
     </Notice>
 
     <div class="flex min-h-0 flex-1">
-      <SkillListPane />
+      <SkillListPane @focus-detail="focusDetail" />
 
       <section
+        ref="detailPane"
         class="min-w-0 flex-1 overflow-y-auto"
         aria-label="Skill detail"
         tabindex="-1"
@@ -41,7 +47,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { RouterView } from 'vue-router'
 
 import Button from '@/components/ui/Button/Button.vue'
@@ -62,6 +68,7 @@ import { REVEAL_TITLE } from '../shared/no-ops'
  * chosen (`docs/product/skills-ux.md`, `docs/adr/0014`).
  */
 const store = useSkillsPrototypeStore()
+const detailPane = ref<HTMLElement | null>(null)
 
 const facts = computed(() => store.facts)
 const warning = computed(() => facts.value.warning ?? null)
@@ -78,5 +85,10 @@ const warningCopy = computed(() => {
 
 const install = (): void => {
   store.openSheet(INSTALL_RUNNING)
+}
+
+/** `Return` on the list hands the keyboard to the pane it just filled. */
+const focusDetail = (): void => {
+  detailPane.value?.focus()
 }
 </script>

@@ -290,9 +290,6 @@ export const SKILLS_BY_KEY: readonly SkillFixture[] = [...SKILLS].sort((left, ri
   left.key < right.key ? -1 : left.key > right.key ? 1 : 0,
 )
 
-export const skillByKey = (key: string): SkillFixture | undefined =>
-  SKILLS.find((skill) => skill.key === key)
-
 /** A Shadowed Installation keeps its status but is not the skill's own count. */
 export const liveInstallations = (skill: SkillFixture): readonly InstallationFixture[] =>
   skill.installations.filter((installation) => installation.isShadowed !== true)

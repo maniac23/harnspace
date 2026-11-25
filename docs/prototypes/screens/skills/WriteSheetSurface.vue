@@ -34,7 +34,7 @@
             :data-current="index === currentStep"
           >
             <span class="flex w-5 justify-center">
-              <Check v-if="index < currentStep" class="size-5" aria-hidden="true" />
+              <Check v-if="index < currentStep" :size="20" :stroke-width="1.5" aria-hidden="true" />
               <span v-else-if="index === currentStep" class="w-12">
                 <span class="block h-0.5 w-full animate-pulse rounded-pill bg-accent" aria-hidden="true" />
               </span>
@@ -56,7 +56,7 @@
           class="flex gap-1.5 border border-border border-l-2 border-l-status-broken bg-surface p-2 px-3"
           data-testid="write-failed"
         >
-          <TriangleAlert class="mt-px size-3.5 shrink-0 text-status-broken" aria-hidden="true" />
+          <TriangleAlert :size="14" :stroke-width="1.5" class="mt-px shrink-0 text-status-broken" aria-hidden="true" />
           <span class="text-small text-ink-muted">
             <template v-if="scenario.backupId !== undefined">
               The write stopped at <strong class="font-medium text-ink">{{ failedStep }}</strong>. Its backup is kept,
@@ -119,8 +119,8 @@ const preposition = computed(() => (props.scenario.operation === 'remove' ? 'fro
 
 const steps = computed(() => stepsFor(props.scenario.operation))
 
-/** Mid-write: the third install step, the second remove step. */
-const currentStep = computed(() => (props.scenario.operation === 'remove' ? 1 : 2))
+/** Mid-write: the middle step, so completed steps sit above and pending ones below. */
+const currentStep = computed(() => Math.floor(steps.value.length / 2))
 
 const runningTitle = computed(
   () => `${props.scenario.operation === 'remove' ? 'Removing' : 'Installing'} ${props.scenario.resourceName}`,

@@ -84,8 +84,8 @@ const selectedKey = computed(() => {
 
 const select = (id: string): void => {
   store.select(id)
-  const selection = store.facts.selection
-  void router.replace(selection === null ? { name: 'skills' } : { name: 'skill', params: { name: selection } })
+  const target = store.facts.route
+  void router.replace(target === null ? { name: 'skills' } : { name: 'skill', params: { name: target } })
 }
 
 const filterInput = (): HTMLInputElement | null =>
@@ -105,7 +105,7 @@ const onKeydown = (event: KeyboardEvent): void => {
     return
   }
 
-  if (event.key === 'Escape' && store.openMenuKey !== null) {
+  if (event.key === 'Escape' && store.openMenu !== null) {
     event.preventDefault()
     store.closeMenu()
     return
@@ -132,16 +132,17 @@ const onKeydown = (event: KeyboardEvent): void => {
 
   if (selectedKey.value !== null) {
     event.preventDefault()
-    store.state = 'nothing-selected'
+    store.markNothingSelected()
     void router.replace({ name: 'skills' })
   }
 }
 
-onMounted(() => {
+onMounted(async () => {
   window.addEventListener('keydown', onKeydown)
-  // A deep link to one skill is left alone; otherwise the page opens on the
-  // ordinary screen rather than on an empty pane.
-  if (route.name !== 'skill') select('selected')
+  await router.isReady()
+  // The section never selects the first row for the user: `/skills` opens on
+  // the placeholder, and only a row click or an arrow moves the route.
+  if (route.name === 'skills') store.select('nothing-selected')
 })
 
 onUnmounted(() => window.removeEventListener('keydown', onKeydown))
