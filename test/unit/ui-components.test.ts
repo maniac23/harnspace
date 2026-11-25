@@ -213,6 +213,24 @@ describe('the rail', () => {
     return mountWith(Shell, { global: { plugins: [router] } })
   }
 
+  it('keeps a section current under its child route, and only that section', async () => {
+    const router = await routerAt('/skills/deploy')
+    const Rows = defineComponent({
+      components: { SidebarItem },
+      template: `
+        <div>
+          <SidebarItem to="/dashboard">Dashboard</SidebarItem>
+          <SidebarItem to="/skills">Skills</SidebarItem>
+        </div>
+      `,
+    })
+    const wrapper = mountWith(Rows, { global: { plugins: [router] } })
+    const links = wrapper.findAll('a')
+
+    expect(links[1]?.attributes('aria-current')).toBe('page')
+    expect(links[0]?.attributes('aria-current')).toBeUndefined()
+  })
+
   it('starts at 280 and collapses to the 80px rail with ⌘\\, persisting the answer', async () => {
     const wrapper = await mountShell()
     const aside = wrapper.get('aside')
