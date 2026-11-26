@@ -36,7 +36,11 @@ export interface McpEntryFixture {
   readonly envFile?: string
   readonly headers?: Readonly<Record<string, SecretValue>>
   readonly extra?: Readonly<Record<string, string>>
+  /** The agent's default source is used when the entry came from its other file. */
+  readonly sourcePath?: string
+  /** The table keeps this to one line; the drill-down may explain it in full. */
   readonly problem?: string
+  readonly problemDetail?: string
 }
 
 export interface McpServerFixture {
@@ -52,6 +56,8 @@ export const isMasked = (value: SecretValue): value is MaskedValue => typeof val
 export interface AgentSource {
   readonly id: AgentId
   readonly name: string
+  /** The matrix's header label; the panel keeps the full registry name. */
+  readonly shortName: string
   readonly paths: readonly string[]
 }
 
@@ -61,6 +67,14 @@ export const AGENT_NAMES: Readonly<Record<AgentId, string>> = {
   opencode: 'OpenCode',
   cursor: 'Cursor',
   'copilot-vscode': 'Copilot in VS Code',
+}
+
+const AGENT_SHORT_NAMES: Readonly<Record<AgentId, string>> = {
+  'claude-code': 'Claude',
+  codex: 'Codex',
+  opencode: 'OpenCode',
+  cursor: 'Cursor',
+  'copilot-vscode': 'Copilot',
 }
 
 const AGENT_PATHS: Readonly<Record<AgentId, readonly string[]>> = {
@@ -78,6 +92,7 @@ const AGENT_PATHS: Readonly<Record<AgentId, readonly string[]>> = {
 export const AGENTS: readonly AgentSource[] = AGENT_IDS.map((id) => ({
   id,
   name: AGENT_NAMES[id],
+  shortName: AGENT_SHORT_NAMES[id],
   paths: AGENT_PATHS[id],
 }))
 
@@ -170,7 +185,9 @@ export const MCP_SERVERS: readonly McpServerFixture[] = [
         enablement: 'unknown',
         command: 'npx',
         args: ['-y', 'server-filesystem', '~/work'],
-        problem: 'VS Code’s servers shape requires stdio, http or sse, so this entry is ignored.',
+        sourcePath: '~/Library/Application Support/Code/User/mcp.json',
+        problem: 'Needs stdio, http or sse.',
+        problemDetail: 'The servers shape expects stdio, http or sse, so this local entry is ignored.',
       },
     },
   },
@@ -262,7 +279,8 @@ export const MCP_SERVERS: readonly McpServerFixture[] = [
         transport: 'unknown',
         enablement: 'unknown',
         url: 'https://mcp.sentry.dev/sse',
-        problem: 'A url with no type is read as stdio, then dropped.',
+        problem: 'URL without type is stdio.',
+        problemDetail: 'A url with no type is read as stdio, then dropped.',
       },
       codex: {
         name: 'Sentry',

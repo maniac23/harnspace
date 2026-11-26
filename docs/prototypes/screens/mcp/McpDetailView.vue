@@ -1,6 +1,6 @@
 <template>
   <div v-if="store.empty !== null" class="min-h-0 flex-1 overflow-y-auto" data-testid="mcp-detail-empty">
-    <div class="mx-auto flex w-full max-w-4xl flex-col gap-5 px-8 pt-6 pb-12">
+    <div class="mx-auto flex w-full max-w-6xl flex-col gap-4 px-8 pt-6 pb-12">
       <RouterLink
         :to="{ name: 'mcp' }"
         class="self-start text-small text-accent-strong hover:underline"
@@ -36,7 +36,7 @@
   <NotFoundView v-else-if="detail === undefined" back-to="/mcp" back-label="Back to MCP servers" />
 
   <div v-else class="min-h-0 flex-1 overflow-y-auto" data-testid="mcp-detail-scroll">
-    <div class="mx-auto flex w-full max-w-4xl flex-col gap-5 px-8 pt-6 pb-12">
+    <div class="mx-auto flex w-full max-w-6xl flex-col gap-4 px-8 pt-6 pb-12">
       <RouterLink
         :to="{ name: 'mcp' }"
         class="self-start text-small text-accent-strong hover:underline"
@@ -55,7 +55,7 @@
           <span class="font-mono">{{ detail.key }}</span>
         </template>
         <template #description>
-          <span class="block">
+          <span class="block text-small text-ink-subtle">
             {{ detail.entries.length }} of {{ detail.total }} agents configure this name ·
             <span class="font-mono">{{ detail.key }}</span>
           </span>
@@ -70,13 +70,24 @@
         :data-mcp-entry="entry.agentId"
         data-testid="mcp-entry"
       >
-        <div class="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-5 py-3">
-          <AgentGlyph :agent="entry.agentId" :size="16" class="text-ink-muted" />
-          <h2 class="text-base-medium text-ink" data-testid="mcp-entry-agent">{{ entry.agentName }}</h2>
-          <span class="font-mono text-mono text-ink" data-testid="mcp-entry-transport">{{ entry.transport }}</span>
-          <span class="text-caption text-ink-subtle">{{ enablementCopy(entry.enablement) }}</span>
-          <span class="flex-1" />
-          <Button variant="ghost" size="sm" :title="REVEAL_TITLE" data-testid="mcp-reveal">Reveal</Button>
+        <header class="flex flex-wrap items-start justify-between gap-3 bg-canvas px-5 py-3.5">
+          <div class="flex min-w-0 items-start gap-3">
+            <span class="grid size-8 shrink-0 place-items-center rounded-row border border-border bg-surface text-ink-muted">
+              <McpAgentMark :agent="entry.agentId" :size="20" />
+            </span>
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <h2 class="text-base-medium text-ink" data-testid="mcp-entry-agent">{{ entry.agentName }}</h2>
+                <StatusChip :status="entry.problem !== undefined ? 'broken' : 'healthy'" />
+              </div>
+              <div class="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-small text-ink-muted">
+                <span class="font-mono text-mono" data-testid="mcp-entry-transport">{{ entry.transport }}</span>
+                <span aria-hidden="true">·</span>
+                <span>{{ enablementCopy(entry.enablement) }}</span>
+              </div>
+            </div>
+          </div>
+
           <Button
             variant="secondary"
             size="sm"
@@ -87,23 +98,49 @@
           >
             Copy as JSON
           </Button>
+        </header>
+
+        <div class="flex min-w-0 items-center gap-2 border-b border-border px-5 py-2">
+          <span class="shrink-0 text-caption text-ink-subtle">Source</span>
+          <span
+            class="min-w-0 flex-1 truncate font-mono text-mono text-ink-subtle"
+            :title="entry.sourcePath"
+            data-testid="mcp-source-path"
+          >
+            {{ entry.sourcePath }}
+          </span>
+          <Button
+            variant="ghost"
+            size="sm"
+            class="shrink-0"
+            :title="REVEAL_TITLE"
+            :aria-label="`Reveal ${entry.agentName}’s source in Finder`"
+            data-testid="mcp-reveal"
+          >
+            <ExternalLink :size="14" :stroke-width="1.5" aria-hidden="true" />
+            Reveal
+          </Button>
         </div>
 
         <div
           v-if="feedbackFor(entry.agentId) !== null"
           role="status"
-          class="flex items-start gap-2 border-b border-border px-5 py-2 text-small"
-          :class="feedbackFor(entry.agentId) === 'failure' ? 'text-status-broken' : 'text-accent-strong'"
+          class="flex items-center gap-2 border-b border-border px-5 py-2 text-small"
+          :class="
+            feedbackFor(entry.agentId) === 'failure'
+              ? 'bg-status-broken-tint text-status-broken'
+              : 'bg-accent-tint text-accent-strong'
+          "
           data-testid="mcp-copy-feedback"
         >
           <TriangleAlert
             v-if="feedbackFor(entry.agentId) === 'failure'"
             :size="14"
             :stroke-width="1.5"
-            class="mt-0.5 shrink-0"
+            class="shrink-0"
             aria-hidden="true"
           />
-          <Check v-else :size="14" :stroke-width="1.5" class="mt-0.5 shrink-0" aria-hidden="true" />
+          <Check v-else :size="14" :stroke-width="1.5" class="shrink-0" aria-hidden="true" />
           <span>
             {{
               feedbackFor(entry.agentId) === 'failure'
@@ -115,35 +152,32 @@
 
         <div
           v-if="entry.problem !== undefined"
-          class="mx-5 mt-4 flex gap-3 border border-border border-l-2 border-l-status-broken bg-surface px-4 py-3"
+          class="flex items-center gap-2 border-b border-l-2 border-b-border border-l-status-broken bg-status-broken-tint px-5 py-2.5"
           data-testid="mcp-entry-problem"
         >
           <TriangleAlert
             :size="14"
             :stroke-width="1.5"
-            class="mt-px shrink-0 text-status-broken"
+            class="shrink-0 text-status-broken"
             aria-hidden="true"
           />
-          <p class="text-small text-ink-muted">
-            <span class="text-base-medium text-ink">Broken.</span>
-            {{ entry.problem }}
-          </p>
+          <p class="text-small text-ink-muted">{{ entry.problemDetail ?? entry.problem }}</p>
         </div>
 
         <!-- F-09: the copy affordance says what it copies and what stays hidden,
              in the panel where the mask is visible rather than in a tooltip. -->
         <p
           v-if="entry.hasMasked"
-          class="flex items-start gap-2 px-5 pt-3 text-caption text-ink-subtle"
+          class="flex items-center gap-2 px-5 pt-3 text-caption text-ink-subtle"
           data-testid="mcp-mask-note"
         >
-          <EyeOff :size="14" :stroke-width="1.5" class="mt-0.5 shrink-0" aria-hidden="true" />
+          <EyeOff :size="14" :stroke-width="1.5" class="shrink-0" aria-hidden="true" />
           <span>Environment and header values are hidden; arguments and URLs are shown. Copy keeps them hidden.</span>
         </p>
 
         <dl class="flex flex-col gap-y-1.5 px-5 py-4" data-testid="mcp-fields">
           <div v-for="field in entry.fields" :key="field.label" class="flex gap-5">
-            <dt class="w-56 shrink-0 font-mono text-mono text-ink-subtle">{{ field.label }}</dt>
+            <dt class="w-80 shrink-0 font-mono text-small text-ink-subtle">{{ field.label }}</dt>
             <dd class="min-w-0 break-words font-mono text-mono text-ink">
               {{ field.value }}
               <span v-if="field.isMasked === true" class="ml-2 font-sans text-caption text-ink-subtle">hidden</span>
@@ -151,25 +185,31 @@
           </div>
         </dl>
 
-        <details open class="border-t border-border">
+        <details class="group border-t border-border">
           <summary
-            class="cursor-pointer px-5 py-3 text-caption tracking-overline text-ink-subtle uppercase"
+            class="flex cursor-pointer list-none items-center gap-2 px-5 py-3 text-small font-medium text-ink-muted hover:bg-accent-tint [&::-webkit-details-marker]:hidden"
             data-testid="mcp-snippet-summary"
           >
+            <ChevronRight
+              :size="14"
+              :stroke-width="1.5"
+              class="shrink-0 transition-transform group-open:rotate-90"
+              aria-hidden="true"
+            />
             JSON snippet
           </summary>
           <p
-            class="flex items-start gap-2 px-5 pb-3 text-caption text-ink-subtle"
+            class="flex items-center gap-2 px-5 pb-2.5 text-caption text-ink-subtle"
             data-testid="mcp-snippet-note"
           >
-            <Info :size="14" :stroke-width="1.5" class="mt-0.5 shrink-0" aria-hidden="true" />
+            <Info :size="14" :stroke-width="1.5" class="shrink-0" aria-hidden="true" />
             <span>
-              Agent Hub’s normalised view, not a file to paste;
+              Normalised view, not a file to paste;
               <span class="font-mono">envFile</span> contents are not read.
             </span>
           </p>
           <pre
-            class="overflow-x-auto px-5 pb-5 font-mono text-mono text-ink"
+            class="mx-5 mb-5 overflow-x-auto rounded-row border border-border bg-canvas p-3 font-mono text-mono text-ink"
             data-testid="mcp-snippet"
           >{{ entry.snippet }}</pre>
         </details>
@@ -179,7 +219,7 @@
 </template>
 
 <script setup lang="ts">
-import { Check, EyeOff, Info, Network, TriangleAlert } from '@lucide/vue'
+import { Check, ChevronRight, ExternalLink, EyeOff, Info, Network, TriangleAlert } from '@lucide/vue'
 import { computed } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
@@ -188,9 +228,10 @@ import Button from '@/components/ui/Button/Button.vue'
 import EmptyState from '@/components/ui/EmptyState/EmptyState.vue'
 import PageHeader from '@/components/ui/PageHeader/PageHeader.vue'
 
-import AgentGlyph from '../shared/AgentGlyph.vue'
 import { REVEAL_TITLE } from '../shared/no-ops'
 import NotFoundView from '../shared/NotFoundView.vue'
+import McpAgentMark from './McpAgentMark.vue'
+import StatusChip from '../shared/StatusChip.vue'
 import { useMcpPrototypeStore } from './store'
 import { enablementCopy } from './views'
 
@@ -199,6 +240,10 @@ import { enablementCopy } from './views'
  * with that agent's own field labels. The rows and panels share one presence
  * rule and one field order (`views.ts`), so the page cannot describe an entry
  * the table did not.
+ *
+ * A panel's header carries identity, health, transport and enablement; the
+ * source path sits directly under it, where Reveal belongs. The problem strip is
+ * flush with the panel rather than a card inside a card.
  *
  * Copy is drawn locally: the button and the note say the values are masked, and
  * a failure is reported inline instead of leaving the panel silent (F-09).

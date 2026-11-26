@@ -43,6 +43,7 @@ export interface UnavailableSourceFact {
 export interface EmptyFact {
   readonly title: string
   readonly description: string
+  readonly icon: 'scan' | 'agents' | 'search' | 'source'
   readonly sources?: true
   readonly action: { readonly label: string; readonly to?: string }
 }
@@ -72,12 +73,14 @@ export interface McpCellView {
   readonly presence: McpPresence
   readonly transport?: McpTransport
   readonly problem?: string
+  readonly problemDetail?: string
 }
 
 export interface McpProblemView {
   readonly agentId: AgentId
   readonly agentName: string
   readonly message: string
+  readonly detail?: string
 }
 
 export interface McpRowView {
@@ -99,7 +102,9 @@ export interface McpEntryView {
   readonly agentName: string
   readonly transport: McpTransport
   readonly enablement: McpEnablement
+  readonly sourcePath: string
   readonly problem?: string
+  readonly problemDetail?: string
   readonly fields: readonly FieldRow[]
   readonly snippet: string
   readonly hasMasked: boolean
@@ -139,6 +144,7 @@ const cellFor = (
       presence: 'present',
       transport: entry.transport,
       ...(entry.problem === undefined ? {} : { problem: entry.problem }),
+      ...(entry.problemDetail === undefined ? {} : { problemDetail: entry.problemDetail }),
     }
   }
 
@@ -170,6 +176,7 @@ export const buildRows = (
                 agentId: cell.agentId,
                 agentName: cell.agentName,
                 message: cell.problem,
+                ...(cell.problemDetail === undefined ? {} : { detail: cell.problemDetail }),
               },
             ],
       )
@@ -249,12 +256,15 @@ const snippetFor = (entry: McpEntryFixture): string => {
 
 const entryView = (agentId: AgentId, entry: McpEntryFixture): McpEntryView => {
   const fields = fieldsFor(agentId, entry)
+  const defaultPath = AGENTS.find((agent) => agent.id === agentId)?.paths[0] ?? ''
   return {
     agentId,
     agentName: AGENT_NAMES[agentId],
     transport: entry.transport,
     enablement: entry.enablement,
+    sourcePath: entry.sourcePath ?? defaultPath,
     ...(entry.problem === undefined ? {} : { problem: entry.problem }),
+    ...(entry.problemDetail === undefined ? {} : { problemDetail: entry.problemDetail }),
     fields,
     snippet: snippetFor(entry),
     hasMasked: fields.some((field) => field.isMasked === true),
@@ -285,8 +295,8 @@ export const buildDetail = (
     entries,
     lede:
       entries.length === 1
-        ? 'One agent defines this name, so it stands alone rather than matching another agent’s entry.'
-        : 'Each entry below is that agent’s own. Masks keep equal values equal across agents; no field-level difference is claimed.',
+        ? 'One agent defines this name; it stands alone.'
+        : 'Each entry is that agent’s own. Masks keep equal values equal across agents.',
   }
 }
 
@@ -314,6 +324,7 @@ export const STATE_FACTS: Readonly<Record<McpState, McpStateFacts>> = {
     empty: {
       title: 'No scan yet',
       description: 'MCP servers arrive with the first scan. Nothing has been read yet.',
+      icon: 'scan',
       action: RESCAN,
     },
   },
@@ -325,6 +336,7 @@ export const STATE_FACTS: Readonly<Record<McpState, McpStateFacts>> = {
     empty: {
       title: 'No MCP servers found',
       description: 'The scan checked these configuration files and found no servers:',
+      icon: 'search',
       sources: true,
       action: RESCAN,
     },
@@ -338,7 +350,22 @@ export const STATE_FACTS: Readonly<Record<McpState, McpStateFacts>> = {
       title: 'No agents are selected',
       description:
         'Agent Hub reads only the agents you select, so no MCP configuration was looked at. Select at least one agent, and the next scan fills this table in.',
+      icon: 'agents',
       action: { label: 'Settings → Agents', to: '/settings/agents' },
+    },
+  },
+  'no-source': {
+    freshness: 'Scanned 2 minutes ago',
+    rowKeys: [],
+    route: null,
+    filter: '',
+    empty: {
+      title: 'No MCP source could be read',
+      description:
+        'The scan could not read any selected agent’s MCP configuration. Check that these files exist and are readable, then rescan:',
+      icon: 'source',
+      sources: true,
+      action: RESCAN,
     },
   },
   'filter-empty': {
@@ -356,6 +383,7 @@ export const STATE_FACTS: Readonly<Record<McpState, McpStateFacts>> = {
     empty: {
       title: 'No scan yet',
       description: 'No scan has finished yet, so there is no server entry to show.',
+      icon: 'scan',
       action: RESCAN,
     },
   },

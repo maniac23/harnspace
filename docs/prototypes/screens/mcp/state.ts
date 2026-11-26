@@ -90,6 +90,12 @@ export const EXTRA_STATES: readonly StateEntry[] = [
     title: 'Extra — only part of Codex’s configuration was read, so its column is Partial and may be missing entries.',
   },
   {
+    id: 'no-source',
+    label: 'No source readable',
+    title:
+      'Extra — every selected agent’s MCP configuration failed to read; the screen says so once instead of drawing five empty columns.',
+  },
+  {
     id: 'standalone',
     label: 'Standalone',
     title: 'Extra — Stripe is held by one agent only; the masked Authorization header keeps its digest.',
@@ -117,6 +123,7 @@ export const MCP_STATES = [
   'copied',
   'copy-failed',
   'partial',
+  'no-source',
   'standalone',
   'unknown-name',
 ] as const
