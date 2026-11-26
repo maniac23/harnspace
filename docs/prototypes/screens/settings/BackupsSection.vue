@@ -38,7 +38,7 @@
       <code class="font-mono text-mono text-ink-muted">{{ store.facts.restoreFailure.stepPath }}</code>.
       The backup and the installation are unchanged, and the installation is still Broken.
       <template #action>
-        <Button variant="secondary" size="sm" :title="REVEAL_BACKUP_TITLE">Reveal backup</Button>
+        <Button variant="secondary" size="lg" :title="REVEAL_BACKUP_TITLE">Reveal backup</Button>
       </template>
     </Notice>
 
@@ -77,35 +77,35 @@
             <template v-if="row.usable">
               <Button
                 variant="secondary"
-                size="sm"
+                size="lg"
                 :title="RESTORE_BACKUP_TITLE"
                 data-testid="settings-restore-backup"
               >
-                Restore…
+                Restore
               </Button>
-              <Button variant="ghost" size="sm" :title="REVEAL_BACKUP_TITLE" data-testid="settings-reveal-backup">
+              <Button variant="ghost" size="lg" :title="REVEAL_BACKUP_TITLE" data-testid="settings-reveal-backup">
                 Reveal
               </Button>
               <Button
                 variant="destructive"
-                size="sm"
+                size="lg"
                 :title="DELETE_BACKUP_TITLE"
                 data-testid="settings-delete-backup"
               >
-                Delete…
+                Delete
               </Button>
             </template>
             <template v-else>
-              <Button variant="ghost" size="sm" :title="REVEAL_BACKUP_TITLE" data-testid="settings-reveal-backup">
+              <Button variant="ghost" size="lg" :title="REVEAL_BACKUP_TITLE" data-testid="settings-reveal-backup">
                 Reveal
               </Button>
               <Button
                 variant="destructive"
-                size="sm"
+                size="lg"
                 :title="DELETE_BACKUP_TITLE"
                 data-testid="settings-delete-backup"
               >
-                Delete…
+                Delete
               </Button>
             </template>
           </div>

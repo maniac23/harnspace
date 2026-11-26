@@ -26,7 +26,7 @@
         </FormRow>
 
         <FormRow label="Skills folder" hint="~/.agents/skills · read by Codex, OpenCode, Cursor and Copilot">
-          <Button variant="secondary" size="md" :title="REVEAL_TITLE" data-testid="settings-reveal-skills">
+          <Button variant="secondary" size="lg" :title="REVEAL_TITLE" data-testid="settings-reveal-skills">
             Reveal in Finder
           </Button>
         </FormRow>
@@ -57,7 +57,7 @@
           <Button
             v-else
             variant="secondary"
-            size="md"
+            size="lg"
             :disabled="store.hasNoAgents"
             :title="RESCAN_TITLE"
             data-testid="settings-rescan"
@@ -74,7 +74,7 @@
       <code class="font-mono text-mono text-ink-muted">{{ store.facts.sourceWarning.path }}</code>
       is unreadable, so its skill count is unknown, not zero.
       <template #action>
-        <Button variant="secondary" size="sm" :title="REVEAL_TITLE">Reveal in Finder</Button>
+        <Button variant="secondary" size="lg" :title="REVEAL_TITLE">Reveal in Finder</Button>
       </template>
     </Notice>
   </section>

@@ -24,7 +24,7 @@
           </template>
 
           <div class="flex flex-col items-end gap-1.5">
-            <Button variant="secondary" size="md" data-testid="settings-copy-diagnostics" @click="store.copyDiagnostics()">
+            <Button variant="secondary" size="lg" data-testid="settings-copy-diagnostics" @click="store.copyDiagnostics()">
               Copy diagnostics
             </Button>
             <p
@@ -50,7 +50,7 @@
           label="Setup"
           hint="The first-run disclosure: the folders Agent Hub reads, which agents are scanned, the theme, and one scan. Running it again changes nothing on disk."
         >
-          <Button as-child variant="secondary" size="md" data-testid="settings-run-setup">
+          <Button as-child variant="secondary" size="lg" data-testid="settings-run-setup">
             <a href="../setup/#/setup/1?restart=1">Run setup again</a>
           </Button>
         </FormRow>
