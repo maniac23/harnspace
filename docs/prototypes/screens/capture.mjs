@@ -341,12 +341,96 @@ const agentsShots = async (outputDir, theme) => {
   await page.click('[data-rail-toggle]')
 }
 
+/** The disclosure above the fold, the keyboard route to Skip, the blocked footer, the retry and re-entry. */
+const setupShots = async (outputDir, theme) => {
+  const scrollSetup = async (position) => {
+    await page.evaluate(
+      (toBottom) => {
+        const scroller = document.querySelector('[data-scroller]')
+        if (scroller !== null) scroller.scrollTop = toBottom ? scroller.scrollHeight : 0
+      },
+      position === 'bottom',
+    )
+    await page.waitForTimeout(position === 'bottom' ? 80 : 60)
+  }
+
+  // F-05 as a state: the sentence that nothing has been read is above the
+  // folders it is about, and the scan is a later step in the same still.
+  await page.click('[data-state="disclosure"]')
+  await page.waitForSelector('[data-testid="setup-disclosure-before"]')
+  await scrollSetup('top')
+  await shot(outputDir, 'disclosure-before-read', theme)
+
+  // Setup has no sidebar, so the page header's Skip is the first action after
+  // the apparatus. Reaching it with Tab proves the sequence is keyboard-reachable.
+  await page.click('[data-state="agents"]')
+  await page.waitForSelector('[data-testid="setup-step-agents"]')
+  await page.evaluate(() => {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+  })
+  let reachedSkip = false
+  for (let tabs = 0; tabs < 40; tabs += 1) {
+    await page.keyboard.press('Tab')
+    reachedSkip = await page.evaluate(
+      () => document.activeElement?.getAttribute('data-testid') === 'setup-skip',
+    )
+    if (reachedSkip) break
+  }
+  if (!reachedSkip) failures.push('setup: Tab did not reach Skip setup')
+  await shot(outputDir, 'focus-skip', theme)
+
+  // The reason belongs beside the blocked action, not only in a disabled
+  // attribute. The footer is below the fold at this window height.
+  await page.click('[data-state="no-agents"]')
+  await page.waitForSelector('[data-testid="setup-blocked-reason"]')
+  await scrollSetup('bottom')
+  await shot(outputDir, 'no-agents-blocked', theme)
+
+  // A machine with no agents at all is not blocked: finishing is the same
+  // Dashboard of zeroes. The explanation and Continue are at the footer.
+  await page.click('[data-state="zero-agents"]')
+  await page.waitForSelector('[data-testid="setup-zero-agents"]')
+  const continueDisabled = await page.locator('[data-testid="setup-next"]').isDisabled()
+  if (continueDisabled) failures.push('setup: zero-agent step disabled Continue instead of finishing')
+  await scrollSetup('bottom')
+  await shot(outputDir, 'zero-agents-finish', theme)
+
+  // The failure offers Retry and says the choice and theme were kept.
+  await page.click('[data-state="scan-failed"]')
+  await page.waitForSelector('[data-testid="setup-scan-failure"]')
+  const retryCount = await page.locator('[data-testid="setup-scan-retry"]').count()
+  if (retryCount === 0) failures.push('setup: the failed scan has no Retry scan')
+  await scrollSetup('top')
+  await shot(outputDir, 'scan-failed-retry', theme)
+
+  // Re-entry is the same sequence entered from Settings → About, with the safe
+  // promise above the steps rather than in a help article. Walking the route
+  // proves the action exists, not just the state the bar can draw.
+  await page.click('[data-state="disclosure"]')
+  await page.evaluate(() => {
+    window.location.hash = '#/settings/about'
+  })
+  await page.getByRole('link', { name: 'Run setup again' }).click()
+  await page.waitForSelector('[data-testid="setup-re-entry"]')
+  await shot(outputDir, 're-entry-restart', theme)
+
+  // The shipping PageHeader offers "Show sidebar" whenever the rail is
+  // collapsed in local storage. Setup has no rail, so the page must not draw it.
+  await page.evaluate(() => localStorage.setItem('agent-hub.sidebar-collapsed', 'true'))
+  await page.reload({ waitUntil: 'networkidle' })
+  await page.waitForSelector('[data-state]')
+  if ((await page.locator('button[aria-label="Show sidebar"]').count()) > 0) {
+    failures.push('setup: PageHeader offered Show sidebar on a page with no navigation')
+  }
+}
+
 const pages = [
   { name: 'dashboard', entry: 'dashboard/', shots: dashboardShots },
   { name: 'skills', entry: 'skills/', shots: skillsShots },
   { name: 'plugins', entry: 'plugins/', shots: pluginsShots },
   { name: 'mcp', entry: 'mcp/', shots: mcpShots },
   { name: 'agents', entry: 'agents/', shots: agentsShots },
+  { name: 'setup', entry: 'setup/', shots: setupShots },
 ]
 
 try {

@@ -24,8 +24,9 @@
         >
           Dark
         </Button>
-        <span class="mx-1 h-4 w-px bg-border" aria-hidden="true" />
+        <span v-if="showRail" class="mx-1 h-4 w-px bg-border" aria-hidden="true" />
         <Button
+          v-if="showRail"
           size="sm"
           :variant="isCollapsed ? 'secondary' : 'ghost'"
           :aria-pressed="isCollapsed"
@@ -62,8 +63,16 @@ import { useSidebarStore } from '@/stores/sidebar'
  * The theme is a renderer concern in the app (`data-theme` on the root before
  * first paint); here it is local to the page so both palettes are one click
  * apart. The rail is the app's own store, so the shipping `Sidebar` and
- * `PageHeader` controls agree with this one.
+ * `PageHeader` controls agree with this one; a screen with no navigation hides
+ * the control rather than leaving a button that cannot do anything.
  */
+interface Props {
+  /** `false` on Setup: the one page with no navigation column to collapse. */
+  showRail?: boolean
+}
+
+withDefaults(defineProps<Props>(), { showRail: true })
+
 const theme = ref<'light' | 'dark'>('light')
 
 watchEffect(() => {
