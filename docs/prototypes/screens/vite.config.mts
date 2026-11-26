@@ -35,6 +35,7 @@ export default defineConfig({
         plugins: fileURLToPath(new URL('plugins/index.html', import.meta.url)),
         mcp: fileURLToPath(new URL('mcp/index.html', import.meta.url)),
         agents: fileURLToPath(new URL('agents/index.html', import.meta.url)),
+        settings: fileURLToPath(new URL('settings/index.html', import.meta.url)),
         setup: fileURLToPath(new URL('setup/index.html', import.meta.url)),
       },
     },

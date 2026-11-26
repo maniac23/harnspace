@@ -341,6 +341,110 @@ const agentsShots = async (outputDir, theme) => {
   await page.click('[data-rail-toggle]')
 }
 
+/** The sections below the fold, the zero-agent fix, the backup states and the rail. */
+const settingsShots = async (outputDir, theme) => {
+  const scrollTo = async (selector) => {
+    await page.evaluate((target) => {
+      document.querySelector(target)?.scrollIntoView({ block: 'start' })
+    }, selector)
+    await page.waitForTimeout(100)
+  }
+
+  const resetScroll = async () => {
+    await page.evaluate(() => {
+      const scroller = document.querySelector('[data-scroller]')
+      if (scroller !== null) scroller.scrollTop = 0
+    })
+    await page.waitForTimeout(80)
+  }
+
+  const selectState = async (state) => {
+    await page.click(`[data-state="${state}"]`)
+    await page.waitForTimeout(80)
+  }
+
+  // The theme `Select` is the app preference, not the apparatus palette. The
+  // ring is reached the way a keyboard user reaches it; script focus does not
+  // match `:focus-visible`.
+  await selectState('ordinary')
+  await resetScroll()
+  await page.evaluate(() => {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+  })
+  let reachedTheme = false
+  for (let tabs = 0; tabs < 120; tabs += 1) {
+    await page.keyboard.press('Tab')
+    reachedTheme = await page.evaluate(
+      () => document.activeElement?.getAttribute('data-testid') === 'settings-theme',
+    )
+    if (reachedTheme) break
+  }
+  if (!reachedTheme) failures.push('settings: Tab did not reach the Theme select')
+  await shot(outputDir, 'focus-theme', theme)
+
+  // One page, four sections: a still of the top cannot show Agents, Backups or
+  // About, so each is captured where its rows begin.
+  for (const section of ['agents', 'backups', 'about']) {
+    await selectState('ordinary')
+    await scrollTo(`[data-testid="settings-${section}-section"]`)
+    await shot(outputDir, `${section}-section`, theme)
+  }
+
+  // Canonical 4: the warning and the checkboxes that fix it are one still.
+  await selectState('no-agents')
+  await scrollTo('[data-testid="settings-agents-section"]')
+  await shot(outputDir, 'no-agents', theme)
+
+  // Canonical 6: the warning names the folder the scan could not read.
+  await selectState('unreadable')
+  await scrollTo('[data-testid="settings-general-section"]')
+  await shot(outputDir, 'unreadable-source', theme)
+
+  // Canonical 8: the failed restore keeps its backup directly below the notice.
+  await selectState('write-failed')
+  await scrollTo('[data-testid="settings-backups-section"]')
+  await shot(outputDir, 'restore-failed', theme)
+
+  // An empty list carries its reason, not a blank card.
+  await selectState('empty-backups')
+  await scrollTo('[data-testid="settings-backups-section"]')
+  await shot(outputDir, 'empty-backups', theme)
+
+  // F-10: the corrected retention sentence sits beside the count.
+  await selectState('pruned')
+  await scrollTo('[data-testid="settings-backups-section"]')
+  await shot(outputDir, 'pruned', theme)
+
+  // `Manifest unreadable` is a row state, with Reveal and Delete only.
+  await selectState('unreadable-backup')
+  await scrollTo('[data-testid="settings-backups-section"]')
+  await shot(outputDir, 'unreadable-backup', theme)
+
+  // The selected rows and the read-only reason that explains them are one still.
+  await selectState('read-only')
+  await scrollTo('[data-testid="settings-agents-section"]')
+  await shot(outputDir, 'read-only', theme)
+
+  // Both diagnostics outcomes are feedback, not a state of their own.
+  for (const outcome of ['copied', 'failed']) {
+    await selectState(`diagnostics-${outcome}`)
+    await scrollTo('[data-testid="settings-about-section"]')
+    await shot(outputDir, `diagnostics-${outcome}`, theme)
+  }
+
+  // The rail with the sections inside it, not an empty shell.
+  await selectState('ordinary')
+  await resetScroll()
+  await page.click('[data-rail-toggle]')
+  await page.waitForTimeout(120)
+  await shot(outputDir, 'rail', theme)
+  await page.click('[data-rail-toggle]')
+
+  await resetScroll()
+  await selectState('ordinary')
+  await resetScroll()
+}
+
 /** The disclosure above the fold, the keyboard route to Skip, the blocked footer, the retry and re-entry. */
 const setupShots = async (outputDir, theme) => {
   const scrollSetup = async (position) => {
@@ -430,6 +534,7 @@ const pages = [
   { name: 'plugins', entry: 'plugins/', shots: pluginsShots },
   { name: 'mcp', entry: 'mcp/', shots: mcpShots },
   { name: 'agents', entry: 'agents/', shots: agentsShots },
+  { name: 'settings', entry: 'settings/', shots: settingsShots },
   { name: 'setup', entry: 'setup/', shots: setupShots },
 ]
 
