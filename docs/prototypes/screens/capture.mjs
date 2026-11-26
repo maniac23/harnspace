@@ -248,10 +248,54 @@ const pluginsShots = async (outputDir, theme) => {
   await page.click('[data-rail-toggle]')
 }
 
+/** The row link's focus ring, the copy interaction, the detail's end and the rail. */
+const mcpShots = async (outputDir, theme) => {
+  // The filter is the row link's keyboard neighbour, so one Tab proves the
+  // table is reachable without guessing how many sidebar stops come first.
+  await page.click('[data-state="table"]')
+  await page.waitForSelector('[data-testid="mcp-filter"]')
+  await page.click('[data-testid="mcp-filter"]')
+  await page.keyboard.press('Tab')
+  const hasRowFocus = await page.evaluate(
+    () => document.activeElement?.getAttribute('data-testid') === 'mcp-name',
+  )
+  if (!hasRowFocus) failures.push('mcp: Tab from the filter did not reach a row name')
+  await page.waitForTimeout(60)
+  await shot(outputDir, 'focus-row', theme)
+
+  // The copy succeeds, and the panel says the values stayed masked. The
+  // failure is a bar state because a still has to show the sentence too.
+  await page.click('[data-state="drilldown"]')
+  await page.waitForSelector('[data-testid="mcp-copy"]')
+  await page.click('[data-testid="mcp-copy"][data-agent="claude-code"]')
+  await page.waitForTimeout(60)
+  await shot(outputDir, 'copied-click', theme)
+
+  // The end of the longest drill-down: the snippet, where the mask's wire shape
+  // and the surrounding fields are judged together.
+  await page.click('[data-state="drilldown"]')
+  await page.waitForSelector('[data-testid="mcp-detail-scroll"]')
+  await page.evaluate(() => {
+    const scroller = document.querySelector('[data-testid="mcp-detail-scroll"]')
+    if (scroller !== null) scroller.scrollTop = scroller.scrollHeight
+  })
+  await page.waitForTimeout(80)
+  await shot(outputDir, 'detail-end', theme)
+
+  // The rail with the table inside it, not an empty shell.
+  await page.click('[data-state="table"]')
+  await page.waitForSelector('[data-testid="mcp-table"]')
+  await page.click('[data-rail-toggle]')
+  await page.waitForTimeout(120)
+  await shot(outputDir, 'rail', theme)
+  await page.click('[data-rail-toggle]')
+}
+
 const pages = [
   { name: 'dashboard', entry: 'dashboard/', shots: dashboardShots },
   { name: 'skills', entry: 'skills/', shots: skillsShots },
   { name: 'plugins', entry: 'plugins/', shots: pluginsShots },
+  { name: 'mcp', entry: 'mcp/', shots: mcpShots },
 ]
 
 try {

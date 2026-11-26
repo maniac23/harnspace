@@ -20,7 +20,7 @@
         </Notice>
         <div>
           <Button as-child>
-            <RouterLink to="/dashboard">Back to Dashboard</RouterLink>
+            <RouterLink :to="props.backTo">{{ props.backLabel }}</RouterLink>
           </Button>
         </div>
       </div>
@@ -40,5 +40,15 @@ import PageHeader from '@/components/ui/PageHeader/PageHeader.vue'
  * prototype" would dress a 404 as a destination; this one says what the app
  * says, which is that the path is unknown.
  */
+interface Props {
+  backTo?: string
+  backLabel?: string
+}
+
+const props = withDefaults(defineProps<Props>(), {
+  backTo: '/dashboard',
+  backLabel: 'Back to Dashboard',
+})
+
 const route = useRoute()
 </script>
