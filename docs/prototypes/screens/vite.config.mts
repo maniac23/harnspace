@@ -34,6 +34,7 @@ export default defineConfig({
         skills: fileURLToPath(new URL('skills/index.html', import.meta.url)),
         plugins: fileURLToPath(new URL('plugins/index.html', import.meta.url)),
         mcp: fileURLToPath(new URL('mcp/index.html', import.meta.url)),
+        agents: fileURLToPath(new URL('agents/index.html', import.meta.url)),
       },
     },
   },

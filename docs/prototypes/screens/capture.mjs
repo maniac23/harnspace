@@ -291,11 +291,62 @@ const mcpShots = async (outputDir, theme) => {
   await page.click('[data-rail-toggle]')
 }
 
+/** The unreadable and read-only cards, the shared compatibility rows, the list end and the rail. */
+const agentsShots = async (outputDir, theme) => {
+  const scrollToAgent = async (agentId) => {
+    await page.evaluate((id) => {
+      document.querySelector(`[data-agent-id="${id}"]`)?.scrollIntoView({ block: 'start' })
+    }, agentId)
+    await page.waitForTimeout(80)
+  }
+
+  // Cursor and Copilot are fifth and sixth in registry order, below the fold.
+  // Their cards are where read-only capability is visible on all three kinds.
+  await page.click('[data-state="read-only"]')
+  await page.click('[data-rail-toggle]')
+  await page.waitForTimeout(120)
+  await scrollToAgent('cursor')
+  await shot(outputDir, 'read-only-card', theme)
+  await page.click('[data-rail-toggle]')
+
+  // The unreadable kind degrades one card in place; a top-of-page still would
+  // not show which card or which sentence.
+  await page.click('[data-state="unreadable"]')
+  await scrollToAgent('cursor')
+  await shot(outputDir, 'unreadable-card', theme)
+
+  // OpenCode and Cursor list the same compatibility folders; both cards have
+  // to be in the still for that to be judged.
+  await page.click('[data-state="compat-sources"]')
+  await scrollToAgent('opencode')
+  await shot(outputDir, 'compat-sources-cards', theme)
+
+  // Copilot's two root folders and the second MCP source sit at the list end.
+  await page.click('[data-state="ordinary"]')
+  await page.evaluate(() => {
+    const scroller = document.querySelector('[data-scroller]')
+    if (scroller !== null) scroller.scrollTop = scroller.scrollHeight
+  })
+  await page.waitForTimeout(80)
+  await shot(outputDir, 'list-end', theme)
+
+  // The rail with the cards inside it, not an empty shell.
+  await page.evaluate(() => {
+    const scroller = document.querySelector('[data-scroller]')
+    if (scroller !== null) scroller.scrollTop = 0
+  })
+  await page.click('[data-rail-toggle]')
+  await page.waitForTimeout(120)
+  await shot(outputDir, 'rail', theme)
+  await page.click('[data-rail-toggle]')
+}
+
 const pages = [
   { name: 'dashboard', entry: 'dashboard/', shots: dashboardShots },
   { name: 'skills', entry: 'skills/', shots: skillsShots },
   { name: 'plugins', entry: 'plugins/', shots: pluginsShots },
   { name: 'mcp', entry: 'mcp/', shots: mcpShots },
+  { name: 'agents', entry: 'agents/', shots: agentsShots },
 ]
 
 try {
