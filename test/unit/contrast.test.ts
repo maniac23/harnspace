@@ -7,7 +7,7 @@ import { contrastPairs, measurePairs, type PairKind, type PairResult } from '../
 /**
  * The contrast claim, made executable.
  *
- * `src/tokens/contrast.ts` holds the 21 pairs and WCAG 2.2's algorithm; the
+ * `src/tokens/contrast.ts` holds the 23 pairs and WCAG 2.2's algorithm; the
  * guide at `docs/design/guide/` measures the same pairs from the computed
  * stylesheet. This test measures them from `src/tokens/tokens.json` in Node, so
  * a darkening of one pair fails the build even though no screen was opened.
@@ -71,9 +71,9 @@ const summarise = (results: readonly MeasuredPair[]): Summary => {
 }
 
 describe('the token pairs in src/tokens/tokens.json', () => {
-  it('is the 21 relationships the system renders: 15 text, 4 non-text, 2 decorative', () => {
-    expect(contrastPairs).toHaveLength(21)
-    expect(contrastPairs.filter((pair) => pair.kind === 'text')).toHaveLength(15)
+  it('is the 23 relationships the system renders: 17 text, 4 non-text, 2 decorative', () => {
+    expect(contrastPairs).toHaveLength(23)
+    expect(contrastPairs.filter((pair) => pair.kind === 'text')).toHaveLength(17)
     expect(contrastPairs.filter((pair) => pair.kind === 'non-text')).toHaveLength(4)
     expect(contrastPairs.filter((pair) => pair.kind === 'decorative')).toHaveLength(2)
   })
@@ -105,7 +105,7 @@ describe('the token pairs in src/tokens/tokens.json', () => {
         const summary = summarise(results)
         expect(summary.failures).toEqual([])
         expect(summary.exempt).toBe(2)
-        expect(summary.measured).toBe(19)
+        expect(summary.measured).toBe(21)
         expect(summary.passed).toBe(summary.measured)
 
         for (const pair of results.filter((result) => result.kind === 'decorative')) {

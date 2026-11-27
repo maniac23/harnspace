@@ -49,9 +49,7 @@
             data-testid="settings-scan-status"
           >
             <span class="font-medium text-ink">Scanning…</span>
-            <!-- No shipping indeterminate indicator exists: the 2px pulse is the
-                 prototype pages' shared stand-in, not this screen's new visual. -->
-            <span class="h-0.5 w-32 animate-pulse rounded-pill bg-accent" aria-hidden="true" />
+            <ProgressBar class="w-32" />
             <code class="font-mono text-caption text-ink-subtle">{{ store.facts.scanning.progress }}</code>
           </div>
           <Button
@@ -85,6 +83,7 @@ import Button from '@/components/ui/Button/Button.vue'
 import Card from '@/components/ui/Card/Card.vue'
 import FormRow from '@/components/ui/FormRow/FormRow.vue'
 import Notice from '@/components/ui/Notice/Notice.vue'
+import ProgressBar from '@/components/ui/ProgressBar/ProgressBar.vue'
 import Select from '@/components/ui/Select/Select.vue'
 import { THEME_OPTIONS } from '@/derive/theme'
 

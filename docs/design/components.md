@@ -2,7 +2,7 @@
 
 Every component under `src/renderer/src/components/ui/` comes from the shadcn-vue registry and is then patched to this repo's contracts. The registry is a source of behaviour — primitives, accessibility, composition — not of values: its colours and its type and space steps belong to another project's palette. Values come from [`tokens.json`](../../src/tokens/tokens.json), and [`DESIGN.md`](DESIGN.md) owns how a component looks and is used.
 
-A few in-house primitives the registry does not provide, such as `RowHighlight` and `SidebarToggleIcon`, live beside the ported set and keep the same contracts; they are written here, not fetched.
+A few in-house primitives the registry does not provide, such as `RowHighlight`, `SidebarToggleIcon`, `ProgressBar` and `SidebarFooter`, live beside the ported set and keep the same contracts; they are written here, not fetched.
 
 A component added straight from the registry breaks the build or lands in review as a known violation. These are the contracts it keeps.
 
@@ -20,6 +20,14 @@ A component added straight from the registry breaks the build or lands in review
 - **One theme mechanism.** `data-theme` selects both palettes, so `dark:` utilities are stripped; a second mechanism would be a second palette.
 - **One focus ring.** [`base.css`](../../src/renderer/public/base.css) draws it on `accent-strong`, which is the pair the design measures. A component that strips `outline-none` or carries its own `focus-visible:ring-*` removes the ring for keyboard users the moment that class is dropped.
 - **`cn` is a seam, not a place for logic.** New registries import `cn` from the `cn` package; older ones emit `@/lib/utils`, which is why that file exists as a one-line alias.
+- **Tones are semantic.** A `Notice` warning is the drifted attention pair; `broken` adds the broken tint, the triangle and `role="alert"`, so severity is never carried by colour alone. A new tone brings its measured pair.
+- **The one infinite animation is `ProgressBar`.** It is decorative (`aria-hidden`) because the caller's status text says what is happening; its pulse uses `motion.indeterminate` and reduced motion paints the full rule without movement.
+
+## Shell surfaces
+
+`components/ScanFailureBanner` is shell-owned, not `ui`: it is the pinned whole-scan failure banner above the content column ([ADR 0014](../adr/0014-shell-chrome-rail-header-drag.md)), so it keeps the flat props, token and `data-testid` contracts but lives outside `ui`. Its `ds-no-drag` root keeps `Rescan` clickable inside the window's drag region.
+
+The renderer does not yet carry a scan-failure outcome (audit F-07 is deferred), so the component is passive: the shell passes the copy and handles `rescan`, and the guide demonstrates it until the shell mounts it.
 
 ## Adding one
 

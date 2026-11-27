@@ -20,14 +20,18 @@
         </template>
       </SidebarGroup>
       <template #footer>
-        <div class="flex items-center justify-between gap-2 px-1">
-          <span class="text-small text-ink-subtle">base · {{ theme }}</span>
-          <Button variant="ghost" size="sm" @click="toggle">
+        <SidebarFooter
+          :status="`base · ${theme}`"
+          :action-label="theme === 'light' ? 'Dark' : 'Light'"
+          :action-title="theme === 'light' ? 'Use the dark theme' : 'Use the light theme'"
+          variant="ghost"
+          @action="toggle"
+        >
+          <template #icon>
             <Moon v-if="theme === 'light'" :stroke-width="1.5" aria-hidden="true" />
             <Sun v-else :stroke-width="1.5" aria-hidden="true" />
-            {{ theme === 'light' ? 'Dark' : 'Light' }}
-          </Button>
-        </div>
+          </template>
+        </SidebarFooter>
       </template>
     </Sidebar>
 
@@ -409,6 +413,10 @@
               <Button variant="secondary" size="sm">Reveal</Button>
             </template>
           </Notice>
+          <Notice class="mt-3" tone="broken">
+            The restore did not finish.
+            <span class="text-ink-muted">The backup and the installation are unchanged.</span>
+          </Notice>
           <Notice class="mt-3" tone="neutral">
             Codex reads the same folder, so installing once covers both agents.
           </Notice>
@@ -425,6 +433,18 @@
               </Button>
             </template>
           </EmptyState>
+        </GuideSection>
+
+        <GuideSection
+          id="progress"
+          title="Progress and shell"
+          note="One indeterminate bar · the failure banner belongs to the shell."
+        >
+          <div class="flex flex-col gap-2">
+            <p class="text-small text-ink-muted">Scanning…</p>
+            <div class="w-64"><ProgressBar /></div>
+          </div>
+          <ScanFailureBanner class="mt-5" />
         </GuideSection>
 
         <GuideSection
@@ -539,6 +559,7 @@ import copilotOnLight from '@/assets/agents/copilot-on-light.svg'
 import cursorOnDark from '@/assets/agents/cursor-on-dark.svg'
 import cursorOnLight from '@/assets/agents/cursor-on-light.svg'
 import openCode from '@/assets/agents/opencode.svg'
+import ScanFailureBanner from '@/components/ScanFailureBanner/ScanFailureBanner.vue'
 import Button from '@/components/ui/Button/Button.vue'
 import Card from '@/components/ui/Card/Card.vue'
 import CountCard from '@/components/ui/CountCard/CountCard.vue'
@@ -553,11 +574,13 @@ import MenuItem from '@/components/ui/MenuItem/MenuItem.vue'
 import Notice from '@/components/ui/Notice/Notice.vue'
 import PageHeader from '@/components/ui/PageHeader/PageHeader.vue'
 import Pill from '@/components/ui/Pill/Pill.vue'
+import ProgressBar from '@/components/ui/ProgressBar/ProgressBar.vue'
 import RowHighlight from '@/components/ui/RowHighlight/RowHighlight.vue'
 import SearchField from '@/components/ui/SearchField/SearchField.vue'
 import Select from '@/components/ui/Select/Select.vue'
 import Sidebar from '@/components/ui/Sidebar/Sidebar.vue'
 import SidebarBrand from '@/components/ui/SidebarBrand/SidebarBrand.vue'
+import SidebarFooter from '@/components/ui/SidebarFooter/SidebarFooter.vue'
 import SidebarGroup from '@/components/ui/SidebarGroup/SidebarGroup.vue'
 import StatusLabel from '@/components/ui/StatusLabel/StatusLabel.vue'
 
@@ -586,6 +609,7 @@ const sections = [
   { id: 'cards', label: 'Count cards', group: 'Components' },
   { id: 'table', label: 'Table', group: 'Components' },
   { id: 'notices', label: 'Notices & empty', group: 'Components' },
+  { id: 'progress', label: 'Progress & shell', group: 'Components' },
   { id: 'overlays', label: 'Overlays', group: 'Components' },
   { id: 'icons', label: 'Icons', group: 'Components' },
 ]

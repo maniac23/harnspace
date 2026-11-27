@@ -47,10 +47,7 @@
               <span class="font-medium text-ink">Scanning…</span>
               the counts below are from the last completed scan.
             </p>
-            <!-- No shipping indeterminate indicator exists: this is SkillsView's
-                 2px pulsing bar, copied so the state can be judged. A Progress
-                 component is a recorded component gap, not this page's to invent. -->
-            <span class="h-0.5 w-40 animate-pulse rounded-pill bg-accent" aria-hidden="true" />
+            <ProgressBar class="w-40" />
           </div>
 
           <Card v-if="degradation" :title="degradation.title">
@@ -117,6 +114,7 @@ import Card from '@/components/ui/Card/Card.vue'
 import CountCard from '@/components/ui/CountCard/CountCard.vue'
 import EmptyState from '@/components/ui/EmptyState/EmptyState.vue'
 import PageHeader from '@/components/ui/PageHeader/PageHeader.vue'
+import ProgressBar from '@/components/ui/ProgressBar/ProgressBar.vue'
 import StatusLabel from '@/components/ui/StatusLabel/StatusLabel.vue'
 
 import { COUNTS } from './fixtures'

@@ -24,9 +24,7 @@
           <span class="font-medium text-ink">Scanning…</span>
           the cards below are from the last completed scan.
         </p>
-        <!-- No shipping indeterminate indicator exists: the 2px pulse is the
-             prototype pages' shared stand-in, not this screen's new visual. -->
-        <span class="h-0.5 w-40 animate-pulse rounded-pill bg-accent" aria-hidden="true" />
+        <ProgressBar class="w-40" />
         <span class="font-mono text-caption text-ink-subtle">{{ store.facts.scanning.progress }}</span>
       </div>
 
@@ -72,6 +70,7 @@ import Button from '@/components/ui/Button/Button.vue'
 import EmptyState from '@/components/ui/EmptyState/EmptyState.vue'
 import PageHeader from '@/components/ui/PageHeader/PageHeader.vue'
 import Pill from '@/components/ui/Pill/Pill.vue'
+import ProgressBar from '@/components/ui/ProgressBar/ProgressBar.vue'
 
 import { RESCAN_TITLE } from '../shared/no-ops'
 import AgentCard from './AgentCard.vue'

@@ -45,7 +45,7 @@
       </RowHighlight>
     </nav>
 
-    <div v-if="$slots.footer" class="border-t border-border px-3 py-3">
+    <div v-if="$slots.footer" class="border-t border-border py-3" :class="isContentShown ? 'px-3' : 'px-2'">
       <slot name="footer" />
     </div>
   </aside>

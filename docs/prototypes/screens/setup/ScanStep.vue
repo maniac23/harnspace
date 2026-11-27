@@ -9,9 +9,7 @@
       <div class="flex flex-col gap-4" data-testid="setup-scan" :data-phase="scan.phase">
         <template v-if="scan.phase === 'scanning'">
           <p class="text-base-medium text-ink" data-testid="setup-scan-scanning">Scanning…</p>
-          <!-- No shipping indeterminate indicator exists: the 2px pulse is the
-               prototype pages' shared stand-in, not this screen's new visual. -->
-          <span class="h-0.5 w-40 animate-pulse rounded-pill bg-accent" aria-hidden="true" />
+          <ProgressBar class="w-40" />
           <ul v-if="scan.agentProgress !== undefined" class="flex flex-col gap-2" data-testid="setup-scan-agents">
             <li
               v-for="entry in scan.agentProgress"
@@ -162,6 +160,7 @@ import Card from '@/components/ui/Card/Card.vue'
 import EmptyState from '@/components/ui/EmptyState/EmptyState.vue'
 import Notice from '@/components/ui/Notice/Notice.vue'
 import Pill from '@/components/ui/Pill/Pill.vue'
+import ProgressBar from '@/components/ui/ProgressBar/ProgressBar.vue'
 import StatusLabel from '@/components/ui/StatusLabel/StatusLabel.vue'
 import { THEME_OPTIONS } from '@/derive/theme'
 

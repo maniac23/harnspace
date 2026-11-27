@@ -30,7 +30,11 @@
       {{ prunedCopy }}
     </Notice>
 
-    <Notice v-if="store.facts.restoreFailure !== undefined" data-testid="settings-restore-failure">
+    <Notice
+      v-if="store.facts.restoreFailure !== undefined"
+      tone="broken"
+      data-testid="settings-restore-failure"
+    >
       <span class="font-medium text-ink">The restore did not finish.</span>
       {{ ' ' }}
       <code class="font-mono text-mono text-ink-muted">{{ store.facts.restoreFailure.resourceName }}</code>

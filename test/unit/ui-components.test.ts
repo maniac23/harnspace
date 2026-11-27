@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { defineComponent, nextTick } from 'vue'
 import { createMemoryHistory, createRouter, RouterLink, type Router } from 'vue-router'
 
+import ScanFailureBanner from '../../src/renderer/src/components/ScanFailureBanner/ScanFailureBanner.vue'
 import SkillStatus from '../../src/renderer/src/components/SkillStatus/SkillStatus.vue'
 import Button from '../../src/renderer/src/components/ui/Button/Button.vue'
 import Card from '../../src/renderer/src/components/ui/Card/Card.vue'
@@ -20,10 +21,12 @@ import MenuItem from '../../src/renderer/src/components/ui/MenuItem/MenuItem.vue
 import Notice from '../../src/renderer/src/components/ui/Notice/Notice.vue'
 import PageHeader from '../../src/renderer/src/components/ui/PageHeader/PageHeader.vue'
 import Pill from '../../src/renderer/src/components/ui/Pill/Pill.vue'
+import ProgressBar from '../../src/renderer/src/components/ui/ProgressBar/ProgressBar.vue'
 import SearchField from '../../src/renderer/src/components/ui/SearchField/SearchField.vue'
 import Select from '../../src/renderer/src/components/ui/Select/Select.vue'
 import Sidebar from '../../src/renderer/src/components/ui/Sidebar/Sidebar.vue'
 import SidebarBrand from '../../src/renderer/src/components/ui/SidebarBrand/SidebarBrand.vue'
+import SidebarFooter from '../../src/renderer/src/components/ui/SidebarFooter/SidebarFooter.vue'
 import SidebarGroup from '../../src/renderer/src/components/ui/SidebarGroup/SidebarGroup.vue'
 import SidebarItem from '../../src/renderer/src/components/ui/SidebarItem/SidebarItem.vue'
 import StatusLabel from '../../src/renderer/src/components/ui/StatusLabel/StatusLabel.vue'
@@ -197,6 +200,60 @@ describe('rows and controls', () => {
   })
 })
 
+describe('state surfaces', () => {
+  it('Notice’s broken tone is an alert, tinted and shaped, not just red', () => {
+    const wrapper = mountWith(Notice, {
+      props: { tone: 'broken' },
+      slots: { default: 'The restore did not finish.' },
+    })
+
+    expect(wrapper.attributes('role')).toBe('alert')
+    expect(wrapper.classes()).toContain('bg-status-broken-tint')
+    expect(wrapper.get('svg').classes()).toContain('text-status-broken')
+  })
+
+  it('keeps Notice’s warning tone a status with the attention glyph', () => {
+    const wrapper = mountWith(Notice, {
+      props: { tone: 'warning' },
+      slots: { default: 'An agent has drifted.' },
+    })
+
+    expect(wrapper.attributes('role')).toBe('status')
+    expect(wrapper.get('svg').classes()).toContain('text-status-drifted')
+  })
+
+  it('ProgressBar is decorative: the caller’s status text carries the state', () => {
+    const wrapper = mountWith(ProgressBar)
+
+    expect(wrapper.attributes('aria-hidden')).toBe('true')
+    expect(wrapper.classes()).toContain('ds-progress-bar')
+    expect(wrapper.classes()).toContain('bg-accent')
+  })
+
+  it('ScanFailureBanner states the failure, the fallback and one Rescan action', async () => {
+    const wrapper = mountWith(ScanFailureBanner)
+    const button = wrapper.get('button')
+
+    expect(wrapper.attributes('role')).toBe('alert')
+    expect(wrapper.get('strong').text()).toBe('The last scan did not finish.')
+    expect(wrapper.text()).toContain('Counts below are from the scan before it.')
+    expect(button.text()).toBe('Rescan')
+    expect(wrapper.classes()).toContain('ds-no-drag')
+
+    await button.trigger('click')
+    expect(wrapper.emitted('rescan')).toHaveLength(1)
+  })
+
+  it('ScanFailureBanner takes the copy the shell has for this failure', () => {
+    const wrapper = mountWith(ScanFailureBanner, {
+      props: { detail: 'Counts are stale.', rescanLabel: 'Try again' },
+    })
+
+    expect(wrapper.text()).toContain('Counts are stale.')
+    expect(wrapper.get('button').text()).toBe('Try again')
+  })
+})
+
 describe('the rail', () => {
   beforeEach(() => {
     localStorage.clear()
@@ -265,6 +322,37 @@ describe('the rail', () => {
     expect(wrapper.text()).toContain('Agent Hub')
   })
 
+  it('turns the footer action into the rail’s circle while keeping its name', async () => {
+    const Shell = defineComponent({
+      components: { Sidebar, SidebarFooter },
+      template: `
+        <Sidebar>
+          <template #footer>
+            <SidebarFooter
+              status="Scanned 2 minutes ago"
+              action-label="Rescan"
+              action-title="Rescan skills"
+            />
+          </template>
+        </Sidebar>
+      `,
+    })
+    const wrapper = mountWith(Shell)
+    const action = wrapper.get('[title="Rescan skills"]')
+
+    expect(wrapper.get('p').classes()).not.toContain('sr-only')
+    expect(action.classes()).toContain('w-full')
+
+    useSidebarStore().toggle()
+    await nextTick()
+
+    expect(wrapper.get('aside').classes()).toContain('w-rail')
+    expect(wrapper.get('p').classes()).toContain('sr-only')
+    expect(action.classes()).toContain('size-control-xl')
+    expect(action.classes()).toContain('rounded-pill')
+    expect(action.text()).toBe('Rescan')
+  })
+
   it('leaves the page alone for other shortcuts', async () => {
     const wrapper = await mountShell()
     window.dispatchEvent(new KeyboardEvent('keydown', { metaKey: true, code: 'KeyK' }))
@@ -330,6 +418,7 @@ describe('the ported set', () => {
     { component: Notice, options: { slots: { default: 'Warning' } } },
     { component: PageHeader, options: { props: { title: 'Skills' } } },
     { component: Pill, options: { slots: { default: 'Installation present' } } },
+    { component: ProgressBar, options: {} },
     { component: SearchField, options: { props: { modelValue: '' } } },
     { component: Select, options: { props: { modelValue: 'system' }, slots: { default: '<option>System</option>' } } },
     {
@@ -337,6 +426,7 @@ describe('the ported set', () => {
       options: { slots: { brand: '<div>Agent Hub</div>', default: '<div>Row</div>', footer: '<div>Rescan</div>' } },
     },
     { component: SidebarBrand, options: { props: { name: 'Agent Hub' }, slots: { default: '<span />' } } },
+    { component: SidebarFooter, options: { props: { status: 'Scanned just now', actionLabel: 'Rescan' } } },
     { component: SidebarGroup, options: { props: { label: 'Inventory' }, slots: { default: '<div>Row</div>' } } },
     {
       component: SidebarItem,

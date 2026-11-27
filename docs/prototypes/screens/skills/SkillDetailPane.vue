@@ -58,21 +58,10 @@
 
       <div class="border-t border-border" />
 
-      <!-- The shipping detail and write sheet draw a resource problem as a
-           left-bordered block, not `Notice` (a rounded card with an icon).
-           This copies that treatment; a problem variant of `Notice` is a
-           recorded component gap, not this page's to invent. -->
-      <div
-        v-if="problem !== undefined"
-        class="flex gap-1.5 border border-border border-l-2 border-l-status-broken bg-surface p-2 px-3"
-        data-testid="skill-broken-notice"
-      >
-        <TriangleAlert :size="14" :stroke-width="1.5" class="mt-px shrink-0 text-status-broken" aria-hidden="true" />
-        <p class="text-small text-ink-muted">
-          <span class="text-base-medium text-ink">Broken.</span>
-          {{ problem }}
-        </p>
-      </div>
+      <Notice v-if="problem !== undefined" tone="broken" data-testid="skill-broken-notice">
+        <span class="text-base-medium text-ink">Broken.</span>
+        <span class="text-ink-muted"> {{ problem }}</span>
+      </Notice>
 
       <section class="flex flex-col gap-3" aria-labelledby="skill-installations-label">
         <h3 id="skill-installations-label" class="text-title-3 text-ink">Installations</h3>
@@ -248,6 +237,7 @@ import Button from '@/components/ui/Button/Button.vue'
 import IconTile from '@/components/ui/IconTile/IconTile.vue'
 import Menu from '@/components/ui/Menu/Menu.vue'
 import MenuItem from '@/components/ui/MenuItem/MenuItem.vue'
+import Notice from '@/components/ui/Notice/Notice.vue'
 import { problemCodeCopy } from '@/derive/problem-copy'
 
 import type { AgentId } from '../../../../src/shared/agents'

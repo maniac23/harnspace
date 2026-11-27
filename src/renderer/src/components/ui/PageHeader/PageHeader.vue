@@ -5,7 +5,7 @@
         <button
           v-if="!isContentShown"
           type="button"
-          class="ds-interactive mr-1 grid size-8 place-items-center rounded-row text-ink-muted hover:bg-accent-tint hover:text-ink [-webkit-app-region:no-drag]"
+          class="ds-interactive ds-no-drag mr-1 grid size-8 place-items-center rounded-row text-ink-muted hover:bg-accent-tint hover:text-ink"
           aria-label="Show sidebar"
           title="Show sidebar — ⌘\"
           @click="toggle"

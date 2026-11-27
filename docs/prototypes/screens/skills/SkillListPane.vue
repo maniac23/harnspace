@@ -74,10 +74,7 @@
           <span class="font-medium text-ink">Scanning…</span>
           the list below is from the last completed scan.
         </p>
-        <!-- No shipping indeterminate indicator exists: this is SkillsView's
-             2px pulsing bar, copied so the state can be judged. A Progress
-             component is a recorded component gap, not this page's to invent. -->
-        <span class="h-0.5 w-full animate-pulse rounded-pill bg-accent" aria-hidden="true" />
+        <ProgressBar />
         <span class="truncate font-mono text-mono text-ink-subtle">{{ facts.progressLabel }}</span>
       </div>
 
@@ -158,6 +155,7 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 import Button from '@/components/ui/Button/Button.vue'
 import EmptyState from '@/components/ui/EmptyState/EmptyState.vue'
 import IconTile from '@/components/ui/IconTile/IconTile.vue'
+import ProgressBar from '@/components/ui/ProgressBar/ProgressBar.vue'
 import RowHighlight from '@/components/ui/RowHighlight/RowHighlight.vue'
 import SearchField from '@/components/ui/SearchField/SearchField.vue'
 import SidebarToggleIcon from '@/components/ui/SidebarToggleIcon/SidebarToggleIcon.vue'

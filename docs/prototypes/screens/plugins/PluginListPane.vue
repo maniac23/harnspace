@@ -61,10 +61,7 @@
           <span class="font-medium text-ink">Scanning…</span>
           the list below is from the last completed scan.
         </p>
-        <!-- No shipping indeterminate indicator exists: this is Skills' 2px
-             pulsing bar, copied so the state can be judged. A Progress
-             component is a recorded gap, not this page's to invent. -->
-        <span class="h-0.5 w-full animate-pulse rounded-pill bg-accent" aria-hidden="true" />
+        <ProgressBar />
         <span class="truncate font-mono text-mono text-ink-subtle">{{ store.facts.progressLabel }}</span>
       </div>
 
@@ -186,6 +183,7 @@ import Button from '@/components/ui/Button/Button.vue'
 import EmptyState from '@/components/ui/EmptyState/EmptyState.vue'
 import IconTile from '@/components/ui/IconTile/IconTile.vue'
 import PageHeader from '@/components/ui/PageHeader/PageHeader.vue'
+import ProgressBar from '@/components/ui/ProgressBar/ProgressBar.vue'
 import SearchField from '@/components/ui/SearchField/SearchField.vue'
 import { problemCopy } from '@/derive/problem-copy'
 

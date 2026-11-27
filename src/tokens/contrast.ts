@@ -99,6 +99,8 @@ export const contrastRatio = (fg: Rgb, bg: Rgb): number => {
 export const contrastPairs: readonly PairDef[] = [
   { label: 'ink on surface', fg: 'text', bg: 'surface', kind: 'text' },
   { label: 'ink on canvas', fg: 'text', bg: 'canvas', kind: 'text' },
+  { label: 'ink on broken tint', fg: 'text', bg: 'status-broken-tint', kind: 'text' },
+  { label: 'muted on broken tint', fg: 'text-muted', bg: 'status-broken-tint', kind: 'text' },
   { label: 'muted on surface', fg: 'text-muted', bg: 'surface', kind: 'text' },
   { label: 'muted on canvas', fg: 'text-muted', bg: 'canvas', kind: 'text' },
   { label: 'subtle on surface', fg: 'text-subtle', bg: 'surface', kind: 'text' },

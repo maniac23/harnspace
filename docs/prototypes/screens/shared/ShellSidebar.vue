@@ -44,43 +44,23 @@
     </SidebarGroup>
 
     <template #footer>
-      <div class="flex flex-col gap-1" :class="isContentShown ? '' : 'items-center'">
-        <p
-          class="ds-sidebar-fade px-1 pt-0.5 pb-2 text-small text-ink-subtle"
-          :class="[isContentShown ? '' : 'sr-only', isLabelPainted ? 'opacity-100' : 'opacity-0']"
-        >
-          {{ freshness }}
-        </p>
-        <Button
-          variant="secondary"
-          :class="isContentShown ? 'w-full' : 'size-8 justify-center px-0'"
-          :title="RESCAN_TITLE"
-        >
-          <RefreshCw :stroke-width="1.5" aria-hidden="true" />
-          <span
-            class="ds-sidebar-fade"
-            :class="[isContentShown ? '' : 'sr-only', isLabelPainted ? 'opacity-100' : 'opacity-0']"
-          >
-            Rescan
-          </span>
-        </Button>
-      </div>
+      <SidebarFooter :status="freshness" action-label="Rescan" :action-title="RESCAN_TITLE">
+        <template #icon><RefreshCw :stroke-width="1.5" aria-hidden="true" /></template>
+      </SidebarFooter>
     </template>
   </Sidebar>
 </template>
 
 <script setup lang="ts">
 import { Bot, Box, FileText, LayoutGrid, Network, RefreshCw, SlidersHorizontal, Waypoints } from '@lucide/vue'
-import { storeToRefs } from 'pinia'
 import { ref } from 'vue'
 
-import Button from '@/components/ui/Button/Button.vue'
 import SearchField from '@/components/ui/SearchField/SearchField.vue'
 import Sidebar from '@/components/ui/Sidebar/Sidebar.vue'
 import SidebarBrand from '@/components/ui/SidebarBrand/SidebarBrand.vue'
+import SidebarFooter from '@/components/ui/SidebarFooter/SidebarFooter.vue'
 import SidebarGroup from '@/components/ui/SidebarGroup/SidebarGroup.vue'
 import SidebarItem from '@/components/ui/SidebarItem/SidebarItem.vue'
-import { useSidebarStore } from '@/stores/sidebar'
 
 import { RESCAN_TITLE } from './no-ops'
 
@@ -93,11 +73,9 @@ import { RESCAN_TITLE } from './no-ops'
  * lights' geometry; this page cannot draw the window server's buttons, so the
  * lights themselves belong to the chrome prototype.
  *
- * In the rail the footer's label is painted out but stays in the accessibility
- * tree, like the row labels: `Rescan` becomes the 32px circular icon control
- * the chrome prototype settled. The shipping `Sidebar` has no rail treatment
- * for footer content yet, and that is a recorded gap rather than a new
- * expression. The footer stages its fade with the same store values as a row.
+ * `SidebarFooter` owns the rail form: the freshness line and the label stay in
+ * the accessibility tree and leave the picture, while `Rescan` becomes the
+ * 32px circular icon control the chrome prototype settled.
  */
 interface Props {
   freshness: string
@@ -106,5 +84,4 @@ interface Props {
 defineProps<Props>()
 
 const query = ref('')
-const { isContentShown, isLabelPainted } = storeToRefs(useSidebarStore())
 </script>

@@ -244,7 +244,7 @@
             <span class="flex w-(--ah-size-control-sm) justify-center">
               <Check v-if="index < currentStep" class="size-(--ah-size-control-sm)" aria-hidden="true" />
               <span v-else-if="index === currentStep" class="w-(--ah-space-11)">
-                <span class="block h-(--ah-space-1) w-full animate-pulse rounded-pill bg-accent" aria-hidden="true" />
+                <ProgressBar />
               </span>
             </span>
             <span>{{ step.label }}</span>
@@ -422,6 +422,7 @@ import { useAppStateStore } from '../../stores/app-state'
 import PlanConflicts from '../PlanConflicts/PlanConflicts.vue'
 import PlanRows from '../PlanRows/PlanRows.vue'
 import Button from '../ui/Button/Button.vue'
+import ProgressBar from '../ui/ProgressBar/ProgressBar.vue'
 
 /**
  * The write sheet (`skills-ux.md`, Install and Remove): the plan, a blocked

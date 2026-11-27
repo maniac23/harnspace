@@ -69,7 +69,7 @@
           data-testid="skills-scanning"
         >
           <span class="text-small text-text-muted">Scanning…</span>
-          <span class="h-(--ah-space-1) w-full animate-pulse rounded-pill bg-accent" aria-hidden="true" />
+          <ProgressBar />
           <span class="truncate font-mono text-mono text-text-subtle">{{ progressLabel }}</span>
         </div>
 
@@ -194,6 +194,7 @@ import SkillSourceCard from '../components/SkillSourceCard/SkillSourceCard.vue'
 import SkillSourceWarnings from '../components/SkillSourceWarnings/SkillSourceWarnings.vue'
 import SkillStatus from '../components/SkillStatus/SkillStatus.vue'
 import Button from '../components/ui/Button/Button.vue'
+import ProgressBar from '../components/ui/ProgressBar/ProgressBar.vue'
 import RowHighlight from '../components/ui/RowHighlight/RowHighlight.vue'
 import { provideWriteFlow } from '../composables/useWriteFlow'
 import { useScanFreshness } from '../composables/useScanFreshness'

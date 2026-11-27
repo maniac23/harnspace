@@ -139,7 +139,7 @@
             <span class="flex w-5 justify-center">
               <Check v-if="index < currentStep" :size="20" :stroke-width="1.5" aria-hidden="true" />
               <span v-else-if="index === currentStep" class="w-12">
-                <span class="block h-0.5 w-full animate-pulse rounded-pill bg-accent" aria-hidden="true" />
+                <ProgressBar />
               </span>
             </span>
             <span>{{ step.label }}</span>
@@ -226,6 +226,7 @@ import { computed } from 'vue'
 import PlanConflicts from '@/components/PlanConflicts/PlanConflicts.vue'
 import PlanRows from '@/components/PlanRows/PlanRows.vue'
 import Button from '@/components/ui/Button/Button.vue'
+import ProgressBar from '@/components/ui/ProgressBar/ProgressBar.vue'
 import { formatBytes } from '@/derive/format'
 import {
   CONFLICT_COPY,

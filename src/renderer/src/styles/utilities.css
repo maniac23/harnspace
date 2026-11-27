@@ -56,6 +56,34 @@
   transition-timing-function: var(--ds-ease-shell);
 }
 
+/*
+ * A control inside the window's drag region opts out so it stays clickable.
+ * The page header and the pinned scan-failure banner are the two carriers.
+ */
+@utility ds-no-drag {
+  -webkit-app-region: no-drag;
+}
+
+/*
+ * The one infinite animation the system permits: an indeterminate scan or
+ * write. The duration token is zeroed under reduced motion, which leaves the
+ * rule painted still; the caller's status text already carries the state.
+ */
+@utility ds-progress-bar {
+  animation: ds-progress-pulse var(--ds-motion-indeterminate) var(--ds-ease-enter) infinite;
+}
+
+@keyframes ds-progress-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.35;
+  }
+}
+
 /* The shared hover surface: the reference's 200ms fade on CSS `ease`. */
 @utility ds-row-highlight {
   transition-property: opacity;
