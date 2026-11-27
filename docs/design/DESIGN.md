@@ -6,19 +6,19 @@ This document is normative for how the system looks and is used. **It states no 
 
 ## Where things live
 
-| Path                                                                                   | Owns                                                                                       |
-| -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| [`src/tokens/tokens.json`](../../src/tokens/tokens.json)                               | every value: colour, type, space, size, radius, elevation, motion, glass, chrome           |
-| [`src/tokens/build.mjs`](../../src/tokens/build.mjs)                                   | writes `tokens.css` for the renderer and for the script-free error page; never edit output |
-| [`src/tokens/contrast.ts`](../../src/tokens/contrast.ts)                               | the 21 measured pairs and WCAG 2.2's algorithm, shared by the unit test and the guide      |
-| [`src/renderer/src/styles/theme.css`](../../src/renderer/src/styles/theme.css)         | the one place tokens become Tailwind utilities and the shadcn vocabulary                   |
-| [`src/renderer/public/base.css`](../../src/renderer/public/base.css)                   | reset, focus ring, selection                                                               |
-| [`src/renderer/src/styles/utilities.css`](../../src/renderer/src/styles/utilities.css) | the three shared utilities                                                                 |
-| [`src/renderer/src/components/ui/`](../../src/renderer/src/components/ui/)             | the components; [`components.md`](components.md) holds the contracts they keep             |
-| [`docs/design/guide/`](guide/)                                                         | the guide: the scales and every component state, both themes, contrast measured live       |
-| [`test/unit/contrast.test.ts`](../../test/unit/contrast.test.ts)                       | the executable contrast floor                                                              |
-| [`icons.md`](icons.md)                                                                 | the interface glyphs, their sizes, and the five agent marks                                |
-| [`visual-language.md`](visual-language.md)                                             | a pointer, kept so old links land on the owner that replaced it                            |
+| Path                                                                                   | Owns                                                                                                                                              |
+| -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`src/tokens/tokens.json`](../../src/tokens/tokens.json)                               | every value: colour, type, space, size, radius, elevation, motion, glass, chrome                                                                  |
+| [`src/tokens/build.mjs`](../../src/tokens/build.mjs)                                   | writes `tokens.css` for the renderer and for the script-free error page; never edit output                                                        |
+| [`src/tokens/contrast.ts`](../../src/tokens/contrast.ts)                               | the 21 measured pairs and WCAG 2.2's algorithm, shared by the unit test and the guide                                                             |
+| [`src/renderer/src/styles/theme.css`](../../src/renderer/src/styles/theme.css)         | the one place tokens become Tailwind utilities and the shadcn vocabulary                                                                          |
+| [`src/renderer/public/base.css`](../../src/renderer/public/base.css)                   | reset, focus ring, selection                                                                                                                      |
+| [`src/renderer/src/styles/utilities.css`](../../src/renderer/src/styles/utilities.css) | the shared utilities: `ds-interactive`, `ds-overline`, `ds-tabular`, `ds-row-highlight`, `ds-sidebar-fade`, `ds-sidebar-shell`, `ds-sidebar-icon` |
+| [`src/renderer/src/components/ui/`](../../src/renderer/src/components/ui/)             | the components; [`components.md`](components.md) holds the contracts they keep                                                                    |
+| [`docs/design/guide/`](guide/)                                                         | the guide: the scales and every component state, both themes, contrast measured live                                                              |
+| [`test/unit/contrast.test.ts`](../../test/unit/contrast.test.ts)                       | the executable contrast floor                                                                                                                     |
+| [`icons.md`](icons.md)                                                                 | the interface glyphs, their sizes, and the five agent marks                                                                                       |
+| [`visual-language.md`](visual-language.md)                                             | a pointer, kept so old links land on the owner that replaced it                                                                                   |
 
 ```sh
 pnpm tokens    # tokens.json → tokens.css, both targets
@@ -38,24 +38,25 @@ pnpm check     # format, lint, typecheck, unit (including contrast), packaged e2
 
 Semantic names only. A raw ramp may exist inside `tokens.json`, but nothing outside it may reference a ramp step directly.
 
-| Token                                                    | Role                                                                                 |
-| -------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| `canvas`                                                 | the window background, behind every content surface                                  |
-| `surface`                                                | content surfaces: cards, list backgrounds, detail panes                              |
-| `surface-raised`                                         | a surface that floats above `surface` without a shadow                               |
-| `border`, `border-strong`                                | separators — decorative edges, never the only boundary of a control                  |
-| `border-control`                                         | input and segmented-control outlines; clears 3:1 against both `surface` and `canvas` |
-| `text`                                                   | primary text                                                                         |
-| `text-muted`                                             | secondary text: descriptions, statuses, metadata                                     |
-| `text-subtle`                                            | tertiary text: paths, hashes, timestamps                                             |
-| `accent`                                                 | fills, borders, selection backgrounds, the focus ring's base                         |
-| `accent-hover`, `accent-press`                           | interaction states of an accent fill                                                 |
-| `accent-strong`                                          | **all accent-coloured text**, and the focus ring                                     |
-| `accent-tint`                                            | selection and hover wash behind content                                              |
-| `on-accent`                                              | the label on an accent fill                                                          |
-| `status-ok`, `status-ok-dot`, `status-ok-tint`           | installed, available, and a healthy or detected chip                                 |
-| `status-drifted`, `status-broken` (+ their tints)        | the two statuses that demand attention                                               |
-| `glass-tint`, `glass-sidebar`, `glass-hairline`, `scrim` | the glass surfaces and the dialog scrim                                              |
+| Token                                                            | Role                                                                                                                     |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `canvas`                                                         | the window background, behind every content surface                                                                      |
+| `surface`                                                        | content surfaces: cards, list backgrounds, detail panes                                                                  |
+| `surface-raised`                                                 | a surface that floats above `surface` without a shadow                                                                   |
+| `border`, `border-strong`                                        | separators — decorative edges, never the only boundary of a control                                                      |
+| `border-control`                                                 | input and segmented-control outlines; clears 3:1 against both `surface` and `canvas`                                     |
+| `text`                                                           | primary text                                                                                                             |
+| `text-muted`                                                     | secondary text: descriptions, statuses, metadata                                                                         |
+| `text-subtle`                                                    | tertiary text: paths, hashes, timestamps                                                                                 |
+| `accent`                                                         | fills, borders, selection backgrounds, the focus ring's base                                                             |
+| `accent-hover`, `accent-press`                                   | interaction states of an accent fill                                                                                     |
+| `accent-strong`                                                  | **all accent-coloured text**, and the focus ring                                                                         |
+| `accent-tint`                                                    | selection and hover wash behind content                                                                                  |
+| `on-accent`                                                      | the label on an accent fill                                                                                              |
+| `status-ok`, `status-ok-dot`, `status-ok-tint`                   | installed, available, and a healthy or detected chip                                                                     |
+| `status-drifted`, `status-broken` (+ their tints)                | the two statuses that demand attention                                                                                   |
+| `glass-tint`, `glass-sidebar`, `glass-hairline`, `scrim`         | the glass surfaces and the dialog scrim                                                                                  |
+| `chrome-close`, `chrome-minimize`, `chrome-zoom`, `chrome-glyph` | the traffic lights' system-matching fills and the glyph that appears on hover; presentational only, scoped to the window |
 
 Rules that make the palette safe:
 
@@ -146,7 +147,7 @@ Five durations and a ceiling, named `fast`, `base`, `highlight`, `large` and `sh
 
 - **Three values — light, dark, system — resolved by `nativeTheme` and written as `data-theme` on the root before first paint.** One block per theme in `tokens.css`; no `prefers-color-scheme` block, because a media-query fallback would be a second copy of the dark values and therefore a second source of truth.
 - **The window is created hidden** until it is ready to show, with `backgroundColor` set to the resolved `canvas`, so there is no white flash and no vibrancy showing through an opaque paint.
-- **The chrome is read from `glass.*`**: the titlebar style, the traffic-light position, the vibrancy material, the scroll-edge fade and corner smoothing. The traffic lights are system colours, presentational only; their glyphs appear on hover.
+- **The chrome is read from `glass.*`**: the titlebar style, the traffic-light position, the vibrancy material, the scroll-edge fade and corner smoothing. The traffic lights take the `chrome` roles in the Colour table; their glyphs appear on hover.
 - **The page header is the drag region.** Nothing is reserved above it, controls inside it opt out of dragging, and there is no toolbar ([ADR 0014](../adr/0014-shell-chrome-rail-header-drag.md)).
 
 | Surface                                             | Mechanism                                                                                     |
