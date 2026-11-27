@@ -55,6 +55,10 @@
           @execute="store.runSheet()"
         />
       </main>
+
+      <!-- The palette belongs to the window, not the split: its scrim covers
+           the navigation column too, and it stops below the states bar. -->
+      <CommandPaletteSurface v-if="store.state === 'palette'" @close="store.select('selected')" />
     </div>
   </div>
 </template>
@@ -67,6 +71,7 @@ import Button from '@/components/ui/Button/Button.vue'
 
 import ApparatusBar from '../shared/ApparatusBar.vue'
 import ShellSidebar from '../shared/ShellSidebar.vue'
+import CommandPaletteSurface from './CommandPaletteSurface.vue'
 import InstallTargetsMenu from './InstallTargetsMenu.vue'
 import { CANONICAL_STATES, EXTRA_STATES } from './state'
 import { useSkillsPrototypeStore } from './store'
@@ -104,15 +109,23 @@ const filterInput = (): HTMLInputElement | null =>
 
 /**
  * `Esc` is contextual and does exactly one thing. A write sheet owns the
- * keyboard first (and a running write cannot be cancelled); then the install
- * target list or an open Installation menu; then the filter if it holds focus;
- * then the selection.
+ * keyboard first (and a running write cannot be cancelled); then the palette;
+ * then the install target list or an open Installation menu; then the filter
+ * if it holds focus; then the selection.
  */
 const onKeydown = (event: KeyboardEvent): void => {
   if (store.sheet !== null) {
     if (event.key === 'Escape' && store.sheet.phase !== 'running') {
       event.preventDefault()
       store.closeSheet()
+    }
+    return
+  }
+
+  if (store.state === 'palette') {
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      store.select('selected')
     }
     return
   }

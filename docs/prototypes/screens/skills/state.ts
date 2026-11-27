@@ -114,6 +114,11 @@ export const EXTRA_STATES: readonly StateEntry[] = [
     label: 'Remove complete',
     title: 'Extra — the copy is gone and the note points at Settings → Backups.',
   },
+  {
+    id: 'palette',
+    label: 'Command palette',
+    title: 'Extra — the ⌘K surface over the screen: the panel, its field, the grouped results and the empty query.',
+  },
 ]
 
 /** The selectable states. Every canonical state is one, unlike the Dashboard's two N/A entries. */
@@ -139,6 +144,7 @@ export const SKILLS_STATES = [
   'remove-running',
   'remove-failed',
   'remove-complete',
+  'palette',
 ] as const
 
 export type SkillsState = (typeof SKILLS_STATES)[number]

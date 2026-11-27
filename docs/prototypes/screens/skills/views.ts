@@ -186,16 +186,20 @@ export const REMOVE_COMMITTED: SheetScenario = {
 
 const RESCAN = { label: 'Rescan' } as const
 
+/** The ordinary screen, and the base the palette surface sits over. */
+const SELECTED_FACTS: StateFacts = {
+  freshness: 'Scanned 2 minutes ago',
+  list: 'rows',
+  hasInventory: true,
+  filter: '',
+  route: 'changelog',
+  sheet: null,
+  canInstall: true,
+}
+
 export const STATE_FACTS: Readonly<Record<SkillsState, StateFacts>> = {
-  selected: {
-    freshness: 'Scanned 2 minutes ago',
-    list: 'rows',
-    hasInventory: true,
-    filter: '',
-    route: 'changelog',
-    sheet: null,
-    canInstall: true,
-  },
+  selected: SELECTED_FACTS,
+  palette: SELECTED_FACTS,
   scanning: {
     freshness: 'Scanned 2 minutes ago',
     list: 'scanning',
