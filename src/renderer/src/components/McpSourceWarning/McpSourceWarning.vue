@@ -1,22 +1,19 @@
 <template>
-  <div
-    class="flex items-center gap-(--ah-space-3) border border-border border-l-2 border-l-status-drifted bg-surface px-(--ah-space-4) py-(--ah-space-3) text-small text-text-muted"
-    data-testid="mcp-warning"
-  >
-    <TriangleAlert class="size-(--ah-type-caption-size) shrink-0 text-status-drifted" aria-hidden="true" />
-    <span>{{ message }}</span>
-    <span class="flex-1" />
-    <Button variant="secondary" size="sm" data-testid="mcp-warning-reveal" @click="reveal">Reveal in Finder</Button>
-  </div>
+  <Notice tone="warning" data-testid="mcp-warning">
+    {{ message }}
+    <template #action>
+      <Button variant="secondary" size="sm" data-testid="mcp-warning-reveal" @click="reveal">Reveal in Finder</Button>
+    </template>
+  </Notice>
 </template>
 
 <script setup lang="ts">
-import { TriangleAlert } from '@lucide/vue'
 import { computed } from 'vue'
 
 import { revealInFinder } from '../../bridge/client'
-import Button from '../ui/Button/Button.vue'
 import type { McpWarning } from '../../derive/mcp'
+import Button from '../ui/Button/Button.vue'
+import Notice from '../ui/Notice/Notice.vue'
 
 /**
  * A source that was not read whole (`docs/product/mcp-ux.md`): the column is

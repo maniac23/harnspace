@@ -38,28 +38,34 @@ table or drill-down (fills, scrolls)
 
 ## The page header
 
-The shell's page header, per ADR 0014: the `Inventory › MCP servers` breadcrumb, the `MCP servers` title at title-1, and one sentence under it. No toolbar, no count and no refresh button.
+The shell's page header, per ADR 0014: the `Inventory › MCP servers` breadcrumb, the `MCP servers` title at title-1, and one sentence under it. Its local actions are the screen's only controls: freshness, `Rescan` and `Open Dashboard`.
 
-- **Freshness is said once, in the shell's sidebar footer.** `Scanned 2 minutes ago` is derived from `scan.completedAt`. Every cell and snippet is as of that scan.
-- **The table's rows are the count.** The empty state says zero outright.
-- **Rescan lives in the sidebar footer.** A second rescan affordance would need its own busy state.
+- **Freshness is said once, in the header.** `Scanned 2 minutes ago` is derived from `scan.completedAt`; every cell and snippet is as of that scan. The pill turns neutral when there is no completed scan to describe.
+- **The table's rows are the count.** No count control, and no count in the header; the empty state says zero outright.
+- **Rescan sits beside freshness.** It starts the app's one scan, so its busy state is the scan's: the button disables while a scan runs rather than growing a second local state.
+- **Open Dashboard returns to the overview.** The Dashboard is where the attention list lives; this table is the detail behind one of its rows.
+
+The shell's sidebar footer does not exist yet; when it does, it can take freshness and Rescan without changing their words.
 
 ## The table
 
-Columns: `Server`, then one column per **selected** agent in registry order. A deselected agent contributes nothing to any count and appears nowhere, so its column does not exist.
+Columns: `Server`, then one column per **selected** agent in registry order, then `Status`. A deselected agent contributes nothing to any count and appears nowhere, so its column does not exist.
 
-| Column       | Content                                                                                                       |
-| ------------ | ------------------------------------------------------------------------------------------------------------- |
-| `Server`     | The display name, the `N of 5 agents` meta line, and any Broken entry's problem as a caption under the name.  |
-| Agent column | The transport (`stdio`, `http`, `sse`, `ws`, `unknown`) when present; `—` when absent; `Unknown` when unread. |
+| Column       | Content                                                                                                                                                                         |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Server`     | The display name, the `N of 5 agents` meta line, and any Broken entry's problem as a caption under the name.                                                                    |
+| Agent column | The transport (`stdio`, `http`, `sse`, `ws`, `unknown`) when present; `—` when absent; `Unknown` when unread.                                                                   |
+| `Status`     | `Healthy` when every entry in the row was read and valid; `Broken` when any entry has a problem; `—` while any selected agent's MCP kind is unavailable, unreadable or partial. |
 
 - **Row identity is the normalised name.** `GitHub`, `github` and `github ` collapse into one row because that is `discovery.md`'s grouping key. The display spelling is the first agent's in registry order, so the winning spelling is stable between scans.
 - **Unmatched entries stand alone.** A name only one agent holds is a row; it is never paired with a different name by a guess.
 - **At most one entry per agent per row.** An agent with the same name in two sources shows the higher-precedence source's entry; the shadowed copy is not drawn, because there is nothing to remove on a read-only kind and a second mark would only puzzle.
 - **Three presence states are drawn differently.** `—` is absent; `Unknown` is an agent whose MCP kind is `unavailable`, `unreadable` or `partial`, where "no entry" would be a claim the app cannot make; a transport is present. The column header and the one strip name the unread condition, not every cell. A dash must never stand where the app simply did not look.
 - **Transport is the cell, not a decoration.** It is the comparison the screen exists for: `linear` with `ws` in Claude Code and `http` in Copilot is a visible disagreement, not an error.
+- **Status is a summary, never a verdict.** `Healthy` says every entry in the row was read and valid, not that the server answers. While any selected agent's MCP kind is `unavailable`, `unreadable` or `partial` (the cells that read `Unknown`), an otherwise-clean row leaves the cell empty with an `sr-only` explanation, because "Healthy" would overclaim; a row holding a Broken entry still says `Broken`.
 - **A Broken entry is marked, not hidden.** The cell reads `Broken` with a triangle in `status-broken` and the transport as its caption; the row's name carries the entry's problem. The row still appears even when every one of its entries is Broken. This is also what the Dashboard's attention list links to.
 - **A column whose source could not be read says so.** Its header carries `Unreadable` (or `Partial`) in `status-drifted`, and the strip above the table names the agent and offers `Reveal in Finder`. The strip is persistent, not a toast: absence must not read as "you have none of these".
+- **A small legend stands beside the filter.** It spells out that a transport is shown, `—` means not configured, and `Unknown` means the cell was not read; it restates the rules rather than becoming a second source of truth.
 - **A row is a link, not a control.** The name is the focusable link and clicking anywhere in the row opens `/mcp/<normalised name>`; there is no per-row action menu and no Reveal, because the drill-down owns the source-level Reveal.
 
 ## The drill-down
@@ -73,9 +79,10 @@ Order, top to bottom:
 A panel is:
 
 - **Its header** — the agent's name, the transport, and enablement as `Enabled`, `Disabled` or `Enablement not read`. `unknown` is never rendered as `on`: only Codex and OpenCode keep the flag on the entry (`mcp.md`).
-- **A Broken notice** when the entry is invalid — the problem in a left-bordered notice, above the fields, with the triangle. The panel still renders every field that was read.
+- **A Broken notice** when the entry is invalid — the problem in a `Notice` with the broken tone, above the fields, with the triangle. The panel still renders every field that was read.
 - **A field list** — the entry's fields in the fixed order (`transport`, `rawType`, `enablement`, `command`, `args`, `cwd`, `url`, `env`, `envFile`, `headers`, `extra`), with **each agent's own spelling** as the label: Codex's `http_headers`, OpenCode's `environment`, `command[0]` and `command[1:]`, Cursor's `envFile`. Empty fields are omitted. A masked value shows `•••• <digest>` with a `hidden` tag; a reference shows verbatim; arrays and nested `extra` values are one line per field.
-- **The JSON snippet**, under the field list when the adapter's `mcpView` capability is `snippet`, expanded: the normalised entry as JSON in the fixed order, with masked values as the wire's `{ "kind": "masked", "digest": "…" }`. This is the literal shape the app holds; the clipboard carries the same entry with `<hidden>` in place of a digest, so the screen never shows a representation the app cannot produce. An adapter without that capability gets neither the snippet nor Copy, and says so.
+- **A mask note** above the fields when any value is masked: environment and header values are hidden, arguments and URLs are shown, and Copy keeps them hidden.
+- **The JSON snippet**, under the field list when the adapter's `mcpView` capability is `snippet`, expanded, with a note that it is a normalised view rather than a file to paste: the normalised entry as JSON in the fixed order, with masked values as the wire's `{ "kind": "masked", "digest": "…" }`. This is the literal shape the app holds; the clipboard carries the same entry with `<hidden>` in place of a digest, so the screen never shows a representation the app cannot produce. An adapter without that capability gets neither the snippet nor Copy, and says so.
 - **`Copy as JSON`** — per agent, in the panel header, when the adapter reports `mcpView: 'snippet'`. There is no copy-all and no copy-per-row: a row can span agents whose entries disagree, and one button that merged them would invent the identity the view refuses to have.
 - **`Reveal`** — per panel, in the header. The source file is the only route to a real value (`mcp.md`), so the drill-down offers it rather than making the user find the config by hand.
 
@@ -162,5 +169,6 @@ Written against the renderer store and a fixture `AppState`, never by asserting 
 - A Broken entry's cell reads `Broken`, the row carries the problem, and the row still opens its drill-down.
 - The drill-down renders one panel per present agent, in registry order, with the agent's own field labels and no panel for an absent or shadowed entry.
 - The JSON snippet is two-space indented, in the fixed field order, and a masked value is `{ kind: 'masked', digest }`.
+- The `Status` column says `Healthy` for a clean row, `Broken` when any entry has a problem, and leaves `—` with an explanation while a selected source is unread.
 - `Copy as JSON` sends `{ agentId, name }`, and the text main writes is a one-entry map keyed by that agent's name, two-space indented, newline-terminated, with `<hidden>` for every masked value and references verbatim.
 - A route name that matches no row renders NotFound.

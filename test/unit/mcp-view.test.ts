@@ -11,6 +11,7 @@ import { cursorDescriptor } from '../../src/main/adapters/cursor/descriptor'
 import { opencodeDescriptor } from '../../src/main/adapters/opencode/descriptor'
 import type { AdapterDescriptor } from '../../src/shared/adapters/types'
 import type { AppState } from '../../src/shared/ipc/state'
+import type { Result } from '../../src/shared/ipc/envelope'
 import { McpServerEntrySchema, type McpServerEntry } from '../../src/shared/mcp'
 import {
   normaliseResourceName,
@@ -168,7 +169,8 @@ interface Mounted {
 }
 
 const mounted: VueWrapper[] = []
-const copyJson = vi.fn(async () => ({ ok: true as const, data: null }))
+type CopyResult = Result<null>
+const copyJson = vi.fn(async (): Promise<CopyResult> => ({ ok: true, data: null }))
 const revealSource = vi.fn(async () => ({ ok: true as const, data: null }))
 
 const mountWithState = async (state: AppState | null, path = '/mcp'): Promise<Mounted> => {
@@ -218,6 +220,37 @@ describe('the MCP table', () => {
     const github = wrapper.get('[data-mcp-key="github"]')
     expect(github.get('[data-testid="mcp-name"]').text()).toBe('GitHub')
     expect(github.get('[data-testid="mcp-row-meta"]').text()).toBe('2 of 5 agents')
+    expect(github.get('[data-testid="mcp-row-status"]').text()).toBe('Healthy')
+  })
+
+  it('filters by name without rewriting a cell, then offers a way back', async () => {
+    const { wrapper } = await mountMcp(scanOf({}))
+    const field = wrapper.get('[data-testid="mcp-filter"]')
+
+    await field.setValue('line')
+    expect(rowKeys(wrapper)).toEqual(['linear'])
+    expect(cellText(wrapper, 'linear', 'opencode')).toBe('ws')
+
+    await field.setValue('nothing')
+    expect(rowKeys(wrapper)).toEqual([])
+    expect(wrapper.get('[data-testid="mcp-no-match"]').text()).toContain('No servers match “nothing”.')
+
+    await wrapper.get('[data-testid="mcp-clear-filter"]').trigger('click')
+    expect(rowKeys(wrapper)).toEqual(['github', 'linear'])
+  })
+
+  it('focuses the filter with ⌘F and clears it with Esc', async () => {
+    const { wrapper } = await mountMcp(scanOf({}))
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', metaKey: true }))
+    await flushPromises()
+    expect(document.activeElement).toBe(wrapper.get('[data-testid="mcp-filter"]').element)
+
+    await wrapper.get('[data-testid="mcp-filter"]').setValue('line')
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await flushPromises()
+
+    expect(rowKeys(wrapper)).toEqual(['github', 'linear'])
   })
 
   it('draws transport for a present agent, a dash for an absent one, and Unknown where it could not read', async () => {
@@ -238,6 +271,9 @@ describe('the MCP table', () => {
     )
     expect(wrapper.get('[data-mcp-column="copilot-vscode"]').text()).toContain('Unreadable')
     expect(wrapper.get('[data-testid="mcp-warning"]').text()).toContain('Copilot in VS Code')
+    expect(wrapper.get('[data-mcp-key="github"] [data-testid="mcp-row-status"]').text()).toContain(
+      'Status unavailable while a source is unread',
+    )
   })
 
   it('keeps both agents’ transports on one row when they disagree', async () => {
@@ -276,6 +312,7 @@ describe('the MCP table', () => {
     expect(row.get('[data-testid="mcp-cell-transport"]').text()).toBe('unknown')
     expect(row.text()).toContain('Broken')
     expect(row.get('[data-testid="mcp-row-problem"]').text()).toContain('This entry is not valid for this agent.')
+    expect(row.get('[data-testid="mcp-row-status"]').text()).toBe('Broken')
   })
 
   it('opens the drill-down when a row is clicked and when its name is followed', async () => {
@@ -320,6 +357,31 @@ describe('the MCP drill-down', () => {
     expect(copyJson).toHaveBeenCalledWith({ agentId: 'codex', name: 'github' })
     expect(wrapper.get('[data-mcp-entry="codex"] [data-testid="mcp-copied"]').text()).toBe('Copied — values masked')
     expect(wrapper.find('[data-mcp-entry="claude-code"] [data-testid="mcp-copied"]').exists()).toBe(false)
+  })
+
+  it('reports a refused copy inline and never shows the success sentence', async () => {
+    copyJson.mockResolvedValueOnce({ ok: false, error: { code: 'not-found' } })
+    ;(globalThis as { agentHub?: unknown }).agentHub = { mcp: { copyJson } }
+    const { wrapper } = await mountMcp(scanOf({}), '/mcp/github')
+
+    await wrapper.get('[data-mcp-entry="codex"] [data-testid="mcp-copy"]').trigger('click')
+    await flushPromises()
+
+    const codex = wrapper.get('[data-mcp-entry="codex"]')
+    expect(codex.get('[data-testid="mcp-copy-failed"]').text()).toBe(
+      'Copy failed — nothing was written to the clipboard.',
+    )
+    expect(codex.find('[data-testid="mcp-copied"]').exists()).toBe(false)
+    expect(wrapper.find('[data-mcp-entry="claude-code"] [data-testid="mcp-copy-feedback"]').exists()).toBe(false)
+  })
+
+  it('emphasises the attention panel named by agent and source, ignoring a stale source', async () => {
+    const fresh = await mountMcp(scanOf({}), '/mcp/github?agent=codex&source=mcp-native')
+    expect(fresh.wrapper.get('[data-mcp-entry="codex"]').classes()).toContain('bg-accent-tint')
+    fresh.wrapper.unmount()
+
+    const stale = await mountMcp(scanOf({}), '/mcp/github?agent=codex&source=elsewhere')
+    expect(stale.wrapper.get('[data-mcp-entry="codex"]').classes()).not.toContain('bg-accent-tint')
   })
 
   it('offers Copy as JSON per agent and never copy-all', async () => {

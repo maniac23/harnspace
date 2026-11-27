@@ -66,6 +66,8 @@ export interface McpRowProblem {
   readonly message: string
 }
 
+export type McpHealth = 'healthy' | 'broken' | 'unknown'
+
 export interface McpRow {
   /** The normalised name: the group key, the sort key and the route param. */
   readonly key: string
@@ -73,6 +75,8 @@ export interface McpRow {
   readonly name: string
   /** Non-shadowed entries across the selected agents. */
   readonly presentCount: number
+  /** `unknown` while a column could not be read; never `healthy` on a guess. */
+  readonly health: McpHealth
   readonly cells: readonly McpCell[]
   readonly problems: readonly McpRowProblem[]
 }
@@ -207,11 +211,13 @@ const rowOf = (
       ? []
       : [{ agentId: cell.agentId, agentName: cell.agentName, message: problemCopy(cell.problem, 'mcp') }],
   )
+  const hasUnreadColumn = columns.some((column) => isUnknownKind(column.kindState))
 
   return {
     key,
     name: present[0]?.entryName ?? group[0]?.name ?? key,
     presentCount: present.length,
+    health: problems.length > 0 ? 'broken' : hasUnreadColumn ? 'unknown' : 'healthy',
     cells,
     problems,
   }
@@ -283,6 +289,11 @@ const sourcesOf = (
       if (warning !== null) warnings.push({ source: warning, reason: kindState })
     }
   }
+
+  // The scan reports agents in whatever order it finished them; the table's
+  // one order is the registry's (`mcp-ux.md`). It also makes the first present
+  // cell the display spelling, so a scan cannot rename a row between passes.
+  columns.sort((left, right) => agentRank(left.agentId) - agentRank(right.agentId))
 
   return { columns, sources, warnings }
 }

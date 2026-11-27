@@ -134,7 +134,7 @@ describe('the MCP table', () => {
 
     if (surface.kind !== 'rows') throw new Error(`expected rows, got ${surface.kind}`)
     expect(surface.rows).toHaveLength(1)
-    expect(surface.rows[0]).toMatchObject({ key: 'github', name: 'GitHub', presentCount: 2 })
+    expect(surface.rows[0]).toMatchObject({ key: 'github', name: 'GitHub', presentCount: 2, health: 'healthy' })
     expect(surface.columns.map((column) => column.agentId)).toEqual([
       'claude-code',
       'codex',
@@ -142,6 +142,20 @@ describe('the MCP table', () => {
       'cursor',
       'copilot-vscode',
     ])
+  })
+
+  it('orders columns and the winning spelling by the registry, not the scan order', () => {
+    const surface = deriveMcpSurface(scanOf({ agents: [...ALL_AGENTS].reverse() }), adapters)
+
+    if (surface.kind !== 'rows') throw new Error(`expected rows, got ${surface.kind}`)
+    expect(surface.columns.map((column) => column.agentId)).toEqual([
+      'claude-code',
+      'codex',
+      'opencode',
+      'cursor',
+      'copilot-vscode',
+    ])
+    expect(surface.rows[0]).toMatchObject({ key: 'github', name: 'GitHub' })
   })
 
   it('keeps absent and unknown apart, and draws transport per agent', () => {
@@ -159,6 +173,8 @@ describe('the MCP table', () => {
     expect(cellOf(surface, 'github', 'opencode')).toMatchObject({ presence: 'absent' })
     expect(cellOf(surface, 'github', 'cursor')).toMatchObject({ presence: 'unknown' })
     expect(cellOf(surface, 'github', 'copilot-vscode')).toMatchObject({ presence: 'absent' })
+    if (surface.kind !== 'rows') throw new Error(`expected rows, got ${surface.kind}`)
+    expect(surface.rows[0]?.health).toBe('unknown')
   })
 
   it('draws a Broken entry with its problem and still counts it present', () => {
@@ -191,6 +207,7 @@ describe('the MCP table', () => {
       problem: { code: 'entry-invalid' },
     })
     if (surface.kind !== 'rows') throw new Error(`expected rows, got ${surface.kind}`)
+    expect(surface.rows[0]?.health).toBe('broken')
     expect(surface.rows[0]?.problems).toEqual([
       { agentId: 'claude-code', agentName: 'Claude Code', message: 'This entry is not valid for this agent.' },
     ])

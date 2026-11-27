@@ -801,7 +801,7 @@ const partStates = async () => {
         unreadableColumns: await page.getByTestId('mcp-column-unreadable').count(),
         unknownCells: await page.getByTestId('mcp-cell-unknown').count(),
         warnings: await page
-          .getByTestId('mcp-source-warning')
+          .getByTestId('mcp-warning')
           .count()
           .catch(() => 0),
       }

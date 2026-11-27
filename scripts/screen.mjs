@@ -23,6 +23,8 @@ const routes = [
   ['dashboard', '/dashboard'],
   ['skills', '/skills'],
   ['plugins', '/plugins'],
+  ['mcp', '/mcp', '[data-testid="mcp-table"]'],
+  ['mcp-detail', '/mcp/github', '[data-testid="mcp-entry"]'],
   ['agents', '/agents'],
 ]
 
@@ -55,6 +57,26 @@ writeFileSync(
   JSON.stringify({ name: 'build-tools', version: '1.2.0', description: 'Lint and bundle a release.' }),
 )
 
+// One MCP name two agents configure, so the table has a row with two
+// transports and the drill-down has two panels with different field labels.
+mkdirSync(join(homeRoot, '.cursor'), { recursive: true })
+writeFileSync(
+  join(homeRoot, '.claude.json'),
+  JSON.stringify({
+    mcpServers: {
+      GitHub: {
+        command: 'npx',
+        args: ['-y', '@modelcontextprotocol/server-github'],
+        env: { GITHUB_TOKEN: 'ghp_example' },
+      },
+    },
+  }),
+)
+writeFileSync(
+  join(homeRoot, '.cursor', 'mcp.json'),
+  JSON.stringify({ mcpServers: { github: { url: 'https://api.githubcopilot.com/mcp/' } } }),
+)
+
 mkdirSync(outputDir, { recursive: true })
 
 const app = await electron.launch({
@@ -67,9 +89,9 @@ try {
   await page.waitForLoadState('domcontentloaded')
   await page.setViewportSize({ width: 1280, height: 900 })
 
-  for (const [name, route] of routes) {
+  for (const [name, route, ready] of routes) {
     await page.goto(`app://agent-hub${route}`)
-    await page.waitForSelector('main')
+    await page.waitForSelector(ready ?? 'main')
     const file = join(outputDir, `${name}.png`)
     await page.screenshot({ path: file, fullPage: true })
     console.log(`${route} -> ${file}`)
