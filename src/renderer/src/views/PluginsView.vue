@@ -1,232 +1,376 @@
 <template>
-  <main class="flex min-h-screen flex-col bg-canvas" data-testid="plugins">
-    <header
-      class="flex h-(--ah-size-toolbar) shrink-0 items-center gap-(--ah-space-5) border-b border-border px-(--ah-space-6)"
-    >
-      <h1 class="text-title-3 text-text">Plugins</h1>
-      <span class="flex-1" />
-      <p class="text-small text-text-subtle" data-testid="plugins-freshness">{{ freshness }}</p>
-      <RouterLink
-        to="/dashboard"
-        class="text-base-medium text-accent-strong hover:underline"
-        data-testid="plugins-dashboard-link"
+  <main class="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-canvas" data-testid="plugins">
+    <PluginSourceWarnings v-if="warnings.length > 0" :warnings="warnings" />
+
+    <div class="flex min-h-0 flex-1">
+      <section
+        class="flex w-list-wide max-w-1/2 min-h-0 shrink-0 flex-col border-r border-border bg-surface"
+        aria-label="Plugins"
+        data-testid="plugins-list"
       >
-        Dashboard
-      </RouterLink>
-    </header>
-
-    <div class="mx-auto flex w-full max-w-5xl flex-col gap-(--ah-space-6) px-(--ah-space-9) py-(--ah-space-9)">
-      <template v-if="surface.kind === 'groups'">
-        <p class="max-w-3xl text-body text-text-muted">
-          Every plugin each agent has on this Mac, with where it lives. This screen is read-only: Agent Hub never
-          enables, disables or writes a plugin.
-        </p>
-
-        <div ref="groupsRoot" class="flex flex-col gap-(--ah-space-5)" data-testid="plugin-groups">
-          <section
-            v-for="group in surface.groups"
-            :key="group.agentId"
-            class="overflow-hidden rounded-lg border border-border bg-surface transition-colors"
-            :class="{
-              'bg-accent-tint': emphasizedAgent === group.agentId,
-              'border-l-status-broken': group.kindState === 'unreadable',
-            }"
-            data-testid="plugin-group"
-            :data-plugin-agent="group.agentId"
-          >
-            <div class="flex items-baseline gap-(--ah-space-4) px-(--ah-space-6) pt-(--ah-space-5) pb-(--ah-space-4)">
-              <h2 class="text-title-3 text-text" data-testid="plugin-group-name">{{ group.agentName }}</h2>
-              <span class="text-small tabular-nums text-text-subtle" data-testid="plugin-group-count">
-                {{ group.count }} {{ group.count === 1 ? 'plugin' : 'plugins' }}
-              </span>
-              <span v-if="group.kindState === 'unreadable'" class="text-caption text-status-broken">Unreadable</span>
-              <span v-else-if="group.kindState === 'partial'" class="text-caption text-status-drifted">Partial</span>
-            </div>
-
-            <div
-              v-if="group.kindState === 'unreadable'"
-              class="mx-(--ah-space-6) mb-(--ah-space-4) flex items-center gap-(--ah-space-3) border-l border-status-broken bg-surface-raised px-(--ah-space-4) py-(--ah-space-3) text-small text-text-muted"
-              data-testid="plugin-group-unreadable"
-            >
-              <TriangleAlert class="size-(--ah-type-caption-size) shrink-0 text-status-broken" aria-hidden="true" />
-              <span v-if="group.rows.length === 0">
-                Could not read this agent’s plugin source. That kind is unknown, not empty.
-              </span>
-              <span v-else> Could not read one of this agent’s plugin sources, so this list may be incomplete. </span>
-              <span class="flex-1" />
-              <Button
-                v-if="failedSourceId(group) !== undefined"
-                variant="secondary"
-                size="sm"
-                data-testid="plugin-group-reveal"
-                @click="revealFailedSource(group)"
-              >
-                Reveal in Finder
-              </Button>
-            </div>
-
-            <p
-              v-else-if="group.kindState === 'partial'"
-              class="mx-(--ah-space-6) mb-(--ah-space-4) text-small text-text-muted"
-              data-testid="plugin-group-partial"
-            >
-              Only part of this agent’s plugin source was read, so this list may be incomplete.
-            </p>
-
-            <ul v-if="group.rows.length > 0" class="px-(--ah-space-6) pb-(--ah-space-5)">
-              <li
-                v-for="row in group.rows"
-                :key="row.key"
-                class="flex flex-col gap-(--ah-space-2) border-t border-border py-(--ah-space-4) first:border-t-0"
-                data-testid="plugin-row"
-                :data-plugin-name="row.name"
-              >
-                <div class="flex items-baseline gap-(--ah-space-4)">
-                  <span class="min-w-0 truncate text-base-medium text-text" data-testid="plugin-name">
-                    {{ row.name }}
-                  </span>
-                  <span
-                    v-if="row.version !== undefined"
-                    class="shrink-0 text-small text-text-subtle"
-                    data-testid="plugin-version"
-                  >
-                    {{ row.version }}
-                  </span>
-                  <span
-                    v-if="row.isShadowed"
-                    class="shrink-0 text-caption text-text-subtle"
-                    data-testid="plugin-caption-shadowed"
-                  >
-                    Not loaded — a later source holds this name
-                  </span>
-                  <span class="flex-1" />
-                  <SkillStatus v-if="row.status !== 'detected'" :status="row.status" />
-                  <Button variant="ghost" size="sm" data-testid="plugin-reveal" @click="reveal(row)"> Reveal </Button>
-                </div>
-
-                <p
-                  v-if="row.description !== undefined"
-                  class="max-w-prose text-small text-text-muted"
-                  data-testid="plugin-description"
+        <!-- The list column carries the section header: title, count, the
+             read-only sentence, search and the agent chips stay put while the
+             rows scroll (`docs/product/plugins-ux.md`, Composition). -->
+        <div class="shrink-0 px-5 pt-6 pb-3">
+          <PageHeader>
+            <template #title>
+              <span class="flex flex-wrap items-baseline gap-2">
+                Plugins
+                <span
+                  class="ds-tabular inline-flex h-6 items-center rounded-pill bg-canvas px-2.5 text-small text-ink-muted"
+                  aria-hidden="true"
+                  data-testid="plugins-count"
                 >
-                  {{ row.description }}
-                </p>
+                  {{ countLabel }}
+                </span>
+              </span>
+            </template>
+            <template #breadcrumbs>
+              <span>Inventory</span>
+              <span class="px-1.5">›</span>
+              <span>Plugins</span>
+            </template>
+            <template #description>
+              Plugin bundles from your coding agents. Read-only — Agent Hub never writes one.
+            </template>
+          </PageHeader>
 
-                <p v-if="row.problem !== undefined" class="text-small text-text-muted" data-testid="plugin-problem">
-                  <span class="text-status-broken">Broken.</span>
-                  {{ problemCopy(row.problem, 'plugin') }}
-                </p>
+          <div ref="filterWrap" class="mt-4">
+            <SearchField v-model="filter" placeholder="Search plugins…" shortcut="⌘F" data-testid="plugins-filter" />
+          </div>
 
-                <code class="block font-mono text-mono break-all text-text-subtle" data-testid="plugin-path">
-                  {{ row.path }}
-                </code>
-              </li>
-            </ul>
-          </section>
-        </div>
-      </template>
-
-      <div
-        v-else-if="surface.kind === 'no-scan'"
-        class="flex flex-col items-start gap-(--ah-space-4)"
-        data-testid="plugins-no-scan"
-      >
-        <p class="text-small text-text-muted">No scan has finished yet, so there is nothing to list.</p>
-        <Button variant="outline" size="sm" data-testid="plugins-rescan" @click="rescan">Rescan</Button>
-      </div>
-
-      <div
-        v-else-if="surface.kind === 'no-agents'"
-        class="flex flex-col gap-(--ah-space-3)"
-        data-testid="plugins-no-agents"
-      >
-        <h2 class="text-title-3 text-text">No agents are selected</h2>
-        <p class="max-w-3xl text-small text-text-muted">
-          Agent Hub reads only the agents you select, so nothing was looked at. Select at least one agent in Settings →
-          Agents.
-        </p>
-      </div>
-
-      <div v-else class="flex flex-col gap-(--ah-space-5)" data-testid="plugins-empty">
-        <div class="flex flex-col gap-(--ah-space-3)">
-          <h2 class="text-title-3 text-text">No plugins found</h2>
-          <p v-if="surface.sources.length > 0" class="max-w-3xl text-small text-text-muted">
-            No plugins were found in the plugin folders the selected agents read on this Mac:
-          </p>
-          <p v-else class="max-w-3xl text-small text-text-muted" data-testid="plugins-empty-no-source">
-            No plugin folder was read, because none of the selected agents are available on this Mac. Launch one once,
-            then rescan.
-          </p>
-        </div>
-
-        <div class="flex flex-col gap-(--ah-space-4)">
-          <div
-            v-for="source in surface.sources"
-            :key="`${source.agentId}:${source.sourceId}`"
-            class="flex flex-col gap-(--ah-space-2) rounded-lg border border-border bg-surface-raised p-(--ah-space-5)"
-            data-testid="plugin-source"
-          >
-            <span class="text-small text-text-muted">{{ source.agentName }}</span>
-            <code class="font-mono text-mono break-all text-text-subtle">{{ source.path }}</code>
-            <div class="mt-(--ah-space-2) self-start">
-              <Button
-                variant="secondary"
-                size="sm"
-                data-testid="plugin-source-reveal"
-                @click="revealSource(source.agentId, source.sourceId)"
-              >
-                Reveal in Finder
-              </Button>
-            </div>
+          <!-- The chips narrow the same rows the field searches. Each count is
+               taken after the text filter, so a chip never promises a row the
+               query hid, and neither filter touches the route. -->
+          <div class="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="Filter by agent">
+            <button
+              v-for="entry in facets"
+              :key="entry.id"
+              type="button"
+              class="ds-interactive inline-flex h-6 items-center gap-1.5 rounded-pill px-2.5 text-small font-medium"
+              :class="facet === entry.id ? 'bg-accent text-on-accent' : 'bg-canvas text-ink-muted hover:bg-accent-tint'"
+              :aria-pressed="facet === entry.id"
+              :data-facet="entry.id"
+              @click="facet = entry.id"
+            >
+              {{ entry.label }}
+              <span class="ds-tabular">{{ entry.count ?? '—' }}</span>
+            </button>
           </div>
         </div>
 
-        <Button variant="outline" size="sm" class="self-start" data-testid="plugins-rescan" @click="rescan">
-          Rescan
-        </Button>
-      </div>
+        <div ref="rowsArea" class="min-h-0 flex-1 overflow-y-auto px-3 pb-3" data-testid="plugins-rows-area">
+          <div
+            v-if="store.isScanning"
+            role="status"
+            class="mb-2 flex flex-col gap-2 rounded-row bg-canvas px-3 py-2"
+            data-testid="plugins-scanning"
+          >
+            <p class="text-small text-ink-muted">
+              <span class="font-medium text-ink">Scanning…</span>
+              the list below is from the last completed scan.
+            </p>
+            <ProgressBar />
+            <span class="truncate font-mono text-mono text-ink-subtle">{{ progressLabel }}</span>
+          </div>
+
+          <EmptyState
+            v-if="surface.kind === 'no-scan' && !store.isScanning"
+            class="mx-1"
+            data-testid="plugins-empty-list"
+          >
+            <template #icon>
+              <Box :size="24" :stroke-width="1.5" aria-hidden="true" />
+            </template>
+            <template #title>No scan yet</template>
+            <template #description>Nothing has been read yet. The first scan fills this list in.</template>
+            <template #action>
+              <Button variant="secondary" size="sm" data-testid="plugins-rescan" @click="rescan">Rescan</Button>
+            </template>
+          </EmptyState>
+
+          <EmptyState v-else-if="surface.kind === 'no-agents'" class="mx-1" data-testid="plugins-no-agents">
+            <template #icon>
+              <Box :size="24" :stroke-width="1.5" aria-hidden="true" />
+            </template>
+            <template #title>No agents are selected</template>
+            <template #description
+              >Nothing was read. Select at least one agent, and the next scan fills this list in.</template
+            >
+            <template #action>
+              <Button as-child variant="secondary" size="sm">
+                <RouterLink to="/settings/agents">Settings → Agents</RouterLink>
+              </Button>
+            </template>
+          </EmptyState>
+
+          <EmptyState
+            v-else-if="surface.kind === 'rows' && surface.rows.length === 0 && surface.sources.length === 0"
+            class="mx-1"
+            data-testid="plugins-empty-list"
+          >
+            <template #icon>
+              <Box :size="24" :stroke-width="1.5" aria-hidden="true" />
+            </template>
+            <template #title>No plugin folder was read</template>
+            <template #description>
+              None of the selected agents are available on this Mac. Launch one once, then rescan.
+            </template>
+            <template #action>
+              <Button variant="secondary" size="sm" data-testid="plugins-rescan" @click="rescan">Rescan</Button>
+            </template>
+          </EmptyState>
+
+          <EmptyState
+            v-else-if="surface.kind === 'rows' && surface.rows.length === 0"
+            class="mx-1"
+            data-testid="plugins-empty-list"
+          >
+            <template #icon>
+              <Box :size="24" :stroke-width="1.5" aria-hidden="true" />
+            </template>
+            <template #title>No plugins found</template>
+            <template #description>
+              <span>No plugin bundles were found in the plugin folders the selected agents read on this Mac:</span>
+              <span class="mt-2 flex flex-col gap-y-0.5 font-mono text-mono text-ink-subtle">
+                <span v-for="folder in folderPaths" :key="folder">{{ folder }}</span>
+              </span>
+            </template>
+            <template #action>
+              <Button variant="secondary" size="sm" data-testid="plugins-rescan" @click="rescan">Rescan</Button>
+            </template>
+          </EmptyState>
+
+          <template v-else-if="surface.kind === 'rows'">
+            <div
+              v-if="visibleRows.length === 0"
+              class="mx-1 flex flex-col items-start gap-2 rounded-row bg-canvas px-3 py-3"
+              data-testid="plugins-no-match"
+            >
+              <p class="text-small text-ink-muted">{{ noMatchCopy }}</p>
+              <Button variant="ghost" size="sm" data-testid="plugins-clear-filter" @click="clearNoMatch">
+                {{ clearLabel }}
+              </Button>
+            </div>
+
+            <div v-else class="flex flex-col gap-2" data-testid="plugins-rows">
+              <div
+                v-for="row in visibleRows"
+                :key="row.key"
+                class="rounded-card border border-border"
+                :class="isSelected(row) ? 'bg-accent-tint' : 'bg-surface'"
+                :data-selected="isSelected(row) ? 'true' : undefined"
+                data-testid="plugin-row"
+                :data-plugin-key="row.key"
+              >
+                <div class="flex items-start gap-3 p-3">
+                  <RouterLink
+                    :to="{ name: 'plugin-detail', params: paramsFor(row) }"
+                    class="flex min-w-0 flex-1 items-start gap-3 rounded-row"
+                    data-testid="plugin-row-link"
+                  >
+                    <IconTile size="md" tone="neutral" class="mt-0.5">
+                      <Box :size="16" :stroke-width="1.5" aria-hidden="true" />
+                    </IconTile>
+
+                    <span class="flex min-w-0 flex-1 flex-col">
+                      <span class="flex min-w-0 items-baseline gap-2">
+                        <span class="truncate text-base-medium text-ink" data-testid="plugin-name">{{ row.name }}</span>
+                        <span v-if="row.version !== undefined" class="shrink-0 text-small text-ink-subtle">
+                          {{ row.version }}
+                        </span>
+                        <SkillStatus v-if="row.status === 'broken' || row.status === 'drifted'" :status="row.status" />
+                      </span>
+
+                      <span v-if="row.isShadowed" class="mt-0.5 text-small text-ink-subtle">
+                        Not loaded — a later source holds this name
+                      </span>
+
+                      <span
+                        v-if="row.description !== undefined"
+                        class="mt-1 line-clamp-2 text-small text-ink-muted"
+                        data-testid="plugin-description"
+                      >
+                        {{ row.description }}
+                      </span>
+
+                      <span
+                        v-if="row.problem !== undefined"
+                        class="mt-1 line-clamp-2 text-small text-ink-muted"
+                        data-testid="plugin-problem"
+                      >
+                        {{ problemCopy(row.problem, 'plugin') }}
+                      </span>
+
+                      <span class="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                        <PluginContents :plugin="row" variant="inline" />
+                        <span class="min-w-0 truncate font-mono text-mono text-ink-subtle">{{ row.path }}</span>
+                      </span>
+                    </span>
+                  </RouterLink>
+
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    class="shrink-0"
+                    :title="`Reveal ${row.name} in Finder`"
+                    data-testid="plugin-reveal"
+                    :data-plugin-key="row.key"
+                    @click="reveal(row)"
+                  >
+                    Reveal
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </template>
+        </div>
+      </section>
+
+      <section
+        class="min-w-0 flex-1 overflow-y-auto bg-canvas p-4"
+        tabindex="-1"
+        aria-label="Plugin detail"
+        data-testid="plugins-detail-pane"
+      >
+        <RouterView />
+      </section>
     </div>
   </main>
 </template>
 
 <script setup lang="ts">
-import { TriangleAlert } from '@lucide/vue'
+import { Box } from '@lucide/vue'
 import { computed, nextTick, ref, watch } from 'vue'
-import { RouterLink, useRoute } from 'vue-router'
+import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 
-import type { AgentId } from '../../../shared/agents'
+import { agentRank, type AgentId } from '../../../shared/agents'
+import { normaliseResourceName } from '../../../shared/scan'
 import { revealInFinder } from '../bridge/client'
+import PluginContents from '../components/PluginContents/PluginContents.vue'
+import PluginSourceWarnings from '../components/PluginSourceWarnings/PluginSourceWarnings.vue'
 import SkillStatus from '../components/SkillStatus/SkillStatus.vue'
 import Button from '../components/ui/Button/Button.vue'
-import { useHighlight } from '../composables/useHighlight'
-import { useScanFreshness } from '../composables/useScanFreshness'
-import type { PluginGroup, PluginRow } from '../derive/plugins'
+import EmptyState from '../components/ui/EmptyState/EmptyState.vue'
+import IconTile from '../components/ui/IconTile/IconTile.vue'
+import PageHeader from '../components/ui/PageHeader/PageHeader.vue'
+import ProgressBar from '../components/ui/ProgressBar/ProgressBar.vue'
+import SearchField from '../components/ui/SearchField/SearchField.vue'
+import { agentDisplayName } from '../derive/agents'
+import { plural } from '../derive/plugin-contents'
+import type { PluginRow, PluginWarning } from '../derive/plugins'
 import { problemCopy } from '../derive/problem-copy'
 import { useAppStateStore } from '../stores/app-state'
+import { useListKeys } from '../composables/useListKeys'
+import { searchInputIn, useSearchFilter } from '../composables/useSearchFilter'
 
-/**
- * The read-only plugin inventory (`docs/product/scope.md`, Plugins): one group
- * per agent, the manifest's name, version and description where the adapter
- * reports full detail, the location, and Reveal. OpenCode's JS/TS modules are
- * summary detail, so they appear by name and location rather than being
- * omitted; an unreadable source degrades its own group and leaves the others.
- *
- * There is no enable, disable, install or remove action here — every button is
- * Reveal or Rescan — and the Dashboard's attention link lands on the group it
- * names, where it is scrolled into view and emphasised once.
- */
+// The section is one fixed-width list column and a detail pane. The route is
+// the selection; the search field and the agent facet are view state, so
+// neither can move the route or blank the detail. The list is flat because an
+// Installation is the row, not an agent (`docs/product/plugins-ux.md`).
 const store = useAppStateStore()
 const route = useRoute()
-const freshness = useScanFreshness()
+const router = useRouter()
 
 const surface = computed(() => store.plugins)
+const rows = computed<readonly PluginRow[]>(() => (surface.value.kind === 'rows' ? surface.value.rows : []))
+const warnings = computed<readonly PluginWarning[]>(() => (surface.value.kind === 'rows' ? surface.value.warnings : []))
+
+const facet = ref<'all' | AgentId>('all')
+const filterWrap = ref<HTMLElement | null>(null)
+const rowsArea = ref<HTMLElement | null>(null)
+
+const { filter, query, clearLabel } = useSearchFilter()
+
+const textRows = computed(() =>
+  query.value === ''
+    ? rows.value
+    : rows.value.filter(
+        (row) =>
+          row.name.toLowerCase().includes(query.value) ||
+          (row.description?.toLowerCase().includes(query.value) ?? false),
+      ),
+)
+
+const agentNames = computed(() => {
+  const names = new Map<AgentId, string>()
+  for (const row of rows.value) names.set(row.agentId, row.agentName)
+  for (const warning of warnings.value) names.set(warning.agentId, warning.agentName)
+  return names
+})
+
+const unreadableAgents = computed(
+  () => new Set(warnings.value.filter((warning) => warning.reason === 'unreadable').map((warning) => warning.agentId)),
+)
+
+const facets = computed(() => {
+  const ids = [...agentNames.value.keys()].sort((left, right) => agentRank(left) - agentRank(right))
+  return [
+    { id: 'all' as const, label: 'All', count: textRows.value.length },
+    ...ids.map((id) => ({
+      id,
+      label: agentNames.value.get(id) ?? id,
+      count: unreadableAgents.value.has(id) ? null : textRows.value.filter((row) => row.agentId === id).length,
+    })),
+  ]
+})
+
+const visibleRows = computed(() =>
+  facet.value === 'all' ? textRows.value : textRows.value.filter((row) => row.agentId === facet.value),
+)
+
+const countLabel = computed(() => plural(rows.value.length, 'plugin', 'plugins'))
+
+const folderPaths = computed(() => {
+  if (surface.value.kind !== 'rows') return []
+  const paths = surface.value.sources.filter((source) => source.isFolder).map((source) => source.path)
+  return [...new Set(paths)]
+})
+
+const noMatchCopy = computed(() => {
+  if (query.value !== '') return `No plugins match “${filter.value.trim()}”.`
+  if (facet.value !== 'all') return `No ${agentNames.value.get(facet.value) ?? facet.value} plugins.`
+  return 'No plugins in this scan.'
+})
+
+const progressLabel = computed(() => {
+  const progress = store.scanProgress
+  if (progress === null) return ''
+  return `${agentDisplayName(store.state?.adapters ?? [], progress.agentId)} · ${progress.sourceId}`
+})
+
+const isSelected = (row: PluginRow): boolean => {
+  if (route.name !== 'plugin-detail') return false
+  const version = route.params.version
+  return (
+    route.params.agent === row.agentId &&
+    normaliseResourceName(String(route.params.name)) === normaliseResourceName(row.name) &&
+    (typeof version !== 'string' || version === row.version)
+  )
+}
+
+const paramsFor = (row: PluginRow) => ({
+  agent: row.agentId,
+  name: row.name,
+  ...(row.version === undefined ? {} : { version: row.version }),
+})
+
+const searchInput = (): HTMLInputElement | null => searchInputIn(filterWrap.value)
+
+const clearFilter = (): void => {
+  filter.value = ''
+  facet.value = 'all'
+  searchInput()?.blur()
+}
+
+const clearNoMatch = (): void => {
+  if (query.value === '') facet.value = 'all'
+  else clearFilter()
+  void nextTick(() => searchInput()?.focus())
+}
 
 const rescan = (): void => {
   void store.startScan()
-}
-
-const revealSource = (agentId: AgentId, sourceId: string): void => {
-  void revealInFinder({ kind: 'source', agentId, sourceId })
 }
 
 const reveal = (row: PluginRow): void => {
@@ -238,47 +382,24 @@ const reveal = (row: PluginRow): void => {
   })
 }
 
-/**
- * The link's `?source=` names the Installation that raised the condition, so it
- * is the best hint when a degraded group offers Reveal. It is trusted only when
- * it really is one of this agent's plugin sources; otherwise the scan's own
- * problem matching decides, and the button is hidden if neither knows.
- */
-const namedSourceId = (agentId: AgentId): string | undefined => {
-  const requested = route.query.source
-  if (typeof requested !== 'string') return undefined
-
-  const descriptor = store.state?.adapters.find((adapter) => adapter.agentId === agentId)
-  return descriptor?.sources.some((source) => source.kind === 'plugin' && source.id === requested)
-    ? requested
-    : undefined
+/** A link or a route push can select a row below the fold; bring it into view. */
+const revealSelection = (): void => {
+  rowsArea.value?.querySelector<HTMLElement>('[data-selected="true"]')?.scrollIntoView({ block: 'center' })
 }
 
-const failedSourceId = (group: PluginGroup): string | undefined =>
-  namedSourceId(group.agentId) ?? group.unreadableSourceId
+watch(
+  () => route.fullPath,
+  () => void nextTick(revealSelection),
+)
 
-const revealFailedSource = (group: PluginGroup): void => {
-  const sourceId = failedSourceId(group)
-  if (sourceId !== undefined) revealSource(group.agentId, sourceId)
+const clearSelection = (): void => {
+  if (route.name === 'plugin-detail') void router.replace({ name: 'plugins' })
 }
 
-// The query names the group an attention row came from; it is evidence, not
-// state, so it scrolls once and fades rather than filtering the inventory.
-const groupsRoot = ref<HTMLElement | null>(null)
-const { highlighted: emphasizedAgent, highlight } = useHighlight()
-
-const emphasizeGroup = async (): Promise<void> => {
-  const agentId = route.query.agent
-  if (typeof agentId !== 'string') return
-  if (surface.value.kind !== 'groups') return
-
-  const named = surface.value.groups.find((group) => group.agentId === agentId)
-  if (named === undefined) return
-
-  await nextTick()
-  const group = groupsRoot.value?.querySelector<HTMLElement>(`[data-plugin-agent="${named.agentId}"]`) ?? null
-  highlight(named.agentId, group)
-}
-
-watch(() => [route.query.agent, surface.value.kind], emphasizeGroup, { immediate: true })
+useListKeys({
+  searchInput,
+  clearFilters: clearFilter,
+  hasFilters: () => query.value !== '' || facet.value !== 'all',
+  clearSelection,
+})
 </script>

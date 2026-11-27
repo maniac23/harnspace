@@ -306,20 +306,40 @@ test('the Agents screen renders every registry agent with paths, counts, availab
   await expect(copilot.getByTestId('agent-count-skill')).toHaveText('0')
 })
 
-test('the Plugins screen groups by agent with the manifest facts and Reveal', async () => {
+test('the Plugins screen lists the bundle and opens its detail', async () => {
   await app.evaluate(async ({ BrowserWindow }) => {
     await BrowserWindow.getAllWindows()[0]?.loadURL('app://agent-hub/plugins')
   })
 
   await expect(page.getByTestId('plugins')).toBeVisible()
-  await expect(page.getByTestId('plugin-group')).toHaveCount(1)
+  await expect(page.getByTestId('plugins-list')).toBeVisible()
+  await expect(page.getByTestId('plugin-row')).toHaveCount(1)
 
-  const claude = page.locator('[data-plugin-agent="claude-code"]')
-  await expect(claude.getByTestId('plugin-name')).toHaveText('build-tools')
-  await expect(claude.getByTestId('plugin-version')).toHaveText('1.2.0')
-  await expect(claude.getByTestId('plugin-description')).toHaveText('Lint and bundle a release.')
-  await expect(claude.getByTestId('plugin-path')).toHaveText('~/.claude/plugins/build-tools')
-  await expect(claude.getByTestId('plugin-reveal')).toBeVisible()
+  const row = page.getByTestId('plugin-row')
+  await expect(row.getByTestId('plugin-name')).toHaveText('build-tools')
+  await expect(row).toContainText('1.2.0')
+  await expect(row.getByTestId('plugin-description')).toHaveText('Lint and bundle a release.')
+  await expect(row).toContainText('~/.claude/plugins/build-tools')
+  await expect(row).toContainText('Nothing inside.')
+  await expect(row.getByTestId('plugin-reveal')).toBeVisible()
+
+  await row.getByTestId('plugin-row-link').click()
+
+  await expect(page).toHaveURL('app://agent-hub/plugins/claude-code/build-tools/1.2.0')
+  await expect(page.getByTestId('plugin-detail-name')).toHaveText('build-tools')
+  await expect(page.getByTestId('plugin-detail-description')).toHaveText('Lint and bundle a release.')
+  await expect(page.getByTestId('plugin-detail-path')).toHaveText('~/.claude/plugins/build-tools')
+  await expect(page.getByTestId('plugin-last-modified')).toBeVisible()
+  await expect(page.getByTestId('plugins-detail-pane').getByTestId('plugin-contents-fallback')).toHaveText(
+    'Nothing inside — no skills, commands, subagents, hooks or MCP servers.',
+  )
+
+  await expect(page.getByTestId('plugin-preview')).toContainText('# Build-tools')
+  await expect(page.getByTestId('plugin-preview')).toContainText('Lint and bundle a release.')
+  await page.locator('[data-preview="manifest"]').click()
+  await expect(page.getByTestId('plugin-preview')).toContainText('"name": "build-tools"')
+  await expect(page.getByTestId('plugin-preview')).toContainText('"version": "1.2.0"')
+
   await expect(page.getByRole('button', { name: /enable|disable|install|remove/i })).toHaveCount(0)
 })
 

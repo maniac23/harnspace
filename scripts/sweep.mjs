@@ -791,9 +791,9 @@ const partStates = async () => {
       }
       await visit(page, '/plugins')
       errorSeen.plugins = {
-        groups: await page.getByTestId('plugin-group').count(),
-        unreadable: await page.getByTestId('plugin-group-unreadable').allTextContents(),
-        reveal: await page.getByTestId('plugin-group-reveal').count(),
+        rows: await page.getByTestId('plugin-row').count(),
+        warnings: await page.getByTestId('plugins-source-warning').allTextContents(),
+        reveal: await page.getByTestId('plugins-source-warning').getByRole('button').count(),
       }
       await visit(page, '/mcp')
       errorSeen.mcp = {
@@ -828,7 +828,7 @@ const partStates = async () => {
         setupNoAgentsSeen: emptySeen.setup.noAgents,
         skillsErrorSeen: errorSeen.skills.emptyOrError && /incomplete/.test(errorSeen.skills.text),
         agentErrorSeen: errorSeen.agents.errorRows > 0 && errorSeen.agents.reveal > 0,
-        pluginsErrorSeen: errorSeen.plugins.unreadable.length > 0 && errorSeen.plugins.reveal > 0,
+        pluginsErrorSeen: errorSeen.plugins.warnings.length > 0 && errorSeen.plugins.reveal > 0,
         mcpErrorSeen: errorSeen.mcp.unreadableColumns > 0 || errorSeen.mcp.unknownCells > 0,
         dashboardErrorSeen: errorSeen.dashboard.unreadable,
       },

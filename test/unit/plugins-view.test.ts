@@ -14,10 +14,10 @@ import { routes } from '../../src/renderer/src/router'
 import { useAppStateStore } from '../../src/renderer/src/stores/app-state'
 
 /**
- * The Plugins screen against the renderer store (`docs/product/plan.md`, M2):
- * grouped by agent, manifest name, version, description and Reveal; OpenCode's
- * modules by name and location; an unreadable source degrading its group only;
- * and no enable, disable or write action anywhere.
+ * `docs/product/plugins-ux.md`'s interaction list, mounted against the
+ * renderer store: one flat list, search and the agent facet, the route as the
+ * selection, the detail's three contents sentences, and no write action
+ * anywhere. The store is fed one pushed state; no channel is mocked.
  */
 
 const adapters = [claudeCodeDescriptor, codexDescriptor, opencodeDescriptor]
@@ -42,6 +42,11 @@ const installation = (overrides: Partial<Installation> = {}): Installation => ({
   ...overrides,
 })
 
+const bundle = {
+  contents: { skills: 2, commands: 1, agents: 0, hooks: 0, mcpServers: 0 },
+  modifiedAt: '2026-11-20T12:00:00.000Z',
+}
+
 const resource = (overrides: Partial<ParsedResource> = {}): ParsedResource => ({
   agentId: 'claude-code',
   kind: 'plugin',
@@ -50,6 +55,7 @@ const resource = (overrides: Partial<ParsedResource> = {}): ParsedResource => ({
   name: 'build-tools',
   path: '~/.claude/plugins/build-tools',
   manifest: { name: 'build-tools', version: '1.2.0', description: 'Lint and bundle a release.' },
+  bundle,
   ...overrides,
 })
 
@@ -163,39 +169,187 @@ const mountWithState = async (state: AppState | null, path = '/plugins'): Promis
 
 const mountPlugins = (scan: ScanResult, path = '/plugins'): Promise<Mounted> => mountWithState(appState(scan), path)
 
+const keydown = (target: EventTarget, key: string, init: KeyboardEventInit = {}): void => {
+  target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init }))
+}
+
+const rowNames = (wrapper: VueWrapper) => wrapper.findAll('[data-testid="plugin-name"]').map((name) => name.text())
+
 afterEach(() => {
   for (const wrapper of mounted.splice(0)) wrapper.unmount()
 })
 
 describe('the Plugins screen', () => {
-  it('groups plugins by agent with the manifest name, version, description, location and Reveal', async () => {
+  it('lists one row per Installation in scan order, with the manifest facts and Reveal', async () => {
     const { wrapper } = await mountPlugins(baseScan())
 
-    const groups = wrapper.findAll('[data-testid="plugin-group"]')
-    expect(groups.map((group) => group.attributes('data-plugin-agent'))).toEqual(['claude-code', 'codex', 'opencode'])
+    expect(wrapper.get('[data-testid="plugins-list"]').classes()).toEqual(
+      expect.arrayContaining(['w-list-wide', 'max-w-1/2']),
+    )
+    expect(wrapper.get('[data-testid="plugins-count"]').text()).toBe('4 plugins')
+    expect(rowNames(wrapper)).toEqual(['build-tools', 'review-pack', '@scope/lint', 'guard'])
 
-    const claude = groups[0]
-    expect(claude?.get('[data-testid="plugin-group-name"]').text()).toBe('Claude Code')
-    expect(claude?.get('[data-testid="plugin-group-count"]').text()).toBe('1 plugin')
-    expect(claude?.get('[data-testid="plugin-name"]').text()).toBe('build-tools')
-    expect(claude?.get('[data-testid="plugin-version"]').text()).toBe('1.2.0')
-    expect(claude?.get('[data-testid="plugin-description"]').text()).toBe('Lint and bundle a release.')
-    expect(claude?.get('[data-testid="plugin-path"]').text()).toBe('~/.claude/plugins/build-tools')
-    expect(claude?.get('[data-testid="plugin-reveal"]').text()).toBe('Reveal')
+    const first = wrapper.findAll('[data-testid="plugin-row"]')[0]
+    expect(first?.attributes('data-plugin-key')).toContain('claude-code:plugins-root')
+    expect(first?.get('[data-testid="plugin-name"]').text()).toBe('build-tools')
+    expect(first?.text()).toContain('1.2.0')
+    expect(first?.get('[data-testid="plugin-description"]').text()).toBe('Lint and bundle a release.')
+    expect(first?.text()).toContain('~/.claude/plugins/build-tools')
+    expect(first?.text()).toContain('2 skills')
+    expect(first?.get('[data-testid="plugin-reveal"]').text()).toBe('Reveal')
+    // Reveal is a sibling of the link, never a control inside it.
+    expect(first?.get('[data-testid="plugin-reveal"]').element.closest('a')).toBeNull()
+    expect(wrapper.find('[data-testid="plugin-group"]').exists()).toBe(false)
   })
 
-  it('lists OpenCode’s modules by name and location, with no version or description', async () => {
+  it('opens the detail from the row and keeps the selection as the route', async () => {
+    const { wrapper, router } = await mountPlugins(baseScan())
+
+    await wrapper.get('[data-testid="plugin-row-link"]').trigger('click')
+    await flushPromises()
+
+    expect(router.currentRoute.value.fullPath).toBe('/plugins/claude-code/build-tools/1.2.0')
+    expect(wrapper.get('[data-testid="plugin-detail-name"]').text()).toBe('build-tools')
+    expect(wrapper.get('[data-testid="plugin-detail-description"]').text()).toBe('Lint and bundle a release.')
+    expect(wrapper.get('[data-testid="plugin-source"]').text()).toContain('Claude Code')
+    expect(wrapper.get('[data-testid="plugin-detail-path"]').text()).toBe('~/.claude/plugins/build-tools')
+    expect(wrapper.get('[data-testid="plugin-last-modified"]').text()).toBe('20 Nov 2026')
+    expect(wrapper.get('[data-testid="plugin-contents"]').text()).toContain('2 skills')
+    expect(wrapper.get('[data-testid="plugin-contents"]').text()).toContain('1 command')
+    expect(wrapper.get('[data-testid="plugin-preview"]').text()).toContain('# Build-tools')
+    expect(wrapper.findAll('[data-testid="plugin-row"][data-selected="true"]')).toHaveLength(1)
+  })
+
+  it('previews the manifest projection and resets to Overview when the bundle changes', async () => {
+    const { wrapper } = await mountPlugins(baseScan(), '/plugins/claude-code/build-tools/1.2.0')
+
+    await wrapper.get('[data-preview="manifest"]').trigger('click')
+    expect(wrapper.get('[data-testid="plugin-preview"]').text()).toContain('"name": "build-tools"')
+    expect(wrapper.get('[data-testid="plugin-preview"]').text()).toContain('"version": "1.2.0"')
+
+    await wrapper.get('[data-testid="plugin-row-link"][href*="review-pack"]').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.get('[data-preview="overview"]').attributes('aria-pressed')).toBe('true')
+  })
+
+  it('searches names and descriptions, and narrows the agent chips after the text filter', async () => {
     const { wrapper } = await mountPlugins(baseScan())
-    const opencode = wrapper.get('[data-plugin-agent="opencode"]')
 
-    expect(opencode.findAll('[data-testid="plugin-row"]')).toHaveLength(2)
-    expect(opencode.findAll('[data-testid="plugin-name"]').map((name) => name.text())).toEqual(['guard', '@scope/lint'])
-    expect(opencode.get('[data-testid="plugin-path"]').text()).toBe('~/.config/opencode/plugins/guard.ts')
-    expect(opencode.find('[data-testid="plugin-version"]').exists()).toBe(false)
-    expect(opencode.find('[data-testid="plugin-description"]').exists()).toBe(false)
+    await wrapper.get('[data-testid="plugins-filter"]').setValue('lint')
+
+    expect(rowNames(wrapper)).toEqual(['build-tools', '@scope/lint'])
+    expect(wrapper.get('[data-facet="all"]').text()).toContain('2')
+    expect(wrapper.get('[data-facet="codex"]').text()).toContain('0')
+    expect(wrapper.get('[data-facet="opencode"]').text()).toContain('1')
+
+    await wrapper.get('[data-facet="codex"]').trigger('click')
+
+    expect(wrapper.get('[data-testid="plugins-no-match"]').text()).toContain('No plugins match “lint”.')
+    expect(wrapper.get('[data-testid="plugins-clear-filter"]').text()).toBe('Clear the filter')
+
+    await wrapper.get('[data-testid="plugins-clear-filter"]').trigger('click')
+
+    expect((wrapper.get('[data-testid="plugins-filter"]').element as HTMLInputElement).value).toBe('')
+    expect(wrapper.get('[data-facet="all"]').attributes('aria-pressed')).toBe('true')
+    expect(rowNames(wrapper)).toHaveLength(4)
   })
 
-  it('degrades only the group whose plugin source could not be read', async () => {
+  it('keeps the detail and the route when the filter hides the selected row', async () => {
+    const { wrapper, router } = await mountPlugins(baseScan(), '/plugins/claude-code/build-tools/1.2.0')
+
+    await wrapper.get('[data-testid="plugins-filter"]').setValue('review-pack')
+    await flushPromises()
+
+    expect(router.currentRoute.value.fullPath).toBe('/plugins/claude-code/build-tools/1.2.0')
+    expect(wrapper.get('[data-testid="plugin-detail-name"]').text()).toBe('build-tools')
+    expect(rowNames(wrapper)).toEqual(['review-pack'])
+  })
+
+  it('keeps a shadowed row visible, captioned and counted', async () => {
+    const scan = scanOf({
+      installations: [
+        installation(),
+        installation({
+          sourceId: 'plugins-compat',
+          resourcePath: '~/.claude/plugins/compat/build-tools',
+          resolvedPath: '/fixture/.claude/plugins/compat/build-tools',
+          shadowedBy: 'plugins-root',
+        }),
+      ],
+    })
+
+    const { wrapper } = await mountPlugins(scan)
+
+    expect(wrapper.get('[data-testid="plugins-count"]').text()).toBe('2 plugins')
+    expect(wrapper.findAll('[data-testid="plugin-row"]')).toHaveLength(2)
+    expect(wrapper.text()).toContain('Not loaded — a later source holds this name')
+  })
+
+  it('shows Broken and its problem, and says the contents are unknown rather than empty', async () => {
+    const scan = scanOf({
+      installations: [
+        installation({
+          status: 'broken',
+          problem: {
+            code: 'missing-manifest',
+            severity: 'resource-broken',
+            path: '~/.claude/plugins/build-tools/.claude-plugin/plugin.json',
+            message: 'the plugin has no manifest',
+          },
+        }),
+      ],
+      resources: [resource({ manifest: undefined, bundle: undefined })],
+    })
+
+    const { wrapper } = await mountPlugins(scan, '/plugins/claude-code/build-tools')
+
+    expect(wrapper.get('[data-testid="skill-status"]').text()).toBe('Broken')
+    expect(wrapper.get('[data-testid="plugin-problem"]').text()).toContain(
+      'There is no plugin manifest in this folder.',
+    )
+    expect(wrapper.get('[data-testid="plugin-broken-notice"]').text()).toContain('Broken.')
+    expect(wrapper.get('[data-testid="plugins-detail-pane"] [data-testid="plugin-contents-fallback"]').text()).toBe(
+      'Contents unknown — the manifest could not be read.',
+    )
+    expect(wrapper.find('[data-testid="plugin-preview"]').exists()).toBe(false)
+  })
+
+  it('says an empty bundle is empty and still previews its manifest', async () => {
+    const scan = scanOf({
+      resources: [
+        resource({
+          name: 'noop',
+          manifest: { name: 'noop', version: '1.0.0' },
+          bundle: {
+            contents: { skills: 0, commands: 0, agents: 0, hooks: 0, mcpServers: 0 },
+            modifiedAt: '2026-11-20T12:00:00.000Z',
+          },
+        }),
+      ],
+    })
+    scan.installations = [installation({ name: 'noop' })]
+
+    const { wrapper } = await mountPlugins(scan, '/plugins/claude-code/noop')
+
+    expect(wrapper.get('[data-testid="plugins-detail-pane"] [data-testid="plugin-contents-fallback"]').text()).toBe(
+      'Nothing inside — no skills, commands, subagents, hooks or MCP servers.',
+    )
+    expect(wrapper.find('[data-testid="plugin-preview"]').exists()).toBe(true)
+  })
+
+  it('says a summary-only bundle has no manifest to preview', async () => {
+    const { wrapper } = await mountPlugins(baseScan(), '/plugins/opencode/guard')
+
+    expect(wrapper.get('[data-testid="plugin-detail-name"]').text()).toBe('guard')
+    expect(wrapper.get('[data-testid="plugins-detail-pane"] [data-testid="plugin-contents-fallback"]').text()).toBe(
+      'Contents not read — this agent’s plugins have no bundle manifest.',
+    )
+    expect(wrapper.text()).toContain('This agent reads only a name and a location')
+    expect(wrapper.find('[data-testid="plugin-preview"]').exists()).toBe(false)
+  })
+
+  it('warns once for an unreadable source and reads its chip as a dash, not zero', async () => {
     const scan = baseScan()
     scan.agents = scan.agents.map((agent) =>
       agent.agentId === 'codex'
@@ -215,89 +369,73 @@ describe('the Plugins screen', () => {
 
     const { wrapper } = await mountPlugins(scan)
 
-    expect(wrapper.findAll('[data-testid="plugin-group"]')).toHaveLength(3)
-    expect(
-      wrapper.find('[data-plugin-agent="claude-code"]').find('[data-testid="plugin-group-unreadable"]').exists(),
-    ).toBe(false)
-    expect(wrapper.get('[data-plugin-agent="claude-code"]').findAll('[data-testid="plugin-row"]')).toHaveLength(1)
-
-    const codex = wrapper.get('[data-plugin-agent="codex"]')
-    expect(codex.get('[data-testid="plugin-group-unreadable"]').text()).toContain(
-      'Could not read this agent’s plugin source',
-    )
-    expect(codex.find('[data-testid="plugin-group-reveal"]').exists()).toBe(true)
-    expect(codex.find('[data-testid="plugin-row"]').exists()).toBe(false)
+    const warning = wrapper.get('[data-testid="plugins-source-warning"]')
+    expect(warning.text()).toContain('Codex’s plugin folder could not be read')
+    expect(warning.find('button').text()).toBe('Reveal in Finder')
+    expect(wrapper.get('[data-facet="codex"]').text()).toContain('—')
+    expect(wrapper.get('[data-facet="claude-code"]').text()).toContain('1')
   })
 
-  it('offers no enable, disable or write action anywhere', async () => {
+  it('does not navigate from Reveal and names the row it belongs to', async () => {
+    const { wrapper, router } = await mountPlugins(baseScan(), '/plugins/claude-code/build-tools/1.2.0')
+
+    await wrapper.get('[data-testid="plugin-reveal"]').trigger('click')
+    await flushPromises()
+
+    expect(router.currentRoute.value.fullPath).toBe('/plugins/claude-code/build-tools/1.2.0')
+    expect(wrapper.get('[data-testid="plugin-reveal"]').attributes('title')).toBe('Reveal build-tools in Finder')
+  })
+
+  it('clears the filters on Esc before it clears the selection', async () => {
+    const { wrapper, router } = await mountPlugins(baseScan(), '/plugins/claude-code/build-tools/1.2.0')
+    const filter = wrapper.get('[data-testid="plugins-filter"]')
+
+    await filter.setValue('lint')
+    await wrapper.get('[data-facet="claude-code"]').trigger('click')
+
+    keydown(document.body, 'f', { metaKey: true })
+    expect(document.activeElement).toBe(filter.element)
+
+    keydown(filter.element, 'Escape')
+    await flushPromises()
+
+    expect((filter.element as HTMLInputElement).value).toBe('')
+    expect(wrapper.get('[data-facet="all"]').attributes('aria-pressed')).toBe('true')
+    expect(router.currentRoute.value.fullPath).toBe('/plugins/claude-code/build-tools/1.2.0')
+
+    // With focus outside the field, Esc still clears the active filters before
+    // it clears the selection.
+    await filter.setValue('lint')
+    keydown(wrapper.get('[data-testid="plugins-list"]').element, 'Escape')
+    await flushPromises()
+
+    expect((filter.element as HTMLInputElement).value).toBe('')
+    expect(router.currentRoute.value.fullPath).toBe('/plugins/claude-code/build-tools/1.2.0')
+
+    keydown(wrapper.get('[data-testid="plugins-list"]').element, 'Escape')
+    await flushPromises()
+
+    expect(router.currentRoute.value.fullPath).toBe('/plugins')
+    expect(wrapper.get('[data-testid="plugins-placeholder"]').text()).toContain('No plugin selected')
+  })
+
+  it('explains a stale selection and clears it back to the section route', async () => {
+    const { wrapper, router } = await mountPlugins(baseScan(), '/plugins/claude-code/gone')
+
+    expect(wrapper.get('[data-testid="plugin-stale"]').text()).toContain('No longer in the last scan')
+    expect(wrapper.get('[data-testid="plugin-stale"]').text()).toContain('gone')
+
+    await wrapper.get('[data-testid="plugin-stale-clear"]').trigger('click')
+    await flushPromises()
+
+    expect(router.currentRoute.value.fullPath).toBe('/plugins')
+  })
+
+  it('offers no enable, disable, install or remove action anywhere', async () => {
     const { wrapper } = await mountPlugins(baseScan())
 
-    const labels = wrapper.findAll('button').map((button) => button.text())
-    expect(labels.length).toBeGreaterThan(0)
-    for (const label of labels) expect(label).toMatch(/^(Reveal|Reveal in Finder|Rescan)$/)
     expect(wrapper.find('form').exists()).toBe(false)
-    expect(wrapper.find('input').exists()).toBe(false)
-  })
-
-  it('explains a Broken plugin rather than showing only a folder name', async () => {
-    const scan = scanOf({
-      installations: [
-        installation({
-          status: 'broken',
-          problem: {
-            code: 'missing-manifest',
-            severity: 'resource-broken',
-            path: '~/.claude/plugins/build-tools/.claude-plugin/plugin.json',
-            message: 'the plugin has no manifest',
-          },
-        }),
-      ],
-      resources: [resource({ manifest: undefined })],
-    })
-
-    const { wrapper } = await mountPlugins(scan)
-
-    expect(wrapper.get('[data-testid="skill-status"]').text()).toBe('Broken')
-    expect(wrapper.get('[data-testid="plugin-problem"]').text()).toContain(
-      'There is no plugin manifest in this folder.',
-    )
-  })
-
-  it('keeps a readable source’s plugins beside an unreadable sibling and says the list may be short', async () => {
-    const scan = scanOf({
-      agents: [
-        observation({
-          agentId: 'opencode',
-          kinds: { skill: 'empty', plugin: 'unreadable', mcp: 'empty' },
-          counts: { skill: 0, plugin: 1, mcp: 0 },
-        }),
-      ],
-      installations: [
-        installation({
-          agentId: 'opencode',
-          sourceId: 'plugins-config',
-          name: 'guard',
-          resourcePath: '~/.config/opencode/opencode.json',
-          resolvedPath: '/fixture/.config/opencode/opencode.json',
-        }),
-      ],
-      resources: [],
-      problems: [
-        {
-          code: 'source-unreadable',
-          severity: 'kind-unavailable',
-          path: '~/.config/opencode/plugins',
-          message: 'EACCES: permission denied',
-        },
-      ],
-    })
-
-    const { wrapper } = await mountPlugins(scan)
-    const opencode = wrapper.get('[data-plugin-agent="opencode"]')
-
-    expect(opencode.get('[data-testid="plugin-group-unreadable"]').text()).toContain('this list may be incomplete')
-    expect(opencode.findAll('[data-testid="plugin-row"]')).toHaveLength(1)
-    expect(opencode.get('[data-testid="plugin-name"]').text()).toBe('guard')
+    expect(wrapper.text()).not.toMatch(/\b(enable|disable|install plugin|remove plugin)\b/i)
   })
 
   it('says no folder was read when no selected agent is available', async () => {
@@ -315,14 +453,18 @@ describe('the Plugins screen', () => {
 
     const { wrapper } = await mountPlugins(scan)
 
-    expect(wrapper.get('[data-testid="plugins-empty-no-source"]').text()).toContain('No plugin folder was read')
-    expect(wrapper.find('[data-testid="plugin-source"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="plugins-empty-list"]').text()).toContain('No plugin folder was read')
   })
 
   it('names every plugin folder that was read when nothing is installed', async () => {
     const scan = scanOf({
       agents: [
         observation({
+          kinds: { skill: 'empty', plugin: 'empty', mcp: 'empty' },
+          counts: { skill: 0, plugin: 0, mcp: 0 },
+        }),
+        observation({
+          agentId: 'opencode',
           kinds: { skill: 'empty', plugin: 'empty', mcp: 'empty' },
           counts: { skill: 0, plugin: 0, mcp: 0 },
         }),
@@ -333,15 +475,18 @@ describe('the Plugins screen', () => {
 
     const { wrapper } = await mountPlugins(scan)
 
-    expect(wrapper.get('[data-testid="plugins-empty"]').text()).toContain('No plugins found')
-    expect(wrapper.get('[data-testid="plugin-source"]').text()).toContain('Claude Code')
-    expect(wrapper.get('[data-testid="plugin-source"]').text()).toContain('~/.claude/plugins')
-    expect(wrapper.get('[data-testid="plugins-empty"]').text()).toContain('Rescan')
+    const empty = wrapper.get('[data-testid="plugins-empty-list"]')
+    expect(empty.text()).toContain('No plugins found')
+    expect(empty.text()).toContain('~/.claude/plugins')
+    expect(empty.text()).toContain('~/.config/opencode/plugins')
+    expect(empty.text()).not.toContain('opencode.json')
+    expect(empty.text()).toContain('Rescan')
   })
 
-  it('is the no-scan state before the first import, and no-agents with an empty selection', async () => {
+  it('is the no-scan state before the first import and no-agents with an empty selection', async () => {
     const { wrapper: withoutScan } = await mountWithState(null)
-    expect(withoutScan.get('[data-testid="plugins-no-scan"]').text()).toContain('No scan has finished yet')
+    expect(withoutScan.get('[data-testid="plugins-empty-list"]').text()).toContain('No scan yet')
+    expect(withoutScan.get('[data-testid="plugins-placeholder"]').text()).toContain('No plugin selected')
     withoutScan.unmount()
 
     const { wrapper } = await mountWithState({
@@ -349,12 +494,5 @@ describe('the Plugins screen', () => {
       settings: { theme: 'system', agentSelection: [] },
     })
     expect(wrapper.get('[data-testid="plugins-no-agents"]').text()).toContain('No agents are selected')
-  })
-
-  it('emphasises the group an attention link names', async () => {
-    const { wrapper } = await mountPlugins(baseScan(), '/plugins?agent=codex&source=plugins-root')
-
-    expect(wrapper.get('[data-plugin-agent="codex"]').classes()).toContain('bg-accent-tint')
-    expect(wrapper.get('[data-plugin-agent="claude-code"]').classes()).not.toContain('bg-accent-tint')
   })
 })

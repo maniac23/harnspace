@@ -1,3 +1,5 @@
+import { utimesSync } from 'node:fs'
+
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { scan, type ScanOptions } from '../../src/main/scan/scan'
@@ -302,6 +304,89 @@ describe('five agents, three kinds', () => {
     expect(result.problems).toEqual([
       expect.objectContaining({ code: 'missing-manifest', severity: 'resource-broken' }),
     ])
+  })
+
+  it('counts a bundle from its own folders and files, dated by its newest file', () => {
+    const fixture = fixtureHome()
+    makeAvailable(fixture, '.claude')
+    writeManifest(fixture, '.claude/plugins/build-tools/.claude-plugin/plugin.json', {
+      name: 'build-tools',
+      version: '1.2.0',
+    })
+    writeSkill(fixture, '.claude/plugins/build-tools/skills/lint', 'lint')
+    writeSkill(fixture, '.claude/plugins/build-tools/skills/bundle', 'bundle')
+    fixture.write('.claude/plugins/build-tools/commands/release.md', 'release')
+    fixture.write('.claude/plugins/build-tools/agents/reviewer.md', 'reviewer')
+    fixture.write(
+      '.claude/plugins/build-tools/mcp.json',
+      JSON.stringify({ mcpServers: { database: { command: 'run' }, api: { url: 'https://example.test' } } }),
+    )
+    const hooks = fixture.write(
+      '.claude/plugins/build-tools/hooks/hooks.json',
+      JSON.stringify({ hooks: { PreToolUse: [], Stop: [] } }),
+    )
+    const newest = new Date('2027-01-02T03:04:05.000Z')
+    utimesSync(hooks, newest, newest)
+
+    const result = scanFixture(fixture, { selection: ['claude-code'] })
+    const resource = result.resources.find((candidate) => candidate.name === 'build-tools')
+
+    expect(resource?.bundle).toEqual({
+      contents: { skills: 2, commands: 1, agents: 1, hooks: 2, mcpServers: 2 },
+      modifiedAt: newest.toISOString(),
+    })
+    expect(result.problems).toEqual([])
+    expect(result.counters.filesRead).toBe(7)
+    expect(() => ScanResultSchema.parse(result)).not.toThrow()
+  })
+
+  it('reports zero for bundle folders and files the bundle does not have', () => {
+    const fixture = fixtureHome()
+    makeAvailable(fixture, '.claude')
+    writeManifest(fixture, '.claude/plugins/bare/.claude-plugin/plugin.json', { name: 'bare' })
+
+    const resource = scanFixture(fixture, { selection: ['claude-code'] }).resources.find(
+      (candidate) => candidate.name === 'bare',
+    )
+
+    expect(resource?.bundle?.contents).toEqual({ skills: 0, commands: 0, agents: 0, hooks: 0, mcpServers: 0 })
+    expect(resource?.bundle?.modifiedAt).toEqual(expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/))
+  })
+
+  it('leaves the bundle unknown when a nested file does not parse', () => {
+    const fixture = fixtureHome()
+    makeAvailable(fixture, '.claude')
+    writeManifest(fixture, '.claude/plugins/broken-hooks/.claude-plugin/plugin.json', { name: 'broken-hooks' })
+    fixture.write('.claude/plugins/broken-hooks/hooks/hooks.json', '{ this is not json')
+
+    const result = scanFixture(fixture, { selection: ['claude-code'] })
+    const resource = result.resources.find((candidate) => candidate.name === 'broken-hooks')
+
+    expect(resource?.bundle).toBeUndefined()
+    expect(result.problems).toEqual([
+      expect.objectContaining({
+        code: 'parse-error',
+        severity: 'resource-broken',
+        path: '~/.claude/plugins/broken-hooks/hooks/hooks.json',
+      }),
+    ])
+  })
+
+  it('omits the bundle when its walk passes the file cap', () => {
+    const fixture = fixtureHome()
+    makeAvailable(fixture, '.claude')
+    writeManifest(fixture, '.claude/plugins/big/.claude-plugin/plugin.json', { name: 'big' })
+    writeSkill(fixture, '.claude/plugins/big/skills/one', 'one')
+    writeSkill(fixture, '.claude/plugins/big/skills/two', 'two')
+
+    const result = scanFixture(fixture, {
+      selection: ['claude-code'],
+      caps: { maxEntries: 10_000, maxFiles: 2, maxFileBytes: 1024 * 1024 },
+    })
+    const resource = result.resources.find((candidate) => candidate.name === 'big')
+
+    expect(resource?.bundle).toBeUndefined()
+    expect(result.problems).toContainEqual(expect.objectContaining({ code: 'too-large', severity: 'resource-broken' }))
   })
 
   it('does not read a vendor-managed pack as skills', () => {

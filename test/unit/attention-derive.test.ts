@@ -30,7 +30,7 @@ const adapters: readonly AdapterDescriptor[] = [claudeCodeDescriptor, codexDescr
 
 const routePatterns = [...Object.values(SHIPPED_ROUTE_PATHS), ...Object.values(PENDING_ROUTE_PATHS)]
 const matchesRoute = (pattern: string, path: string): boolean =>
-  new RegExp(`^${pattern.replace(/:[^/]+/g, '[^/]+')}$`).test(path)
+  new RegExp(`^${pattern.replace(/\/:([A-Za-z]+)\?/g, '(?:/[^/]+)?').replace(/:([A-Za-z]+)/g, '[^/]+')}$`).test(path)
 
 describe('the attention list', () => {
   it('is the no-scan state until the first import lands', () => {
@@ -130,9 +130,37 @@ describe('the attention list', () => {
       ['linear', 'MCP server', 'drifted'],
     ])
     expect(surface.rows.map((row) => row.href)).toEqual([
-      '/plugins?agent=claude-code&source=skills-native',
+      '/plugins/claude-code/build-tools?source=skills-native',
       '/mcp/linear?agent=claude-code&source=skills-native',
     ])
+  })
+
+  it('links a plugin to the bundle version the scan read, and omits it when the manifest has none', () => {
+    const scan = scanOf([
+      installation({
+        kind: 'plugin',
+        name: 'build-tools',
+        resourcePath: '~/.claude/plugins/build-tools',
+        status: 'broken',
+      }),
+    ])
+    scan.resources = [
+      {
+        agentId: 'claude-code',
+        kind: 'plugin',
+        sourceId: 'skills-native',
+        id: 'build-tools',
+        name: 'build-tools',
+        path: '~/.claude/plugins/build-tools',
+        manifest: { name: 'build-tools', version: '1.2.0' },
+      },
+    ]
+
+    const surface = deriveAttentionSurface(scan, adapters)
+    expect(surface.kind).toBe('conditions')
+    if (surface.kind !== 'conditions') return
+
+    expect(surface.rows[0]?.href).toBe('/plugins/claude-code/build-tools/1.2.0?source=skills-native')
   })
 
   it('links a skill by its normalised name and the Installation, encoding both', () => {

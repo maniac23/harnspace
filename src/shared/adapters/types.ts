@@ -72,4 +72,10 @@ export interface SourceReadResult {
   readonly status: 'read' | 'absent' | 'unreadable'
   readonly resources: readonly ParsedResource[]
   readonly problems: readonly Problem[]
+  /**
+   * Files the reader walked that are not listed on a resource. A plugin bundle
+   * counts every file for `modifiedAt`, so its cost reaches the scan counter
+   * without carrying the whole tree.
+   */
+  readonly filesRead?: number
 }

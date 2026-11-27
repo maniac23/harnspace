@@ -12,6 +12,7 @@ export const SHIPPED_ROUTE_PATHS = {
   skills: '/skills',
   skillDetail: '/skills/:name',
   plugins: '/plugins',
+  pluginDetail: '/plugins/:agent/:name/:version?',
   mcp: '/mcp',
   mcpDetail: '/mcp/:name',
   agents: '/agents',

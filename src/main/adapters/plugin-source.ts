@@ -1,9 +1,9 @@
-import { readdirSync, statSync } from 'node:fs'
-import type { Dirent } from 'node:fs'
+import { lstatSync, readdirSync, statSync } from 'node:fs'
+import type { Dirent, Stats } from 'node:fs'
 import { basename, join, relative, sep } from 'node:path'
 
 import type { SourceDescriptor, SourceReadResult } from '../../shared/adapters/types'
-import type { HomePath, ParsedResource, PluginManifest, Problem } from '../../shared/scan'
+import type { HomePath, ParsedResource, PluginBundle, PluginManifest, Problem } from '../../shared/scan'
 import { compareBytes, isFinderJunk } from '../fs/naming'
 import { errorCode, messageOf } from '../fs/errors'
 import { isCommentsOnlyJsonc, isPlainObject, parseConfig, readKeyPath } from './config-parse'
@@ -24,6 +24,14 @@ import type { CodecEnvironment } from './types'
  */
 
 const MODULE_EXTENSIONS: ReadonlySet<string> = new Set(['.js', '.ts', '.mjs', '.cjs', '.mts', '.cts'])
+
+/** The bundle layout ADR-0015 counts; absent folders and files read as zero. */
+const CONTENT_FOLDERS = ['skills', 'commands', 'agents'] as const
+const HOOKS_DIRECTORY = 'hooks'
+const HOOKS_FILE = 'hooks.json'
+const HOOKS_KEY = 'hooks'
+const MCP_FILES = ['mcp.json', '.mcp.json'] as const
+const MCP_KEY = 'mcpServers'
 
 const isMissing = (error: unknown): boolean => errorCode(error) === 'ENOENT'
 
@@ -100,6 +108,7 @@ const pluginResource = (
   name: string,
   path: HomePath,
   manifest: PluginManifest | undefined,
+  bundle: PluginBundle | undefined,
 ): ParsedResource => ({
   agentId: environment.agentId,
   kind: 'plugin',
@@ -108,7 +117,156 @@ const pluginResource = (
   name,
   path,
   ...(manifest === undefined ? {} : { manifest }),
+  ...(bundle === undefined ? {} : { bundle }),
 })
+
+type StatRead =
+  | { readonly kind: 'present'; readonly stat: Stats }
+  | { readonly kind: 'absent' }
+  | { readonly kind: 'failure'; readonly failure: Failure }
+
+const statOf = (absolute: string): StatRead => {
+  try {
+    return { kind: 'present', stat: statSync(absolute) }
+  } catch (error) {
+    return isMissing(error)
+      ? { kind: 'absent' }
+      : { kind: 'failure', failure: { code: 'source-unreadable', message: messageOf(error) } }
+  }
+}
+
+interface Counted {
+  readonly count: number
+  readonly failure?: Failure
+}
+
+/** Immediate entries, because a bundle folder counts what sits directly in it. */
+const countEntries = (directory: string, environment: CodecEnvironment): Counted => {
+  const stat = statOf(directory)
+  if (stat.kind === 'absent') return { count: 0 }
+  if (stat.kind === 'failure') return { count: 0, failure: stat.failure }
+  if (!stat.stat.isDirectory()) return { count: 0 }
+
+  const listing = list(directory, environment)
+  if (listing.failure !== undefined) return { count: 0, failure: listing.failure }
+  return { count: listing.entries.filter((entry) => !isFinderJunk(entry.name)).length }
+}
+
+const countJsonKeys = (absolute: string, environment: CodecEnvironment, key: string): Counted => {
+  const stat = statOf(absolute)
+  if (stat.kind === 'absent') return { count: 0 }
+  if (stat.kind === 'failure') return { count: 0, failure: stat.failure }
+  if (!stat.stat.isFile()) return { count: 0, failure: { code: 'unclassified', message: 'not a file' } }
+
+  const textRead = environment.cache.read(`text:${absolute}`, () =>
+    readTextFile(absolute, environment.caps.maxFileBytes),
+  )
+  if (!textRead.isOk) return { count: 0, failure: textRead.failure }
+
+  const parsed = environment.cache.read(`config:${absolute}`, () => parseConfig(textRead.text, 'json'))
+  if (!parsed.isValid) return { count: 0, failure: { code: 'parse-error', message: parsed.message } }
+  if (!isPlainObject(parsed.value)) {
+    return { count: 0, failure: { code: 'parse-error', message: 'the file is not an object' } }
+  }
+
+  const value = parsed.value[key]
+  if (value === undefined) return { count: 0 }
+  if (!isPlainObject(value)) {
+    return { count: 0, failure: { code: 'parse-error', message: `"${key}" is not an object` } }
+  }
+  return { count: Object.keys(value).length }
+}
+
+interface WalkState {
+  fileCount: number
+  newestMs: number
+}
+
+/**
+ * Every file in the bundle, so `modifiedAt` is the newest file time and the
+ * cap counts the whole tree. The manifest is one of those files.
+ */
+const walkBundle = (directory: string, environment: CodecEnvironment, state: WalkState): Failure | undefined => {
+  const listing = list(directory, environment)
+  if (listing.failure !== undefined) return listing.failure
+
+  for (const entry of listing.entries) {
+    if (isFinderJunk(entry.name)) continue
+    const absolute = join(directory, entry.name)
+
+    if (entry.isDirectory()) {
+      const failure = walkBundle(absolute, environment, state)
+      if (failure !== undefined) return failure
+      continue
+    }
+    if (!entry.isFile()) continue
+
+    state.fileCount += 1
+    if (state.fileCount > environment.caps.maxFiles) {
+      return { code: 'too-large', message: `more than ${environment.caps.maxFiles} files` }
+    }
+
+    try {
+      const stat = lstatSync(absolute)
+      if (stat.mtimeMs > state.newestMs) state.newestMs = stat.mtimeMs
+    } catch (error) {
+      return { code: 'unclassified', message: messageOf(error) }
+    }
+  }
+
+  return undefined
+}
+
+interface BundleRead {
+  readonly bundle?: PluginBundle
+  readonly problems: readonly Problem[]
+  readonly filesRead: number
+}
+
+const readBundle = (pluginDirectory: string, environment: CodecEnvironment): BundleRead => {
+  const problems: Problem[] = []
+  const contents = { skills: 0, commands: 0, agents: 0, hooks: 0, mcpServers: 0 }
+
+  const record = (failure: Failure, absolute: string): void => {
+    problems.push({
+      ...failure,
+      severity: 'resource-broken',
+      path: displayHomePath(environment.home, absolute),
+    })
+  }
+
+  for (const kind of CONTENT_FOLDERS) {
+    const directory = join(pluginDirectory, kind)
+    const counted = countEntries(directory, environment)
+    if (counted.failure !== undefined) record(counted.failure, directory)
+    contents[kind] = counted.count
+  }
+
+  const hooksPath = join(pluginDirectory, HOOKS_DIRECTORY, HOOKS_FILE)
+  const hooks = countJsonKeys(hooksPath, environment, HOOKS_KEY)
+  if (hooks.failure !== undefined) record(hooks.failure, hooksPath)
+  contents.hooks = hooks.count
+
+  for (const name of MCP_FILES) {
+    const absolute = join(pluginDirectory, name)
+    if (statOf(absolute).kind === 'absent') continue
+    const mcp = countJsonKeys(absolute, environment, MCP_KEY)
+    if (mcp.failure !== undefined) record(mcp.failure, absolute)
+    contents.mcpServers = mcp.count
+    break
+  }
+
+  const state: WalkState = { fileCount: 0, newestMs: 0 }
+  const walkFailure = walkBundle(pluginDirectory, environment, state)
+  if (walkFailure !== undefined) record(walkFailure, pluginDirectory)
+
+  if (problems.length > 0) return { problems, filesRead: state.fileCount }
+  return {
+    bundle: { contents, modifiedAt: new Date(state.newestMs).toISOString() },
+    problems,
+    filesRead: state.fileCount,
+  }
+}
 
 const readBundles = (source: SourceDescriptor, environment: CodecEnvironment, sourceRoot: string): SourceReadResult => {
   const pluginRoot = source.pluginRoot
@@ -118,6 +276,7 @@ const readBundles = (source: SourceDescriptor, environment: CodecEnvironment, so
   const resources: ParsedResource[] = []
   let listed = 0
   let isTruncated = false
+  let filesRead = 0
 
   let level = [sourceRoot]
   for (let depth = 0; depth < pluginRoot.depth; depth += 1) {
@@ -158,6 +317,10 @@ const readBundles = (source: SourceDescriptor, environment: CodecEnvironment, so
 
     const id = relative(sourceRoot, pluginDirectory).split(sep).join('/')
     const fallbackName = basename(pluginDirectory)
+    const bundleRead: BundleRead =
+      read.manifest === undefined ? { problems: [], filesRead: 0 } : readBundle(pluginDirectory, environment)
+    problems.push(...bundleRead.problems)
+    filesRead += bundleRead.filesRead
     resources.push(
       pluginResource(
         environment,
@@ -166,11 +329,12 @@ const readBundles = (source: SourceDescriptor, environment: CodecEnvironment, so
         read.manifest?.name ?? fallbackName,
         displayHomePath(environment.home, pluginDirectory),
         read.manifest,
+        bundleRead.bundle,
       ),
     )
   }
 
-  return { sourceId: source.id, status: 'read', resources, problems }
+  return { sourceId: source.id, status: 'read', resources, problems, filesRead }
 }
 
 const readModules = (source: SourceDescriptor, environment: CodecEnvironment, sourceRoot: string): SourceReadResult => {
@@ -191,7 +355,7 @@ const readModules = (source: SourceDescriptor, environment: CodecEnvironment, so
     const pathHome = displayHomePath(environment.home, path)
 
     if (entry.isDirectory()) {
-      resources.push(pluginResource(environment, source, entry.name, entry.name, pathHome, undefined))
+      resources.push(pluginResource(environment, source, entry.name, entry.name, pathHome, undefined, undefined))
       continue
     }
 
@@ -199,7 +363,7 @@ const readModules = (source: SourceDescriptor, environment: CodecEnvironment, so
     if (!entry.isFile() || !MODULE_EXTENSIONS.has(extension)) continue
 
     const name = entry.name.slice(0, -extension.length)
-    resources.push(pluginResource(environment, source, entry.name, name, pathHome, undefined))
+    resources.push(pluginResource(environment, source, entry.name, name, pathHome, undefined, undefined))
   }
 
   if (isTruncated) problems.push(truncatedListing(source.path, environment.caps.maxEntries))

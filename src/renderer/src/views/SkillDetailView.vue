@@ -96,7 +96,7 @@
               <span v-else-if="installation.managed !== undefined">
                 Installed from
                 <span class="font-mono text-mono">{{ installation.managed.origin }}</span>
-                on {{ formatDate(installation.managed.installedAt) }}
+                on {{ formatScanDate(installation.managed.installedAt) }}
               </span>
               <span v-else-if="installation.role === 'native'">Native installation</span>
               <span v-else>Compatibility source</span>
@@ -259,6 +259,7 @@ import { useHighlight } from '../composables/useHighlight'
 import { useProvidedWriteFlow } from '../composables/useWriteFlow'
 import { agentDisplayName } from '../derive/agents'
 import { deriveCopyTargets, type InstallTarget } from '../derive/install'
+import { formatScanDate } from '../derive/format'
 import { canRemoveInstallation } from '../derive/remove'
 import { deriveSkillDetail, type SkillInstallationView } from '../derive/skills'
 import { problemCopy } from '../derive/problem-copy'
@@ -315,15 +316,9 @@ const health = computed(() => {
   return worst?.status === 'drifted' || worst?.status === 'broken' ? worst.status : 'healthy'
 })
 
-const formatDate = (iso: string): string => {
-  const date = new Date(iso)
-  if (Number.isNaN(date.getTime())) return iso
-  return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
-}
-
 const lastModified = computed(() => {
   const completedAt = store.state?.scan?.completedAt
-  return completedAt === undefined ? '' : formatDate(completedAt)
+  return completedAt === undefined ? '' : formatScanDate(completedAt)
 })
 
 const detailRows = computed(() => [

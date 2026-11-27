@@ -162,7 +162,7 @@ export const useAppStateStore = defineStore('appState', () => {
     deriveAttentionSurface(state.value?.scan ?? null, state.value?.adapters ?? []),
   )
 
-  /** The read-only plugin inventory, grouped by agent, from the same one scan. */
+  /** The read-only plugin inventory, one row per Installation, from the same one scan. */
   const plugins = computed<PluginsSurface>(() =>
     withEmptySelection(derivePluginsSurface(state.value?.scan ?? null, state.value?.adapters ?? [])),
   )

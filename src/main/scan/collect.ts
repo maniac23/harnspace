@@ -121,6 +121,7 @@ export const collectSources = function* (options: CollectOptions): Generator<Sca
   const reads: SourceRead[] = []
   const problems: Problem[] = []
   const filePaths = new Set<string>()
+  let bundledFilesRead = 0
   let sourcesRead = 0
   let sourcesAbsent = 0
   let sourcesUnreadable = 0
@@ -152,6 +153,7 @@ export const collectSources = function* (options: CollectOptions): Generator<Sca
           for (const resource of result.resources) {
             for (const file of resource.files ?? []) filePaths.add(file.path)
           }
+          bundledFilesRead += result.filesRead ?? 0
           const problemState = problemStateOf(result.problems)
           if (problemState !== undefined) mergeKindState(observation.kinds, source.kind, problemState)
           if (result.resources.length > 0) mergeKindState(observation.kinds, source.kind, 'ok')
@@ -169,7 +171,7 @@ export const collectSources = function* (options: CollectOptions): Generator<Sca
     reads,
     observations,
     problems,
-    filesRead: filePaths.size,
+    filesRead: filePaths.size + bundledFilesRead,
     sourcesRead,
     sourcesAbsent,
     sourcesUnreadable,

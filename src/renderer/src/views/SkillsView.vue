@@ -258,6 +258,8 @@ import ProgressBar from '../components/ui/ProgressBar/ProgressBar.vue'
 import RowHighlight from '../components/ui/RowHighlight/RowHighlight.vue'
 import SearchField from '../components/ui/SearchField/SearchField.vue'
 import { provideWriteFlow } from '../composables/useWriteFlow'
+import { handleListKey } from '../composables/useListKeys'
+import { searchInputIn, useSearchFilter } from '../composables/useSearchFilter'
 import { agentDisplayName } from '../derive/agents'
 import type { InstallTarget } from '../derive/install'
 import {
@@ -292,15 +294,13 @@ const warnings = computed(() =>
 )
 const rows = computed<readonly SkillRow[]>(() => (surface.value.kind === 'rows' ? surface.value.rows : []))
 
-const filter = ref('')
+const { filter, query, clearLabel } = useSearchFilter()
 const facet = ref<StatusFacet>('all')
 const listPane = ref<HTMLElement | null>(null)
 const detailPane = ref<HTMLElement | null>(null)
 const filterWrap = ref<HTMLElement | null>(null)
 
 const FACETS = STATUS_FACETS.map((id) => ({ id, label: STATUS_FACET_LABELS[id] }))
-
-const query = computed(() => filter.value.trim().toLowerCase())
 
 /** The one order: the row key is already the casefolded normalised name. */
 const textRows = computed(() => {
@@ -341,8 +341,6 @@ const noMatchCopy = computed(() => {
   return `No ${STATUS_FACET_LABELS[facet.value].toLowerCase()} skills.`
 })
 
-const clearLabel = computed(() => (query.value === '' ? 'Show all' : 'Clear the filter'))
-
 const progressLabel = computed(() => {
   const progress = store.scanProgress
   if (progress === null) return ''
@@ -351,7 +349,7 @@ const progressLabel = computed(() => {
 
 const sourceKey = (source: SkillSource): string => `${source.agentId}:${source.sourceId}`
 
-const searchInput = (): HTMLInputElement | null => filterWrap.value?.querySelector('input') ?? null
+const searchInput = (): HTMLInputElement | null => searchInputIn(filterWrap.value)
 
 const select = (key: string): void => {
   listPane.value?.focus()
@@ -464,25 +462,15 @@ const onKeydown = (event: KeyboardEvent): void => {
     return
   }
 
-  if (event.metaKey && event.key.toLowerCase() === 'f') {
-    event.preventDefault()
-    searchInput()?.focus()
-    searchInput()?.select()
-    return
-  }
-
-  if (event.key === 'Escape') {
-    if (event.target instanceof HTMLElement && event.target === searchInput()) {
-      event.preventDefault()
-      clearFilter()
-      return
-    }
-    if (selectedKey.value !== null) {
-      event.preventDefault()
-      void router.replace({ name: 'skills' })
-    }
-    return
-  }
+  const isHandled = handleListKey(event, {
+    searchInput,
+    clearFilters: clearFilter,
+    hasFilters: () => query.value !== '' || facet.value !== 'all',
+    clearSelection: () => {
+      if (selectedKey.value !== null) void router.replace({ name: 'skills' })
+    },
+  })
+  if (isHandled) return
 
   // The arrow keys and Return belong to the list while it holds focus; the
   // detail pane keeps its own arrow-key scrolling (`skills-ux.md`).

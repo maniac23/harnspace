@@ -111,6 +111,34 @@ export const PluginManifestSchema = z
 export type PluginManifest = z.infer<typeof PluginManifestSchema>
 
 /**
+ * What a plugin bundle holds, counted from the bundle rather than from its
+ * manifest (`adapters.md`). Present exactly when the manifest was read: a
+ * bundle whose walk hit the cap or an unparsable nested file reports no
+ * contents at all, because unknown is not zero.
+ */
+export const PluginContentsSchema = z
+  .object({
+    skills: z.number().int().nonnegative(),
+    commands: z.number().int().nonnegative(),
+    agents: z.number().int().nonnegative(),
+    hooks: z.number().int().nonnegative(),
+    mcpServers: z.number().int().nonnegative(),
+  })
+  .strict()
+
+export type PluginContents = z.infer<typeof PluginContentsSchema>
+
+export const PluginBundleSchema = z
+  .object({
+    contents: PluginContentsSchema,
+    /** ISO 8601, the newest file time the walk saw. Never a folder's own time. */
+    modifiedAt: z.iso.datetime(),
+  })
+  .strict()
+
+export type PluginBundle = z.infer<typeof PluginBundleSchema>
+
+/**
  * One file of a resource, with the size the detail pane prints. `path` is the
  * display path; a skill's tree is listed once and shared by every Installation
  * over it.
@@ -152,6 +180,7 @@ export const ParsedResourceSchema = z
     /** `treeHash` of this resource, when a name has more than one copy. */
     treeHash: z.string().optional(),
     manifest: PluginManifestSchema.optional(),
+    bundle: PluginBundleSchema.optional(),
     mcp: McpServerEntrySchema.optional(),
   })
   .strict()

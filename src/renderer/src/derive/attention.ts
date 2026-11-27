@@ -39,7 +39,7 @@ export interface AttentionRow {
   readonly name: string
   readonly status: AttentionStatus
   readonly path: HomePath
-  /** Where the row lands: the skill detail, the MCP drill-down, or the plugin group. */
+  /** Where the row lands: the skill detail, the MCP drill-down, or the plugin detail. */
   readonly href: string
   /** The Broken condition's own explanation; a Drifted row has none. */
   readonly problemMessage?: string
@@ -48,22 +48,36 @@ export interface AttentionRow {
 /**
  * `skills-ux.md` fixes the link contract: `/skills/<normalised name>` plus
  * `?agent=&source=` names the exact Installation. MCP uses the same query with
- * its own drill-down, and plugins have no detail route in the MVP, so their row
- * lands on the agent's group. The targets are `renderer-host.md`'s route table;
- * a screen that has not shipped yet resolves to NotFound rather than leaving
- * the row inert. Names are path segments, so they are encoded.
+ * its own drill-down. A plugin names its agent and bundle in the path, with the
+ * source as the one query value, per `plugins-ux.md`. The targets are
+ * `renderer-host.md`'s route table; names are path segments, so they are
+ * encoded.
  */
-const hrefOf = (installation: Installation): string => {
+const pluginVersionOf = (installation: Installation, resources: ScanResult['resources']): string | undefined =>
+  resources.find(
+    (resource) =>
+      resource.kind === 'plugin' &&
+      resource.agentId === installation.agentId &&
+      resource.sourceId === installation.sourceId &&
+      resource.path === installation.resourcePath &&
+      normaliseResourceName(resource.name) === normaliseResourceName(installation.name),
+  )?.manifest?.version
+
+const hrefOf = (installation: Installation, resources: ScanResult['resources']): string => {
   const name = encodeURIComponent(normaliseResourceName(installation.name))
-  const query = `agent=${encodeURIComponent(installation.agentId)}&source=${encodeURIComponent(installation.sourceId)}`
+  const agent = encodeURIComponent(installation.agentId)
+  const query = `agent=${agent}&source=${encodeURIComponent(installation.sourceId)}`
 
   switch (installation.kind) {
     case 'skill':
       return `/skills/${name}?${query}`
     case 'mcp':
       return `/mcp/${name}?${query}`
-    case 'plugin':
-      return `/plugins?${query}`
+    case 'plugin': {
+      const version = pluginVersionOf(installation, resources)
+      const target = version === undefined ? name : `${name}/${encodeURIComponent(version)}`
+      return `/plugins/${agent}/${target}?source=${encodeURIComponent(installation.sourceId)}`
+    }
   }
 }
 
@@ -83,6 +97,7 @@ const isAttentionInstallation = (
 const rowOf = (
   installation: Installation & { readonly status: AttentionStatus },
   adapters: readonly AdapterDescriptor[],
+  resources: ScanResult['resources'],
 ) => {
   const row: AttentionRow = {
     key: `${installation.agentId}\0${installation.sourceId}\0${installation.kind}\0${normaliseResourceName(installation.name)}\0${installation.resourcePath}`,
@@ -94,7 +109,7 @@ const rowOf = (
     name: installation.name,
     status: installation.status,
     path: installation.resourcePath,
-    href: hrefOf(installation),
+    href: hrefOf(installation, resources),
   }
   return installation.problem === undefined
     ? row
@@ -109,7 +124,7 @@ export const deriveAttentionSurface = (
 
   const rows = scan.installations
     .filter(isAttentionInstallation)
-    .map((installation) => rowOf(installation, adapters))
+    .map((installation) => rowOf(installation, adapters, scan.resources))
     .sort(
       (left, right) =>
         installationStatusRank(right.status) - installationStatusRank(left.status) ||

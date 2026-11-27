@@ -8,6 +8,8 @@ import DashboardView from './views/DashboardView.vue'
 import McpDetailView from './views/McpDetailView.vue'
 import McpView from './views/McpView.vue'
 import NotFoundView from './views/NotFoundView.vue'
+import PluginDetailView from './views/PluginDetailView.vue'
+import PluginsPlaceholderView from './views/PluginsPlaceholderView.vue'
 import PluginsView from './views/PluginsView.vue'
 import SettingsAgentsView from './views/SettingsAgentsView.vue'
 import SettingsGeneralView from './views/SettingsGeneralView.vue'
@@ -48,7 +50,15 @@ export const routes: RouteRecordRaw[] = [
     ],
   },
   { path: SHIPPED_ROUTE_PATHS.agents, name: 'agents', component: AgentsView, meta: { hasNavigation: true } },
-  { path: SHIPPED_ROUTE_PATHS.plugins, name: 'plugins', component: PluginsView, meta: { hasNavigation: true } },
+  {
+    path: SHIPPED_ROUTE_PATHS.plugins,
+    component: PluginsView,
+    meta: { hasNavigation: true },
+    children: [
+      { path: '', name: 'plugins', component: PluginsPlaceholderView },
+      { path: ':agent/:name/:version?', name: 'plugin-detail', component: PluginDetailView },
+    ],
+  },
   { path: SHIPPED_ROUTE_PATHS.mcp, name: 'mcp', component: McpView, meta: { hasNavigation: true } },
   {
     path: SHIPPED_ROUTE_PATHS.mcpDetail,
