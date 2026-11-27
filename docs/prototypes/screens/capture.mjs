@@ -14,7 +14,7 @@
 
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
 import { chromium } from '@playwright/test'
 import { createServer } from 'vite'
@@ -532,6 +532,31 @@ const setupShots = async (outputDir, theme) => {
   }
 }
 
+/**
+ * The command palette lives in the chrome prototype, over its Skills screen
+ * rather than an empty shell: the glass, the scrim and the grouped results are
+ * judged where they appear (#75, user story 16). The page is a standalone docs
+ * artefact and builds its own tokens, so it opens from disk, not from the Vite
+ * server the section prototypes share.
+ */
+const chromeShots = async () => {
+  const outputDir = join(outputRoot, 'chrome')
+  mkdirSync(outputDir, { recursive: true })
+
+  await page.goto(pathToFileURL(join(here, '..', 'chrome', 'index.html')).href, { waitUntil: 'networkidle' })
+  await page.evaluate(() => document.fonts.ready)
+
+  for (const theme of themes) {
+    await page.click(`[data-k="theme"][data-v="${theme}"]`)
+    await page.click('[data-toggle="palette"]')
+    await page.waitForSelector('#palette', { state: 'visible' })
+    await page.waitForTimeout(60)
+    await shot(outputDir, 'palette', theme)
+    await page.keyboard.press('Escape')
+    await page.waitForTimeout(60)
+  }
+}
+
 const pages = [
   { name: 'dashboard', entry: 'dashboard/', shots: dashboardShots },
   { name: 'skills', entry: 'skills/', shots: skillsShots },
@@ -566,11 +591,12 @@ try {
       await definition.shots(outputDir, theme)
     }
   }
+
+  await chromeShots()
 } finally {
   await browser.close()
   await server.close()
 }
-
 if (failures.length > 0) {
   console.error(`\nThe pages reported ${failures.length} problem(s):`)
   for (const failure of failures) console.error(`- ${failure}`)
