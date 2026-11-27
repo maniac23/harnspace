@@ -147,7 +147,7 @@ Five durations and a ceiling, named `fast`, `base`, `highlight`, `large` and `sh
 
 - **Three values — light, dark, system — resolved by `nativeTheme` and written as `data-theme` on the root before first paint.** One block per theme in `tokens.css`; no `prefers-color-scheme` block, because a media-query fallback would be a second copy of the dark values and therefore a second source of truth.
 - **The window is created hidden** until it is ready to show, with `backgroundColor` set to the resolved `canvas`, so there is no white flash and no vibrancy showing through an opaque paint.
-- **The chrome is read from `glass.*`**: the titlebar style, the traffic-light position, the vibrancy material, the scroll-edge fade and corner smoothing. The traffic lights take the `chrome` roles in the Colour table; their glyphs appear on hover.
+- **The window chrome reads `glass.*` for its mechanics and `chrome` for the traffic lights**: titlebar style, traffic-light position, vibrancy material, scroll-edge fade and corner smoothing from `glass.*`; the lights' fills and hover glyph from the `chrome` roles in the Colour table.
 - **The page header is the drag region.** Nothing is reserved above it, controls inside it opt out of dragging, and there is no toolbar ([ADR 0014](../adr/0014-shell-chrome-rail-header-drag.md)).
 
 | Surface                                             | Mechanism                                                                                     |
