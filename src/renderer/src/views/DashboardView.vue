@@ -1,161 +1,372 @@
 <template>
-  <main class="flex min-h-screen flex-col bg-canvas" data-testid="dashboard">
-    <header
-      class="flex h-(--ah-size-toolbar) shrink-0 items-center gap-(--ah-space-5) border-b border-border px-(--ah-space-6)"
-    >
-      <h1 class="text-title-3 text-text">Dashboard</h1>
-      <span class="flex-1" />
-      <p class="font-mono text-mono text-text-subtle" data-testid="dashboard-version">
-        Version {{ store.appVersion ?? 'unknown' }}
-      </p>
-      <p class="text-small text-text-subtle" data-testid="dashboard-freshness">{{ freshness }}</p>
-      <RouterLink
-        to="/plugins"
-        class="text-base-medium text-accent-strong hover:underline"
-        data-testid="dashboard-plugins-link"
-      >
-        Plugins
-      </RouterLink>
-      <RouterLink
-        to="/mcp"
-        class="text-base-medium text-accent-strong hover:underline"
-        data-testid="dashboard-mcp-link"
-      >
-        MCP servers
-      </RouterLink>
-      <RouterLink
-        to="/agents"
-        class="text-base-medium text-accent-strong hover:underline"
-        data-testid="dashboard-agents-link"
-      >
-        Agents
-      </RouterLink>
-      <RouterLink
-        to="/settings"
-        class="text-base-medium text-accent-strong hover:underline"
-        data-testid="dashboard-settings-link"
-      >
-        Settings
-      </RouterLink>
-    </header>
+  <main class="flex min-h-0 flex-1 flex-col bg-canvas" data-testid="dashboard">
+    <div class="mx-auto w-full max-w-5xl px-8 pt-8 pb-12">
+      <PageHeader title="Dashboard">
+        <template #breadcrumbs>
+          <span>Overview</span>
+          <span class="px-1.5" aria-hidden="true">›</span>
+          <span>Dashboard</span>
+        </template>
+        <template #description>{{ presentation.description }}</template>
+        <template #actions>
+          <div class="flex flex-col items-end gap-1">
+            <p class="font-mono text-mono text-ink-subtle" data-testid="dashboard-version">
+              Version {{ store.appVersion ?? 'unknown' }}
+            </p>
+            <p class="text-small text-ink-subtle" data-testid="dashboard-freshness">{{ freshness }}</p>
+          </div>
+        </template>
+      </PageHeader>
 
-    <div class="mx-auto flex w-full max-w-5xl flex-col gap-(--ah-space-8) px-(--ah-space-9) py-(--ah-space-9)">
-      <dl class="grid grid-cols-4 gap-(--ah-space-5)" aria-label="Inventory summary">
-        <div
-          v-for="kind in RESOURCE_KINDS"
-          :key="kind"
-          class="flex flex-col gap-(--ah-space-2) rounded-lg border border-border bg-surface p-(--ah-space-6)"
-          data-testid="dashboard-kind-card"
-          :data-kind="kind"
-        >
-          <dt class="text-caption uppercase tracking-overline text-text-muted">{{ RESOURCE_KIND_PLURALS[kind] }}</dt>
-          <dd class="font-mono text-display tabular-nums text-text" :data-testid="`dashboard-count-${kind}`">
-            {{ store.counts[kind] }}
-          </dd>
-
-          <dd
-            v-for="issue in degradations[kind]"
-            :key="`${issue.agentId}:${issue.sourceId ?? issue.state}`"
-            class="flex flex-col gap-(--ah-space-2) border-l-2 bg-surface-raised px-(--ah-space-3) py-(--ah-space-2)"
-            :class="DEGRADATION_STYLES[issue.state].border"
-            data-testid="dashboard-kind-error"
-            :data-agent-id="issue.agentId"
-            :data-state="issue.state"
+      <div class="mt-2 flex flex-col gap-6">
+        <section class="grid grid-cols-4 gap-2" aria-label="Inventory summary">
+          <div
+            v-for="kind in RESOURCE_KINDS"
+            :key="kind"
+            class="flex flex-col gap-2"
+            data-testid="dashboard-kind-card"
+            :data-kind="kind"
           >
-            <span class="flex items-center gap-(--ah-space-2)">
-              <TriangleAlert
-                class="size-(--ah-type-caption-size) shrink-0"
-                :class="DEGRADATION_STYLES[issue.state].tone"
-                aria-hidden="true"
-              />
-              <span class="text-caption" :class="DEGRADATION_STYLES[issue.state].tone">
+            <CountCard :label="KIND_LABELS[kind]" :value="countTexts[kind]" :caption="presentation.countCaption">
+              <template #icon>
+                <component :is="KIND_ICONS[kind]" :size="16" :stroke-width="1.5" aria-hidden="true" />
+              </template>
+              <template #value="{ value: count }">
+                <span :data-testid="`dashboard-count-${kind}`">{{ count }}</span>
+              </template>
+            </CountCard>
+
+            <div
+              v-for="issue in degradations[kind]"
+              :key="`${issue.agentId}:${issue.sourceId ?? issue.state}`"
+              class="flex flex-col gap-2 rounded-card border border-border bg-surface p-4"
+              data-testid="dashboard-kind-error"
+              :data-agent-id="issue.agentId"
+              :data-state="issue.state"
+            >
+              <StatusLabel :tone="DEGRADATION_STYLES[issue.state].tone" icon="warning">
                 {{ DEGRADATION_STYLES[issue.state].label }}
-              </span>
-            </span>
-            <p class="text-small text-text-muted">{{ degradationMessage(issue, kind) }}</p>
-            <template v-if="issue.path !== undefined">
-              <code class="font-mono text-mono break-all text-text-subtle">{{ issue.path }}</code>
-              <Button
-                variant="secondary"
-                size="sm"
-                class="self-start"
-                data-testid="dashboard-kind-reveal"
-                @click="reveal(issue)"
-              >
-                Reveal in Finder
-              </Button>
+              </StatusLabel>
+              <p class="text-small text-ink-muted">{{ degradationMessage(issue, kind) }}</p>
+              <template v-if="issue.path !== undefined">
+                <code class="font-mono text-mono break-all text-ink-subtle">{{ issue.path }}</code>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  class="self-start"
+                  data-testid="dashboard-kind-reveal"
+                  @click="reveal(issue)"
+                >
+                  Reveal in Finder
+                </Button>
+              </template>
+            </div>
+          </div>
+
+          <CountCard
+            label="Agents available"
+            :value="presentation.availability"
+            :caption="presentation.availabilityCaption"
+          >
+            <template #icon>
+              <Bot :size="16" :stroke-width="1.5" aria-hidden="true" />
             </template>
-          </dd>
+            <template #value="{ value }">
+              <span data-testid="dashboard-agents-available">{{ value }}</span>
+            </template>
+          </CountCard>
+        </section>
 
-          <dd class="text-small text-text-subtle">across selected agents</dd>
+        <div v-if="store.isScanning" role="status" class="flex items-center gap-3">
+          <p class="text-small text-ink-muted">
+            <span class="font-medium text-ink">Scanning…</span>
+            the counts below are from the last completed scan.
+          </p>
+          <ProgressBar class="w-40" />
         </div>
 
-        <div class="flex flex-col gap-(--ah-space-2) rounded-lg border border-border bg-surface p-(--ah-space-6)">
-          <dt class="text-caption uppercase tracking-overline text-text-muted">Agents available</dt>
-          <dd class="font-mono text-display tabular-nums text-text" data-testid="dashboard-agents-available">
-            {{ store.agents.summary.available }}
-          </dd>
-          <dd class="text-small text-text-subtle" data-testid="dashboard-availability-note">{{ availabilityNote }}</dd>
-        </div>
-      </dl>
+        <Notice v-if="panel?.kind === 'notice'" tone="neutral" data-testid="dashboard-notice">
+          {{ panel.message }}
+        </Notice>
 
-      <p
-        v-if="notice !== undefined"
-        class="border border-border bg-surface p-(--ah-space-5) text-small text-text-muted"
-        data-testid="dashboard-notice"
-      >
-        {{ notice }}
-      </p>
+        <EmptyState v-else-if="panel?.kind === 'empty'" data-testid="dashboard-notice" :data-variant="panel.variant">
+          <template #icon>
+            <component :is="panel.icon" :size="20" :stroke-width="1.5" aria-hidden="true" />
+          </template>
+          <template #title>{{ panel.title }}</template>
+          <template #description>
+            {{ panel.message }}
+            <span
+              v-if="panel.folders.length > 0"
+              class="mt-1 flex flex-wrap justify-center gap-x-2 gap-y-0.5 font-mono text-mono text-ink-subtle"
+            >
+              <span v-for="folder in panel.folders" :key="folder">{{ folder }}</span>
+            </span>
+          </template>
+          <template #action>
+            <Button v-if="panel.action.to !== undefined" as-child>
+              <RouterLink :to="panel.action.to">{{ panel.action.label }}</RouterLink>
+            </Button>
+            <Button v-else variant="secondary" @click="rescan">
+              <RefreshCw :size="16" :stroke-width="1.5" aria-hidden="true" />
+              {{ panel.action.label }}
+            </Button>
+          </template>
+        </EmptyState>
 
-      <section class="flex flex-col gap-(--ah-space-4)" data-testid="dashboard-attention">
-        <div class="flex items-baseline gap-(--ah-space-4)">
-          <h2 class="text-title-3 text-text">Needs attention</h2>
-          <span v-if="attentionCount > 0" class="text-small text-text-subtle" data-testid="dashboard-attention-count">
-            {{ attentionCount }} {{ attentionCount === 1 ? 'condition' : 'conditions' }}
-          </span>
-        </div>
-        <AttentionList :surface="store.attention" />
-      </section>
+        <section
+          v-if="panel === undefined || panel.kind === 'notice'"
+          class="flex flex-col gap-3"
+          data-testid="dashboard-attention"
+        >
+          <div class="flex items-baseline gap-2">
+            <h2 class="text-title-3 text-ink">Needs attention</h2>
+            <span v-if="attentionCount > 0" class="text-small text-ink-subtle" data-testid="dashboard-attention-count">
+              {{ attentionCount }} {{ attentionCount === 1 ? 'condition' : 'conditions' }}
+            </span>
+          </div>
+          <AttentionList :surface="store.attention" />
+        </section>
+      </div>
     </div>
   </main>
 </template>
 
 <script setup lang="ts">
-import { TriangleAlert } from '@lucide/vue'
-import { computed } from 'vue'
+import { Bot, Box, FileText, FolderSearch, FolderX, Network, RefreshCw } from '@lucide/vue'
+import { computed, type Component } from 'vue'
 import { RouterLink } from 'vue-router'
 
 import { RESOURCE_KINDS, type ResourceKind } from '../../../shared/scan'
 import { revealInFinder } from '../bridge/client'
 import AttentionList from '../components/AttentionList/AttentionList.vue'
 import Button from '../components/ui/Button/Button.vue'
+import CountCard from '../components/ui/CountCard/CountCard.vue'
+import EmptyState from '../components/ui/EmptyState/EmptyState.vue'
+import Notice from '../components/ui/Notice/Notice.vue'
+import PageHeader from '../components/ui/PageHeader/PageHeader.vue'
+import ProgressBar from '../components/ui/ProgressBar/ProgressBar.vue'
+import StatusLabel from '../components/ui/StatusLabel/StatusLabel.vue'
 import { useScanFreshness } from '../composables/useScanFreshness'
 import { type KindDegradation, type KindDegradationState, kindDegradations } from '../derive/agents'
 import { problemCodeCopy } from '../derive/problem-copy'
-import { RESOURCE_KIND_NOUNS, RESOURCE_KIND_PLURALS } from '../derive/resource-kinds'
+import { RESOURCE_KIND_NOUNS } from '../derive/resource-kinds'
+import { SHIPPED_ROUTE_PATHS } from '../routes'
 import { useAppStateStore } from '../stores/app-state'
 
 /**
  * The Dashboard answers "what do I have" from the one pushed state, so the
  * counts and the availability line are already filled while a newer scan is
- * running and before the first one has finished. A zero is only shown as a
- * zero when it is known; no-scan and no-selection say which absence it is.
+ * running and before the first one has finished.
  *
- * A kind the scan could not read whole is unknown, not empty
- * (`docs/product/dashboard-ux.md`): its card keeps the count of what was read
- * and names the source that failed, with Reveal for that source.
+ * The five states and their precedence live in `derive/agents.ts`, following
+ * `docs/product/dashboard-ux.md`. A count that is not known is an em dash with
+ * a caption naming the absence; only a count read from a scan is a number, and
+ * a known zero says why it is zero.
+ *
+ * A kind the scan could not read whole is unknown, not empty: its card keeps
+ * the count of what was read and names the source that failed, with Reveal for
+ * that source.
  */
 const store = useAppStateStore()
 const freshness = useScanFreshness()
 
-const DEGRADATION_STYLES: Readonly<
-  Record<KindDegradationState, { readonly label: string; readonly border: string; readonly tone: string }>
-> = {
-  unreadable: { label: 'Unreadable', border: 'border-l-status-broken', tone: 'text-status-broken' },
-  partial: { label: 'Partial', border: 'border-l-status-drifted', tone: 'text-status-drifted' },
+const UNKNOWN_COUNT = '—'
+const NO_AGENTS_DESCRIPTION = 'No agents are selected, so nothing is being read.'
+const NOTHING_FOUND_DESCRIPTION = 'The scan finished and found nothing in the selected agents’ folders.'
+const NORMAL_DESCRIPTION =
+  'Every skill, plugin and MCP entry Agent Hub can see, counted across the agents you selected.'
+
+// The cards count Installations, not resources, so they cannot reuse
+// `RESOURCE_KIND_PLURALS`: "Skills" would read as a count of skills.
+const KIND_LABELS: Readonly<Record<ResourceKind, string>> = {
+  skill: 'Skill installations',
+  plugin: 'Plugin installations',
+  mcp: 'MCP entries',
 }
 
+const KIND_ICONS: Readonly<Record<ResourceKind, Component>> = {
+  skill: FileText,
+  plugin: Box,
+  mcp: Network,
+}
+
+interface DegradationStyle {
+  readonly label: string
+  readonly tone: 'broken' | 'drifted'
+}
+
+const DEGRADATION_STYLES: Readonly<Record<KindDegradationState, DegradationStyle>> = {
+  unreadable: { label: 'Unreadable', tone: 'broken' },
+  partial: { label: 'Partial', tone: 'drifted' },
+}
+
+interface NoticePanel {
+  readonly kind: 'notice'
+  readonly message: string
+}
+
+interface EmptyPanel {
+  readonly kind: 'empty'
+  readonly variant: 'no-agents' | 'awaiting-scan' | 'none-available' | 'nothing-found'
+  readonly icon: Component
+  readonly title: string
+  readonly message: string
+  readonly folders: readonly string[]
+  readonly action: { readonly label: string; readonly to?: string }
+}
+
+type Panel = NoticePanel | EmptyPanel
+
+interface Presentation {
+  readonly description: string
+  readonly countsKnown: boolean
+  readonly countCaption: string
+  readonly availability: string | number
+  readonly availabilityCaption: string
+  readonly panel?: Panel
+}
+
+const selectedFolders = computed(() => {
+  const selection = new Set(store.state?.settings.agentSelection ?? [])
+  const adapters = store.state?.adapters ?? []
+  return [
+    ...new Set(adapters.filter((adapter) => selection.has(adapter.agentId)).flatMap((adapter) => adapter.rootPath)),
+  ]
+})
+
 const degradations = computed(() => kindDegradations(store.agents))
+
+/**
+ * `store.counts` sums every scanned agent, which is what the awaiting-scan state
+ * keeps from the last scan. Once availability is known the card claims the
+ * selected agents, so it counts only their rows.
+ */
+const countTotals = computed<Readonly<Record<ResourceKind, number>>>(() => {
+  const kind = store.agents.summary.kind
+  if (kind !== 'some' && kind !== 'none-available') return store.counts
+
+  const selected = store.agents.agents.filter((agent) => agent.isSelected)
+  return {
+    skill: selected.reduce((sum, agent) => sum + agent.counts.skill, 0),
+    plugin: selected.reduce((sum, agent) => sum + agent.counts.plugin, 0),
+    mcp: selected.reduce((sum, agent) => sum + agent.counts.mcp, 0),
+  }
+})
+
+// An unreadable kind's zero is unknown, not an empty inventory.
+const isInventoryEmpty = computed(
+  () =>
+    RESOURCE_KINDS.every((kind) => degradations.value[kind].length === 0) &&
+    RESOURCE_KINDS.every((kind) => countTotals.value[kind] === 0),
+)
+
+/**
+ * One table for the five states, like the prototype's `STATE_FACTS`: the tab in
+ * `dashboard-ux.md` is read top to bottom, and a sixth state is one row here
+ * rather than five edits that can disagree.
+ */
+const presentation = computed<Presentation>(() => {
+  switch (store.agents.summary.kind) {
+    case 'no-scan':
+      return {
+        description: 'Nothing has been read yet. The first scan fills these in.',
+        countsKnown: false,
+        countCaption: 'no scan has finished',
+        availability: UNKNOWN_COUNT,
+        availabilityCaption: 'availability arrives with the first scan',
+        panel: {
+          kind: 'notice',
+          message:
+            'No scan has finished yet. Counts and availability are unknown until one does; the first scan fills them in.',
+        },
+      }
+    case 'none-selected':
+      return {
+        description: NO_AGENTS_DESCRIPTION,
+        countsKnown: false,
+        countCaption: 'no agents selected',
+        availability: UNKNOWN_COUNT,
+        availabilityCaption: 'no agents selected',
+        panel: {
+          kind: 'empty',
+          variant: 'no-agents',
+          icon: Bot,
+          title: 'No agents are selected',
+          message: 'Nothing is being read. Choose at least one agent, and the next scan fills these counts in.',
+          folders: [],
+          action: { label: 'Settings → Agents', to: SHIPPED_ROUTE_PATHS.settingsAgents },
+        },
+      }
+    case 'awaiting-scan':
+      return {
+        description: 'The selection changed after the last scan, so availability is not known yet.',
+        countsKnown: true,
+        countCaption: 'from the last scan',
+        availability: UNKNOWN_COUNT,
+        availabilityCaption: 'not observed yet',
+        panel: {
+          kind: 'empty',
+          variant: 'awaiting-scan',
+          icon: RefreshCw,
+          title: 'Waiting for the next scan',
+          message:
+            'The agents you selected have not been observed yet. Counts still stand from the last scan; availability arrives when this one finishes.',
+          folders: [],
+          action: { label: 'Rescan' },
+        },
+      }
+    case 'none-available':
+      return {
+        description: 'None of the selected agents’ folders were found on this Mac.',
+        countsKnown: true,
+        countCaption: 'none of the selected agents were found',
+        availability: 0,
+        availabilityCaption: 'none were found',
+        panel: {
+          kind: 'empty',
+          variant: 'none-available',
+          icon: FolderX,
+          title: 'None of the selected agents were found',
+          message: 'Agent Hub looked in these folders and found none of them:',
+          folders: selectedFolders.value,
+          action: { label: 'Rescan' },
+        },
+      }
+    case 'some': {
+      const { available, selected } = store.agents.summary
+      const state = {
+        description: isInventoryEmpty.value ? NOTHING_FOUND_DESCRIPTION : NORMAL_DESCRIPTION,
+        countsKnown: true,
+        countCaption: `across ${selected} selected agents`,
+        availability: available,
+        availabilityCaption: `${available} of ${selected} selected`,
+      }
+      if (!isInventoryEmpty.value) return state
+      return {
+        ...state,
+        panel: {
+          kind: 'empty',
+          variant: 'nothing-found',
+          icon: FolderSearch,
+          title: 'Nothing found',
+          message: 'No skills, plugins or MCP entries were found. Agent Hub read:',
+          folders: selectedFolders.value,
+          action: { label: 'Rescan' },
+        },
+      }
+    }
+  }
+})
+
+const countTexts = computed<Readonly<Record<ResourceKind, string | number>>>(() => ({
+  skill: presentation.value.countsKnown ? countTotals.value.skill : UNKNOWN_COUNT,
+  plugin: presentation.value.countsKnown ? countTotals.value.plugin : UNKNOWN_COUNT,
+  mcp: presentation.value.countsKnown ? countTotals.value.mcp : UNKNOWN_COUNT,
+}))
+
+// Named so the template narrows it through the two panel branches.
+const panel = computed(() => presentation.value.panel)
 
 const degradationMessage = (issue: KindDegradation, kind: ResourceKind): string => {
   const noun = RESOURCE_KIND_NOUNS[kind]
@@ -172,35 +383,9 @@ const reveal = (issue: KindDegradation): void => {
   void revealInFinder({ kind: 'source', agentId: issue.agentId, sourceId: issue.sourceId })
 }
 
-const availabilityNote = computed(() => {
-  switch (store.agents.summary.kind) {
-    case 'no-scan':
-      return 'availability arrives with the first scan'
-    case 'none-selected':
-      return 'no agents are selected'
-    case 'awaiting-scan':
-      return 'waiting for the next scan'
-    case 'none-available':
-      return 'none of the selected agents were found'
-    case 'some':
-      return `of ${store.agents.summary.total} agents`
-  }
-})
-
-const notice = computed(() => {
-  switch (store.agents.summary.kind) {
-    case 'no-scan':
-      return 'No scan has finished yet. Counts and availability are zero until one does; the window stays useful rather than showing a spinner over nothing.'
-    case 'none-selected':
-      return 'No agents are selected, so nothing is being read. Choose at least one agent in Settings → Agents; until then every count is a true zero.'
-    case 'awaiting-scan':
-      return 'The selection changed and the next scan has not covered it yet. Availability and counts update when that scan finishes.'
-    case 'none-available':
-      return 'None of the selected agents were found on this Mac. Agent Hub looked for their user-level folders; launch one once, then rescan.'
-    case 'some':
-      return undefined
-  }
-})
+const rescan = (): void => {
+  void store.startScan()
+}
 
 const attentionCount = computed(() => (store.attention.kind === 'conditions' ? store.attention.rows.length : 0))
 </script>

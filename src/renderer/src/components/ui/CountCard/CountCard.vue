@@ -4,7 +4,9 @@
       <slot name="icon" />
     </div>
     <p class="mt-3 text-base text-ink-muted">{{ label }}</p>
-    <p class="ds-tabular mt-0.5 text-display text-ink">{{ value }}</p>
+    <p class="ds-tabular mt-0.5 text-display text-ink">
+      <slot name="value" :value="value">{{ value }}</slot>
+    </p>
     <p v-if="caption" class="mt-0.5 text-small text-ink-subtle">{{ caption }}</p>
   </div>
 </template>

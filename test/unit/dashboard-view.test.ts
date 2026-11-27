@@ -8,7 +8,7 @@ import { claudeCodeDescriptor } from '../../src/main/adapters/claude-code/descri
 import { codexDescriptor } from '../../src/main/adapters/codex/descriptor'
 import type { AgentId } from '../../src/shared/agents'
 import type { AppState } from '../../src/shared/ipc/state'
-import type { AgentObservation, ScanResult } from '../../src/shared/scan'
+import { RESOURCE_KINDS, type AgentObservation, type ScanResult } from '../../src/shared/scan'
 import App from '../../src/renderer/src/App.vue'
 import { routes } from '../../src/renderer/src/router'
 import { useAppStateStore } from '../../src/renderer/src/stores/app-state'
@@ -49,7 +49,10 @@ const scanOf = (overrides: Partial<ScanResult> = {}): ScanResult => ({
   ...overrides,
 })
 
-const appState = (scan: ScanResult, agentSelection: readonly AgentId[] = ['claude-code', 'codex']): AppState => ({
+const appState = (
+  scan: ScanResult | null,
+  agentSelection: readonly AgentId[] = ['claude-code', 'codex'],
+): AppState => ({
   revision: 1,
   appVersion: '0.0.0',
   setupCompleted: true,
@@ -192,5 +195,142 @@ describe('the Dashboard', () => {
 
     expect(card.get('[data-testid="dashboard-kind-error"]').text()).toContain('Partial')
     expect(card.find('[data-testid="dashboard-kind-reveal"]').exists()).toBe(false)
+  })
+
+  it('shows an em dash, not zero, for counts and availability before the first scan', async () => {
+    const { wrapper } = await mountDashboard(appState(null))
+
+    for (const kind of RESOURCE_KINDS) {
+      expect(wrapper.get(`[data-testid="dashboard-count-${kind}"]`).text()).toBe('—')
+    }
+    expect(wrapper.get('[data-testid="dashboard-agents-available"]').text()).toBe('—')
+
+    const notice = wrapper.get('[data-testid="dashboard-notice"]')
+    expect(notice.text()).toContain('No scan has finished yet')
+    expect(notice.text()).toContain('unknown')
+    expect(wrapper.find('[data-testid="attention-no-scan"]').exists()).toBe(true)
+  })
+
+  it('names Settings → Agents instead of drawing zeros when no agent is selected', async () => {
+    const { wrapper } = await mountDashboard(appState(scanOf(), []))
+
+    expect(wrapper.get('[data-testid="dashboard-count-skill"]').text()).toBe('—')
+    expect(wrapper.get('[data-testid="dashboard-agents-available"]').text()).toBe('—')
+
+    const notice = wrapper.get('[data-testid="dashboard-notice"]')
+    expect(notice.attributes('data-variant')).toBe('no-agents')
+    expect(notice.text()).toContain('No agents are selected')
+    expect(notice.get('a').attributes('href')).toBe('/settings/agents')
+  })
+
+  it('keeps the last counts and calls only availability unknown while awaiting a scan', async () => {
+    const scan = scanOf({
+      agents: [observation({ available: false, counts: { skill: 2, plugin: 1, mcp: 0 } })],
+    })
+    const { wrapper } = await mountDashboard(appState(scan, ['claude-code', 'codex']))
+
+    expect(wrapper.get('[data-testid="dashboard-count-skill"]').text()).toBe('2')
+    expect(wrapper.get('[data-testid="dashboard-count-plugin"]').text()).toBe('1')
+    expect(wrapper.get('[data-testid="dashboard-agents-available"]').text()).toBe('—')
+
+    const notice = wrapper.get('[data-testid="dashboard-notice"]')
+    expect(notice.attributes('data-variant')).toBe('awaiting-scan')
+    expect(notice.text()).toContain('Waiting for the next scan')
+    expect(notice.text()).toContain('Counts still stand from the last scan')
+    expect(notice.text()).not.toContain('None of the selected agents were found')
+  })
+
+  it('keeps a known zero when none of the selected agents were found and names their folders', async () => {
+    const scan = scanOf({
+      agents: [
+        observation({ available: false, counts: { skill: 0, plugin: 0, mcp: 0 } }),
+        observation({
+          agentId: 'codex',
+          available: false,
+          counts: { skill: 0, plugin: 0, mcp: 0 },
+        }),
+      ],
+    })
+    const { wrapper } = await mountDashboard(appState(scan))
+
+    for (const kind of RESOURCE_KINDS) {
+      expect(wrapper.get(`[data-testid="dashboard-count-${kind}"]`).text()).toBe('0')
+    }
+    expect(wrapper.get('[data-testid="dashboard-agents-available"]').text()).toBe('0')
+
+    const notice = wrapper.get('[data-testid="dashboard-notice"]')
+    expect(notice.attributes('data-variant')).toBe('none-available')
+    expect(notice.text()).toContain('None of the selected agents were found')
+    expect(notice.text()).toContain('~/.claude')
+    expect(notice.text()).toContain('~/.codex')
+    expect(notice.text()).toContain('Rescan')
+  })
+
+  it('lets some availability win over an unobserved agent and draws the attention list', async () => {
+    const scan = scanOf({
+      agents: [observation({ counts: { skill: 3, plugin: 1, mcp: 2 } })],
+    })
+    const { wrapper } = await mountDashboard(appState(scan, ['claude-code', 'codex']))
+
+    expect(wrapper.get('[data-testid="dashboard-count-skill"]').text()).toBe('3')
+    expect(wrapper.get('[data-testid="dashboard-count-mcp"]').text()).toBe('2')
+    expect(wrapper.get('[data-testid="dashboard-agents-available"]').text()).toBe('1')
+    expect(wrapper.find('[data-testid="dashboard-notice"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="dashboard-attention"]').exists()).toBe(true)
+  })
+
+  it('counts only the selected agents once availability is known', async () => {
+    const scan = scanOf({
+      agents: [
+        observation({ counts: { skill: 3, plugin: 1, mcp: 0 } }),
+        observation({ agentId: 'codex', counts: { skill: 5, plugin: 2, mcp: 4 } }),
+      ],
+    })
+    const { wrapper } = await mountDashboard(appState(scan, ['claude-code']))
+
+    expect(wrapper.get('[data-testid="dashboard-count-skill"]').text()).toBe('3')
+    expect(wrapper.get('[data-testid="dashboard-count-plugin"]').text()).toBe('1')
+    expect(wrapper.get('[data-testid="dashboard-count-mcp"]').text()).toBe('0')
+    expect(wrapper.get('[data-testid="dashboard-agents-available"]').text()).toBe('1')
+  })
+
+  it('gives a known zero a reason when the scan found nothing', async () => {
+    const scan = scanOf({
+      agents: [observation({ counts: { skill: 0, plugin: 0, mcp: 0 } })],
+    })
+    const { wrapper } = await mountDashboard(appState(scan, ['claude-code']))
+
+    expect(wrapper.get('[data-testid="dashboard-count-skill"]').text()).toBe('0')
+
+    const notice = wrapper.get('[data-testid="dashboard-notice"]')
+    expect(notice.attributes('data-variant')).toBe('nothing-found')
+    expect(notice.text()).toContain('Nothing found')
+    expect(notice.text()).toContain('~/.claude')
+    expect(notice.text()).toContain('Rescan')
+  })
+
+  it('does not call an unreadable kind empty when its count is zero', async () => {
+    const scan = scanOf({
+      agents: [
+        observation({
+          kinds: { skill: 'unreadable', plugin: 'ok', mcp: 'ok' },
+          counts: { skill: 0, plugin: 0, mcp: 0 },
+        }),
+      ],
+      problems: [
+        {
+          code: 'source-unreadable',
+          severity: 'kind-unavailable',
+          path: '~/.claude/skills',
+          message: 'The folder could not be read.',
+        },
+      ],
+    })
+    const { wrapper } = await mountDashboard(appState(scan, ['claude-code']))
+
+    expect(wrapper.get('[data-testid="dashboard-count-skill"]').text()).toBe('0')
+    expect(wrapper.find('[data-testid="dashboard-kind-error"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="dashboard-notice"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="dashboard-attention"]').exists()).toBe(true)
   })
 })

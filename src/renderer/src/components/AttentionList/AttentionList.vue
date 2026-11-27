@@ -1,43 +1,43 @@
 <template>
-  <div v-if="surface.kind === 'no-scan'" class="text-body text-text-muted" data-testid="attention-no-scan">
+  <div v-if="surface.kind === 'no-scan'" class="text-body text-ink-muted" data-testid="attention-no-scan">
     Attention arrives with the first scan.
   </div>
 
   <div
     v-else-if="surface.kind === 'clear'"
-    class="flex flex-col gap-(--ah-space-2) border border-border bg-surface-raised p-(--ah-space-5)"
+    class="flex flex-col gap-2 rounded-card border border-border bg-surface-raised p-5"
     data-testid="attention-empty"
   >
-    <p class="text-base-medium text-text">Nothing needs attention</p>
-    <p class="text-small text-text-muted">
+    <p class="text-base-medium text-ink">Nothing needs attention</p>
+    <p class="text-small text-ink-muted">
       Broken and Drifted installations appear here. Every installation currently reads Managed or Detected.
     </p>
   </div>
 
-  <RowHighlight v-else class="overflow-hidden border border-border bg-surface" surface-class="rounded-none">
+  <RowHighlight
+    v-else
+    class="overflow-hidden rounded-card border border-border bg-surface"
+    surface-class="rounded-none"
+  >
     <ul class="flex flex-col" data-testid="attention-list">
       <li v-for="row in surface.rows" :key="row.key" class="border-t border-border first:border-t-0" data-highlight-row>
-        <RouterLink
-          :to="row.href"
-          class="flex flex-col gap-(--ah-space-2) px-(--ah-space-5) py-(--ah-space-4)"
-          data-testid="attention-link"
-        >
-          <span class="flex items-baseline gap-(--ah-space-4)">
+        <RouterLink :to="row.href" class="flex flex-col gap-2 px-5 py-4" data-testid="attention-link">
+          <span class="flex items-baseline gap-4">
             <SkillStatus :status="row.status" />
-            <span class="truncate text-base-medium text-text" data-testid="attention-name">{{ row.name }}</span>
-            <span class="text-small text-text-subtle">{{ row.agentName }} · {{ row.kindLabel }}</span>
-            <span class="ml-auto shrink-0 self-center text-text-subtle" aria-hidden="true">
+            <span class="truncate text-base-medium text-ink" data-testid="attention-name">{{ row.name }}</span>
+            <span class="text-small text-ink-subtle">{{ row.agentName }} · {{ row.kindLabel }}</span>
+            <span class="ml-auto shrink-0 self-center text-ink-subtle" aria-hidden="true">
               <ChevronRight :size="14" :stroke-width="1.5" />
             </span>
           </span>
           <span
             v-if="row.problemMessage !== undefined"
-            class="text-small text-text-muted"
+            class="text-small text-ink-muted"
             data-testid="attention-problem"
           >
             {{ row.problemMessage }}
           </span>
-          <span class="truncate font-mono text-mono text-text-subtle" data-testid="attention-path">{{ row.path }}</span>
+          <span class="truncate font-mono text-mono text-ink-subtle" data-testid="attention-path">{{ row.path }}</span>
         </RouterLink>
       </li>
     </ul>
