@@ -11,10 +11,14 @@ import { cursorDescriptor } from '../../src/main/adapters/cursor/descriptor'
 import { opencodeDescriptor } from '../../src/main/adapters/opencode/descriptor'
 import type { AppState } from '../../src/shared/ipc/state'
 import type { AgentObservation, Installation, ParsedResource, ScanResult } from '../../src/shared/scan'
-import type { WritePlan } from '../../src/shared/write'
 import App from '../../src/renderer/src/App.vue'
 import { routes } from '../../src/renderer/src/router'
 import { useAppStateStore } from '../../src/renderer/src/stores/app-state'
+import {
+  installPlan as plan,
+  rendererBridge as bridgeNow,
+  stubRendererBridge as stubBridge,
+} from '../support/renderer-bridge'
 
 /**
  * The install flow `skills-ux.md` defines, mounted against the store and a
@@ -88,53 +92,12 @@ const appState = (scan: ScanResult, revision = 1): AppState => ({
   backupsPruned: 0,
 })
 
-const plan = (overrides: Partial<WritePlan> = {}): WritePlan => ({
-  kind: 'install',
-  agentId: 'opencode',
-  sourceId: 'skills-native',
-  resourceName: 'deploy',
-  targetPath: '/fixture/.config/opencode/skills/deploy',
-  sourcePath: '/fixture/.origins/deploy',
-  entries: [],
-  fileCount: 2,
-  totalBytes: 2048,
-  targetStatus: 'absent',
-  otherReaders: [],
-  conflicts: [],
-  warnings: [],
-  expectedSourceHash: 'sha256:source',
-  origin: { kind: 'local-path', path: '~/.origins/deploy' },
-  ...overrides,
-})
-
 const deferred = <T>() => {
   let resolve: (value: T) => void = () => {}
   const promise = new Promise<T>((settle) => {
     resolve = settle
   })
   return { promise, resolve }
-}
-
-interface BridgeStub {
-  readonly writes: {
-    readonly previewInstall: ReturnType<typeof vi.fn>
-    readonly execute: ReturnType<typeof vi.fn>
-  }
-  readonly system: { readonly reveal: ReturnType<typeof vi.fn> }
-}
-
-const bridgeNow = (): BridgeStub => (globalThis as unknown as { agentHub: BridgeStub }).agentHub
-
-const stubBridge = (): BridgeStub => {
-  const bridge: BridgeStub = {
-    writes: {
-      previewInstall: vi.fn(async () => ({ ok: true, data: { kind: 'planned', planId: 'plan_1', plan: plan() } })),
-      execute: vi.fn(async () => ({ ok: true, data: { status: 'committed', pruned: 0 } })),
-    },
-    system: { reveal: vi.fn(async () => ({ ok: true, data: null })) },
-  }
-  vi.stubGlobal('agentHub', bridge)
-  return bridge
 }
 
 const mounted: VueWrapper[] = []

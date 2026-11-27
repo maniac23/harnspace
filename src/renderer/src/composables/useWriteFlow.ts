@@ -3,12 +3,13 @@ import { computed, inject, provide, ref, watch, type InjectionKey } from 'vue'
 import type { AgentId } from '../../../shared/agents'
 import type { IpcErrorCode } from '../../../shared/ipc/envelope'
 import type { InstallationRef } from '../../../shared/ipc/state'
-import type { WritePlan, WriteStep } from '../../../shared/write'
+import type { ConflictCode, WritePlan, WriteStep } from '../../../shared/write'
 import {
   executeWrite,
   previewInstall as requestInstallPreview,
   previewRemove as requestRemovePreview,
   previewRestore as requestRestorePreview,
+  revealInFinder,
 } from '../bridge/client'
 import { deriveInstallTargets } from '../derive/install'
 import { useAppStateStore } from '../stores/app-state'
@@ -76,8 +77,13 @@ export const useWriteFlow = () => {
   const store = useAppStateStore()
   const sheet = ref<WriteSheetState | null>(null)
 
-  const targets = computed(() => deriveInstallTargets(store.state?.adapters ?? [], store.state?.scan ?? null))
-  const canInstall = computed(() => targets.value.some((target) => target.isAvailable))
+  const targets = computed(() => {
+    const selected = new Set(store.state?.settings.agentSelection ?? [])
+    return deriveInstallTargets(store.state?.adapters ?? [], store.state?.scan ?? null).filter((target) =>
+      selected.has(target.agentId),
+    )
+  })
+  const isInstallEnabled = computed(() => targets.value.some((target) => target.isAvailable))
   const isOpen = computed(() => sheet.value !== null)
   const isRunning = computed(() => sheet.value?.kind === 'running')
 
@@ -192,10 +198,59 @@ export const useWriteFlow = () => {
     await open(current.request)
   }
 
+  /** A conflict on the source side belongs to the Installation a copy came from. */
+  const isSourceConflict = (code: ConflictCode): boolean =>
+    code === 'source-absent' ||
+    code === 'source-not-directory' ||
+    code === 'source-unreadable' ||
+    code === 'escaping-symlink'
+
+  /**
+   * A blocked plan offers Reveal. A copy that could not read its Installation
+   * reveals that Installation. A remove reveals the row it named unless the row
+   * itself is gone, in which case the folder is the only thing left to show.
+   */
+  const revealSource = (): void => {
+    const current = sheet.value
+    if (current === null || !('plan' in current) || current.plan === undefined) return
+
+    if (current.request.operation === 'restore' && current.plan.backupId !== undefined) {
+      void revealInFinder({ kind: 'backup', backupId: current.plan.backupId })
+      return
+    }
+
+    if (
+      current.request.operation === 'install' &&
+      current.request.from !== undefined &&
+      current.plan.conflicts.some((conflict) => isSourceConflict(conflict.code))
+    ) {
+      void revealInFinder({ kind: 'installation', ...current.request.from })
+      return
+    }
+
+    if (
+      current.request.operation === 'remove' &&
+      !current.plan.conflicts.some((conflict) => conflict.code === 'target-absent')
+    ) {
+      void revealInFinder({ kind: 'installation', ...current.request.installation })
+      return
+    }
+
+    void revealInFinder({
+      kind: 'source',
+      agentId: current.plan.agentId,
+      sourceId: current.plan.sourceId,
+    })
+  }
+
+  const revealBackup = (backupId: string): void => {
+    void revealInFinder({ kind: 'backup', backupId })
+  }
+
   return {
     sheet,
     targets,
-    canInstall,
+    isInstallEnabled,
     isOpen,
     previewInstall,
     previewRemove,
@@ -203,6 +258,8 @@ export const useWriteFlow = () => {
     execute,
     previewAgain,
     close,
+    revealSource,
+    revealBackup,
   }
 }
 
@@ -210,7 +267,7 @@ export type WriteFlow = ReturnType<typeof useWriteFlow>
 
 const WRITE_FLOW: InjectionKey<WriteFlow> = Symbol('write-flow')
 
-/** The Skills section owns one flow; the toolbar and a row menu both start it. */
+/** The shell owns one flow; the palette, a toolbar and a row menu all start it. */
 export const provideWriteFlow = (): WriteFlow => {
   const flow = useWriteFlow()
   provide(WRITE_FLOW, flow)
@@ -219,6 +276,6 @@ export const provideWriteFlow = (): WriteFlow => {
 
 export const useProvidedWriteFlow = (): WriteFlow => {
   const flow = inject(WRITE_FLOW)
-  if (flow === undefined) throw new Error('the write flow is provided by the Skills section')
+  if (flow === undefined) throw new Error('the write flow is provided by the shell')
   return flow
 }

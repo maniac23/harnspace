@@ -224,16 +224,6 @@
         <RouterView />
       </section>
     </div>
-
-    <WriteSheet
-      v-if="sheet !== null"
-      :sheet="sheet"
-      @close="close"
-      @execute="execute"
-      @preview-again="previewAgain"
-      @reveal="revealSource"
-      @reveal-backup="revealBackup"
-    />
   </main>
 </template>
 
@@ -244,20 +234,17 @@ import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 
 import { nativeSkillSource } from '../../../shared/adapters/source'
 import { normaliseResourceName } from '../../../shared/scan'
-import type { ConflictCode } from '../../../shared/write'
-import { revealInFinder } from '../bridge/client'
 import InstallTargetList from '../components/InstallTargetList/InstallTargetList.vue'
 import SkillSourceCard from '../components/SkillSourceCard/SkillSourceCard.vue'
 import SkillSourceWarnings from '../components/SkillSourceWarnings/SkillSourceWarnings.vue'
 import SkillStatus from '../components/SkillStatus/SkillStatus.vue'
-import WriteSheet from '../components/WriteSheet/WriteSheet.vue'
 import Button from '../components/ui/Button/Button.vue'
 import EmptyState from '../components/ui/EmptyState/EmptyState.vue'
 import IconTile from '../components/ui/IconTile/IconTile.vue'
 import ProgressBar from '../components/ui/ProgressBar/ProgressBar.vue'
 import RowHighlight from '../components/ui/RowHighlight/RowHighlight.vue'
 import SearchField from '../components/ui/SearchField/SearchField.vue'
-import { provideWriteFlow } from '../composables/useWriteFlow'
+import { useProvidedWriteFlow } from '../composables/useWriteFlow'
 import { handleListKey } from '../composables/useListKeys'
 import { searchInputIn, useSearchFilter } from '../composables/useSearchFilter'
 import { agentDisplayName } from '../derive/agents'
@@ -282,7 +269,7 @@ import { useAppStateStore } from '../stores/app-state'
 const store = useAppStateStore()
 const route = useRoute()
 const router = useRouter()
-const { sheet, targets, canInstall, isOpen, previewInstall, execute, previewAgain, close } = provideWriteFlow()
+const { targets, isInstallEnabled, isOpen, previewInstall } = useProvidedWriteFlow()
 
 const pickerOpen = ref(false)
 
@@ -321,7 +308,6 @@ const selectedKey = computed(() => {
 })
 
 const hasSelectedAgents = computed(() => (store.state?.settings.agentSelection.length ?? 0) > 0)
-const isInstallEnabled = computed(() => canInstall.value && hasSelectedAgents.value)
 
 const installTitle = computed(() => {
   if (isInstallEnabled.value) return 'Choose an agent to install into'
@@ -396,50 +382,6 @@ const chooseTarget = (target: InstallTarget): void => {
   if (!target.isAvailable) return
   pickerOpen.value = false
   void previewInstall(target.agentId)
-}
-
-/** A conflict on the source side belongs to the Installation a copy came from. */
-const isSourceConflict = (code: ConflictCode): boolean =>
-  code === 'source-absent' ||
-  code === 'source-not-directory' ||
-  code === 'source-unreadable' ||
-  code === 'escaping-symlink'
-
-/**
- * A blocked plan offers Reveal. A copy that could not read its Installation
- * reveals that Installation. A remove reveals the row it named unless the row
- * itself is gone, in which case the folder is the only thing left to show.
- */
-const revealSource = (): void => {
-  const current = sheet.value
-  if (current === null || !('plan' in current) || current.plan === undefined) return
-
-  if (
-    current.request.operation === 'install' &&
-    current.request.from !== undefined &&
-    current.plan.conflicts.some((conflict) => isSourceConflict(conflict.code))
-  ) {
-    void revealInFinder({ kind: 'installation', ...current.request.from })
-    return
-  }
-
-  if (
-    current.request.operation === 'remove' &&
-    !current.plan.conflicts.some((conflict) => conflict.code === 'target-absent')
-  ) {
-    void revealInFinder({ kind: 'installation', ...current.request.installation })
-    return
-  }
-
-  void revealInFinder({
-    kind: 'source',
-    agentId: current.plan.agentId,
-    sourceId: current.plan.sourceId,
-  })
-}
-
-const revealBackup = (backupId: string): void => {
-  void revealInFinder({ kind: 'backup', backupId })
 }
 
 const focusDetail = (): void => {

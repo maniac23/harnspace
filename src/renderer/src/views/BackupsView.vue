@@ -91,7 +91,7 @@
               <Button v-if="row.isUsable" size="sm" :data-testid="`backup-restore-${row.id}`" @click="restore(row.id)"
                 >Restore…</Button
               >
-              <Button variant="ghost" size="sm" :data-testid="`backup-reveal-${row.id}`" @click="reveal(row.id)"
+              <Button variant="ghost" size="sm" :data-testid="`backup-reveal-${row.id}`" @click="revealBackup(row.id)"
                 >Reveal</Button
               >
               <Button
@@ -145,16 +145,6 @@
         </p>
       </div>
     </div>
-
-    <WriteSheet
-      v-if="sheet !== null"
-      :sheet="sheet"
-      @close="close"
-      @execute="execute"
-      @preview-again="previewAgain"
-      @reveal="revealPreview"
-      @reveal-backup="reveal"
-    />
   </main>
 </template>
 
@@ -163,11 +153,9 @@ import { ref } from 'vue'
 
 import { BACKUP_LIMIT } from '../../../shared/backups'
 import type { IpcErrorCode } from '../../../shared/ipc/envelope'
-import { revealInFinder } from '../bridge/client'
 import SettingsNav from '../components/SettingsNav/SettingsNav.vue'
 import Button from '../components/ui/Button/Button.vue'
-import WriteSheet from '../components/WriteSheet/WriteSheet.vue'
-import { provideWriteFlow } from '../composables/useWriteFlow'
+import { useProvidedWriteFlow } from '../composables/useWriteFlow'
 import { DELETE_BACKUP_ERROR_COPY } from '../derive/backups'
 import { useAppStateStore } from '../stores/app-state'
 
@@ -178,7 +166,7 @@ import { useAppStateStore } from '../stores/app-state'
  * deletion or the backup a write just took appears without a second read.
  */
 const store = useAppStateStore()
-const { sheet, previewRestore, execute, previewAgain, close } = provideWriteFlow()
+const { previewRestore, revealBackup } = useProvidedWriteFlow()
 
 /** One row asks for confirmation at a time: a delete is never one click from the list. */
 const confirmingId = ref<string | null>(null)
@@ -210,22 +198,5 @@ const confirmDelete = async (id: string): Promise<void> => {
 
 const restore = (id: string): void => {
   void previewRestore(id)
-}
-
-const reveal = (id: string): void => {
-  void revealInFinder({ kind: 'backup', backupId: id })
-}
-
-/** A blocked restore's only action is Reveal, and the backup is what it names. */
-const revealPreview = (): void => {
-  const current = sheet.value
-  if (current === null) return
-  const backupId =
-    current.request.operation === 'restore'
-      ? current.request.backupId
-      : 'plan' in current
-        ? current.plan?.backupId
-        : undefined
-  if (backupId !== undefined) reveal(backupId)
 }
 </script>

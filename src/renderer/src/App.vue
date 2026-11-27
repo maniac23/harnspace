@@ -5,6 +5,18 @@
     <div class="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto bg-canvas">
       <RouterView />
     </div>
+
+    <CommandPalette />
+
+    <WriteSheet
+      v-if="sheet !== null"
+      :sheet="sheet"
+      @close="close"
+      @execute="execute"
+      @preview-again="previewAgain"
+      @reveal="revealSource"
+      @reveal-backup="revealBackup"
+    />
   </div>
 </template>
 
@@ -13,6 +25,9 @@ import { computed } from 'vue'
 import { RouterView, useRoute } from 'vue-router'
 
 import AppSidebar from './components/AppSidebar/AppSidebar.vue'
+import CommandPalette from './components/CommandPalette/CommandPalette.vue'
+import WriteSheet from './components/WriteSheet/WriteSheet.vue'
+import { provideWriteFlow } from './composables/useWriteFlow'
 
 /**
  * The one shell every section route shares: the navigation column, then the
@@ -21,7 +36,12 @@ import AppSidebar from './components/AppSidebar/AppSidebar.vue'
  * the opaque canvas while the column itself stays transparent for vibrancy
  * (`docs/architecture/renderer-host.md`, The navigation column). Setup is a
  * first-run flow, not a section, and NotFound is not a destination.
+ *
+ * The write flow and the command palette are shell-owned too: both outlive the
+ * screen that started them, so a palette install can open its sheet over the
+ * route the user was already reading.
  */
 const route = useRoute()
 const isNavigationShown = computed(() => route.meta.hasNavigation === true)
+const { sheet, execute, previewAgain, close, revealSource, revealBackup } = provideWriteFlow()
 </script>

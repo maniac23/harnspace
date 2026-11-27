@@ -25,6 +25,16 @@
 }
 
 /*
+ * The floating-overlay material: a token tint with the token blur and
+ * saturation behind it. The caller supplies the hairline and elevation, so a
+ * panel keeps its own radius and shadow (`DESIGN.md`, Themes, window and glass).
+ */
+@utility ds-glass {
+  background-color: var(--ds-glass-tint);
+  backdrop-filter: blur(var(--ds-glass-blur)) saturate(var(--ds-glass-saturate));
+}
+
+/*
  * The sidebar's staged fades: labels and the parts the rail removes fade over
  * the first half of the collapse, and back over the last half of the expand.
  * The half comes from the shell duration so reduced motion zeroes both.

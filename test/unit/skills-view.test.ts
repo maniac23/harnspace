@@ -4,63 +4,18 @@ import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter, type Router } from 'vue-router'
 
-import { claudeCodeDescriptor } from '../../src/main/adapters/claude-code/descriptor'
-import { codexDescriptor } from '../../src/main/adapters/codex/descriptor'
-import { opencodeDescriptor } from '../../src/main/adapters/opencode/descriptor'
 import type { AgentId } from '../../src/shared/agents'
-import type { AppState } from '../../src/shared/ipc/state'
-import type {
-  AgentObservation,
-  HomePath,
-  Installation,
-  ParsedResource,
-  Problem,
-  ResourceFile,
-  ScanResult,
-} from '../../src/shared/scan'
+import type { HomePath, Problem, ResourceFile, ScanResult } from '../../src/shared/scan'
 import App from '../../src/renderer/src/App.vue'
 import { routes } from '../../src/renderer/src/router'
 import { useAppStateStore } from '../../src/renderer/src/stores/app-state'
+import { appState, installation, resource, scanOf } from '../support/scan-fixtures'
 
 /**
  * The browse half of `docs/product/skills-ux.md`'s interaction list, mounted
  * against the renderer store. The store is fed one pushed state; no channel is
  * mocked, because the section must not need one.
  */
-
-const adapters = [claudeCodeDescriptor, codexDescriptor, opencodeDescriptor]
-
-const observation = (agentId: AgentObservation['agentId']): AgentObservation => ({
-  agentId,
-  available: true,
-  kinds: { skill: 'ok', plugin: 'empty', mcp: 'empty' },
-  counts: { skill: 0, plugin: 0, mcp: 0 },
-})
-
-const installation = (overrides: Partial<Installation> = {}): Installation => ({
-  agentId: 'claude-code',
-  sourceId: 'skills-native',
-  role: 'native',
-  kind: 'skill',
-  name: 'deploy',
-  resourcePath: '~/.claude/skills/deploy',
-  resolvedPath: '/fixture/.claude/skills/deploy',
-  status: 'detected',
-  ...overrides,
-})
-
-const resource = (overrides: Partial<ParsedResource> = {}): ParsedResource => ({
-  agentId: 'claude-code',
-  kind: 'skill',
-  sourceId: 'skills-native',
-  id: 'deploy',
-  name: 'deploy',
-  description: 'Ship a release.',
-  path: '~/.claude/skills/deploy',
-  files: [{ path: '~/.claude/skills/deploy/SKILL.md', size: 320 }],
-  frontmatter: { name: 'deploy', description: 'Ship a release.' },
-  ...overrides,
-})
 
 const brokenProblem: Problem = {
   code: 'missing-required-field',
@@ -74,36 +29,6 @@ const files = (directory: HomePath, count: number): ResourceFile[] =>
     path: `${directory}/file-${String(index + 1).padStart(3, '0')}.md`,
     size: 1024 + index,
   }))
-
-const scanOf = (overrides: Partial<ScanResult> = {}): ScanResult => ({
-  generation: 1,
-  startedAt: '2026-11-21T10:00:00.000Z',
-  completedAt: '2026-11-21T10:00:01.000Z',
-  agents: [observation('claude-code'), observation('codex'), observation('opencode')],
-  resources: [],
-  installations: [],
-  problems: [],
-  counters: {
-    filesRead: 0,
-    sourcesRead: 3,
-    sourcesAbsent: 0,
-    sourcesUnreadable: 0,
-    installationsProduced: 0,
-    shadowed: 0,
-  },
-  ...overrides,
-})
-
-const appState = (scan: ScanResult, agentSelection: AgentId[] = ['claude-code', 'codex', 'opencode']): AppState => ({
-  revision: 1,
-  appVersion: '0.0.0',
-  setupCompleted: true,
-  settings: { theme: 'system', agentSelection },
-  adapters,
-  scan,
-  backups: [],
-  backupsPruned: 0,
-})
 
 const baseScan = (): ScanResult =>
   scanOf({

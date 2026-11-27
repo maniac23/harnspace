@@ -45,6 +45,7 @@
   --color-status-drifted: var(--ds-status-drifted);
   --color-status-drifted-tint: var(--ds-status-drifted-tint);
   --color-glass: var(--ds-glass-tint);
+  --color-glass-hairline: var(--ds-glass-hairline);
   --color-scrim: var(--ds-scrim);
 
   /* shadcn-vue vocabulary → roles. installers may emit these names; values stay here. */
