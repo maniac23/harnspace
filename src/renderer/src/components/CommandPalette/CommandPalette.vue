@@ -9,11 +9,12 @@
       @keydown="onPanelKeydown"
     >
       <template v-if="view === 'commands'">
-        <div class="flex shrink-0 items-center gap-3 border-b border-border px-5 py-4">
-          <Search :size="16" :stroke-width="1.5" class="shrink-0 text-ink-subtle" aria-hidden="true" />
-          <input
+        <div class="shrink-0 border-b border-border px-5 py-4">
+          <SearchField
             ref="field"
             v-model="query"
+            placeholder="Type a command"
+            shortcut="Esc"
             type="text"
             role="combobox"
             aria-label="Commands"
@@ -24,13 +25,8 @@
             aria-haspopup="listbox"
             autocomplete="off"
             spellcheck="false"
-            placeholder="Type a command"
-            class="min-w-0 flex-1 bg-transparent text-body text-ink placeholder:text-ink-subtle"
             data-testid="command-palette-input"
           />
-          <kbd class="rounded-control border border-border px-1.5 py-0.5 font-mono text-caption text-ink-subtle"
-            >Esc</kbd
-          >
         </div>
 
         <div
@@ -115,7 +111,6 @@ import {
   Network,
   Plus,
   RefreshCw,
-  Search,
   Settings,
   SlidersHorizontal,
 } from '@lucide/vue'
@@ -131,6 +126,7 @@ import { deriveSkillDetail } from '../../derive/skills'
 import { SHIPPED_ROUTE_PATHS } from '../../routes'
 import { useAppStateStore } from '../../stores/app-state'
 import InstallTargetList from '../InstallTargetList/InstallTargetList.vue'
+import SearchField from '../ui/SearchField/SearchField.vue'
 
 /**
  * The app-wide command palette (`docs/product/skills-ux.md`): one glass overlay
@@ -163,7 +159,7 @@ const view = ref<PaletteView>('commands')
 const query = ref('')
 const activeId = ref<string | null>(null)
 const panel = ref<HTMLElement | null>(null)
-const field = ref<HTMLInputElement | null>(null)
+const field = ref<InstanceType<typeof SearchField> | null>(null)
 let trigger: HTMLElement | null = null
 
 const queryString = (value: unknown): string | null => (typeof value === 'string' && value !== '' ? value : null)

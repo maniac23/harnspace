@@ -88,8 +88,14 @@ describe('the command palette', () => {
   it('is a listbox with an accessible name, not a dialog or a focus trap', async () => {
     const { wrapper } = await mountAndOpen()
     const listbox = wrapper.get('[role="listbox"]')
+    const input = wrapper.get('[data-testid="command-palette-input"]')
     const panel = wrapper.get('[data-testid="command-palette-panel"]')
 
+    expect(input.attributes('type')).toBe('text')
+    expect(input.attributes('role')).toBe('combobox')
+    expect(input.attributes('aria-label')).toBe('Commands')
+    expect(input.attributes('aria-controls')).toBe('command-palette-commands')
+    expect(wrapper.get('kbd').text()).toBe('Esc')
     expect(listbox.attributes('aria-label')).toBe('Commands')
     expect(panel.attributes('role')).toBeUndefined()
     expect(panel.attributes('aria-modal')).toBeUndefined()

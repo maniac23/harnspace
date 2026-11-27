@@ -7,6 +7,7 @@
       aria-hidden="true"
     />
     <input
+      ref="input"
       v-model="model"
       type="search"
       :placeholder="props.placeholder"
@@ -29,7 +30,7 @@
 
 <script setup lang="ts">
 import { Search } from '@lucide/vue'
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 
 defineOptions({ inheritAttrs: false })
 
@@ -43,5 +44,11 @@ const model = defineModel<string>({ default: '' })
 
 const props = withDefaults(defineProps<Props>(), { placeholder: 'Search', size: 'md' })
 
+const input = ref<HTMLInputElement | null>(null)
+
 const height = computed(() => (props.size === 'lg' ? 'h-10' : 'h-control-xl'))
+
+defineExpose({
+  focus: () => input.value?.focus(),
+})
 </script>

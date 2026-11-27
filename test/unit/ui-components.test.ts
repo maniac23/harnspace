@@ -147,6 +147,26 @@ describe('fields', () => {
     expect(wrapper.emitted('update:modelValue')?.[0]).toEqual(['deploy'])
     expect(wrapper.get('kbd').text()).toBe('⌘K')
   })
+
+  it('SearchField lets the caller override the input accessible name', () => {
+    const wrapper = mountWith(SearchField, {
+      props: { placeholder: 'Type a command' },
+      attrs: { 'aria-label': 'Commands' },
+    })
+
+    expect(wrapper.get('input').attributes('aria-label')).toBe('Commands')
+  })
+
+  it('SearchField exposes focus without the caller reaching into its DOM', () => {
+    const wrapper = mountWith(SearchField, {
+      props: { placeholder: 'Search skills' },
+      attachTo: document.body,
+    })
+
+    ;(wrapper.vm as unknown as { focus: () => void }).focus()
+
+    expect(document.activeElement).toBe(wrapper.get('input').element)
+  })
 })
 
 describe('rows and controls', () => {

@@ -14,7 +14,7 @@ A component added straight from the registry breaks the build or lands in review
 - **`type="button"` by default**, so a button inside a form never submits. An `asChild` button renders its child and passes no `type` at all.
 - **`data-testid` passes through.** Attributes land on the element a caller means; a wrapper that would swallow them sets `inheritAttrs: false` and binds `$attrs` to that element.
 - **A navigable row is a link.** A row with `to` renders `RouterLink` and gains `aria-current`; a row without one is a `div`, not a click handler on a box.
-- **Fields are `v-model`-able** and carry this repo's focus ring, `aria-invalid` border and disabled treatment.
+- **Fields are `v-model`-able** and carry this repo's focus ring, `aria-invalid` border and disabled treatment. A field the shell focuses from a shortcut exposes `focus()`; callers do not reach into its DOM.
 - **`Button` keeps `as`/`asChild`** (`AboutView` and `NotFoundView` use it), plus `data-variant` (`test/unit/skills-remove.test.ts`) and `data-size` (`test/unit/ui-components.test.ts`).
 - **Tokens only.** Every colour, type step, radius, elevation and duration is a `--ds-*` token reached through [`theme.css`](../../src/renderer/src/styles/theme.css); nothing introduces a value the token file does not have, and `scripts/check-structure.mjs` rejects an arbitrary Tailwind value outside the vendored `components/ui` set.
 - **One theme mechanism.** `data-theme` selects both palettes, so `dark:` utilities are stripped; a second mechanism would be a second palette.
