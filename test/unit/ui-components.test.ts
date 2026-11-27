@@ -191,12 +191,25 @@ describe('rows and controls', () => {
     expect(wrapper.text()).toBe('Drifted')
   })
 
-  it('SkillStatus is a StatusLabel, not a Pill', () => {
+  it('SkillStatus is the tinted chip, not a StatusLabel', () => {
     const wrapper = mountWith(SkillStatus, { props: { status: 'broken' } })
+    const chip = wrapper.get('[data-testid="skill-status"]')
 
-    expect(wrapper.get('[data-testid="skill-status"]').attributes('data-status')).toBe('broken')
-    expect(wrapper.classes()).toContain('text-status-broken')
-    expect(wrapper.find('svg').exists()).toBe(true)
+    expect(chip.attributes('data-status')).toBe('broken')
+    expect(chip.classes()).toContain('bg-status-broken-tint')
+    expect(chip.classes()).toContain('text-status-broken')
+    expect(chip.classes()).toContain('rounded-pill')
+    expect(chip.find('svg').exists()).toBe(true)
+    expect(chip.text()).toBe('Broken')
+  })
+
+  it('SkillStatus shows the detail header’s Healthy summary on the ok tint', () => {
+    const wrapper = mountWith(SkillStatus, { props: { status: 'healthy' } })
+    const chip = wrapper.get('[data-testid="skill-status"]')
+
+    expect(chip.classes()).toContain('bg-status-ok-tint')
+    expect(chip.text()).toBe('Healthy')
+    expect(chip.find('svg').exists()).toBe(false)
   })
 })
 

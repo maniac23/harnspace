@@ -6,7 +6,7 @@
       type="button"
       role="menuitem"
       data-highlight-row
-      class="flex w-full flex-col gap-(--ah-space-1) rounded-row px-(--ah-space-3) py-(--ah-space-2) text-left text-base text-text aria-disabled:text-text-subtle"
+      class="flex w-full flex-col gap-0.5 rounded-row px-3 py-2 text-left text-base text-ink aria-disabled:text-ink-subtle"
       :aria-disabled="!target.isAvailable"
       :disabled="!target.isAvailable"
       :data-testid="testId"
@@ -14,7 +14,7 @@
       @click="emit('select', target)"
     >
       <span>{{ target.name }}</span>
-      <span class="font-mono text-mono text-text-subtle">{{ target.path }}</span>
+      <span class="font-mono text-mono break-all text-ink-subtle">{{ target.path }}</span>
     </button>
   </RowHighlight>
 </template>
@@ -28,9 +28,9 @@ import RowHighlight from '../ui/RowHighlight/RowHighlight.vue'
  * agent's name and its resolved skills path, with an unavailable agent shown
  * disabled rather than hidden, because its path is the explanation.
  *
- * Both entry points render this — the toolbar's `Install skill…` popover and an
- * Installation row's `Install to another agent…` — so the target a user picks
- * reads the same, and the test id names which menu it came from.
+ * Both entry points render this — the list header's `Install skill…` popover
+ * and an Installation row's `Install to another agent…` — so the target a user
+ * picks reads the same, and the test id names which menu it came from.
  */
 interface Props {
   readonly targets: readonly InstallTarget[]

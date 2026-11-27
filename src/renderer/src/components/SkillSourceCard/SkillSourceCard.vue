@@ -1,8 +1,8 @@
 <template>
-  <div class="flex flex-col gap-(--ah-space-2) rounded-lg border border-border bg-surface-raised p-(--ah-space-5)">
-    <span class="text-small text-text-muted">{{ source.agentName }}</span>
-    <code class="text-mono text-text-subtle">{{ source.path }}</code>
-    <div class="mt-(--ah-space-2) self-start">
+  <div class="flex flex-col gap-2 rounded-card border border-border bg-surface-raised p-4">
+    <span class="text-small text-ink-muted">{{ source.agentName }}</span>
+    <code class="font-mono text-mono break-all text-ink-subtle">{{ source.path }}</code>
+    <div class="mt-1 self-start">
       <SkillSourceReveal :source="source" />
     </div>
   </div>

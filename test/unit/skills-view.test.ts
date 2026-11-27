@@ -7,6 +7,7 @@ import { createMemoryHistory, createRouter, type Router } from 'vue-router'
 import { claudeCodeDescriptor } from '../../src/main/adapters/claude-code/descriptor'
 import { codexDescriptor } from '../../src/main/adapters/codex/descriptor'
 import { opencodeDescriptor } from '../../src/main/adapters/opencode/descriptor'
+import type { AgentId } from '../../src/shared/agents'
 import type { AppState } from '../../src/shared/ipc/state'
 import type {
   AgentObservation,
@@ -93,11 +94,11 @@ const scanOf = (overrides: Partial<ScanResult> = {}): ScanResult => ({
   ...overrides,
 })
 
-const appState = (scan: ScanResult): AppState => ({
+const appState = (scan: ScanResult, agentSelection: AgentId[] = ['claude-code', 'codex', 'opencode']): AppState => ({
   revision: 1,
   appVersion: '0.0.0',
   setupCompleted: true,
-  settings: { theme: 'system', agentSelection: ['claude-code', 'codex', 'opencode'] },
+  settings: { theme: 'system', agentSelection },
   adapters,
   scan,
   backups: [],
@@ -184,11 +185,11 @@ interface Mounted {
 
 const mounted: VueWrapper[] = []
 
-const mountSkills = async (scan: ScanResult, path = '/skills'): Promise<Mounted> => {
+const mountSkills = async (scan: ScanResult, path = '/skills', agentSelection?: AgentId[]): Promise<Mounted> => {
   const pinia = createPinia()
   setActivePinia(pinia)
   // Seeded through the store's validating door, exactly as a push would be.
-  expect(useAppStateStore().ingest(appState(scan))).toBe(true)
+  expect(useAppStateStore().ingest(appState(scan, agentSelection))).toBe(true)
 
   const router = createRouter({ history: createMemoryHistory(), routes })
   await router.push(path)
@@ -238,6 +239,92 @@ describe('the Skills split view', () => {
     expect(wrapper.findAll('[data-testid="skill-row"]').map((row) => row.attributes('data-skill-key'))).toEqual([
       'review',
     ])
+  })
+
+  it('counts the skills and narrows them with the status chips without moving the route', async () => {
+    const { wrapper, router } = await mountSkills(baseScan(), '/skills/review')
+
+    expect(wrapper.get('[data-testid="skills-count"]').text()).toBe('5 skills')
+    expect(wrapper.get('[data-facet="all"]').text()).toContain('5')
+    expect(wrapper.get('[data-facet="managed"]').text()).toContain('1')
+    expect(wrapper.get('[data-facet="detected"]').text()).toContain('3')
+    expect(wrapper.get('[data-facet="issues"]').text()).toContain('1')
+    expect(wrapper.get('[data-facet="all"]').attributes('aria-pressed')).toBe('true')
+
+    await wrapper.get('[data-facet="managed"]').trigger('click')
+
+    expect(wrapper.findAll('[data-testid="skill-row"]').map((row) => row.attributes('data-skill-key'))).toEqual([
+      'deploy',
+    ])
+    expect(wrapper.get('[data-facet="managed"]').attributes('aria-pressed')).toBe('true')
+    expect(router.currentRoute.value.fullPath).toBe('/skills/review')
+    expect(wrapper.get('[data-testid="skill-detail-name"]').text()).toBe('Review')
+
+    await wrapper.get('[data-facet="issues"]').trigger('click')
+
+    expect(wrapper.findAll('[data-testid="skill-row"]').map((row) => row.attributes('data-skill-key'))).toEqual([
+      'release-notes',
+    ])
+  })
+
+  it('composes the chips with the search and says which filter found nothing', async () => {
+    const { wrapper } = await mountSkills(baseScan())
+
+    await wrapper.get('[data-testid="skills-filter"]').setValue('review')
+    expect(wrapper.get('[data-facet="managed"]').text()).toContain('0')
+
+    await wrapper.get('[data-facet="managed"]').trigger('click')
+    expect(wrapper.get('[data-testid="skills-no-match"]').text()).toContain('No skills match “review”.')
+    expect(wrapper.get('[data-testid="skills-clear-filter"]').text()).toBe('Clear the filter')
+
+    await wrapper.get('[data-testid="skills-clear-filter"]').trigger('click')
+
+    expect((wrapper.get('[data-testid="skills-filter"]').element as HTMLInputElement).value).toBe('')
+    expect(wrapper.get('[data-facet="all"]').attributes('aria-pressed')).toBe('true')
+    expect(wrapper.findAll('[data-testid="skill-row"]')).toHaveLength(5)
+  })
+
+  it('explains a chip with no rows and shows all from it', async () => {
+    const scan = baseScan()
+    scan.resources = [resource()]
+    scan.installations = [installation()]
+    const { wrapper } = await mountSkills(scan)
+
+    expect(wrapper.get('[data-testid="skills-count"]').text()).toBe('1 skill')
+
+    await wrapper.get('[data-facet="managed"]').trigger('click')
+
+    expect(wrapper.get('[data-testid="skills-no-match"]').text()).toContain('No managed skills.')
+    expect(wrapper.get('[data-testid="skills-clear-filter"]').text()).toBe('Show all')
+
+    await wrapper.get('[data-testid="skills-clear-filter"]').trigger('click')
+
+    expect(wrapper.findAll('[data-testid="skill-row"]')).toHaveLength(1)
+    expect(wrapper.get('[data-facet="all"]').attributes('aria-pressed')).toBe('true')
+  })
+
+  it('clears the search and the status chip together on Esc', async () => {
+    const { wrapper } = await mountSkills(baseScan())
+    const filter = wrapper.get('[data-testid="skills-filter"]')
+
+    await filter.setValue('deploy')
+    await wrapper.get('[data-facet="managed"]').trigger('click')
+    expect(wrapper.findAll('[data-testid="skill-row"]')).toHaveLength(1)
+
+    keydown(filter.element, 'Escape')
+    await flushPromises()
+
+    expect((filter.element as HTMLInputElement).value).toBe('')
+    expect(wrapper.get('[data-facet="all"]').attributes('aria-pressed')).toBe('true')
+    expect(wrapper.findAll('[data-testid="skill-row"]')).toHaveLength(5)
+  })
+
+  it('disables Install and explains that no agent is selected', async () => {
+    const { wrapper } = await mountSkills(baseScan(), '/skills', [])
+    const button = wrapper.get('[data-testid="skills-install"]')
+
+    expect(button.attributes('disabled')).toBeDefined()
+    expect(button.attributes('title')).toContain('Select at least one agent')
   })
 
   it('says the query is empty rather than the section, and clears the filter from the row', async () => {

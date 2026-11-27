@@ -1,19 +1,18 @@
 <template>
-  <div class="border-b border-border" data-testid="skills-source-warning">
-    <div
-      v-for="warning in warnings"
-      :key="`${warning.source.agentId}:${warning.source.sourceId}`"
-      class="flex items-center gap-(--ah-space-4) px-(--ah-space-6) py-(--ah-space-3) text-small text-text-muted"
-    >
-      <span class="flex-1">{{ copy(warning) }}</span>
-      <SkillSourceReveal :source="warning.source" variant="ghost" />
-    </div>
+  <div class="flex flex-col gap-2 px-5 pt-5" data-testid="skills-source-warning">
+    <Notice v-for="warning in warnings" :key="`${warning.source.agentId}:${warning.source.sourceId}`" tone="warning">
+      {{ copy(warning) }}
+      <template #action>
+        <SkillSourceReveal :source="warning.source" variant="ghost" />
+      </template>
+    </Notice>
   </div>
 </template>
 
 <script setup lang="ts">
 import type { SkillSourceWarning } from '../../derive/skills'
 import SkillSourceReveal from '../SkillSourceReveal/SkillSourceReveal.vue'
+import Notice from '../ui/Notice/Notice.vue'
 
 // A source that was not read whole leaves the rows that were read visible and
 // says what is missing above them; it is not a toast, because a message that

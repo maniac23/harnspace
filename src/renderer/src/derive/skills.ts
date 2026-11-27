@@ -71,6 +71,50 @@ export const STATUS_LABELS: Readonly<Record<InstallationStatus, string>> = {
   broken: 'Broken',
 }
 
+/** The detail header's summary word for a skill with nothing to fix. */
+export type SkillStatusKey = InstallationStatus | 'healthy'
+
+export const SKILL_STATUS_LABELS: Readonly<Record<SkillStatusKey, string>> = {
+  ...STATUS_LABELS,
+  healthy: 'Healthy',
+}
+
+/** The list's status chips, in the order `skills-ux.md` renders them. */
+export type StatusFacet = 'all' | 'managed' | 'detected' | 'issues'
+
+export const STATUS_FACETS: readonly StatusFacet[] = ['all', 'managed', 'detected', 'issues']
+
+export const STATUS_FACET_LABELS: Readonly<Record<StatusFacet, string>> = {
+  all: 'All',
+  managed: 'Managed',
+  detected: 'Detected',
+  issues: 'Issues',
+}
+
+/** `Issues` is the pair a user has to act on, so it is one chip, not two. */
+export const matchesFacet = (status: InstallationStatus, facet: StatusFacet): boolean => {
+  switch (facet) {
+    case 'all':
+      return true
+    case 'managed':
+      return status === 'managed'
+    case 'detected':
+      return status === 'detected'
+    case 'issues':
+      return status === 'drifted' || status === 'broken'
+  }
+}
+
+export type FacetCounts = Readonly<Record<StatusFacet, number>>
+
+/** Each chip counts what selecting it would show, so a count never promises a hidden row. */
+export const countFacets = (rows: readonly SkillRow[]): FacetCounts => ({
+  all: rows.length,
+  managed: rows.filter((row) => matchesFacet(row.status, 'managed')).length,
+  detected: rows.filter((row) => matchesFacet(row.status, 'detected')).length,
+  issues: rows.filter((row) => matchesFacet(row.status, 'issues')).length,
+})
+
 /** The tuple orders Detected < Managed < Drifted < Broken, so its index is the rank. */
 const worse = (left: InstallationStatus, right: InstallationStatus): InstallationStatus =>
   installationStatusRank(right) > installationStatusRank(left) ? right : left

@@ -4,7 +4,15 @@ import { claudeCodeDescriptor } from '../../src/main/adapters/claude-code/descri
 import { opencodeDescriptor } from '../../src/main/adapters/opencode/descriptor'
 import type { AdapterDescriptor } from '../../src/shared/adapters/types'
 import type { AgentObservation, Installation, ParsedResource, ScanResult } from '../../src/shared/scan'
-import { deriveSkillDetail, deriveSkillRows, deriveSkillsSurface } from '../../src/renderer/src/derive/skills'
+import {
+  countFacets,
+  deriveSkillDetail,
+  deriveSkillRows,
+  deriveSkillsSurface,
+  matchesFacet,
+  STATUS_FACETS,
+  type SkillRow,
+} from '../../src/renderer/src/derive/skills'
 
 const codexDescriptor: AdapterDescriptor = {
   agentId: 'codex',
@@ -256,6 +264,28 @@ describe('a skill detail', () => {
 
   it('is undefined for a name no Installation carries', () => {
     expect(deriveSkillDetail(scanOf({}), 'missing', adapters)).toBeUndefined()
+  })
+})
+
+describe('the status facets', () => {
+  const rows: readonly SkillRow[] = [
+    { key: 'deploy', name: 'deploy', status: 'managed' },
+    { key: 'review', name: 'Review', status: 'detected' },
+    { key: 'release', name: 'release', status: 'broken' },
+    { key: 'staging', name: 'staging', status: 'drifted' },
+  ]
+
+  it('narrows to one status and pairs Drifted with Broken under Issues', () => {
+    expect(STATUS_FACETS).toEqual(['all', 'managed', 'detected', 'issues'])
+    expect(matchesFacet('managed', 'all')).toBe(true)
+    expect(matchesFacet('managed', 'managed')).toBe(true)
+    expect(matchesFacet('managed', 'issues')).toBe(false)
+    expect(matchesFacet('drifted', 'issues')).toBe(true)
+    expect(matchesFacet('broken', 'issues')).toBe(true)
+  })
+
+  it('counts each chip over the rows it would show', () => {
+    expect(countFacets(rows)).toEqual({ all: 4, managed: 1, detected: 1, issues: 2 })
   })
 })
 

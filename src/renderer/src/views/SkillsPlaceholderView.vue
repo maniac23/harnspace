@@ -1,10 +1,7 @@
 <template>
-  <div
-    class="grid h-full place-content-center gap-(--ah-space-3) px-(--ah-space-9) text-center"
-    data-testid="skills-placeholder"
-  >
-    <p class="text-title-3 font-medium text-text-muted">No skill selected</p>
-    <p class="text-small text-text-subtle">Choose a skill from the list to see where it is installed.</p>
+  <div class="grid h-full place-content-center gap-3 px-9 text-center" data-testid="skills-placeholder">
+    <p class="text-title-3 text-ink-muted">No skill selected</p>
+    <p class="text-small text-ink-subtle">Choose a skill from the list to see where it is installed.</p>
   </div>
 </template>
 
