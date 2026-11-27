@@ -1,9 +1,9 @@
 <template>
-  <dl class="flex flex-col gap-(--ah-space-3) text-base">
-    <div v-for="row in rows" :key="row.label" class="flex gap-(--ah-space-5)">
-      <dt class="w-(--ah-size-key-column-width) shrink-0 text-small text-text-subtle">{{ row.label }}</dt>
+  <dl class="flex flex-col gap-3 text-base">
+    <div v-for="row in rows" :key="row.label" class="flex gap-5">
+      <dt class="w-40 shrink-0 text-small text-ink-subtle">{{ row.label }}</dt>
       <dd
-        class="min-w-0 flex-1 text-text"
+        class="min-w-0 flex-1 text-ink"
         :class="row.isMono ? 'font-mono text-mono break-words' : ''"
         :data-testid="row.testId"
       >

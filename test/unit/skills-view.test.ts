@@ -436,7 +436,7 @@ describe('the Skills split view', () => {
     expect(wrapper.find('[data-testid="skills-source-warning"] button').exists()).toBe(true)
   })
 
-  it('renders the detail header, collapsed frontmatter and every Installation with its captions', async () => {
+  it('renders the header, every Installation with its caption and the Skill details', async () => {
     const scan = baseScan()
     scan.resources = [
       resource({
@@ -474,13 +474,25 @@ describe('the Skills split view', () => {
 
     const { wrapper } = await mountSkills(scan, '/skills/deploy')
 
+    const detail = wrapper.get('[data-testid="skill-detail"]')
     expect(wrapper.get('[data-testid="skill-detail-name"]').text()).toBe('deploy')
-    expect(wrapper.get('[data-testid="skill-detail-meta"]').text()).toContain('2 agents')
-    expect(wrapper.get('[data-testid="skill-detail-meta"]').text()).toContain('1 file')
-    expect(wrapper.get('[data-testid="skill-detail-meta"]').text()).toContain('~/.claude/skills/deploy')
+    expect(detail.text()).toContain('Skill · Claude Code')
     expect(wrapper.get('[data-testid="skill-detail-description"]').text()).toBe('Ship a release.')
+    expect(wrapper.get('[data-testid="skill-agents"]').attributes('aria-label')).toBe(
+      'Detected for Claude Code, OpenCode',
+    )
+    expect(wrapper.get('[data-testid="skill-installation-count"]').text()).toBe('2 installations')
+
+    const health = wrapper.get('[data-testid="skill-detail"] [data-testid="skill-status"]')
+    expect(health.attributes('data-status')).toBe('healthy')
+    expect(health.text()).toBe('Healthy')
 
     expect(wrapper.findAll('[data-testid="installation"]')).toHaveLength(3)
+    expect(
+      wrapper
+        .findAll('[data-testid="installation-status"] [data-status]')
+        .map((chip) => chip.attributes('data-status')),
+    ).toEqual(['managed', 'detected', 'detected'])
     expect(wrapper.get('[data-testid="installation-caption-shadowed"]').text()).toBe(
       'Not loaded — a later source holds this name',
     )
@@ -491,20 +503,59 @@ describe('the Skills split view', () => {
     expect(wrapper.get('[data-testid="installation-caption-origin"]').text()).toContain('/src/deploy')
     expect(wrapper.get('[data-testid="installation-caption-origin"]').text()).toContain('12 Nov 2026')
 
-    const frontmatter = wrapper.get('[data-testid="skill-frontmatter"]')
-    expect((frontmatter.element as HTMLDetailsElement).open).toBe(false)
-    await frontmatter.get('summary').trigger('click')
-    expect((frontmatter.element as HTMLDetailsElement).open).toBe(true)
-    expect(frontmatter.text()).toContain('version')
-    expect(frontmatter.text()).toContain('1.4.0')
+    expect(wrapper.get('[data-testid="skill-last-modified"]').text()).toBe('21 Nov 2026')
+    expect(wrapper.get('[data-testid="skill-installed-in"]').text()).toBe('2 agents')
+    expect(wrapper.find('[data-testid="skill-files"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="skill-frontmatter"]').exists()).toBe(false)
   })
 
-  it('caps the file list at 100', async () => {
-    const { wrapper } = await mountSkills(baseScan(), '/skills/figma-to-code')
+  it('keeps Remove on the Installation card and Install on the skill menu', async () => {
+    const { wrapper } = await mountSkills(baseScan(), '/skills/deploy')
 
-    expect(wrapper.findAll('[data-testid="skill-file"]')).toHaveLength(100)
-    expect(wrapper.get('[data-testid="skill-files-more"]').text()).toBe('and 40 more')
-    expect(wrapper.get('[data-testid="skill-detail-meta"]').text()).toContain('140 files')
+    await wrapper.get('[data-testid="skill-actions"]').trigger('click')
+
+    const menu = wrapper.get('[data-testid="skill-menu"]')
+    expect(menu.text()).toContain('Reveal in Finder')
+    expect(menu.text()).toContain('Install to another agent…')
+    expect(menu.find('[data-testid="installation-remove"]').exists()).toBe(false)
+  })
+
+  it('explains a Detected card by its source role', async () => {
+    const { wrapper } = await mountSkills(baseScan(), '/skills/review')
+
+    expect(wrapper.get('[data-testid="installation-caption-native"]').text()).toBe('Native installation')
+  })
+
+  it('shows the raw SKILL.md and resets the preview tab when the skill changes', async () => {
+    const { wrapper, router } = await mountSkills(baseScan(), '/skills/deploy')
+
+    expect(wrapper.get('[data-testid="skill-preview"]').text()).toContain('# Deploy')
+    expect(wrapper.get('[data-testid="skill-preview"]').text()).toContain('Ship a release.')
+
+    await wrapper.get('[data-preview="skill-md"]').trigger('click')
+    expect(wrapper.get('[data-preview="skill-md"]').attributes('aria-pressed')).toBe('true')
+    expect(wrapper.get('[data-testid="skill-preview"]').text()).toContain('name: deploy')
+    expect(wrapper.get('[data-testid="skill-preview"]').text()).toContain('description: Ship a release.')
+
+    await router.push('/skills/review')
+    await flushPromises()
+
+    expect(wrapper.get('[data-preview="overview"]').attributes('aria-pressed')).toBe('true')
+    expect(wrapper.get('[data-preview="skill-md"]').attributes('aria-pressed')).toBe('false')
+    expect(wrapper.get('[data-testid="skill-preview"]').text()).toContain('# Review')
+  })
+
+  it('explains a selection the last scan no longer contains', async () => {
+    const { wrapper, router } = await mountSkills(baseScan(), '/skills/ghost')
+
+    expect(wrapper.get('[data-testid="skills-stale"]').text()).toContain('No longer in the last scan')
+    expect(wrapper.get('[data-testid="skills-stale"]').text()).toContain('ghost')
+
+    await wrapper.get('[data-testid="skills-stale-clear"]').trigger('click')
+    await flushPromises()
+
+    expect(router.currentRoute.value.fullPath).toBe('/skills')
+    expect(wrapper.find('[data-testid="skills-placeholder"]').exists()).toBe(true)
   })
 
   it('draws every Installation uncapped', async () => {

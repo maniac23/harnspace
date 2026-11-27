@@ -9,7 +9,7 @@
 
     <section
       ref="panel"
-      class="absolute top-0 left-1/2 z-10 flex max-h-4/5 w-(--ah-size-sheet-width) -translate-x-1/2 flex-col overflow-y-auto rounded-b-2xl border border-t-0 border-border bg-surface-raised p-(--ah-space-7) pb-(--ah-space-6) shadow-sheet"
+      class="absolute top-0 left-1/2 z-10 flex max-h-4/5 w-sheet -translate-x-1/2 flex-col overflow-y-auto rounded-b-sheet border border-t-0 border-border bg-surface-raised p-5 pb-4 shadow-sheet"
       role="dialog"
       aria-modal="true"
       aria-labelledby="write-sheet-title"
@@ -18,10 +18,8 @@
       @keydown.esc.stop.prevent="onEscape"
     >
       <template v-if="sheet.kind === 'preview' && sheet.request.operation === 'remove'">
-        <h2 id="write-sheet-title" class="text-title-3 text-text" data-testid="write-sheet-title">Remove skill</h2>
-        <p class="mt-(--ah-space-2) mb-(--ah-space-6) text-small text-text-muted">
-          {{ sheet.plan.resourceName }} from {{ agentName }}
-        </p>
+        <h2 id="write-sheet-title" class="text-title-3 text-ink" data-testid="write-sheet-title">Remove skill</h2>
+        <p class="mt-1 mb-3 text-small text-ink-muted">{{ sheet.plan.resourceName }} from {{ agentName }}</p>
 
         <PlanConflicts
           v-if="sheet.plan.conflicts.length > 0"
@@ -30,9 +28,9 @@
         />
 
         <template v-else>
-          <PlanRows :rows="removeRows" class="mb-(--ah-space-5)" />
+          <PlanRows :rows="removeRows" class="mb-4" />
 
-          <p class="mb-(--ah-space-4) text-small text-text-muted" data-testid="remove-created-by">
+          <p class="mb-3 text-small text-ink-muted" data-testid="remove-created-by">
             <template v-if="sheet.plan.origin !== undefined">
               Created by Agent Hub, from
               <span class="font-mono text-mono">{{ sheet.plan.origin.path }}</span>.
@@ -42,14 +40,16 @@
 
           <p
             v-if="removeReadersSentence !== ''"
-            class="mb-(--ah-space-4) flex gap-(--ah-space-3) border border-border border-l-2 border-l-status-drifted bg-surface p-(--ah-space-4) px-(--ah-space-5)"
+            class="mb-3 flex gap-2 border border-border border-l-2 border-l-status-drifted bg-surface p-2 px-3"
             data-testid="remove-readers"
           >
             <TriangleAlert
-              class="mt-px size-(--ah-type-caption-size) shrink-0 text-status-drifted"
+              :size="14"
+              :stroke-width="1.5"
+              class="mt-px shrink-0 text-status-drifted"
               aria-hidden="true"
             />
-            <span class="text-small text-text-muted">{{ removeReadersSentence }}</span>
+            <span class="text-small text-ink-muted">{{ removeReadersSentence }}</span>
           </p>
 
           <div
@@ -60,26 +60,24 @@
             <div
               v-for="path in shownRemovePaths"
               :key="path"
-              class="border-b border-border px-(--ah-space-4) py-(--ah-space-2) font-mono text-mono break-words text-text-muted last:border-b-0"
+              class="border-b border-border px-3 py-1.5 font-mono text-mono break-words text-ink-muted last:border-b-0"
               data-testid="remove-path"
             >
               {{ path }}
             </div>
             <p
               v-if="hiddenRemovePaths > 0"
-              class="px-(--ah-space-4) py-(--ah-space-2) text-small text-text-subtle"
+              class="px-3 py-1.5 text-small text-ink-subtle"
               data-testid="remove-paths-more"
             >
               and {{ hiddenRemovePaths }} more
             </p>
           </div>
 
-          <p class="mt-(--ah-space-4) text-small text-text-subtle">
-            A backup of these paths is taken before anything is deleted.
-          </p>
+          <p class="mt-3 text-small text-ink-subtle">A backup of these paths is taken before anything is deleted.</p>
         </template>
 
-        <footer class="mt-(--ah-space-6) flex justify-end gap-(--ah-space-3)">
+        <footer class="mt-4 flex justify-end gap-2">
           <Button variant="ghost" size="md" data-testid="remove-cancel" @click="emit('close')">Cancel</Button>
           <Button
             v-if="sheet.plan.conflicts.length > 0"
@@ -96,10 +94,8 @@
       </template>
 
       <template v-else-if="sheet.kind === 'preview' && sheet.request.operation === 'restore'">
-        <h2 id="write-sheet-title" class="text-title-3 text-text" data-testid="write-sheet-title">Restore backup</h2>
-        <p class="mt-(--ah-space-2) mb-(--ah-space-6) text-small text-text-muted">
-          {{ sheet.plan.resourceName }} for {{ agentName }}
-        </p>
+        <h2 id="write-sheet-title" class="text-title-3 text-ink" data-testid="write-sheet-title">Restore backup</h2>
+        <p class="mt-1 mb-3 text-small text-ink-muted">{{ sheet.plan.resourceName }} for {{ agentName }}</p>
 
         <PlanConflicts
           v-if="sheet.plan.conflicts.length > 0"
@@ -108,11 +104,11 @@
         />
 
         <template v-else>
-          <PlanRows :rows="restoreRows" class="mb-(--ah-space-5)" />
+          <PlanRows :rows="restoreRows" class="mb-4" />
 
           <p
             v-if="restoreDetail !== undefined && !restoreDetail.writesTarget"
-            class="mb-(--ah-space-4) border border-border border-l-2 border-l-status-drifted bg-surface p-(--ah-space-4) px-(--ah-space-5) text-small text-text-muted"
+            class="mb-3 border border-border border-l-2 border-l-status-drifted bg-surface p-2 px-3 text-small text-ink-muted"
             data-testid="restore-absent-target"
           >
             This backup was taken before anything existed at the target, so restoring it removes what is there now. The
@@ -121,11 +117,11 @@
 
           <div
             v-if="restoreRecreated.length > 0"
-            class="mb-(--ah-space-4) border border-border border-l-2 border-l-status-drifted bg-surface p-(--ah-space-4) px-(--ah-space-5)"
+            class="mb-3 border border-border border-l-2 border-l-status-drifted bg-surface p-2 px-3"
             data-testid="restore-recreated-block"
           >
-            <p class="text-small text-text-muted">These paths no longer exist and will be recreated:</p>
-            <div class="mt-(--ah-space-3) max-h-1/2 overflow-y-auto font-mono text-mono text-text-subtle">
+            <p class="text-small text-ink-muted">These paths no longer exist and will be recreated:</p>
+            <div class="mt-2 max-h-1/2 overflow-y-auto font-mono text-mono text-ink-subtle">
               <p v-for="path in shownRestoreRecreated" :key="path" data-testid="restore-recreated-path">{{ path }}</p>
               <p v-if="hiddenRestoreRecreated > 0" class="text-small" data-testid="restore-recreated-more">
                 and {{ hiddenRestoreRecreated }} more
@@ -135,11 +131,11 @@
 
           <div
             v-if="restoreDrifted.length > 0"
-            class="mb-(--ah-space-4) border border-border border-l-2 border-l-status-drifted bg-surface p-(--ah-space-4) px-(--ah-space-5)"
+            class="mb-3 border border-border border-l-2 border-l-status-drifted bg-surface p-2 px-3"
             data-testid="restore-drifted-block"
           >
-            <p class="text-small text-text-muted">These paths changed since the backup and will be replaced:</p>
-            <div class="mt-(--ah-space-3) max-h-1/2 overflow-y-auto font-mono text-mono text-text-subtle">
+            <p class="text-small text-ink-muted">These paths changed since the backup and will be replaced:</p>
+            <div class="mt-2 max-h-1/2 overflow-y-auto font-mono text-mono text-ink-subtle">
               <p v-for="path in shownRestoreDrifted" :key="path" data-testid="restore-drifted-path">{{ path }}</p>
               <p v-if="hiddenRestoreDrifted > 0" class="text-small" data-testid="restore-drifted-more">
                 and {{ hiddenRestoreDrifted }} more
@@ -150,18 +146,18 @@
           <p
             v-for="copy in warningCopy"
             :key="copy"
-            class="mb-(--ah-space-3) flex gap-(--ah-space-3) border border-border border-l-2 border-l-border-strong bg-surface p-(--ah-space-4) px-(--ah-space-5)"
+            class="mb-2 flex gap-2 border border-border border-l-2 border-l-border-strong bg-surface p-2 px-3"
           >
-            <Info class="mt-px size-(--ah-type-caption-size) shrink-0 text-text-subtle" aria-hidden="true" />
-            <span class="text-small text-text-muted">{{ copy }}</span>
+            <Info :size="14" :stroke-width="1.5" class="mt-px shrink-0 text-ink-subtle" aria-hidden="true" />
+            <span class="text-small text-ink-muted">{{ copy }}</span>
           </p>
 
-          <p class="text-small text-text-subtle">
+          <p class="text-small text-ink-subtle">
             The current state is backed up before the restore, so the restore itself is reversible.
           </p>
         </template>
 
-        <footer class="mt-(--ah-space-6) flex justify-end gap-(--ah-space-3)">
+        <footer class="mt-4 flex justify-end gap-2">
           <Button variant="ghost" size="md" data-testid="restore-cancel" @click="emit('close')">Cancel</Button>
           <Button
             v-if="sheet.plan.conflicts.length > 0"
@@ -176,18 +172,12 @@
       </template>
 
       <template v-else-if="sheet.kind === 'preview' && sheet.request.operation === 'install'">
-        <h2 id="write-sheet-title" class="text-title-3 text-text" data-testid="write-sheet-title">Install skill</h2>
-        <p class="mt-(--ah-space-2) mb-(--ah-space-6) text-small text-text-muted">
-          {{ sheet.plan.resourceName }} into {{ agentName }}
-        </p>
+        <h2 id="write-sheet-title" class="text-title-3 text-ink" data-testid="write-sheet-title">Install skill</h2>
+        <p class="mt-1 mb-3 text-small text-ink-muted">{{ sheet.plan.resourceName }} into {{ agentName }}</p>
 
-        <PlanRows :rows="installPreviewRows" class="mb-(--ah-space-5)" />
+        <PlanRows :rows="installPreviewRows" class="mb-4" />
 
-        <p
-          v-if="readersSentence !== ''"
-          class="mb-(--ah-space-4) text-small text-text-subtle"
-          data-testid="install-readers"
-        >
+        <p v-if="readersSentence !== ''" class="mb-3 text-small text-ink-subtle" data-testid="install-readers">
           {{ readersSentence }}
         </p>
 
@@ -197,18 +187,18 @@
           test-id="install-blocked"
         />
 
-        <div v-if="sheet.plan.warnings.length > 0" class="mt-(--ah-space-4) flex flex-col gap-(--ah-space-3)">
+        <div v-if="sheet.plan.warnings.length > 0" class="mt-3 flex flex-col gap-2">
           <p
             v-for="copy in warningCopy"
             :key="copy"
-            class="flex gap-(--ah-space-3) border border-border border-l-2 border-l-border-strong bg-surface p-(--ah-space-4) px-(--ah-space-5)"
+            class="flex gap-2 border border-border border-l-2 border-l-border-strong bg-surface p-2 px-3"
           >
-            <Info class="mt-px size-(--ah-type-caption-size) shrink-0 text-text-subtle" aria-hidden="true" />
-            <span class="text-small text-text-muted">{{ copy }}</span>
+            <Info :size="14" :stroke-width="1.5" class="mt-px shrink-0 text-ink-subtle" aria-hidden="true" />
+            <span class="text-small text-ink-muted">{{ copy }}</span>
           </p>
         </div>
 
-        <footer class="mt-(--ah-space-6) flex justify-end gap-(--ah-space-3)">
+        <footer class="mt-4 flex justify-end gap-2">
           <Button variant="ghost" size="md" data-testid="install-cancel" @click="emit('close')">Cancel</Button>
           <Button
             v-if="sheet.plan.conflicts.length > 0"
@@ -223,27 +213,27 @@
       </template>
 
       <template v-else-if="sheet.kind === 'running'">
-        <h2 id="write-sheet-title" class="text-title-3 text-text" data-testid="write-sheet-title">
+        <h2 id="write-sheet-title" class="text-title-3 text-ink" data-testid="write-sheet-title">
           {{ runningTitle }}
         </h2>
-        <p class="mt-(--ah-space-2) mb-(--ah-space-5) text-small text-text-muted">
+        <p class="mt-1 mb-4 text-small text-ink-muted">
           {{ isRemove ? 'from' : isRestore ? 'for' : 'into' }} {{ agentName }} ·
           <span class="font-mono text-mono break-words">{{ displayTargetPath(sheet.plan) }}</span>
         </p>
 
-        <ol class="flex flex-col gap-(--ah-space-4)" data-testid="write-sheet-running">
+        <ol class="flex flex-col gap-3" data-testid="write-sheet-running">
           <li
             v-for="(step, index) in steps"
             :key="step.state"
-            class="flex items-center gap-(--ah-space-3) text-base"
-            :class="index < currentStep ? 'text-text-muted' : index === currentStep ? 'text-text' : 'text-text-subtle'"
+            class="flex items-center gap-1.5 text-base"
+            :class="index < currentStep ? 'text-ink-muted' : index === currentStep ? 'text-ink' : 'text-ink-subtle'"
             data-testid="write-step"
             :data-step="step.state"
             :data-current="index === currentStep"
           >
-            <span class="flex w-(--ah-size-control-sm) justify-center">
-              <Check v-if="index < currentStep" class="size-(--ah-size-control-sm)" aria-hidden="true" />
-              <span v-else-if="index === currentStep" class="w-(--ah-space-11)">
+            <span class="flex w-5 justify-center">
+              <Check v-if="index < currentStep" :size="20" :stroke-width="1.5" aria-hidden="true" />
+              <span v-else-if="index === currentStep" class="w-12">
                 <ProgressBar />
               </span>
             </span>
@@ -251,100 +241,100 @@
           </li>
         </ol>
 
-        <p class="mt-(--ah-space-6) text-small text-text-subtle">
+        <p class="mt-4 text-small text-ink-subtle">
           A write cannot be cancelled once it starts. It finishes in a few seconds.
         </p>
       </template>
 
       <template v-else-if="sheet.kind === 'committed' && isRestore">
-        <h2 id="write-sheet-title" class="text-title-3 text-text" data-testid="write-sheet-title">Restored</h2>
-        <p class="mt-(--ah-space-2) mb-(--ah-space-6) text-small text-text-muted" data-testid="restore-committed">
+        <h2 id="write-sheet-title" class="text-title-3 text-ink" data-testid="write-sheet-title">Restored</h2>
+        <p class="mt-1 mb-3 text-small text-ink-muted" data-testid="restore-committed">
           {{ sheet.plan.resourceName }} is Managed for {{ agentName }} again.
         </p>
 
-        <PlanRows :rows="committedRows" class="mb-(--ah-space-5)" />
+        <PlanRows :rows="committedRows" class="mb-4" />
 
-        <p class="text-small text-text-subtle">
+        <p class="text-small text-ink-subtle">
           The backup taken before the restore is in Settings → Backups, so the restore itself is reversible.
         </p>
-        <p v-if="prunedNote !== ''" class="mt-(--ah-space-2) text-small text-text-subtle" data-testid="restore-pruned">
+        <p v-if="prunedNote !== ''" class="mt-1 text-small text-ink-subtle" data-testid="restore-pruned">
           {{ prunedNote }}
         </p>
 
-        <footer class="mt-(--ah-space-6) flex justify-end">
+        <footer class="mt-4 flex justify-end">
           <Button variant="secondary" size="md" data-testid="restore-done" @click="emit('close')">Done</Button>
         </footer>
       </template>
 
       <template v-else-if="sheet.kind === 'committed' && isRemove">
-        <h2 id="write-sheet-title" class="text-title-3 text-text" data-testid="write-sheet-title">Removed</h2>
-        <p class="mt-(--ah-space-2) mb-(--ah-space-6) text-small text-text-muted" data-testid="remove-committed">
+        <h2 id="write-sheet-title" class="text-title-3 text-ink" data-testid="write-sheet-title">Removed</h2>
+        <p class="mt-1 mb-3 text-small text-ink-muted" data-testid="remove-committed">
           {{ sheet.plan.resourceName }} is no longer installed for {{ agentName }}.
         </p>
 
-        <PlanRows :rows="removedRows" class="mb-(--ah-space-5)" />
+        <PlanRows :rows="removedRows" class="mb-4" />
 
-        <p class="text-small text-text-subtle">The backup taken before the removal is in Settings → Backups.</p>
-        <p v-if="prunedNote !== ''" class="mt-(--ah-space-2) text-small text-text-subtle" data-testid="remove-pruned">
+        <p class="text-small text-ink-subtle">The backup taken before the removal is in Settings → Backups.</p>
+        <p v-if="prunedNote !== ''" class="mt-1 text-small text-ink-subtle" data-testid="remove-pruned">
           {{ prunedNote }}
         </p>
 
-        <footer class="mt-(--ah-space-6) flex justify-end">
+        <footer class="mt-4 flex justify-end">
           <Button variant="secondary" size="md" data-testid="remove-done" @click="emit('close')">Done</Button>
         </footer>
       </template>
 
       <template v-else-if="sheet.kind === 'committed'">
-        <h2 id="write-sheet-title" class="text-title-3 text-text" data-testid="write-sheet-title">Installed</h2>
-        <p class="mt-(--ah-space-2) mb-(--ah-space-6) text-small text-text-muted" data-testid="install-committed">
+        <h2 id="write-sheet-title" class="text-title-3 text-ink" data-testid="write-sheet-title">Installed</h2>
+        <p class="mt-1 mb-3 text-small text-ink-muted" data-testid="install-committed">
           {{ sheet.plan.resourceName }} is now Managed for {{ agentName }}.
         </p>
 
-        <PlanRows :rows="committedRows" class="mb-(--ah-space-5)" />
+        <PlanRows :rows="committedRows" class="mb-4" />
 
-        <p v-if="readersSentence !== ''" class="mb-(--ah-space-4) text-small text-text-subtle">
+        <p v-if="readersSentence !== ''" class="mb-3 text-small text-ink-subtle">
           {{ readersSentence }}
         </p>
-        <p class="text-small text-text-subtle">The list updates when the scan that follows the write lands.</p>
-        <p v-if="prunedNote !== ''" class="mt-(--ah-space-2) text-small text-text-subtle" data-testid="install-pruned">
+        <p class="text-small text-ink-subtle">The list updates when the scan that follows the write lands.</p>
+        <p v-if="prunedNote !== ''" class="mt-1 text-small text-ink-subtle" data-testid="install-pruned">
           {{ prunedNote }}
         </p>
 
-        <footer class="mt-(--ah-space-6) flex justify-end">
+        <footer class="mt-4 flex justify-end">
           <Button variant="secondary" size="md" data-testid="install-done" @click="emit('close')">Done</Button>
         </footer>
       </template>
 
       <template v-else-if="sheet.kind === 'failed'">
-        <h2 id="write-sheet-title" class="text-title-3 text-text" data-testid="write-sheet-title">
+        <h2 id="write-sheet-title" class="text-title-3 text-ink" data-testid="write-sheet-title">
           {{ failedTitle }}
         </h2>
-        <p class="mt-(--ah-space-2) mb-(--ah-space-5) text-small text-text-muted">
+        <p class="mt-1 mb-4 text-small text-ink-muted">
           {{ sheet.plan.resourceName }} {{ isRemove ? 'from' : isRestore ? 'for' : 'into' }} {{ agentName }}
         </p>
 
         <p
-          class="flex gap-(--ah-space-3) border border-border border-l-2 border-l-status-broken bg-surface p-(--ah-space-4) px-(--ah-space-5)"
+          class="flex gap-2 border border-border border-l-2 border-l-status-broken bg-surface p-2 px-3"
           :data-testid="failedTestId"
         >
-          <TriangleAlert class="mt-px size-(--ah-type-caption-size) shrink-0 text-status-broken" aria-hidden="true" />
-          <span class="text-small text-text-muted">
+          <TriangleAlert :size="14" :stroke-width="1.5" class="mt-px shrink-0 text-status-broken" aria-hidden="true" />
+          <span class="text-small text-ink-muted">
             <template v-if="sheet.backupId !== undefined">
               The write stopped at
-              <strong class="font-medium text-text">{{ stepLabel(operation, sheet.step) }}</strong>. Its backup is kept,
+              <strong class="font-medium text-ink">{{ stepLabel(operation, sheet.step) }}</strong>. Its backup is kept,
               and Reveal opens it.
             </template>
             <template v-else>
               The write stopped at
-              <strong class="font-medium text-text">{{ stepLabel(operation, sheet.step) }}</strong> before a backup was
+              <strong class="font-medium text-ink">{{ stepLabel(operation, sheet.step) }}</strong> before a backup was
               taken, so nothing was {{ nothingChangedVerb }}.
             </template>
           </span>
         </p>
 
-        <PlanRows :rows="failedRows" class="mt-(--ah-space-5)" />
+        <PlanRows :rows="failedRows" class="mt-4" />
 
-        <footer class="mt-(--ah-space-6) flex justify-end gap-(--ah-space-3)">
+        <footer class="mt-4 flex justify-end gap-2">
           <Button variant="ghost" size="md" :data-testid="`${operation}-close`" @click="emit('close')">Close</Button>
           <Button
             v-if="sheet.backupId !== undefined"
@@ -358,19 +348,19 @@
       </template>
 
       <template v-else-if="sheet.kind === 'expired'">
-        <h2 id="write-sheet-title" class="text-title-3 text-text" data-testid="write-sheet-title">
+        <h2 id="write-sheet-title" class="text-title-3 text-ink" data-testid="write-sheet-title">
           This preview expired
         </h2>
-        <p class="mt-(--ah-space-2) mb-(--ah-space-6) text-small text-text-muted" :data-testid="`${operation}-expired`">
+        <p class="mt-1 mb-3 text-small text-ink-muted" :data-testid="`${operation}-expired`">
           The plan was used already, replaced by a newer scan or another write, or ten minutes old, so nothing was
           {{ nothingChangedVerb }}.
         </p>
 
-        <PlanRows v-if="expiredRows.length > 0" :rows="expiredRows" class="mb-(--ah-space-5)" />
+        <PlanRows v-if="expiredRows.length > 0" :rows="expiredRows" class="mb-4" />
 
-        <p class="text-small text-text-subtle">{{ previewAgainCopy }}</p>
+        <p class="text-small text-ink-subtle">{{ previewAgainCopy }}</p>
 
-        <footer class="mt-(--ah-space-6) flex justify-end gap-(--ah-space-3)">
+        <footer class="mt-4 flex justify-end gap-2">
           <Button variant="ghost" size="md" :data-testid="`${operation}-cancel`" @click="emit('close')">Cancel</Button>
           <Button size="md" :data-testid="`${operation}-preview-again`" @click="emit('preview-again')"
             >Preview again</Button
@@ -379,14 +369,14 @@
       </template>
 
       <template v-else-if="sheet.kind === 'refused'">
-        <h2 id="write-sheet-title" class="text-title-3 text-text" data-testid="write-sheet-title">
+        <h2 id="write-sheet-title" class="text-title-3 text-ink" data-testid="write-sheet-title">
           {{ refusedTitle }}
         </h2>
-        <p class="mt-(--ah-space-2) mb-(--ah-space-6) text-small text-text-muted" :data-testid="`${operation}-refused`">
+        <p class="mt-1 mb-3 text-small text-ink-muted" :data-testid="`${operation}-refused`">
           {{ refusedCopy }}
         </p>
 
-        <footer class="mt-(--ah-space-6) flex justify-end gap-(--ah-space-3)">
+        <footer class="mt-4 flex justify-end gap-2">
           <Button variant="ghost" size="md" :data-testid="`${operation}-cancel`" @click="emit('close')">Cancel</Button>
           <Button size="md" :data-testid="`${operation}-preview-again`" @click="emit('preview-again')"
             >Preview again</Button

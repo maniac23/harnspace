@@ -1,12 +1,12 @@
 <template>
-  <div v-if="conflicts.length > 0" class="flex flex-col gap-(--ah-space-3)" :data-testid="testId">
+  <div v-if="conflicts.length > 0" class="flex flex-col gap-3" :data-testid="testId">
     <p
       v-for="copy in copies"
       :key="copy"
-      class="flex gap-(--ah-space-3) border border-border border-l-2 border-l-status-broken bg-surface p-(--ah-space-4) px-(--ah-space-5)"
+      class="flex gap-1.5 border border-border border-l-2 border-l-status-broken bg-surface p-2 px-3"
     >
-      <TriangleAlert class="mt-px size-(--ah-type-caption-size) shrink-0 text-status-broken" aria-hidden="true" />
-      <span class="text-small text-text-muted">{{ copy }}</span>
+      <TriangleAlert :size="14" :stroke-width="1.5" class="mt-px shrink-0 text-status-broken" aria-hidden="true" />
+      <span class="text-small text-ink-muted">{{ copy }}</span>
     </p>
   </div>
 </template>

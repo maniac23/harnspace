@@ -1,276 +1,268 @@
 <template>
-  <article
-    v-if="detail !== undefined && !isUnavailable"
-    class="flex flex-col gap-(--ah-space-7) p-(--ah-space-7)"
-    data-testid="skill-detail"
-  >
-    <header class="flex flex-col gap-(--ah-space-4)">
-      <h2 class="text-title-2 text-text" data-testid="skill-detail-name">{{ detail.name }}</h2>
-      <p
-        class="flex flex-wrap items-center gap-(--ah-space-5) text-small text-text-subtle"
-        data-testid="skill-detail-meta"
-      >
-        <span>{{ agentCount }}</span>
-        <span>{{ fileCount }}</span>
-        <span class="font-mono text-mono">{{ detail.primaryPath }}</span>
-      </p>
-      <p
-        v-if="detail.description !== undefined"
-        class="max-w-prose text-body text-text-muted"
-        data-testid="skill-detail-description"
-      >
-        {{ detail.description }}
-      </p>
-    </header>
+  <div v-if="detail !== undefined && !isUnavailable" class="relative" data-testid="skill-detail">
+    <article class="flex w-full flex-col gap-7 px-8 py-7">
+      <header class="flex gap-4">
+        <IconTile size="lg" tone="neutral" class="mt-1">
+          <FileText :size="20" :stroke-width="1.5" aria-hidden="true" />
+        </IconTile>
 
-    <div
-      v-if="detail.problem !== undefined"
-      class="flex gap-(--ah-space-3) border border-border border-l-2 border-l-status-broken bg-surface p-(--ah-space-4) px-(--ah-space-5)"
-      data-testid="skill-broken-notice"
-    >
-      <TriangleAlert class="mt-px size-(--ah-type-caption-size) shrink-0 text-status-broken" aria-hidden="true" />
-      <p class="text-small text-text-muted">
-        <span class="text-base-medium text-text">Broken.</span>
-        {{ problemCopy(detail.problem) }}
-      </p>
-    </div>
+        <div class="flex min-w-0 flex-1 flex-col gap-3">
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+              <h2 class="break-words text-title-1 text-ink" data-testid="skill-detail-name">{{ detail.name }}</h2>
+              <p class="mt-0.5 text-small text-ink-subtle">Skill · {{ primaryAgentName }}</p>
+            </div>
 
-    <section
-      ref="installationsSection"
-      class="flex flex-col gap-(--ah-space-3)"
-      aria-labelledby="skill-installations-label"
-    >
-      <h3 id="skill-installations-label" class="text-caption uppercase tracking-overline text-text-subtle">
-        Installations
-      </h3>
-      <table class="w-full border-collapse text-base" data-testid="skill-installations">
-        <thead>
-          <tr>
-            <th
-              class="px-(--ah-space-3) py-(--ah-space-2) text-left text-caption font-medium uppercase tracking-overline text-text-muted"
-            >
-              Agent
-            </th>
-            <th
-              class="px-(--ah-space-3) py-(--ah-space-2) text-left text-caption font-medium uppercase tracking-overline text-text-muted"
-            >
-              Source
-            </th>
-            <th
-              class="px-(--ah-space-3) py-(--ah-space-2) text-left text-caption font-medium uppercase tracking-overline text-text-muted"
-            >
-              Path
-            </th>
-            <th
-              class="px-(--ah-space-3) py-(--ah-space-2) text-left text-caption font-medium uppercase tracking-overline text-text-muted"
-            >
-              Status
-            </th>
-            <th class="px-(--ah-space-3) py-(--ah-space-2)">
-              <span class="sr-only">Actions</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr
-            v-for="(installation, index) in detail.installations"
-            :key="installation.key"
-            class="border-t border-border align-top transition-colors"
-            :class="{ 'bg-accent-tint': emphasized === installation.key }"
-            :data-installation-index="index"
-            data-testid="installation"
-          >
-            <td class="whitespace-nowrap px-(--ah-space-3) py-(--ah-space-3) text-base-medium text-text">
-              {{ installation.agentName }}
-            </td>
-            <td class="px-(--ah-space-3) py-(--ah-space-3)">
-              <span class="text-caption text-text-muted">{{ installation.role }}</span>
-            </td>
-            <td class="px-(--ah-space-3) py-(--ah-space-3)">
-              <span class="block break-words font-mono text-mono text-text-subtle" data-testid="installation-path">
-                {{ installation.path }}
-              </span>
-              <span
-                v-if="installation.isShadowed"
-                class="mt-(--ah-space-1) block text-caption text-text-subtle"
-                data-testid="installation-caption-shadowed"
-              >
-                Not loaded — a later source holds this name
-              </span>
-              <span
-                v-if="installation.identicalTo !== undefined"
-                class="mt-(--ah-space-1) block text-caption text-text-subtle"
-                data-testid="installation-caption-identical"
-              >
-                Identical to the {{ installation.identicalTo }} copy
-              </span>
-              <span
-                v-if="installation.managed !== undefined"
-                class="mt-(--ah-space-1) block text-caption text-text-subtle"
-                data-testid="installation-caption-origin"
-              >
-                Installed from <span class="font-mono text-mono">{{ installation.managed.origin }}</span> on
-                {{ installedOn(installation.managed.installedAt) }}
-              </span>
-            </td>
-            <td class="px-(--ah-space-3) py-(--ah-space-3)" data-testid="installation-status">
-              <SkillStatus :status="installation.status" />
-            </td>
-            <td class="whitespace-nowrap px-(--ah-space-3) py-(--ah-space-3)">
+            <div class="flex shrink-0 items-center gap-2">
+              <SkillStatus :status="health" />
               <button
                 type="button"
-                class="flex size-(--ah-size-control-sm) items-center justify-center rounded-sm text-text-muted hover:bg-accent-tint"
+                :class="ICON_BUTTON"
                 aria-haspopup="menu"
-                :aria-expanded="menu?.installation.key === installation.key"
-                :aria-label="`Actions for ${installation.agentName}`"
-                data-testid="installation-actions"
-                @click="openMenu($event, installation)"
+                :aria-expanded="menu?.anchor.scope === 'skill'"
+                aria-label="Skill actions"
+                data-testid="skill-actions"
+                @click="openSkillMenu"
               >
-                ⋯
+                <Ellipsis :size="16" :stroke-width="1.5" aria-hidden="true" />
               </button>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </section>
+            </div>
+          </div>
 
-    <section class="flex flex-col gap-(--ah-space-3)" aria-labelledby="skill-files-label">
-      <h3 id="skill-files-label" class="text-caption uppercase tracking-overline text-text-subtle">Files</h3>
-      <div
-        v-if="detail.files.length > 0"
-        class="overflow-hidden border border-border bg-surface"
-        data-testid="skill-files"
-      >
-        <div
-          v-for="file in shownFiles"
-          :key="file.path"
-          class="flex h-(--ah-size-row-list) items-center gap-(--ah-space-4) border-b border-border px-(--ah-space-5) last:border-b-0 font-mono text-mono"
-          data-testid="skill-file"
-        >
-          <span class="min-w-0 flex-1 truncate">{{ file.path }}</span>
-          <span class="shrink-0 tabular-nums text-text-subtle">{{ formatBytes(file.size) }}</span>
-        </div>
-        <p
-          v-if="hiddenFiles > 0"
-          class="px-(--ah-space-5) py-(--ah-space-3) text-small text-text-subtle"
-          data-testid="skill-files-more"
-        >
-          and {{ hiddenFiles }} more
-        </p>
-      </div>
-      <p v-else class="text-small text-text-subtle">No files were listed.</p>
-    </section>
-
-    <details class="group border-t border-border pt-(--ah-space-5)" data-testid="skill-frontmatter">
-      <summary class="flex cursor-pointer list-none items-center gap-(--ah-space-2)">
-        <ChevronRight
-          class="size-(--ah-size-control-sm) text-text-subtle transition-transform group-open:rotate-90"
-          aria-hidden="true"
-        />
-        <span class="text-caption uppercase tracking-overline text-text-subtle">Frontmatter</span>
-      </summary>
-      <dl
-        v-if="detail.frontmatter.length > 0"
-        class="mt-(--ah-space-3) flex flex-col gap-y-(--ah-space-2) font-mono text-mono"
-      >
-        <div v-for="entry in detail.frontmatter" :key="entry.key" class="flex gap-(--ah-space-5)">
-          <dt class="min-w-(--ah-size-key-column-width) shrink-0 text-text-subtle">{{ entry.key }}</dt>
-          <dd class="min-w-0 break-words text-text">{{ entry.value }}</dd>
-        </div>
-      </dl>
-      <p v-else class="mt-(--ah-space-3) text-small text-text-subtle">No frontmatter keys were read.</p>
-    </details>
-
-    <div v-if="menu !== null" class="fixed inset-0 z-20" data-testid="installation-menu-scrim" @click="closeMenu" />
-
-    <div
-      v-if="menu !== null"
-      ref="menuPanel"
-      class="fixed z-30 w-(--ah-size-popover-width) -translate-x-full rounded-xl border border-glass-hairline bg-glass-tint p-(--ah-space-3) shadow-popover backdrop-blur-(--ah-glass-blur) backdrop-saturate-(--ah-glass-saturate)"
-      role="menu"
-      aria-label="Installation actions"
-      tabindex="-1"
-      data-testid="installation-menu"
-      :style="{ left: `${menu.x}px`, top: `${menu.y}px` }"
-      @keydown.esc.stop.prevent="closeMenu"
-    >
-      <template v-if="menu.mode === 'actions'">
-        <p
-          class="px-(--ah-space-3) pt-(--ah-space-2) pb-(--ah-space-3) text-caption tracking-overline text-text-subtle uppercase"
-        >
-          {{ menu.installation.agentName }}
-        </p>
-        <RowHighlight role="presentation" surface-class="rounded-sm">
-          <button
-            type="button"
-            role="menuitem"
-            data-highlight-row
-            class="flex w-full flex-col gap-(--ah-space-1) rounded-sm px-(--ah-space-3) py-(--ah-space-2) text-left text-base text-text"
-            data-testid="installation-reveal"
-            @click="revealInstallation"
+          <p
+            v-if="detail.description !== undefined"
+            class="max-w-prose text-body text-ink-muted"
+            data-testid="skill-detail-description"
           >
-            Reveal in Finder
-          </button>
-          <button
-            v-if="copyTargets.length > 0"
-            type="button"
-            role="menuitem"
-            data-highlight-row
-            class="flex w-full flex-col gap-(--ah-space-1) rounded-sm px-(--ah-space-3) py-(--ah-space-2) text-left text-base text-text"
-            data-testid="installation-install-from"
-            @click="showCopyTargets"
-          >
+            {{ detail.description }}
+          </p>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <span
+              v-if="liveAgents.length > 0"
+              :class="META_CHIP"
+              role="img"
+              :aria-label="`Detected for ${agentNamesLabel}`"
+              data-testid="skill-agents"
+            >
+              <span v-for="agentId in liveAgents" :key="agentId" :title="agentNameOf(agentId)">
+                <AgentMark :agent="agentId" :size="14" />
+              </span>
+            </span>
+            <span :class="META_CHIP" data-testid="skill-installation-count">
+              <Package :size="14" :stroke-width="1.5" aria-hidden="true" />
+              {{ installationCountLabel }}
+            </span>
+          </div>
+        </div>
+      </header>
+
+      <div class="border-t border-border" />
+
+      <Notice v-if="detail.problem !== undefined" tone="broken" data-testid="skill-broken-notice">
+        <span class="text-base-medium text-ink">Broken.</span>
+        <span class="text-ink-muted"> {{ problemCopy(detail.problem) }}</span>
+      </Notice>
+
+      <section ref="installationsSection" class="flex flex-col gap-3" aria-labelledby="skill-installations-label">
+        <h3 id="skill-installations-label" class="text-title-3 text-ink">Installations</h3>
+
+        <article
+          v-for="(installation, index) in detail.installations"
+          :key="installation.key"
+          class="flex items-center gap-3 rounded-card border p-3 transition-colors"
+          :class="emphasized === installation.key ? 'border-accent bg-accent-tint' : 'border-border bg-canvas'"
+          :data-installation-index="index"
+          data-testid="installation"
+        >
+          <IconTile size="md" tone="raised">
+            <Terminal :size="16" :stroke-width="1.5" aria-hidden="true" />
+          </IconTile>
+
+          <div class="flex min-w-0 flex-1 flex-col gap-0.5">
+            <p class="text-title-3 text-ink">{{ installation.agentName }}</p>
+            <p class="break-words font-mono text-mono text-ink-subtle" data-testid="installation-path">
+              {{ installation.path }}
+            </p>
+            <p
+              class="flex items-center gap-1.5 text-small text-ink-muted"
+              :data-testid="`installation-caption-${captionKind(installation)}`"
+            >
+              <span class="size-1.5 shrink-0 rounded-full" :class="captionDot(installation)" aria-hidden="true" />
+              <span v-if="installation.isShadowed">Not loaded — a later source holds this name</span>
+              <span v-else-if="installation.identicalTo !== undefined">
+                Identical to the {{ installation.identicalTo }} copy
+              </span>
+              <span v-else-if="installation.managed !== undefined">
+                Installed from
+                <span class="font-mono text-mono">{{ installation.managed.origin }}</span>
+                on {{ formatDate(installation.managed.installedAt) }}
+              </span>
+              <span v-else-if="installation.role === 'native'">Native installation</span>
+              <span v-else>Compatibility source</span>
+            </p>
+          </div>
+
+          <div class="flex shrink-0 items-center gap-1.5">
+            <span data-testid="installation-status">
+              <SkillStatus :status="installation.status" />
+            </span>
+            <button
+              type="button"
+              :class="ICON_BUTTON"
+              :aria-label="`Reveal ${installation.agentName} in Finder`"
+              data-testid="installation-reveal-inline"
+              @click="revealRow(installation)"
+            >
+              <ExternalLink :size="16" :stroke-width="1.5" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              :class="ICON_BUTTON"
+              aria-haspopup="menu"
+              :aria-expanded="menuInstallation?.key === installation.key"
+              :aria-label="`Actions for ${installation.agentName}`"
+              data-testid="installation-actions"
+              @click="openInstallationMenu($event, installation)"
+            >
+              <Ellipsis :size="16" :stroke-width="1.5" aria-hidden="true" />
+            </button>
+          </div>
+        </article>
+      </section>
+
+      <section class="flex flex-col gap-3" aria-labelledby="skill-details-label">
+        <h3 id="skill-details-label" class="text-title-3 text-ink">Skill details</h3>
+        <dl class="flex flex-col gap-2 text-body">
+          <div v-for="row in detailRows" :key="row.label" class="flex gap-6">
+            <dt class="w-40 shrink-0 text-ink-muted">{{ row.label }}</dt>
+            <dd class="m-0 min-w-0 text-ink" :data-testid="row.testId">{{ row.value }}</dd>
+          </div>
+        </dl>
+      </section>
+
+      <section class="flex flex-col gap-3" aria-labelledby="skill-preview-label">
+        <div class="flex items-center justify-between gap-3">
+          <h3 id="skill-preview-label" class="text-title-3 text-ink">Content preview</h3>
+
+          <div class="inline-flex rounded-pill bg-canvas p-0.5" role="group" aria-label="Content preview">
+            <button
+              v-for="tab in PREVIEW_TABS"
+              :key="tab.id"
+              type="button"
+              class="ds-interactive h-6 rounded-pill px-3 text-small font-medium"
+              :class="tab.id === previewTab ? 'bg-accent text-on-accent' : 'text-ink-muted hover:text-ink'"
+              :aria-pressed="tab.id === previewTab"
+              :data-preview="tab.id"
+              @click="previewTab = tab.id"
+            >
+              {{ tab.label }}
+            </button>
+          </div>
+        </div>
+
+        <div class="overflow-hidden rounded-row border border-border bg-canvas" data-testid="skill-preview">
+          <div v-for="(line, index) in previewLines" :key="index" class="flex gap-3 px-3 py-1 first:pt-2 last:pb-2">
+            <span class="ds-tabular w-5 shrink-0 text-right font-mono text-mono text-ink-subtle" aria-hidden="true">
+              {{ index + 1 }}
+            </span>
+            <span class="min-w-0 whitespace-pre-wrap font-mono text-mono text-ink">{{ line }}</span>
+          </div>
+        </div>
+      </section>
+    </article>
+
+    <div ref="menuLayer" class="contents">
+      <div v-if="menu !== null" class="fixed inset-0 z-20" data-testid="installation-menu-scrim" @click="closeMenu" />
+
+      <Menu
+        v-if="menu !== null && menu.mode === 'actions'"
+        class="fixed z-30 -translate-x-full"
+        :style="{ left: `${menu.x}px`, top: `${menu.y}px` }"
+        :aria-label="menu.anchor.scope === 'skill' ? 'Skill actions' : 'Installation actions'"
+        :data-testid="menu.anchor.scope === 'skill' ? 'skill-menu' : 'installation-menu'"
+        tabindex="-1"
+        @keydown.esc.stop.prevent="closeMenu"
+      >
+        <template v-if="menu.anchor.scope === 'skill'">
+          <MenuItem data-testid="skill-reveal" @click="revealSkill">Reveal in Finder</MenuItem>
+          <MenuItem v-if="copyTargets.length > 0" data-testid="skill-install-from" @click="showCopyTargets">
             Install to another agent…
-          </button>
-          <button
-            v-if="canRemove(menu.installation)"
-            type="button"
-            role="menuitem"
-            data-highlight-row
-            class="flex w-full flex-col gap-(--ah-space-1) rounded-sm px-(--ah-space-3) py-(--ah-space-2) text-left text-base text-status-broken"
+          </MenuItem>
+        </template>
+        <template v-else>
+          <MenuItem data-testid="installation-reveal" @click="revealInstallation">Reveal in Finder</MenuItem>
+          <MenuItem v-if="copyTargets.length > 0" data-testid="installation-install-from" @click="showCopyTargets">
+            Install to another agent…
+          </MenuItem>
+          <MenuItem
+            v-if="menuInstallation !== undefined && canRemove(menuInstallation)"
+            tone="danger"
             data-testid="installation-remove"
             @click="removeInstallation"
           >
             Remove…
-          </button>
-        </RowHighlight>
-      </template>
+          </MenuItem>
+        </template>
+      </Menu>
 
-      <template v-else>
-        <p
-          class="px-(--ah-space-3) pt-(--ah-space-2) pb-(--ah-space-3) text-caption tracking-overline text-text-subtle uppercase"
-        >
-          Install {{ detail.name }} into
-        </p>
+      <Menu
+        v-if="menu !== null && menu.mode === 'targets'"
+        class="fixed z-30 -translate-x-full"
+        :style="{ left: `${menu.x}px`, top: `${menu.y}px` }"
+        :aria-label="menu.anchor.scope === 'skill' ? 'Skill actions' : 'Installation actions'"
+        :data-testid="menu.anchor.scope === 'installation' ? 'installation-menu' : 'skill-target-menu'"
+        tabindex="-1"
+        @keydown.esc.stop.prevent="closeMenu"
+      >
+        <p class="ds-overline px-3 pt-2 pb-2 text-ink-subtle">Install {{ detail.name }} into</p>
         <InstallTargetList :targets="copyTargets" test-id="installation-target" @select="copyTo" />
-      </template>
+      </Menu>
     </div>
-  </article>
+  </div>
 
-  <SkillsPlaceholderView v-else-if="isUnavailable" />
-  <NotFoundView v-else />
+  <SkillsPlaceholderView v-else-if="isUnavailable || key === ''" />
+
+  <div v-else class="grid h-full place-content-center gap-3 px-9 text-center" data-testid="skills-stale">
+    <IconTile size="lg" tone="neutral" class="mx-auto">
+      <TriangleAlert :size="20" :stroke-width="1.5" class="text-status-broken" aria-hidden="true" />
+    </IconTile>
+    <p class="text-title-3 font-medium text-ink-muted">No longer in the last scan</p>
+    <p class="max-w-sm text-small text-ink-subtle">
+      {{ key }} was open, but the scan that finished did not find it. The list shows what that scan did find.
+    </p>
+    <div class="mt-2">
+      <Button variant="secondary" size="sm" data-testid="skills-stale-clear" @click="clearSelection">
+        Clear selection
+      </Button>
+    </div>
+  </div>
 </template>
 
 <script setup lang="ts">
-import { ChevronRight, TriangleAlert } from '@lucide/vue'
+import { Ellipsis, ExternalLink, FileText, Package, Terminal, TriangleAlert } from '@lucide/vue'
 import { computed, nextTick, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 
 import type { InstallationRef } from '../../../shared/ipc/state'
-import { normaliseResourceName } from '../../../shared/scan'
+import { installationStatusRank, normaliseResourceName } from '../../../shared/scan'
 import { revealInFinder } from '../bridge/client'
+import AgentMark from '../components/AgentMark/AgentMark.vue'
 import InstallTargetList from '../components/InstallTargetList/InstallTargetList.vue'
 import SkillStatus from '../components/SkillStatus/SkillStatus.vue'
-import RowHighlight from '../components/ui/RowHighlight/RowHighlight.vue'
+import Button from '../components/ui/Button/Button.vue'
+import IconTile from '../components/ui/IconTile/IconTile.vue'
+import Menu from '../components/ui/Menu/Menu.vue'
+import MenuItem from '../components/ui/MenuItem/MenuItem.vue'
+import Notice from '../components/ui/Notice/Notice.vue'
 import { useHighlight } from '../composables/useHighlight'
 import { useProvidedWriteFlow } from '../composables/useWriteFlow'
+import { agentDisplayName } from '../derive/agents'
 import { deriveCopyTargets, type InstallTarget } from '../derive/install'
 import { canRemoveInstallation } from '../derive/remove'
 import { deriveSkillDetail, type SkillInstallationView } from '../derive/skills'
-import { formatBytes } from '../derive/format'
 import { problemCopy } from '../derive/problem-copy'
 import { useAppStateStore } from '../stores/app-state'
-import NotFoundView from './NotFoundView.vue'
 import SkillsPlaceholderView from './SkillsPlaceholderView.vue'
 
 // The route is the selection. The detail is derived from the same scan the list
@@ -278,6 +270,7 @@ import SkillsPlaceholderView from './SkillsPlaceholderView.vue'
 // renders the SKILL.md body (`docs/product/skills-ux.md`).
 const store = useAppStateStore()
 const route = useRoute()
+const router = useRouter()
 
 const key = computed(() => normaliseResourceName(String(route.params.name ?? '')))
 const detail = computed(() => deriveSkillDetail(store.state?.scan ?? null, key.value, store.state?.adapters ?? []))
@@ -286,23 +279,98 @@ const detail = computed(() => deriveSkillDetail(store.state?.scan ?? null, key.v
 // pane says so rather than showing the previous inventory as if it were current.
 const isUnavailable = computed(() => store.skills.kind !== 'rows')
 
-const agentCount = computed(() => `${detail.value?.agents ?? 0} ${detail.value?.agents === 1 ? 'agent' : 'agents'}`)
-const fileCount = computed(() => {
-  const count = detail.value?.files.length ?? 0
-  return `${count} ${count === 1 ? 'file' : 'files'}`
+const ICON_BUTTON =
+  'ds-interactive flex size-control-lg shrink-0 items-center justify-center rounded-pill border border-input bg-surface-raised text-ink-muted hover:bg-accent-tint'
+const META_CHIP = 'inline-flex h-6 items-center gap-1.5 rounded-pill bg-canvas px-2.5 text-small text-ink-muted'
+
+const agentNameOf = (agentId: SkillInstallationView['agentId']): string =>
+  agentDisplayName(store.state?.adapters ?? [], agentId)
+
+/** Shadowed copies keep their card and their status, but count for nothing. */
+const liveInstallations = computed(() => (detail.value?.installations ?? []).filter((copy) => !copy.isShadowed))
+
+/** The agents with a live Installation, deduplicated, in the scan's order. */
+const liveAgents = computed(() => [...new Set(liveInstallations.value.map((copy) => copy.agentId))])
+
+const agentNamesLabel = computed(() => liveAgents.value.map(agentNameOf).join(', '))
+
+const primaryAgentName = computed(() => liveInstallations.value[0]?.agentName ?? 'No agent')
+
+const agentCount = computed(
+  () => `${liveInstallations.value.length} ${liveInstallations.value.length === 1 ? 'agent' : 'agents'}`,
+)
+const installationCountLabel = computed(
+  () => `${liveInstallations.value.length} ${liveInstallations.value.length === 1 ? 'installation' : 'installations'}`,
+)
+
+/** Healthy is the absence of a problem, not a fifth Installation status. */
+const health = computed(() => {
+  const worst = liveInstallations.value.reduce<SkillInstallationView | undefined>(
+    (current, copy) =>
+      current === undefined || installationStatusRank(copy.status) > installationStatusRank(current.status)
+        ? copy
+        : current,
+    undefined,
+  )
+  return worst?.status === 'drifted' || worst?.status === 'broken' ? worst.status : 'healthy'
 })
 
-/** The detail draws this many files; the count says how many exist. */
-const FILE_LIST_CAP = 100
-
-const shownFiles = computed(() => (detail.value?.files ?? []).slice(0, FILE_LIST_CAP))
-const hiddenFiles = computed(() => Math.max((detail.value?.files.length ?? 0) - FILE_LIST_CAP, 0))
-
-const installedOn = (iso: string): string => {
+const formatDate = (iso: string): string => {
   const date = new Date(iso)
   if (Number.isNaN(date.getTime())) return iso
   return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 }
+
+const lastModified = computed(() => {
+  const completedAt = store.state?.scan?.completedAt
+  return completedAt === undefined ? '' : formatDate(completedAt)
+})
+
+const detailRows = computed(() => [
+  { label: 'Source', value: 'Local filesystem' },
+  { label: 'Format', value: 'Markdown' },
+  { label: 'Last modified', value: lastModified.value, testId: 'skill-last-modified' },
+  { label: 'Installed in', value: agentCount.value, testId: 'skill-installed-in' },
+])
+
+type CaptionKind = 'shadowed' | 'identical' | 'origin' | 'native' | 'compat'
+
+const captionKind = (installation: SkillInstallationView): CaptionKind => {
+  if (installation.isShadowed) return 'shadowed'
+  if (installation.identicalTo !== undefined) return 'identical'
+  if (installation.managed !== undefined) return 'origin'
+  return installation.role === 'native' ? 'native' : 'compat'
+}
+
+const captionDot = (installation: SkillInstallationView): string => {
+  if (installation.isShadowed || installation.status === 'broken') return 'bg-status-broken'
+  if (installation.status === 'drifted') return 'bg-status-drifted'
+  return 'bg-status-ok-dot'
+}
+
+type PreviewTab = 'overview' | 'skill-md'
+
+const PREVIEW_TABS = [
+  { id: 'overview', label: 'Overview' },
+  { id: 'skill-md', label: 'SKILL.md' },
+] as const satisfies readonly { readonly id: PreviewTab; readonly label: string }[]
+
+const previewTab = ref<PreviewTab>('overview')
+
+/** The body is shown raw, never rendered: a Markdown renderer is a sanitizer this screen does not own. */
+const previewLines = computed(() => {
+  const current = detail.value
+  if (current === undefined) return []
+  if (previewTab.value === 'overview') {
+    return [
+      `# ${current.name.charAt(0).toUpperCase()}${current.name.slice(1)}`,
+      current.description ?? 'No description in the frontmatter.',
+    ]
+  }
+  return current.frontmatter.length > 0
+    ? ['---', ...current.frontmatter.map((entry) => `${entry.key}: ${entry.value}`), '---']
+    : []
+})
 
 // An attention link names the Installation that caused it: scroll it into view
 // once and give it a brief emphasis. The query is evidence, not state.
@@ -331,8 +399,12 @@ watch(() => [route.query.agent, route.query.source, detail.value?.key], emphasiz
 
 // The row menu is the entry point `skills-ux.md` gives the copy variant: its
 // source is the Installation named here, never a folder the renderer chose.
+/** What the menu hangs from; a card menu always carries the copy it names. */
+type MenuAnchor =
+  { readonly scope: 'skill' } | { readonly scope: 'installation'; readonly installation: SkillInstallationView }
+
 interface MenuState {
-  readonly installation: SkillInstallationView
+  readonly anchor: MenuAnchor
   readonly mode: 'actions' | 'targets'
   readonly x: number
   readonly y: number
@@ -340,7 +412,11 @@ interface MenuState {
 
 const writeFlow = useProvidedWriteFlow()
 const menu = ref<MenuState | null>(null)
-const menuPanel = ref<HTMLElement | null>(null)
+const menuLayer = ref<HTMLElement | null>(null)
+
+const menuInstallation = computed(() =>
+  menu.value?.anchor.scope === 'installation' ? menu.value.anchor.installation : undefined,
+)
 
 /** The popover's gap below the button it hangs from. */
 const MENU_OFFSET_Y = 6
@@ -350,26 +426,40 @@ const copyTargets = computed<readonly InstallTarget[]>(() => {
   return deriveCopyTargets(store.state?.adapters ?? [], store.state?.scan ?? null, detail.value.key)
 })
 
+const focusMenu = (): void => {
+  void nextTick(() => {
+    const root = menuLayer.value?.querySelector<HTMLElement>('[role="menu"]')
+    if (root === undefined || root === null) return
+    const first = root.querySelector<HTMLElement>('[role="menuitem"]')
+    if (first !== null) first.focus()
+    else root.focus()
+  })
+}
+
 const closeMenu = (): void => {
   menu.value = null
 }
 
 /** The menu hangs from the button's trailing edge, so the last column never overflows. */
-const openMenu = (event: MouseEvent, installation: SkillInstallationView): void => {
+const openAt = (event: MouseEvent, anchor: MenuAnchor, mode: MenuState['mode']): void => {
   if (!(event.currentTarget instanceof HTMLElement)) return
   const rect = event.currentTarget.getBoundingClientRect()
-  menu.value = {
-    installation,
-    mode: 'actions',
-    x: rect.right,
-    y: rect.bottom + MENU_OFFSET_Y,
-  }
-  void nextTick(() => menuPanel.value?.focus())
+  menu.value = { anchor, mode, x: rect.right, y: rect.bottom + MENU_OFFSET_Y }
+  focusMenu()
+}
+
+const openSkillMenu = (event: MouseEvent): void => {
+  openAt(event, { scope: 'skill' }, 'actions')
+}
+
+const openInstallationMenu = (event: MouseEvent, installation: SkillInstallationView): void => {
+  openAt(event, { scope: 'installation', installation }, 'actions')
 }
 
 const showCopyTargets = (): void => {
   if (menu.value === null) return
   menu.value = { ...menu.value, mode: 'targets' }
+  focusMenu()
 }
 
 /** The Installation the menu names, as the bridge names one: never a path. */
@@ -378,23 +468,35 @@ const installationRefOf = (installation: SkillInstallationView): InstallationRef
     ? undefined
     : { agentId: installation.agentId, sourceId: installation.sourceId, resourceName: detail.value.name }
 
+const revealRow = (installation: SkillInstallationView): void => {
+  const ref = installationRefOf(installation)
+  if (ref !== undefined) void revealInFinder({ kind: 'installation', ...ref })
+}
+
 const revealInstallation = (): void => {
-  const current = menu.value
-  if (current === null) return
-  const installation = installationRefOf(current.installation)
-  if (installation === undefined) return
+  const current = menuInstallation.value
+  if (current === undefined) return
   closeMenu()
-  void revealInFinder({ kind: 'installation', ...installation })
+  revealRow(current)
+}
+
+/** The header reveals the live copy that names the skill in the list. */
+const revealSkill = (): void => {
+  const first = liveInstallations.value[0] ?? detail.value?.installations[0]
+  closeMenu()
+  if (first !== undefined) revealRow(first)
 }
 
 /** The agent was chosen first; main resolves the Installation itself. */
 const copyTo = (target: InstallTarget): void => {
   const current = menu.value
   if (current === null || !target.isAvailable) return
-  const installation = installationRefOf(current.installation)
-  if (installation === undefined) return
+  const source = menuInstallation.value
+  const from = source === undefined ? undefined : installationRefOf(source)
+  if (current.anchor.scope === 'installation' && from === undefined) return
   closeMenu()
-  void writeFlow.previewInstall(target.agentId, installation)
+  if (from === undefined) void writeFlow.previewInstall(target.agentId)
+  else void writeFlow.previewInstall(target.agentId, from)
 }
 
 /** Remove acts on the row the menu names, never on the skill as a whole. */
@@ -402,17 +504,22 @@ const canRemove = (installation: SkillInstallationView): boolean =>
   canRemoveInstallation(store.state?.adapters ?? [], installation.agentId)
 
 const removeInstallation = (): void => {
-  const current = menu.value
-  if (current === null) return
-  const installation = installationRefOf(current.installation)
-  if (installation === undefined) return
+  const current = menuInstallation.value
+  if (current === undefined) return
+  const ref = installationRefOf(current)
+  if (ref === undefined) return
   closeMenu()
-  void writeFlow.previewRemove(installation)
+  void writeFlow.previewRemove(ref)
 }
 
-// A menu opened against one skill must never act on another.
-watch(
-  () => detail.value?.key,
-  () => closeMenu(),
-)
+const clearSelection = (): void => {
+  void router.replace({ name: 'skills' })
+}
+
+// A menu opened against one skill must never act on another, and the preview
+// tab is view state that belongs to the skill it was opened on.
+watch(key, () => {
+  closeMenu()
+  previewTab.value = 'overview'
+})
 </script>
