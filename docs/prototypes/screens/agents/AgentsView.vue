@@ -1,6 +1,6 @@
 <template>
   <div class="min-h-0 flex-1 overflow-y-auto" data-scroller data-testid="agents-scroll">
-    <div class="mx-auto flex w-full max-w-6xl flex-col gap-4 px-8 pt-8 pb-12">
+    <div class="mx-auto flex w-full flex-col gap-4 px-8 pt-8 pb-12">
       <PageHeader title="Agents">
         <template #breadcrumbs>
           <span>Inventory</span>
@@ -56,7 +56,7 @@
         </template>
       </EmptyState>
 
-      <div class="grid grid-cols-1 gap-4 xl:grid-cols-2" data-testid="agents-list">
+      <div class="flex w-full flex-col gap-4" data-testid="agents-list">
         <AgentCard v-for="agent in store.agents" :key="agent.id" :agent="agent" />
       </div>
     </div>

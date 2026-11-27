@@ -1,6 +1,6 @@
 <template>
   <div class="min-h-0 flex-1 overflow-y-auto" data-scroller data-testid="settings-scroll">
-    <div class="mx-auto flex w-full max-w-4xl flex-col gap-8 px-8 pt-8 pb-12">
+    <div class="mx-auto flex w-full flex-col gap-8 px-8 pt-8 pb-12">
       <PageHeader title="Settings">
         <template #breadcrumbs>
           <span>System</span>
