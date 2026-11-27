@@ -533,13 +533,14 @@ const setupShots = async (outputDir, theme) => {
 }
 
 /**
- * The command palette lives in the chrome prototype, over its Skills screen
- * rather than an empty shell: the glass, the scrim and the grouped results are
- * judged where they appear (#75, user story 16). The page is a standalone docs
- * artefact and builds its own tokens, so it opens from disk, not from the Vite
- * server the section prototypes share.
+ * The chrome prototype is the shell reference and has no states bar, so it is
+ * the one page whose palette is opened by a known control rather than read
+ * from `[data-state]`. Its shots are the shell reference's palette; the
+ * surface over a section screen is `skills`' own `palette` state. The page is
+ * a standalone docs artefact, so it opens from disk, not from the Vite server
+ * the section prototypes share.
  */
-const chromeShots = async () => {
+const chromePaletteShots = async () => {
   const outputDir = join(outputRoot, 'chrome')
   mkdirSync(outputDir, { recursive: true })
 
@@ -550,10 +551,8 @@ const chromeShots = async () => {
     await page.click(`[data-k="theme"][data-v="${theme}"]`)
     await page.click('[data-toggle="palette"]')
     await page.waitForSelector('#palette', { state: 'visible' })
-    await page.waitForTimeout(60)
     await shot(outputDir, 'palette', theme)
     await page.keyboard.press('Escape')
-    await page.waitForTimeout(60)
   }
 }
 
@@ -592,7 +591,7 @@ try {
     }
   }
 
-  await chromeShots()
+  await chromePaletteShots()
 } finally {
   await browser.close()
   await server.close()

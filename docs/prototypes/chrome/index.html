@@ -450,7 +450,7 @@
 
   /* -------------------------------------------------------------- palette -- */
   #palette {
-    position: fixed; inset: 0; background: var(--color-scrim);
+    position: absolute; inset: 0; background: var(--color-scrim);
     display: none; justify-content: center; align-items: flex-start;
     padding-top: 108px; z-index: 20;
   }
@@ -472,6 +472,7 @@
   .cmd { display: flex; align-items: center; gap: var(--space-3); height: var(--size-control-lg); padding: 0 12px; border-radius: var(--radius-row); font: var(--type-base); }
   .cmd svg { width: var(--p-icon-sm); height: var(--p-icon-sm); color: var(--color-text-muted); }
   .cmd[aria-selected="true"] { background: var(--color-accent-tint); }
+  .cmd[aria-disabled="true"] { opacity: .4; }
   .cmd .hint { margin-left: auto; font: var(--type-caption); color: var(--color-text-subtle); }
 
   /* --------------------------------------------------------------- scales -- */
@@ -978,26 +979,32 @@
         </div>
       </div>
     </main>
-  </div>
-</div>
 
-<div id="palette">
-  <div class="palette-panel">
-    <div class="palette-field">
-      <svg><use href="#i-search"/></svg>
-      <input placeholder="Type a command" aria-label="Commands" autocomplete="off">
-      <span class="kbd">Esc</span>
-    </div>
-    <div class="palette-list">
-      <div class="palette-group">Actions</div>
-      <div class="cmd" aria-selected="true"><svg><use href="#i-plus"/></svg>Install skill…<span class="hint">↵</span></div>
-      <div class="cmd"><svg><use href="#i-refresh"/></svg>Rescan now</div>
-      <div class="cmd"><svg><use href="#i-doc"/></svg>Reveal selected skill in Finder</div>
-      <div class="palette-group">Sections</div>
-      <div class="cmd"><svg><use href="#i-grid"/></svg>Go to Dashboard</div>
-      <div class="cmd"><svg><use href="#i-doc"/></svg>Go to Skills</div>
-      <div class="cmd"><svg><use href="#i-cube"/></svg>Go to Plugins</div>
-      <div class="cmd"><svg><use href="#i-network"/></svg>Go to MCP servers</div>
+    <div id="palette">
+      <div class="palette-panel">
+        <div class="palette-field">
+          <svg><use href="#i-search"/></svg>
+          <input placeholder="Type a command" aria-label="Commands" autocomplete="off">
+          <span class="kbd">Esc</span>
+        </div>
+        <div class="palette-list">
+          <div class="palette-group">Actions</div>
+          <div class="cmd" aria-selected="true"><svg><use href="#i-plus"/></svg>Install skill…<span class="hint">↵</span></div>
+          <div class="cmd"><svg><use href="#i-refresh"/></svg>Rescan now</div>
+          <div class="cmd" aria-disabled="true"><svg><use href="#i-doc"/></svg>Reveal selected skill in Finder</div>
+          <div class="palette-group">Sections</div>
+          <div class="cmd"><svg><use href="#i-grid"/></svg>Go to Dashboard</div>
+          <div class="cmd"><svg><use href="#i-doc"/></svg>Go to Skills</div>
+          <div class="cmd"><svg><use href="#i-cube"/></svg>Go to Plugins</div>
+          <div class="cmd"><svg><use href="#i-network"/></svg>Go to MCP servers</div>
+          <div class="cmd"><svg><use href="#i-robot"/></svg>Go to Agents</div>
+          <div class="palette-group">Settings</div>
+          <div class="cmd"><svg><use href="#i-sliders"/></svg>Go to General</div>
+          <div class="cmd"><svg><use href="#i-robot"/></svg>Go to Agents</div>
+          <div class="cmd"><svg><use href="#i-doc"/></svg>Go to Backups</div>
+          <div class="cmd"><svg><use href="#i-grid"/></svg>Go to About</div>
+        </div>
+      </div>
     </div>
   </div>
 </div>
