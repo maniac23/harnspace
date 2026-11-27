@@ -1,3 +1,5 @@
+import type { ResourceKind } from '../../../shared/scan'
+
 /**
  * Setup's four steps are the route, not view state (`renderer-host.md`):
  * `/setup/:step` is addressable, re-runnable from About, and main chooses the
@@ -20,6 +22,22 @@ export const SETUP_STEP_TITLES: Readonly<Record<SetupStep, string>> = {
   3: 'Theme',
   4: 'Initial scan',
 }
+
+/**
+ * Why each step exists, stated once under the page header. The first reason is
+ * truthful about the launch pass: the scan that fills the Dashboard has already
+ * run before the window exists, so Setup discloses what it read rather than
+ * pretending the folders are untouched.
+ */
+export const STEP_REASONS: Readonly<Record<SetupStep, string>> = {
+  1: 'The first pass has already read these folders so the Dashboard has counts. This step lists every folder it read, and the one log Agent Hub keeps; opening it reads nothing.',
+  2: 'Choose which agents are read. A deselected agent is never read and contributes nothing to any count.',
+  3: 'Choose how Agent Hub looks. The choice is recorded with the completion flag and remembered.',
+  4: 'Read the selected folders again so the Dashboard has current counts. It reads files and writes nothing.',
+}
+
+/** A count is null while no scan has finished, or when its source was unreadable. */
+export type SetupCounts = Readonly<Record<ResourceKind, number | null>>
 
 /** A route param is `string | string[]`; anything but 1–4 is not a step. */
 export const parseSetupStep = (raw: unknown): SetupStep | null => {

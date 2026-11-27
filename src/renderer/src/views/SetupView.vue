@@ -1,119 +1,133 @@
 <template>
-  <main class="flex min-h-screen flex-col bg-canvas" data-testid="setup" :data-step="step">
-    <header
-      class="flex h-(--ah-size-toolbar) shrink-0 items-center gap-(--ah-space-5) border-b border-border px-(--ah-space-6)"
-    >
-      <h1 ref="heading" tabindex="-1" class="text-title-3 text-text" data-testid="setup-title">
-        {{ SETUP_STEP_TITLES[step] }}
-      </h1>
-      <span class="flex-1" />
-      <p class="text-small text-text-subtle" data-testid="setup-step-count">
-        Step {{ step }} of {{ SETUP_STEP_COUNT }}
-      </p>
-      <Button variant="ghost" size="sm" data-testid="setup-skip" @click="finish">Skip setup</Button>
-    </header>
-
-    <div class="mx-auto flex w-full max-w-3xl flex-col gap-(--ah-space-8) px-(--ah-space-9) py-(--ah-space-9)">
-      <nav aria-label="Setup steps">
-        <ol class="flex flex-wrap items-center gap-(--ah-space-4)">
-          <li
-            v-for="candidate in SETUP_STEPS"
-            :key="candidate"
-            class="text-small"
-            :class="candidate === step ? 'text-text' : 'text-text-subtle'"
-            :aria-current="candidate === step ? 'step' : undefined"
-            :data-testid="`setup-step-marker-${candidate}`"
+  <main class="flex min-h-0 flex-1 flex-col bg-canvas" data-testid="setup" :data-step="step">
+    <div class="mx-auto flex w-full max-w-3xl flex-col gap-6 px-8 pt-8 pb-12">
+      <PageHeader>
+        <template #breadcrumbs>
+          <span>Setup</span>
+          <span class="px-1.5" aria-hidden="true">›</span>
+          <span data-testid="setup-step-count">Step {{ step }} of {{ SETUP_STEP_COUNT }}</span>
+        </template>
+        <template #title>
+          <span ref="heading" tabindex="-1" data-testid="setup-title">{{ SETUP_STEP_TITLES[step] }}</span>
+        </template>
+        <template #description>{{ STEP_REASONS[step] }}</template>
+        <template #actions>
+          <Button
+            variant="ghost"
+            class="ds-no-drag"
+            data-testid="setup-skip"
+            title="Skip setup — the same end state as finishing"
+            @click="finish"
           >
-            {{ candidate }}. {{ SETUP_STEP_TITLES[candidate] }}
-          </li>
-        </ol>
-      </nav>
+            Skip setup
+          </Button>
+        </template>
+      </PageHeader>
+
+      <Notice v-if="isReEntry" tone="neutral" data-testid="setup-re-entry">
+        <span class="font-medium">Setup is running again from Settings → About.</span>
+        Finishing or skipping changes only the completion flag: the last scan, agent selection, theme, index and backups
+        are all kept. Nothing is deleted.
+      </Notice>
 
       <p
         v-if="error !== undefined"
-        class="border border-border bg-surface p-(--ah-space-5) text-small text-status-broken"
+        class="rounded-card border border-border bg-surface px-4 py-2.5 text-small text-status-broken"
         role="alert"
         data-testid="setup-error"
       >
         {{ error }}
       </p>
 
+      <SetupStepRail :step="step" />
+
       <section
         v-if="step === 1"
-        class="flex flex-col gap-(--ah-space-5)"
-        aria-labelledby="setup-disclosure-heading"
+        class="flex flex-col gap-4"
+        aria-label="What Agent Hub reads"
         data-testid="setup-step-disclosure"
       >
-        <div class="flex flex-col gap-(--ah-space-3)">
-          <h2 id="setup-disclosure-heading" class="text-title-2 text-text">Every folder it reads</h2>
-          <p class="text-body text-text-muted">
-            Agent Hub reads the user-level folders below. Its first pass has already read them so the Dashboard has
-            counts; this step names exactly what that pass touched. Nothing outside your home folder is read, no agent
-            is launched, and no agent's file is written during Setup.
-          </p>
-        </div>
+        <Notice tone="neutral" data-testid="setup-disclosure-before">
+          These folders were read once at launch so the Dashboard has counts. This step lists exactly what that pass
+          touched; the last step can read them again.
+        </Notice>
 
-        <div class="flex flex-col gap-(--ah-space-4)" data-testid="setup-agent-list">
-          <article
+        <p class="text-small text-ink-muted">
+          Availability and counts come from that first pass. Every source is listed, including the folders one agent
+          shares with another; opening this screen reads no file.
+        </p>
+
+        <div class="flex flex-col gap-4" data-testid="setup-agent-list">
+          <Card
             v-for="agent in store.agents.agents"
             :key="agent.agentId"
-            class="overflow-hidden rounded-lg border border-border bg-surface"
             data-testid="setup-agent"
             :data-agent-id="agent.agentId"
+            :data-availability="agentAvailabilityOf(agent)"
           >
-            <div class="flex items-baseline gap-(--ah-space-4) px-(--ah-space-6) pt-(--ah-space-5) pb-(--ah-space-4)">
-              <h3 class="text-title-3 text-text" data-testid="setup-agent-name">{{ agent.name }}</h3>
-              <span class="text-small text-text-subtle" data-testid="setup-agent-availability">
-                {{ AGENT_AVAILABILITY_LABELS[agentAvailabilityOf(agent)] }}
-              </span>
-            </div>
+            <div class="flex flex-col gap-4">
+              <header class="flex items-start gap-3">
+                <IconTile size="md" tone="raised">
+                  <AgentMark :agent="agent.agentId" :size="16" />
+                </IconTile>
+                <div class="min-w-0 flex-1">
+                  <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <h2 class="text-title-3 text-ink" data-testid="setup-agent-name">{{ agent.name }}</h2>
+                    <Pill
+                      :variant="availabilityVariant(agent)"
+                      :dot="isAvailable(agent)"
+                      size="md"
+                      data-testid="setup-agent-availability"
+                      :data-availability="agentAvailabilityOf(agent)"
+                    >
+                      {{ AGENT_AVAILABILITY_LABELS[agentAvailabilityOf(agent)] }}
+                    </Pill>
+                  </div>
+                  <p class="mt-1 font-mono text-caption break-all text-ink-subtle">{{ rootPathsOf(agent.agentId) }}</p>
+                </div>
+              </header>
 
-            <div class="px-(--ah-space-6) pb-(--ah-space-5)">
-              <section
-                v-for="group in agent.groups"
-                :key="group.kind"
-                class="border-t border-border pt-(--ah-space-4) first:border-t-0 first:pt-0"
-              >
-                <p class="mb-(--ah-space-2) text-caption uppercase tracking-overline text-text-muted">
-                  {{ group.plural }}
-                </p>
-                <ul>
-                  <li
-                    v-for="path in group.paths"
-                    :key="path.sourceId"
-                    class="flex min-h-(--ah-size-row-list) items-center gap-(--ah-space-4)"
-                    data-testid="setup-agent-path"
-                  >
-                    <code class="min-w-0 flex-1 break-all font-mono text-mono text-text-subtle">{{ path.path }}</code>
-                    <span class="text-caption" :class="path.role === 'compat' ? 'text-text-subtle' : 'text-text-muted'">
-                      {{ path.role }}
-                    </span>
-                    <span
-                      v-if="path.isUnreadable"
-                      class="text-caption text-status-broken"
-                      data-testid="setup-path-unreadable"
+              <div class="flex flex-col gap-3">
+                <section v-for="group in agent.groups" :key="group.kind">
+                  <h3 class="text-caption uppercase tracking-overline text-ink-subtle">{{ group.plural }}</h3>
+                  <ul class="mt-1.5">
+                    <li
+                      v-for="path in group.paths"
+                      :key="path.sourceId"
+                      class="flex min-h-7 items-center gap-3"
+                      data-testid="setup-agent-path"
                     >
-                      Not readable
-                    </span>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      :aria-label="`Reveal ${path.path} in Finder`"
-                      data-testid="setup-path-reveal"
-                      @click="reveal(agent.agentId, path.sourceId)"
-                    >
-                      Reveal
-                    </Button>
-                  </li>
-                </ul>
-              </section>
+                      <code class="min-w-0 flex-1 font-mono text-mono break-all text-ink-muted" :title="path.path">
+                        {{ path.path }}
+                      </code>
+                      <span class="text-caption text-ink-subtle">{{ roleLabel(path.role) }}</span>
+                      <span
+                        v-if="path.isUnreadable"
+                        class="text-caption text-status-broken"
+                        data-testid="setup-path-unreadable"
+                      >
+                        Not readable
+                      </span>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        :aria-label="`Reveal ${path.path} in Finder`"
+                        data-testid="setup-path-reveal"
+                        @click="reveal(agent.agentId, path.sourceId)"
+                      >
+                        Reveal
+                      </Button>
+                    </li>
+                  </ul>
+                </section>
+              </div>
             </div>
-          </article>
+          </Card>
         </div>
 
-        <p class="text-small text-text-muted" data-testid="setup-log-disclosure">
+        <p class="text-small text-ink-muted" data-testid="setup-log-disclosure">
           Agent Hub keeps one local log at
-          <code class="font-mono text-mono text-text-subtle">~/Library/Logs/Agent Hub</code>, and nothing leaves this
+          <code class="font-mono text-mono text-ink-subtle">~/Library/Logs/Agent Hub</code>, and nothing leaves this
           Mac: no telemetry, no update check, no remote asset. An unreadable folder is reported on the Agents screen
           with Reveal in Finder rather than asked about with a system permission dialog.
         </p>
@@ -121,194 +135,312 @@
 
       <section
         v-else-if="step === 2"
-        class="flex flex-col gap-(--ah-space-5)"
-        aria-labelledby="setup-agents-heading"
+        class="flex flex-col gap-4"
+        aria-label="Agents to scan"
         data-testid="setup-step-agents"
       >
-        <div class="flex flex-col gap-(--ah-space-3)">
-          <h2 id="setup-agents-heading" class="text-title-2 text-text">Choose which agents are scanned</h2>
-          <p class="text-body text-text-muted">
-            Every available agent starts selected. An agent you deselect contributes nothing to any count and is never
-            read; this is a filter, not a migration, and it can be changed later in Settings → Agents.
-          </p>
-        </div>
+        <p class="text-body text-ink-muted">
+          Every available agent starts selected. A deselected agent contributes nothing to any count and is never read;
+          this is a filter, not a migration, and it can be changed later in Settings → Agents.
+        </p>
 
-        <fieldset class="flex flex-col gap-(--ah-space-3)">
-          <legend class="mb-(--ah-space-2) text-caption uppercase tracking-overline text-text-muted">
-            Agents to scan
-          </legend>
+        <fieldset class="flex flex-col gap-3">
+          <legend class="sr-only">Agents to scan</legend>
           <label
             v-for="agent in store.agents.agents"
             :key="agent.agentId"
-            class="flex items-start gap-(--ah-space-4) rounded-lg border border-border bg-surface p-(--ah-space-5)"
-            :class="agentAvailabilityOf(agent) === 'unavailable' ? 'opacity-60' : ''"
+            class="flex items-start gap-4 rounded-card border border-border bg-surface p-5"
+            :class="isUnavailable(agent) ? 'opacity-60' : ''"
             data-testid="setup-agent-choice"
             :data-agent-id="agent.agentId"
+            :data-availability="agentAvailabilityOf(agent)"
           >
             <input
               type="checkbox"
-              class="mt-(--ah-space-1) size-(--ah-space-4)"
+              class="mt-0.5 size-4 accent-accent"
               :checked="selection.includes(agent.agentId)"
-              :disabled="agentAvailabilityOf(agent) === 'unavailable'"
+              :disabled="isUnavailable(agent)"
               data-testid="setup-agent-toggle"
               @change="toggleAgent(agent.agentId, $event)"
             />
-            <span class="flex min-w-0 flex-1 flex-col gap-(--ah-space-1)">
-              <span class="flex items-baseline gap-(--ah-space-3)">
-                <span class="text-base-medium text-text" data-testid="setup-agent-choice-name">{{ agent.name }}</span>
-                <span
-                  class="text-small text-text-subtle"
+            <span class="flex min-w-0 flex-1 flex-col gap-1">
+              <span class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span class="text-base-medium text-ink" data-testid="setup-agent-choice-name">{{ agent.name }}</span>
+                <Pill
+                  :variant="availabilityVariant(agent)"
+                  :dot="isAvailable(agent)"
                   data-testid="setup-agent-choice-availability"
                   :data-availability="agentAvailabilityOf(agent)"
                 >
                   {{ AGENT_AVAILABILITY_LABELS[agentAvailabilityOf(agent)] }}
-                </span>
+                </Pill>
               </span>
-              <code class="break-all font-mono text-mono text-text-subtle" data-testid="setup-agent-choice-path">
+              <code class="font-mono text-mono break-all text-ink-subtle" data-testid="setup-agent-choice-path">
                 {{ rootPathsOf(agent.agentId) }}
               </code>
+              <span v-if="isUnavailable(agent)" class="text-caption text-ink-subtle">
+                No folder at {{ rootPathsOf(agent.agentId) }}; there is nothing to read.
+              </span>
             </span>
           </label>
         </fieldset>
 
-        <p v-if="hasNoAvailableAgents" class="text-small text-text-muted" data-testid="setup-no-agents">
+        <Notice v-if="hasNoAvailableAgents" tone="neutral" data-testid="setup-no-agents">
           None of the five agents were found on this Mac. You can still finish: the Dashboard explains the empty
           inventory, and launching an agent once followed by a rescan is enough to bring it in.
-        </p>
+        </Notice>
       </section>
 
-      <section
-        v-else-if="step === 3"
-        class="flex flex-col gap-(--ah-space-5)"
-        aria-labelledby="setup-theme-heading"
-        data-testid="setup-step-theme"
-      >
-        <div class="flex flex-col gap-(--ah-space-3)">
-          <h2 id="setup-theme-heading" class="text-title-2 text-text">Theme</h2>
-          <p class="text-body text-text-muted">
-            The choice is remembered and applies immediately. System follows the appearance macOS reports.
-          </p>
-        </div>
+      <section v-else-if="step === 3" class="flex flex-col gap-4" aria-label="Theme" data-testid="setup-step-theme">
+        <p class="text-body text-ink-muted">
+          System follows the appearance macOS reports and changes with it; Light and Dark stay fixed.
+        </p>
 
-        <fieldset class="flex flex-col gap-(--ah-space-3)">
-          <legend class="mb-(--ah-space-2) text-caption uppercase tracking-overline text-text-muted">Appearance</legend>
+        <fieldset class="flex flex-col gap-3">
+          <legend class="sr-only">Appearance</legend>
           <label
             v-for="option in THEME_OPTIONS"
             :key="option.value"
-            class="flex items-start gap-(--ah-space-4) rounded-lg border border-border bg-surface p-(--ah-space-5)"
+            class="flex items-start gap-4 rounded-card border border-border bg-surface p-5"
             data-testid="setup-theme-option"
             :data-theme-value="option.value"
           >
             <input
               type="radio"
               name="setup-theme"
-              class="mt-(--ah-space-1) size-(--ah-space-4)"
+              class="mt-0.5 size-4 accent-accent"
               :value="option.value"
               :checked="store.theme === option.value"
+              data-testid="setup-theme-choice"
               @change="chooseTheme(option.value)"
             />
-            <span class="flex flex-col gap-(--ah-space-1)">
-              <span class="text-base-medium text-text">{{ option.label }}</span>
-              <span class="text-small text-text-subtle">{{ option.description }}</span>
+            <span class="flex flex-col gap-1">
+              <span class="text-base-medium text-ink">{{ option.label }}</span>
+              <span class="text-small text-ink-subtle">{{ option.description }}</span>
             </span>
           </label>
         </fieldset>
+
+        <p class="text-caption text-ink-subtle">
+          Setup records this preference with the completion flag. It writes no agent file and deletes nothing.
+        </p>
       </section>
 
-      <section
-        v-else
-        class="flex flex-col gap-(--ah-space-5)"
-        aria-labelledby="setup-scan-heading"
-        data-testid="setup-step-scan"
-      >
-        <div class="flex flex-col gap-(--ah-space-3)">
-          <h2 id="setup-scan-heading" class="text-title-2 text-text">Read the folders once</h2>
-          <p class="text-body text-text-muted">
-            This is a full scan of the selected agents' sources. It reads files and writes nothing. Finishing is
-            available even while it runs, and skipping it is never a worse end state than waiting.
-          </p>
-        </div>
+      <section v-else class="flex flex-col gap-4" aria-label="Initial scan" data-testid="setup-step-scan">
+        <p class="text-body text-ink-muted">
+          This is a full scan of the selected agents' sources. It reads files and writes nothing. Finishing is available
+          even while it runs, and skipping it is never a worse end state than waiting.
+        </p>
 
-        <div class="flex flex-col gap-(--ah-space-4) rounded-lg border border-border bg-surface p-(--ah-space-6)">
-          <template v-if="store.isScanning">
-            <p class="text-base-medium text-text" data-testid="setup-scan-scanning">Scanning…</p>
-            <progress
-              class="h-(--ah-space-1) w-full accent-accent"
-              :value="progressValue"
-              :max="progressMax"
-              data-testid="setup-scan-progressbar"
-            >
-              {{ progressLabel }}
-            </progress>
-            <p class="font-mono text-mono text-text-subtle" data-testid="setup-scan-progress">{{ progressLabel }}</p>
-            <Button variant="secondary" size="sm" data-testid="setup-scan-cancel" @click="cancelScan">
-              Cancel scan
-            </Button>
-          </template>
+        <Notice v-if="showsNoAgentsNotice" tone="neutral" data-testid="setup-scan-no-agents">
+          {{ noAgentsMessage }}
+        </Notice>
 
-          <template v-else>
-            <p class="text-base-medium text-text" data-testid="setup-scan-state">
-              {{ isCancelled ? 'Scan cancelled' : scanStateLabel }}
-            </p>
-            <p class="text-small text-text-muted" data-testid="setup-scan-note">
-              {{
-                isCancelled
-                  ? 'The last completed scan is what the Dashboard will show. Nothing on disk changed.'
-                  : 'Counts are from the last completed scan and are safe to finish with.'
-              }}
-            </p>
-            <dl class="flex flex-wrap gap-(--ah-space-6)" aria-label="Last scan counts">
-              <div v-for="kind in RESOURCE_KINDS" :key="kind" class="flex flex-col gap-(--ah-space-1)">
-                <dt class="text-caption uppercase tracking-overline text-text-muted">
-                  {{ RESOURCE_KIND_PLURALS[kind] }}
-                </dt>
-                <dd class="font-mono text-title-2 tabular-nums text-text" :data-testid="`setup-scan-count-${kind}`">
-                  {{ store.counts[kind] }}
-                </dd>
+        <Card v-else>
+          <div class="flex flex-col gap-4" data-testid="setup-scan" :data-phase="scanPhase">
+            <template v-if="scanPhase === 'scanning'">
+              <p class="text-base-medium text-ink" data-testid="setup-scan-scanning">Scanning…</p>
+              <ProgressBar class="w-40" />
+
+              <ul v-if="agentScanRows.length > 0" class="flex flex-col gap-1.5" data-testid="setup-scan-agents">
+                <li v-for="agent in agentScanRows" :key="agent.agentId" class="flex items-center justify-between gap-3">
+                  <span class="text-small text-ink">{{ agent.name }}</span>
+                  <Pill :variant="agent.state === 'read' ? 'ok' : 'neutral'" :dot="agent.state === 'reading'" size="sm">
+                    {{ SCAN_STATE_LABELS[agent.state] }}
+                  </Pill>
+                </li>
+              </ul>
+
+              <p class="font-mono text-mono text-ink-subtle" data-testid="setup-scan-progress">{{ progressLabel }}</p>
+              <p class="text-small text-ink-muted">
+                Counts shown are from the last completed scan; a running scan replaces them when it finishes.
+              </p>
+              <SetupScanCounts :counts="scanCounts" />
+              <div>
+                <Button variant="secondary" size="sm" data-testid="setup-scan-cancel" @click="cancelScan">
+                  Cancel scan
+                </Button>
               </div>
-            </dl>
-            <Button variant="secondary" size="sm" data-testid="setup-scan-start" @click="scanAgain">Scan again</Button>
-          </template>
+            </template>
 
-          <p
-            v-if="scanError !== undefined"
-            class="text-small text-status-broken"
-            role="alert"
-            data-testid="setup-scan-error"
-          >
-            {{ scanError }}
-          </p>
-        </div>
+            <template v-else-if="scanPhase === 'idle'">
+              <div class="flex flex-col gap-1">
+                <p class="text-base-medium text-ink" data-testid="setup-scan-state">No scan has finished yet</p>
+                <p class="text-small text-ink-muted">
+                  The selected folders have not been read. A scan reads files and writes nothing.
+                </p>
+              </div>
+              <SetupScanCounts :counts="scanCounts" />
+              <div>
+                <Button data-testid="setup-scan-start" @click="beginScan">Start scan</Button>
+              </div>
+            </template>
+
+            <template v-else-if="scanPhase === 'failed'">
+              <Notice tone="warning" data-testid="setup-scan-failure">
+                <span class="font-medium">The scan failed.</span>
+                {{ scanError }} Your selection and theme are kept — nothing you chose is lost.
+                <template #action>
+                  <Button variant="secondary" size="sm" data-testid="setup-scan-retry" @click="beginScan">
+                    Retry scan
+                  </Button>
+                </template>
+              </Notice>
+              <p class="text-small text-ink-muted">
+                Until a retry finishes, the Dashboard uses the last completed scan. You can still finish setup.
+              </p>
+              <SetupScanCounts :counts="scanCounts" />
+            </template>
+
+            <template v-else-if="scanPhase === 'cancelled'">
+              <div class="flex flex-col gap-1">
+                <p class="text-base-medium text-ink" data-testid="setup-scan-state">Scan cancelled</p>
+                <p class="text-small text-ink-muted">{{ cancelledDescription }}</p>
+              </div>
+              <SetupScanCounts :counts="scanCounts" />
+              <div>
+                <Button variant="secondary" size="sm" data-testid="setup-scan-again" @click="beginScan">
+                  Scan again
+                </Button>
+              </div>
+            </template>
+
+            <template v-else>
+              <div class="flex flex-col gap-1">
+                <p class="text-base-medium text-ink" data-testid="setup-scan-state">{{ finishedTitle }}</p>
+                <p class="text-small text-ink-muted">{{ finishedDescription }}</p>
+              </div>
+
+              <SetupScanCounts :counts="scanCounts" />
+
+              <EmptyState v-if="isScanEmpty" data-testid="setup-scan-nothing">
+                <template #icon>
+                  <FolderSearch :size="20" :stroke-width="1.5" aria-hidden="true" />
+                </template>
+                <template #title>Nothing was found</template>
+                <template #description>
+                  The selected folders exist but hold no skills, plugins or MCP servers yet. Launching an agent once
+                  followed by a rescan is enough to bring it in.
+                </template>
+                <template #action>
+                  <Button variant="secondary" size="sm" data-testid="setup-scan-rescan" @click="beginScan">
+                    Rescan
+                  </Button>
+                </template>
+              </EmptyState>
+
+              <div
+                v-if="degradation !== null"
+                class="flex flex-col gap-2 rounded-card border border-border bg-surface p-4"
+                data-testid="setup-scan-unreadable"
+              >
+                <StatusLabel tone="broken" icon="warning">Not readable</StatusLabel>
+                <p class="text-small text-ink-muted">
+                  {{ degradation.agentName }}’s {{ RESOURCE_KIND_NOUNS[degradation.kind] }} could not be read:
+                  {{ degradationMessage(degradation) }} The count is a dash, never zero, and the rest of the scan
+                  stands.
+                </p>
+                <code v-if="degradation.path !== undefined" class="font-mono text-mono break-all text-ink-subtle">
+                  {{ degradation.path }}
+                </code>
+                <Button
+                  v-if="degradation.sourceId !== undefined"
+                  variant="secondary"
+                  size="sm"
+                  class="self-start"
+                  data-testid="setup-scan-unreadable-reveal"
+                  @click="revealDegradation"
+                >
+                  Reveal in Finder
+                </Button>
+              </div>
+
+              <div
+                v-if="firstBrokenAttentionRow !== null"
+                class="flex flex-col gap-2 rounded-card border border-border bg-surface p-4"
+                data-testid="setup-scan-broken"
+              >
+                <StatusLabel tone="broken" icon="warning">Broken</StatusLabel>
+                <p class="text-small text-ink-muted">
+                  {{ firstBrokenAttentionRow.agentName }} · {{ firstBrokenAttentionRow.kindLabel }} ·
+                  <span class="font-medium text-ink">{{ firstBrokenAttentionRow.name }}</span>
+                </p>
+                <p v-if="firstBrokenAttentionRow.problemMessage !== undefined" class="text-small text-ink-muted">
+                  {{ firstBrokenAttentionRow.problemMessage }}
+                </p>
+                <code class="font-mono text-mono break-all text-ink-subtle">{{ firstBrokenAttentionRow.path }}</code>
+                <p class="text-caption text-ink-subtle">
+                  Broken does not block finishing Setup; it stays visible on Skills.
+                </p>
+              </div>
+
+              <div v-if="!isScanEmpty">
+                <Button variant="secondary" size="sm" data-testid="setup-scan-again" @click="beginScan">
+                  Scan again
+                </Button>
+              </div>
+            </template>
+          </div>
+        </Card>
       </section>
 
-      <div class="flex items-center gap-(--ah-space-4) border-t border-border pt-(--ah-space-6)">
-        <Button v-if="step > 1" variant="ghost" data-testid="setup-back" @click="goBack">Back</Button>
-        <span class="flex-1" />
-        <Button v-if="step < SETUP_STEP_COUNT" data-testid="setup-next" @click="goNext">Continue</Button>
-        <Button v-else :disabled="isFinishing" data-testid="setup-finish" @click="finish">
-          {{ isFinishing ? 'Finishing…' : 'Finish setup' }}
-        </Button>
+      <div class="flex flex-col gap-3 border-t border-border pt-5" data-testid="setup-actions">
+        <Notice v-if="blockedReason !== null" tone="warning" data-testid="setup-blocked-reason">
+          {{ blockedReason }}
+        </Notice>
+
+        <div class="flex items-center gap-3">
+          <Button v-if="step > 1" variant="ghost" data-testid="setup-back" @click="goBack">Back</Button>
+          <span class="flex-1" />
+          <Button v-if="step < LAST_SETUP_STEP" :disabled="!canContinue" data-testid="setup-next" @click="goNext">
+            Continue
+          </Button>
+          <Button v-else :disabled="isFinishing" data-testid="setup-finish" @click="finish">
+            {{ isFinishing ? 'Finishing…' : 'Finish setup' }}
+          </Button>
+        </div>
+
+        <p class="text-caption text-ink-subtle">
+          Skip setup finishes with the same Dashboard as Finish setup, records the same completion, and keeps the
+          choices already made.
+        </p>
       </div>
     </div>
   </main>
 </template>
 
 <script setup lang="ts">
+import { FolderSearch } from '@lucide/vue'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
-import { RESOURCE_KINDS } from '../../../shared/scan'
 import type { AgentId } from '../../../shared/agents'
 import type { Theme } from '../../../shared/ipc/state'
+import { RESOURCE_KINDS, type ResourceKind, type SourceRole } from '../../../shared/scan'
 import { completeSetup, revealInFinder, startScan, writeSettings } from '../bridge/client'
+import AgentMark from '../components/AgentMark/AgentMark.vue'
+import SetupScanCounts from '../components/SetupScanCounts/SetupScanCounts.vue'
+import SetupStepRail from '../components/SetupStepRail/SetupStepRail.vue'
 import Button from '../components/ui/Button/Button.vue'
+import Card from '../components/ui/Card/Card.vue'
+import EmptyState from '../components/ui/EmptyState/EmptyState.vue'
+import IconTile from '../components/ui/IconTile/IconTile.vue'
+import Notice from '../components/ui/Notice/Notice.vue'
+import PageHeader from '../components/ui/PageHeader/PageHeader.vue'
+import Pill from '../components/ui/Pill/Pill.vue'
+import ProgressBar from '../components/ui/ProgressBar/ProgressBar.vue'
+import StatusLabel from '../components/ui/StatusLabel/StatusLabel.vue'
 import {
   agentAvailabilityOf,
   agentDisplayName,
   AGENT_AVAILABILITY_LABELS,
   hasNoAvailableAgents as surfaceHasNoAvailableAgents,
+  kindDegradations,
+  type AgentRow,
+  type KindDegradation,
 } from '../derive/agents'
-import { RESOURCE_KIND_PLURALS } from '../derive/resource-kinds'
+import { problemCodeCopy } from '../derive/problem-copy'
+import { RESOURCE_KIND_NOUNS } from '../derive/resource-kinds'
 import {
   FIRST_SETUP_STEP,
   LAST_SETUP_STEP,
@@ -316,6 +448,8 @@ import {
   SETUP_STEP_COUNT,
   SETUP_STEP_TITLES,
   SETUP_STEPS,
+  STEP_REASONS,
+  type SetupCounts,
   type SetupStep,
 } from '../derive/setup'
 import { THEME_OPTIONS } from '../derive/theme'
@@ -326,6 +460,12 @@ import { useAppStateStore } from '../stores/app-state'
  * then one scan. Skip ends it from any step and hands the same scanned state to
  * the Dashboard as Finish does; nothing here resets the index, deletes a backup
  * or writes an agent directory (`scope.md`, Setup).
+ *
+ * The launch pass already filled the Dashboard before this window existed, so
+ * the first step discloses what that pass read. The fourth step is an explicit
+ * read a person can watch and stop; its counts are unknown (a dash) until one
+ * scan finishes, and an unreadable source stays unknown rather than becoming
+ * zero.
  */
 const store = useAppStateStore()
 const route = useRoute()
@@ -333,6 +473,7 @@ const router = useRouter()
 
 const heading = ref<HTMLElement | null>(null)
 const step = computed<SetupStep>(() => parseSetupStep(route.params.step) ?? FIRST_SETUP_STEP)
+const isReEntry = computed(() => route.query.restart === '1')
 
 const error = ref<string | undefined>()
 const isFinishing = ref(false)
@@ -352,6 +493,24 @@ const rootPathsOf = (agentId: AgentId): string => {
 }
 
 const hasNoAvailableAgents = computed(() => surfaceHasNoAvailableAgents(store.agents))
+
+const availableAgents = computed(() => store.agents.agents.filter((agent) => agent.isAvailable === true))
+
+const blockedReason = computed<string | null>(() => {
+  if (step.value !== 2) return null
+  if (availableAgents.value.length === 0) return null
+  if (availableAgents.value.some((agent) => selection.value.includes(agent.agentId))) return null
+
+  return 'Select at least one agent to continue. With none selected there is nothing to read; Skip setup still finishes, and the Dashboard explains the zeroes.'
+})
+
+const canContinue = computed(() => blockedReason.value === null)
+
+const isAvailable = (agent: AgentRow): boolean => agentAvailabilityOf(agent) === 'available'
+const isUnavailable = (agent: AgentRow): boolean => agentAvailabilityOf(agent) === 'unavailable'
+const availabilityVariant = (agent: AgentRow): 'ok' | 'neutral' => (isAvailable(agent) ? 'ok' : 'neutral')
+
+const roleLabel = (role: SourceRole): string => (role === 'native' ? 'Own folder' : 'Compatibility folder')
 
 const reveal = (agentId: AgentId, sourceId: string): void => {
   void revealInFinder({ kind: 'source', agentId, sourceId })
@@ -379,59 +538,205 @@ const chooseTheme = async (theme: Theme): Promise<void> => {
 }
 
 const progress = computed(() => store.scanProgress)
-const progressValue = computed(() => progress.value?.index ?? 0)
-const progressMax = computed(() => progress.value?.total ?? 1)
 const progressLabel = computed(() => {
   const current = progress.value
   if (current === null) return ''
   return `${agentDisplayName(store.state?.adapters ?? [], current.agentId)} · ${current.sourceId} · source ${current.index} of ${current.total}`
 })
 
-const hasStartedScan = ref(false)
-const isCancelled = ref(false)
-const scanError = ref<string | undefined>()
+type ScanPhase = 'idle' | 'scanning' | 'failed' | 'cancelled' | 'finished'
+type AgentScanState = 'read' | 'reading' | 'waiting'
 
-const scanStateLabel = computed(() =>
-  store.state?.scan === null || store.state?.scan === undefined ? 'No scan has finished yet' : 'Scan complete',
+interface AgentScanRow {
+  readonly agentId: AgentId
+  readonly name: string
+  readonly state: AgentScanState
+}
+
+type ScanDegradation = KindDegradation & { readonly kind: ResourceKind }
+
+const SCAN_STATE_LABELS: Readonly<Record<AgentScanState, string>> = {
+  read: 'Read',
+  reading: 'Reading',
+  waiting: 'Waiting',
+}
+
+const isStarting = ref(false)
+const isScanCancelled = ref(false)
+const hasScanFailed = ref(false)
+const scanError = ref('It could not be started. Try again.')
+
+const hasScan = computed(() => store.state?.scan !== null && store.state?.scan !== undefined)
+
+const scanPhase = computed<ScanPhase>(() => {
+  if (hasScanFailed.value) return 'failed'
+  if (isScanCancelled.value) return 'cancelled'
+  if (store.isScanning || isStarting.value) return 'scanning'
+  return hasScan.value ? 'finished' : 'idle'
+})
+
+const selectedReadableAgents = computed(() =>
+  store.agents.agents.filter((agent) => agent.isSelected && agent.isAvailable === true),
 )
 
-/**
- * The launch pass finished before this window existed, so it cannot show its
- * progress. Setup's fourth step is nevertheless a read a person can watch and
- * stop: `scan:start` is the one channel that streams progress and accepts a
- * cancel, and it refuses to overlap a pass already running.
- */
-const ensureScanStarted = async (): Promise<void> => {
-  if (hasStartedScan.value || store.isScanning) return
+const hasNoSelectedAgents = computed(() => selection.value.length === 0)
+const showsNoAgentsNotice = computed(
+  () => hasNoSelectedAgents.value || (hasScan.value && selectedReadableAgents.value.length === 0),
+)
+const noAgentsMessage = computed(() =>
+  hasNoSelectedAgents.value
+    ? 'No agents are selected, so there is nothing to scan. Finish setup or choose an agent on the previous step; the Dashboard explains the zeroes.'
+    : 'None of the selected agents are readable, so there is nothing to scan. Finish setup or choose an agent on the previous step; the Dashboard explains the zeroes.',
+)
 
-  hasStartedScan.value = true
-  isCancelled.value = false
-  scanError.value = undefined
+const agentScanRows = computed<readonly AgentScanRow[]>(() => {
+  const current = progress.value
+  const agents = selectedReadableAgents.value
+  if (current === null) return agents.map((agent) => ({ agentId: agent.agentId, name: agent.name, state: 'waiting' }))
+
+  const currentIndex = agents.findIndex((agent) => agent.agentId === current.agentId)
+  return agents.map((agent, index) => ({
+    agentId: agent.agentId,
+    name: agent.name,
+    state: index < currentIndex ? 'read' : index === currentIndex ? 'reading' : 'waiting',
+  }))
+})
+
+const degradations = computed(() => kindDegradations(store.agents))
+
+const unreadableKinds = computed(
+  () => new Set(RESOURCE_KINDS.filter((kind) => degradations.value[kind].some((row) => row.state === 'unreadable'))),
+)
+
+const scanCounts = computed<SetupCounts>(() => {
+  const counts: Record<ResourceKind, number | null> = { ...store.counts }
+  for (const kind of RESOURCE_KINDS) {
+    if (!hasScan.value || unreadableKinds.value.has(kind)) counts[kind] = null
+  }
+  return counts
+})
+
+const degradation = computed<ScanDegradation | null>(() => {
+  for (const kind of RESOURCE_KINDS) {
+    const row = degradations.value[kind].find((candidate) => candidate.state === 'unreadable')
+    if (row !== undefined) return { ...row, kind }
+  }
+  return null
+})
+
+const degradationMessage = (row: ScanDegradation): string =>
+  row.problemCode === undefined ? 'This source could not be read.' : problemCodeCopy(row.problemCode, row.kind)
+
+const revealDegradation = (): void => {
+  const row = degradation.value
+  if (row === null || row.sourceId === undefined) return
+  reveal(row.agentId, row.sourceId)
+}
+
+const firstBrokenAttentionRow = computed(() => {
+  const attention = store.attention
+  if (attention.kind !== 'conditions') return null
+  return attention.rows.find((row) => row.status === 'broken') ?? null
+})
+
+const isScanEmpty = computed(
+  () => scanPhase.value === 'finished' && RESOURCE_KINDS.every((kind) => scanCounts.value[kind] === 0),
+)
+
+const finishedTitle = computed(() => {
+  if (isScanEmpty.value) return 'Nothing found'
+  if (degradation.value !== null) return 'Scan finished — one source unreadable'
+  if (firstBrokenAttentionRow.value !== null) return 'Scan finished — one Broken installation'
+  return 'Scan finished'
+})
+
+const finishedDescription = computed(() => {
+  if (isScanEmpty.value) {
+    return 'The scan read every selected folder and found nothing to inventory. Nothing on disk changed.'
+  }
+  if (degradation.value !== null) {
+    return 'The rest of the scan landed. The unreadable source is named below with the folder to reveal.'
+  }
+  if (firstBrokenAttentionRow.value !== null) {
+    return 'The rest of the scan landed. The Broken installation is named below; it does not block finishing Setup.'
+  }
+  return 'Counts are from this scan. Nothing on disk changed.'
+})
+
+const cancelledDescription = computed(() =>
+  RESOURCE_KINDS.some((kind) => scanCounts.value[kind] !== null)
+    ? 'The last completed scan is what the Dashboard will show. Nothing on disk changed.'
+    : 'Nothing was read, so the Dashboard still explains that no scan has finished. Nothing on disk changed.',
+)
+
+const beginScan = async (): Promise<void> => {
+  hasScanFailed.value = false
+  isScanCancelled.value = false
+  isStarting.value = true
 
   const reply = await startScan()
-  // A selection change made after a re-run can already hold a pass; that is the
-  // pass the step should show, not an error.
-  if (!reply.ok && reply.error.code !== 'conflict') scanError.value = 'The scan could not be started. Try again.'
+  if (reply.ok) return
+
+  isStarting.value = false
+  if (reply.error.code === 'conflict') return
+
+  hasScanFailed.value = true
 }
+
+/**
+ * `startScan` resolves before the first progress push. Keep the scanning phase
+ * until the pass either moves the state revision or stops running, so the card
+ * never flickers back to idle between the click and the work.
+ */
+watch(
+  () => store.state?.revision,
+  () => {
+    isStarting.value = false
+  },
+)
+
+watch(
+  () => store.isScanning,
+  (isScanningNow, isScanningBefore) => {
+    if (isScanningNow) {
+      hasScanFailed.value = false
+      isScanCancelled.value = false
+    }
+    if (isScanningBefore && !isScanningNow && !isScanCancelled.value) isStarting.value = false
+  },
+)
+
+watch(
+  () => store.state?.scan,
+  (scan) => {
+    if (scan === null || scan === undefined) return
+    hasScanFailed.value = false
+    isScanCancelled.value = false
+  },
+)
 
 const cancelScan = async (): Promise<void> => {
   const reply = await store.cancelScan()
-  if (reply.ok) isCancelled.value = true
+  if (!reply.ok) return
+
+  isStarting.value = false
+  isScanCancelled.value = true
 }
 
-const scanAgain = async (): Promise<void> => {
-  hasStartedScan.value = false
-  await ensureScanStarted()
+const goToStep = (target: SetupStep): void => {
+  void router.push({ name: 'setup', params: { step: String(target) }, query: route.query })
 }
 
 const goNext = (): void => {
+  if (!canContinue.value) return
+
   const next = SETUP_STEPS.find((candidate) => candidate === step.value + 1)
-  if (next !== undefined) void router.push({ name: 'setup', params: { step: String(next) } })
+  if (next !== undefined) goToStep(next)
 }
 
 const goBack = (): void => {
   const previous = SETUP_STEPS.find((candidate) => candidate === step.value - 1)
-  if (previous !== undefined) void router.push({ name: 'setup', params: { step: String(previous) } })
+  if (previous !== undefined) goToStep(previous)
 }
 
 /**
@@ -454,17 +759,15 @@ const finish = async (): Promise<void> => {
   await router.replace({ name: 'dashboard' })
 }
 
-watch(step, (next) => {
-  if (next === LAST_SETUP_STEP) void ensureScanStarted()
+watch(step, () => {
   void nextTick(() => heading.value?.focus())
 })
 
 onMounted(() => {
   if (parseSetupStep(route.params.step) === null) {
-    void router.replace({ name: 'setup', params: { step: String(FIRST_SETUP_STEP) } })
+    void router.replace({ name: 'setup', params: { step: String(FIRST_SETUP_STEP) }, query: route.query })
   }
 
   heading.value?.focus()
-  if (step.value === LAST_SETUP_STEP) void ensureScanStarted()
 })
 </script>

@@ -15,6 +15,7 @@ import type { AgentObservation, Problem, ScanResult } from '../../src/shared/sca
 import App from '../../src/renderer/src/App.vue'
 import { routes } from '../../src/renderer/src/router'
 import { useAppStateStore } from '../../src/renderer/src/stores/app-state'
+import { installation } from '../support/scan-fixtures'
 
 /**
  * Setup against the renderer store: disclosure, selection, theme, the scan with
@@ -174,6 +175,33 @@ describe('Setup', () => {
     expect(copilot.get('[data-testid="setup-agent-choice-path"]').text()).toContain('~/.')
   })
 
+  it('blocks Continue with the reason stated when every available agent is deselected', async () => {
+    const { wrapper } = await mountSetup('/setup/2')
+
+    for (const agentId of ['claude-code', 'codex', 'cursor']) {
+      await wrapper.get(`[data-agent-id="${agentId}"] [data-testid="setup-agent-toggle"]`).setValue(false)
+    }
+    await flushPromises()
+
+    expect(wrapper.get('[data-testid="setup-blocked-reason"]').text()).toContain(
+      'Select at least one agent to continue',
+    )
+    expect(wrapper.get('[data-testid="setup-next"]').attributes('disabled')).toBeDefined()
+  })
+
+  it('states that a re-run from Settings keeps the index, backups and choices', async () => {
+    const { wrapper, router } = await mountSetup('/setup/1?restart=1')
+
+    const notice = wrapper.get('[data-testid="setup-re-entry"]')
+    expect(notice.text()).toContain('Setup is running again from Settings → About')
+    expect(notice.text()).toContain('Nothing is deleted')
+
+    await wrapper.get('[data-testid="setup-next"]').trigger('click')
+    await flushPromises()
+
+    expect(router.currentRoute.value.fullPath).toBe('/setup/2?restart=1')
+  })
+
   it('writes the theme choice and reflects the pushed value', async () => {
     const { wrapper, router } = await mountSetup('/setup/3')
     const store = useAppStateStore()
@@ -190,9 +218,16 @@ describe('Setup', () => {
     expect((wrapper.get('[data-theme-value="dark"] input').element as HTMLInputElement).checked).toBe(true)
   })
 
-  it('starts the initial scan, shows per-agent progress, and cancels it', async () => {
-    const { wrapper } = await mountSetup('/setup/4')
+  it('waits for Start scan, shows per-agent progress, and cancels it', async () => {
+    const { wrapper } = await mountSetup('/setup/4', appState({ scan: null }))
     const store = useAppStateStore()
+
+    expect(calls.startScan).not.toHaveBeenCalled()
+    expect(wrapper.get('[data-testid="setup-scan-state"]').text()).toBe('No scan has finished yet')
+    expect(wrapper.get('[data-testid="setup-scan-count-skill"]').text()).toBe('—')
+
+    await wrapper.get('[data-testid="setup-scan-start"]').trigger('click')
+    await flushPromises()
 
     expect(calls.startScan).toHaveBeenCalledTimes(1)
 
@@ -207,7 +242,72 @@ describe('Setup', () => {
 
     expect(calls.cancelScan).toHaveBeenCalledTimes(1)
     expect(wrapper.get('[data-testid="setup-scan-state"]').text()).toBe('Scan cancelled')
-    expect(wrapper.find('[data-testid="setup-scan-start"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="setup-scan-again"]').exists()).toBe(true)
+
+    store.ingest(appState({ revision: 2, scan: { ...scan, generation: 3 } }))
+    await flushPromises()
+
+    expect(wrapper.get('[data-testid="setup-scan-state"]').text()).toBe('Nothing found')
+  })
+
+  it('offers a retry when the scan cannot start and keeps the choices', async () => {
+    calls.startScan.mockResolvedValue({ ok: false, error: { code: 'internal' } })
+    const { wrapper } = await mountSetup('/setup/4', appState({ scan: null }))
+
+    await wrapper.get('[data-testid="setup-scan-start"]').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.get('[data-testid="setup-scan-failure"]').text()).toContain('The scan failed')
+    expect(wrapper.get('[data-testid="setup-scan-retry"]').text()).toBe('Retry scan')
+
+    calls.startScan.mockResolvedValue({ ok: true, data: null })
+    await wrapper.get('[data-testid="setup-scan-retry"]').trigger('click')
+    await flushPromises()
+
+    expect(calls.startScan).toHaveBeenCalledTimes(2)
+    expect(wrapper.find('[data-testid="setup-scan-scanning"]').exists()).toBe(true)
+  })
+
+  it('names the unreadable source and the Broken installation in a finished scan', async () => {
+    const problem: Problem = {
+      code: 'source-unreadable',
+      severity: 'kind-unavailable',
+      path: '~/.claude/skills',
+      message: 'The folder could not be read.',
+    }
+    const degraded: ScanResult = {
+      ...scan,
+      agents: scan.agents.map((agent) =>
+        agent.agentId === 'claude-code'
+          ? {
+              ...agent,
+              kinds: { ...agent.kinds, skill: 'unreadable' as const },
+              counts: { ...agent.counts, skill: 43 },
+            }
+          : agent,
+      ),
+      installations: [
+        installation({
+          name: 'release-notes',
+          status: 'broken',
+          problem: {
+            code: 'parse-error',
+            severity: 'resource-broken',
+            path: '~/.claude/skills/release-notes/SKILL.md',
+            message: 'The file has no YAML frontmatter.',
+          },
+        }),
+      ],
+      problems: [problem],
+      counters: { ...scan.counters, sourcesUnreadable: 1, installationsProduced: 1 },
+    }
+
+    const { wrapper } = await mountSetup('/setup/4', appState({ scan: degraded }))
+
+    expect(wrapper.get('[data-testid="setup-scan-count-skill"]').text()).toBe('—')
+    expect(wrapper.get('[data-testid="setup-scan-unreadable"]').text()).toContain('Claude Code')
+    expect(wrapper.get('[data-testid="setup-scan-unreadable"]').text()).toContain('Not readable')
+    expect(wrapper.get('[data-testid="setup-scan-broken"]').text()).toContain('release-notes')
   })
 
   it('shows an unreadable path with its state and Reveal rather than a permission prompt', async () => {
@@ -255,6 +355,12 @@ describe('Setup', () => {
         .every((toggle) => toggle.attributes('disabled') !== undefined),
     ).toBe(true)
     expect(wrapper.get('[data-testid="setup-no-agents"]').text()).toContain('None of the five agents were found')
+    expect(wrapper.get('[data-testid="setup-next"]').attributes('disabled')).toBeUndefined()
+
+    const { wrapper: scanWrapper } = await mountSetup('/setup/4', appState({ scan: none }))
+    expect(scanWrapper.get('[data-testid="setup-scan-no-agents"]').text()).toContain(
+      'None of the selected agents are readable',
+    )
 
     await wrapper.get('[data-testid="setup-skip"]').trigger('click')
     await flushPromises()
@@ -280,6 +386,8 @@ describe('Setup', () => {
 
   it('finishes Setup and routes to the Dashboard', async () => {
     const { wrapper, router } = await mountSetup('/setup/4')
+
+    expect(wrapper.get('[data-testid="setup-scan-nothing"]').text()).toContain('Nothing was found')
 
     await wrapper.get('[data-testid="setup-finish"]').trigger('click')
     await flushPromises()
