@@ -77,7 +77,7 @@
                 MCP servers configured across the selected agents
               </caption>
               <colgroup>
-                <col class="w-1/4" />
+                <col class="w-1/5" />
                 <col v-for="column in surface.columns" :key="column.agentId" />
                 <col class="w-28" />
               </colgroup>
@@ -92,12 +92,14 @@
                     scope="col"
                     class="px-3 py-3 text-left align-bottom"
                     :data-mcp-column="column.agentId"
+                    :title="column.agentName"
                   >
                     <span
-                      class="flex items-start gap-1.5 text-caption font-medium uppercase tracking-overline text-ink-muted"
+                      class="flex items-center gap-1.5 text-caption font-medium uppercase tracking-normal text-ink-muted"
                     >
-                      <AgentMark :agent="column.agentId" :size="16" class="mt-px" />
-                      <span class="min-w-0 leading-tight">{{ column.agentName }}</span>
+                      <AgentMark :agent="column.agentId" :size="16" />
+                      <span class="whitespace-nowrap" aria-hidden="true">{{ AGENT_SHORT_NAMES[column.agentId] }}</span>
+                      <span class="sr-only">{{ column.agentName }}</span>
                     </span>
                     <span
                       v-if="column.kindState === 'unreadable'"
@@ -301,6 +303,7 @@ import { ArrowUpRight, CircleHelp, FileSearch, RefreshCw, ScanLine, SearchX, Tri
 import { computed, nextTick, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 
+import { AGENT_SHORT_NAMES } from '../../../shared/agents'
 import { revealInFinder } from '../bridge/client'
 import McpSourceWarning from '../components/McpSourceWarning/McpSourceWarning.vue'
 import AgentMark from '../components/AgentMark/AgentMark.vue'

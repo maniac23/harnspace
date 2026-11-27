@@ -216,6 +216,9 @@ describe('the MCP table', () => {
       'cursor',
       'copilot-vscode',
     ])
+    const copilot = wrapper.get('thead [data-mcp-column="copilot-vscode"]')
+    expect(copilot.text()).toContain('Copilot')
+    expect(copilot.text()).toContain('Copilot in VS Code')
 
     const github = wrapper.get('[data-mcp-key="github"]')
     expect(github.get('[data-testid="mcp-name"]').text()).toBe('GitHub')

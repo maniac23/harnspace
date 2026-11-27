@@ -66,6 +66,7 @@ Columns: `Server`, then one column per **selected** agent in registry order, the
 - **A Broken entry is marked, not hidden.** The cell reads `Broken` with a triangle in `status-broken` and the transport as its caption; the row's name carries the entry's problem. The row still appears even when every one of its entries is Broken. This is also what the Dashboard's attention list links to.
 - **A column whose source could not be read says so.** Its header carries `Unreadable` (or `Partial`) in `status-drifted`, and the strip above the table names the agent and offers `Reveal in Finder`. The strip is persistent, not a toast: absence must not read as "you have none of these".
 - **A small legend stands beside the filter.** It spells out that a transport is shown, `—` means not configured, and `Unknown` means the cell was not read; it restates the rules rather than becoming a second source of truth.
+- **The agent header is one line.** The mark plus a short spelling (`Claude`, `Codex`, `OpenCode`, `Cursor`, `Copilot`) keeps five columns aligned; the full name (`Copilot in VS Code`) is the cell's accessible name and tooltip.
 - **A row is a link, not a control.** The name is the focusable link and clicking anywhere in the row opens `/mcp/<normalised name>`; there is no per-row action menu and no Reveal, because the drill-down owns the source-level Reveal.
 
 ## The drill-down
