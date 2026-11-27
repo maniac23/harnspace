@@ -22,6 +22,10 @@ import { createServer } from 'vite'
 const here = fileURLToPath(new URL('.', import.meta.url))
 const outputRoot = join(process.cwd(), 'test-results', 'prototypes')
 const themes = ['light', 'dark']
+// The rail's own travel is the shell's 280ms, and its midpoint is when the row
+// layout changes. A still has to be taken after the end, not only after the
+// browser has settled the CSS transition.
+const RAIL_SETTLE_MS = 320
 const server = await createServer({
   configFile: join(here, 'vite.config.mts'),
   logLevel: 'error',
@@ -87,7 +91,7 @@ const dashboardShots = async (outputDir, theme) => {
   for (const state of ['attention', 'failed-scan']) {
     await page.click(`[data-state="${state}"]`)
     await page.click('[data-rail-toggle]')
-    await page.waitForTimeout(120)
+    await page.waitForTimeout(RAIL_SETTLE_MS)
     await shot(outputDir, `rail-${state}`, theme)
     await page.click('[data-rail-toggle]')
   }
@@ -179,7 +183,7 @@ const skillsShots = async (outputDir, theme) => {
   // The rail with the split inside it, not an empty shell.
   await page.click('[data-state="selected"]')
   await page.click('[data-rail-toggle]')
-  await page.waitForTimeout(120)
+  await page.waitForTimeout(RAIL_SETTLE_MS)
   await shot(outputDir, 'rail', theme)
   await page.click('[data-rail-toggle]')
 }
@@ -243,7 +247,7 @@ const pluginsShots = async (outputDir, theme) => {
   // The rail with the split inside it, not an empty shell.
   await page.click('[data-state="selected"]')
   await page.click('[data-rail-toggle]')
-  await page.waitForTimeout(120)
+  await page.waitForTimeout(RAIL_SETTLE_MS)
   await shot(outputDir, 'rail', theme)
   await page.click('[data-rail-toggle]')
 }
@@ -286,7 +290,7 @@ const mcpShots = async (outputDir, theme) => {
   await page.click('[data-state="table"]')
   await page.waitForSelector('[data-testid="mcp-table"]')
   await page.click('[data-rail-toggle]')
-  await page.waitForTimeout(120)
+  await page.waitForTimeout(RAIL_SETTLE_MS)
   await shot(outputDir, 'rail', theme)
   await page.click('[data-rail-toggle]')
 }
@@ -304,7 +308,7 @@ const agentsShots = async (outputDir, theme) => {
   // Their cards are where read-only capability is visible on all three kinds.
   await page.click('[data-state="read-only"]')
   await page.click('[data-rail-toggle]')
-  await page.waitForTimeout(120)
+  await page.waitForTimeout(RAIL_SETTLE_MS)
   await scrollToAgent('cursor')
   await shot(outputDir, 'read-only-card', theme)
   await page.click('[data-rail-toggle]')
@@ -336,7 +340,7 @@ const agentsShots = async (outputDir, theme) => {
     if (scroller !== null) scroller.scrollTop = 0
   })
   await page.click('[data-rail-toggle]')
-  await page.waitForTimeout(120)
+  await page.waitForTimeout(RAIL_SETTLE_MS)
   await shot(outputDir, 'rail', theme)
   await page.click('[data-rail-toggle]')
 }
@@ -436,7 +440,7 @@ const settingsShots = async (outputDir, theme) => {
   await selectState('ordinary')
   await resetScroll()
   await page.click('[data-rail-toggle]')
-  await page.waitForTimeout(120)
+  await page.waitForTimeout(RAIL_SETTLE_MS)
   await shot(outputDir, 'rail', theme)
   await page.click('[data-rail-toggle]')
 

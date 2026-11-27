@@ -117,6 +117,7 @@
   /* motion */
   --ease-enter: var(--ds-ease-enter);
   --ease-exit: var(--ds-ease-exit);
+  --ease-shell: var(--ds-ease-shell);
   --default-transition-duration: var(--ds-motion-base);
   --default-transition-timing-function: var(--ds-ease-enter);
 }

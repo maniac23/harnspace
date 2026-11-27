@@ -1,9 +1,18 @@
 <template>
-  <div class="flex items-center gap-2.5" :class="isCollapsed ? 'justify-center' : 'px-1.5'">
+  <div class="flex items-center" :class="isContentShown ? 'gap-2.5 px-1.5' : 'justify-center'">
     <div class="grid size-9 shrink-0 place-items-center rounded-row bg-ink text-canvas">
       <slot />
     </div>
-    <span class="truncate text-base-medium text-ink" :class="isCollapsed ? 'sr-only' : ''">{{ name }}</span>
+    <span
+      class="min-w-0 whitespace-nowrap text-base-medium text-ink"
+      :class="[
+        isContentShown ? (isLabelTruncated ? 'truncate' : 'overflow-hidden') : 'sr-only',
+        isLabelPainted ? 'opacity-100' : 'opacity-0',
+        'ds-sidebar-fade',
+      ]"
+    >
+      {{ name }}
+    </span>
   </div>
 </template>
 
@@ -18,5 +27,5 @@ interface Props {
 
 defineProps<Props>()
 
-const { isCollapsed } = storeToRefs(useSidebarStore())
+const { isContentShown, isLabelPainted, isLabelTruncated } = storeToRefs(useSidebarStore())
 </script>

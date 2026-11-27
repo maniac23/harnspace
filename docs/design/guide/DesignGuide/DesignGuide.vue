@@ -68,8 +68,8 @@
             </Card>
             <Card title="Motion">
               <p class="text-base text-ink-muted">
-                Colour, background, border and opacity animate — never layout. Reduced motion collapses every duration
-                to zero.
+                Colour, background, border and opacity animate — never layout, except the sidebar’s own width and inset.
+                Reduced motion collapses every duration to zero.
               </p>
             </Card>
           </div>
@@ -658,7 +658,9 @@ const elevations = [
 const motions = [
   { label: 'fast', use: 'hover, press' },
   { label: 'base', use: 'popover, theme' },
+  { label: 'highlight', use: 'the shared hover surface' },
   { label: 'large', use: 'dialog, panel' },
+  { label: 'shell', use: 'the sidebar rail' },
   { label: 'max', use: 'ceiling' },
 ]
 

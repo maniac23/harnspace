@@ -44,15 +44,25 @@
     </SidebarGroup>
 
     <template #footer>
-      <div class="flex flex-col gap-1" :class="isCollapsed ? 'items-center' : ''">
-        <p v-if="!isCollapsed" class="px-1 pt-0.5 pb-2 text-small text-ink-subtle">{{ freshness }}</p>
+      <div class="flex flex-col gap-1" :class="isContentShown ? '' : 'items-center'">
+        <p
+          class="ds-sidebar-fade px-1 pt-0.5 pb-2 text-small text-ink-subtle"
+          :class="[isContentShown ? '' : 'sr-only', isLabelPainted ? 'opacity-100' : 'opacity-0']"
+        >
+          {{ freshness }}
+        </p>
         <Button
           variant="secondary"
-          :class="isCollapsed ? 'size-8 justify-center px-0' : 'w-full'"
+          :class="isContentShown ? 'w-full' : 'size-8 justify-center px-0'"
           :title="RESCAN_TITLE"
         >
           <RefreshCw :stroke-width="1.5" aria-hidden="true" />
-          <span :class="isCollapsed ? 'sr-only' : ''">Rescan</span>
+          <span
+            class="ds-sidebar-fade"
+            :class="[isContentShown ? '' : 'sr-only', isLabelPainted ? 'opacity-100' : 'opacity-0']"
+          >
+            Rescan
+          </span>
         </Button>
       </div>
     </template>
@@ -83,10 +93,11 @@ import { RESCAN_TITLE } from './no-ops'
  * lights' geometry; this page cannot draw the window server's buttons, so the
  * lights themselves belong to the chrome prototype.
  *
- * In the rail the footer's label is gone, so `Rescan` becomes the 32px circular
- * icon control the chrome prototype settled — the shipping `Sidebar` has no
- * rail treatment for footer content yet, and that is a recorded gap rather
- * than a new expression.
+ * In the rail the footer's label is painted out but stays in the accessibility
+ * tree, like the row labels: `Rescan` becomes the 32px circular icon control
+ * the chrome prototype settled. The shipping `Sidebar` has no rail treatment
+ * for footer content yet, and that is a recorded gap rather than a new
+ * expression. The footer stages its fade with the same store values as a row.
  */
 interface Props {
   freshness: string
@@ -95,5 +106,5 @@ interface Props {
 defineProps<Props>()
 
 const query = ref('')
-const { isCollapsed } = storeToRefs(useSidebarStore())
+const { isContentShown, isLabelPainted } = storeToRefs(useSidebarStore())
 </script>

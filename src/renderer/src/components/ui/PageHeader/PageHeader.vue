@@ -10,7 +10,7 @@
           title="Show sidebar — ⌘\"
           @click="toggle"
         >
-          <PanelLeft :size="22" :stroke-width="1.5" aria-hidden="true" />
+          <SidebarToggleIcon is-collapsed />
         </button>
         <slot name="breadcrumbs" />
       </nav>
@@ -28,10 +28,10 @@
 </template>
 
 <script setup lang="ts">
-import { PanelLeft } from '@lucide/vue'
 import { storeToRefs } from 'pinia'
 
 import { useSidebarStore } from '../../../stores/sidebar'
+import SidebarToggleIcon from '../SidebarToggleIcon/SidebarToggleIcon.vue'
 
 /**
  * The page header is the window's drag region in the shell, so its controls opt

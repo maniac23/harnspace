@@ -140,7 +140,7 @@ Three levels and no glow: **flat** (a hairline, no light), **popover** (a small 
 
 ## Motion
 
-Three durations and a ceiling, named `fast`, `base`, `large` and `max`; `ease-enter` on the way in, `ease-exit` on the way out. Only opacity, transform, background and border colours animate — never layout, never height. `prefers-reduced-motion` collapses every duration to zero. Infinite animation is permitted for exactly one thing: an indeterminate progress indicator during a scan or a write.
+Five durations and a ceiling, named `fast`, `base`, `highlight`, `large` and `shell`, with `max` as the ceiling; `ease-enter` on the way in, `ease-exit` on the way out, and `ease-shell` for the sidebar's travel. Only opacity, transform, background and border colours animate — never layout, never height. **One exception: the sidebar's own width and top inset may animate**, because a snapped rail is the flash the motion removes; nothing else may animate layout. `prefers-reduced-motion` collapses every duration to zero. Infinite animation is permitted for exactly one thing: an indeterminate progress indicator during a scan or a write.
 
 ## Themes, window and glass
 

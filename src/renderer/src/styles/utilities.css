@@ -1,5 +1,5 @@
 /*
-  The design system's three shared utilities. They live here rather than in
+  The design system's shared utilities. They live here rather than in
   `public/base.css` because that file is also linked raw by the script-free
   error page, which has no Tailwind to expand an `@utility` at-rule.
 */
@@ -22,4 +22,43 @@
 /* Numbers a user compares: counts, sizes, hashes. */
 @utility ds-tabular {
   font-variant-numeric: tabular-nums;
+}
+
+/*
+ * The sidebar's staged fades: labels and the parts the rail removes fade over
+ * the first half of the collapse, and back over the last half of the expand.
+ * The half comes from the shell duration so reduced motion zeroes both.
+ */
+@utility ds-sidebar-fade {
+  transition-property: opacity;
+  transition-duration: calc(var(--ds-motion-shell) / 2);
+  transition-timing-function: var(--ds-ease-shell);
+}
+
+/*
+ * The one exception to "never animate layout": the sidebar's own column width
+ * and its top inset may travel, because a snapped rail is the flash this
+ * motion removes (`DESIGN.md`, Motion).
+ */
+@utility ds-sidebar-shell {
+  transition-property: width, padding-top;
+  transition-duration: var(--ds-motion-shell);
+  transition-timing-function: var(--ds-ease-shell);
+}
+
+/*
+ * The toggle glyph's panel line travels with the label fade, so it finishes just
+ * as the open toggle row leaves rather than being clipped mid-slide. Its curve
+ * is the mapped `ease-shell` utility, applied beside this class.
+ */
+@utility ds-sidebar-icon {
+  transition-property: translate;
+  transition-duration: calc(var(--ds-motion-shell) / 2);
+}
+
+/* The shared hover surface: the reference's 200ms fade on CSS `ease`. */
+@utility ds-sidebar-highlight {
+  transition-property: opacity;
+  transition-duration: var(--ds-motion-highlight);
+  transition-timing-function: ease;
 }

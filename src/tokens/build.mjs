@@ -69,13 +69,19 @@ for (const [key, value] of Object.entries(tokens.elevation)) {
   push(`  ${name(`shadow-${key}`)}: ${value};`)
 }
 
+// Durations are every numeric motion key; easings and the reduced-motion value
+// are the rest. Deriving the list means a new duration cannot be emitted in one
+// place and forgotten in the other.
+const motionDurations = Object.keys(tokens.motion).filter((key) => key !== 'reduced' && !key.startsWith('ease-'))
+
 push()
 push('  /* motion */')
-for (const key of ['fast', 'base', 'large', 'max']) {
+for (const key of motionDurations) {
   push(`  ${name(`motion-${key}`)}: ${tokens.motion[key]}ms;`)
 }
-push(`  ${name('ease-enter')}: ${tokens.motion['ease-enter']};`)
-push(`  ${name('ease-exit')}: ${tokens.motion['ease-exit']};`)
+for (const key of ['ease-enter', 'ease-exit', 'ease-shell']) {
+  push(`  ${name(key)}: ${tokens.motion[key]};`)
+}
 
 push()
 push('  /* glass: overlay material */')
@@ -104,7 +110,7 @@ for (const theme of ['light', 'dark']) {
 
 push('@media (prefers-reduced-motion: reduce) {')
 push('  :root {')
-for (const key of ['fast', 'base', 'large', 'max']) {
+for (const key of motionDurations) {
   push(`    ${name(`motion-${key}`)}: ${tokens.motion.reduced}ms;`)
 }
 push('  }')

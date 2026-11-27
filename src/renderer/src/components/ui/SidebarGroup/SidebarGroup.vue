@@ -1,6 +1,11 @@
 <template>
   <div class="pb-3">
-    <p class="ds-overline pb-1.5" :class="isCollapsed ? 'sr-only' : 'px-2.5'">{{ label }}</p>
+    <p
+      class="ds-overline ds-sidebar-fade"
+      :class="[isContentShown ? 'px-2.5' : 'sr-only', isLabelPainted ? 'opacity-100' : 'opacity-0']"
+    >
+      {{ label }}
+    </p>
     <div class="flex flex-col gap-0.5">
       <slot />
     </div>
@@ -18,5 +23,5 @@ interface Props {
 
 defineProps<Props>()
 
-const { isCollapsed } = storeToRefs(useSidebarStore())
+const { isContentShown, isLabelPainted } = storeToRefs(useSidebarStore())
 </script>
