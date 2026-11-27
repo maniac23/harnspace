@@ -1,9 +1,9 @@
 <template>
   <header class="flex items-end justify-between gap-6 pb-4">
     <div class="min-w-0">
-      <nav v-if="isCollapsed || $slots.breadcrumbs" class="mb-2 flex items-center gap-2 text-small text-ink-subtle">
+      <nav v-if="!isContentShown || $slots.breadcrumbs" class="mb-2 flex items-center gap-2 text-small text-ink-subtle">
         <button
-          v-if="isCollapsed"
+          v-if="!isContentShown"
           type="button"
           class="ds-interactive mr-1 grid size-8 place-items-center rounded-row text-ink-muted hover:bg-accent-tint hover:text-ink [-webkit-app-region:no-drag]"
           aria-label="Show sidebar"
@@ -46,6 +46,6 @@ interface Props {
 withDefaults(defineProps<Props>(), { title: '' })
 
 const sidebar = useSidebarStore()
-const { isCollapsed } = storeToRefs(sidebar)
+const { isContentShown } = storeToRefs(sidebar)
 const { toggle } = sidebar
 </script>

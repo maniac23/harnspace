@@ -104,5 +104,5 @@ export const useSidebarStore = defineStore('sidebar', () => {
     }, halfMs * 2)
   }
 
-  return { isCollapsed, isMoving, isContentShown, isLabelPainted, isLabelTruncated, phase, toggle }
+  return { isCollapsed, isMoving, isContentShown, isLabelPainted, isLabelTruncated, toggle }
 })

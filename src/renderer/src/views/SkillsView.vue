@@ -85,13 +85,14 @@
             >
           </p>
 
-          <div v-if="visibleRows.length > 0" role="listbox" aria-label="Skills">
+          <RowHighlight v-if="visibleRows.length > 0" surface-class="rounded-none" role="listbox" aria-label="Skills">
             <div
               v-for="row in visibleRows"
               :key="row.key"
               role="option"
               :aria-selected="row.key === selectedKey"
-              class="flex h-(--ah-size-row-list) shrink-0 items-center gap-(--ah-space-4) px-(--ah-space-5) transition-colors hover:bg-accent-tint"
+              data-highlight-row
+              class="flex h-(--ah-size-row-list) shrink-0 items-center gap-(--ah-space-4) px-(--ah-space-5) transition-colors"
               :class="{ 'bg-accent-tint': row.key === selectedKey }"
               data-testid="skill-row"
               :data-skill-key="row.key"
@@ -111,7 +112,7 @@
               </span>
               <SkillStatus :status="row.status" />
             </div>
-          </div>
+          </RowHighlight>
         </template>
 
         <div
@@ -193,6 +194,7 @@ import SkillSourceCard from '../components/SkillSourceCard/SkillSourceCard.vue'
 import SkillSourceWarnings from '../components/SkillSourceWarnings/SkillSourceWarnings.vue'
 import SkillStatus from '../components/SkillStatus/SkillStatus.vue'
 import Button from '../components/ui/Button/Button.vue'
+import RowHighlight from '../components/ui/RowHighlight/RowHighlight.vue'
 import { provideWriteFlow } from '../composables/useWriteFlow'
 import { useScanFreshness } from '../composables/useScanFreshness'
 import { agentDisplayName } from '../derive/agents'

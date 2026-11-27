@@ -1,23 +1,27 @@
 <template>
-  <button
-    v-for="target in targets"
-    :key="target.agentId"
-    type="button"
-    role="menuitem"
-    class="flex w-full flex-col gap-(--ah-space-1) rounded-sm px-(--ah-space-3) py-(--ah-space-2) text-left text-base text-text hover:bg-accent-tint aria-disabled:text-text-subtle"
-    :aria-disabled="!target.isAvailable"
-    :disabled="!target.isAvailable"
-    :data-testid="testId"
-    :data-agent-id="target.agentId"
-    @click="emit('select', target)"
-  >
-    <span>{{ target.name }}</span>
-    <span class="font-mono text-mono text-text-subtle">{{ target.path }}</span>
-  </button>
+  <RowHighlight role="presentation">
+    <button
+      v-for="target in targets"
+      :key="target.agentId"
+      type="button"
+      role="menuitem"
+      data-highlight-row
+      class="flex w-full flex-col gap-(--ah-space-1) rounded-row px-(--ah-space-3) py-(--ah-space-2) text-left text-base text-text aria-disabled:text-text-subtle"
+      :aria-disabled="!target.isAvailable"
+      :disabled="!target.isAvailable"
+      :data-testid="testId"
+      :data-agent-id="target.agentId"
+      @click="emit('select', target)"
+    >
+      <span>{{ target.name }}</span>
+      <span class="font-mono text-mono text-text-subtle">{{ target.path }}</span>
+    </button>
+  </RowHighlight>
 </template>
 
 <script setup lang="ts">
 import type { InstallTarget } from '../../derive/install'
+import RowHighlight from '../ui/RowHighlight/RowHighlight.vue'
 
 /**
  * The writable agents a skill can go into, as `skills-ux.md` lists them: the

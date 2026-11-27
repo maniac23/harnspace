@@ -2,6 +2,8 @@
 
 Every component under `src/renderer/src/components/ui/` comes from the shadcn-vue registry and is then patched to this repo's contracts. The registry is a source of behaviour — primitives, accessibility, composition — not of values: its colours and its type and space steps belong to another project's palette. Values come from [`tokens.json`](../../src/tokens/tokens.json), and [`DESIGN.md`](DESIGN.md) owns how a component looks and is used.
 
+A few in-house primitives the registry does not provide, such as `RowHighlight` and `SidebarToggleIcon`, live beside the ported set and keep the same contracts; they are written here, not fetched.
+
 A component added straight from the registry breaks the build or lands in review as a known violation. These are the contracts it keeps.
 
 ## Contracts

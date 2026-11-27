@@ -3,7 +3,8 @@
     :is="to ? RouterLink : 'div'"
     v-bind="to ? { to } : {}"
     class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 px-3"
-    :class="[compact ? 'min-h-row-table' : 'py-2.5', to ? 'ds-interactive hover:bg-accent-tint' : '']"
+    :class="[compact ? 'min-h-row-table' : 'py-2.5', to ? 'ds-interactive' : '']"
+    :data-highlight-row="to || isHighlightable ? 'true' : undefined"
   >
     <div class="flex min-w-0 items-center gap-3">
       <slot name="leading" />
@@ -33,13 +34,17 @@ import { RouterLink, type RouteLocationRaw } from 'vue-router'
  * A row is a `div` until it has a destination; with `to` it becomes a
  * `RouterLink` and inherits its `aria-current` for the current route, so a
  * navigable row is a real link rather than a click handler on a box.
+ * `isHighlightable` lets a destination-less row join a surrounding
+ * `RowHighlight` without pretending to be a link.
  */
 interface Props {
   compact?: boolean
   to?: RouteLocationRaw
+  isHighlightable?: boolean
 }
 
 withDefaults(defineProps<Props>(), {
   compact: false,
+  isHighlightable: false,
 })
 </script>

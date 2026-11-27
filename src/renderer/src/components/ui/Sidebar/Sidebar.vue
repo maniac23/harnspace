@@ -40,20 +40,9 @@
     </div>
 
     <nav class="mt-4 min-h-0 flex-1 overflow-y-auto pb-3" :class="isContentShown ? 'px-3' : 'px-2'">
-      <div
-        class="relative isolate"
-        @pointerenter="handlePointerMove"
-        @pointermove="handlePointerMove"
-        @pointerleave="clearHighlight"
-      >
-        <div
-          ref="surface"
-          class="pointer-events-none absolute inset-x-0 top-0 -z-10 rounded-row bg-accent-tint/60 ds-sidebar-highlight"
-          :class="isLit ? 'opacity-100' : 'opacity-0'"
-          aria-hidden="true"
-        />
+      <RowHighlight :is-suspended="isMoving">
         <slot />
-      </div>
+      </RowHighlight>
     </nav>
 
     <div v-if="$slots.footer" class="border-t border-border px-3 py-3">
@@ -64,10 +53,10 @@
 
 <script setup lang="ts">
 import { storeToRefs } from 'pinia'
-import { onMounted, onUnmounted, watch } from 'vue'
+import { onMounted, onUnmounted } from 'vue'
 
-import { useSidebarHighlight } from '../../../composables/useSidebarHighlight'
 import { isSidebarRailShortcut, useSidebarStore } from '../../../stores/sidebar'
+import RowHighlight from '../RowHighlight/RowHighlight.vue'
 import SidebarToggleIcon from '../SidebarToggleIcon/SidebarToggleIcon.vue'
 
 /**
@@ -89,12 +78,6 @@ import SidebarToggleIcon from '../SidebarToggleIcon/SidebarToggleIcon.vue'
 const sidebar = useSidebarStore()
 const { isCollapsed, isContentShown, isLabelPainted, isMoving } = storeToRefs(sidebar)
 const { toggle } = sidebar
-
-const { isLit, surface, handlePointerMove, clear: clearHighlight } = useSidebarHighlight()
-
-watch(isMoving, (isNowMoving) => {
-  if (isNowMoving) clearHighlight()
-})
 
 const onKeydown = (event: KeyboardEvent): void => {
   if (!isSidebarRailShortcut(event)) return

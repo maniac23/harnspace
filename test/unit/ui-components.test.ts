@@ -169,6 +169,13 @@ describe('rows and controls', () => {
     expect(link.attributes('aria-current')).toBe('page')
   })
 
+  it('ListRow can join a shared highlight without being a link', () => {
+    const row = mountWith(ListRow, { props: { isHighlightable: true } })
+
+    expect(row.attributes('data-highlight-row')).toBe('true')
+    expect(row.element.tagName).toBe('DIV')
+  })
+
   it('StatusLabel carries the tone and the shape, never colour alone', () => {
     const wrapper = mountWith(StatusLabel, {
       props: { tone: 'drifted', icon: 'warning' },

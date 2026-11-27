@@ -200,35 +200,40 @@
         >
           {{ menu.installation.agentName }}
         </p>
-        <button
-          type="button"
-          role="menuitem"
-          class="flex w-full flex-col gap-(--ah-space-1) rounded-sm px-(--ah-space-3) py-(--ah-space-2) text-left text-base text-text hover:bg-accent-tint"
-          data-testid="installation-reveal"
-          @click="revealInstallation"
-        >
-          Reveal in Finder
-        </button>
-        <button
-          v-if="copyTargets.length > 0"
-          type="button"
-          role="menuitem"
-          class="flex w-full flex-col gap-(--ah-space-1) rounded-sm px-(--ah-space-3) py-(--ah-space-2) text-left text-base text-text hover:bg-accent-tint"
-          data-testid="installation-install-from"
-          @click="showCopyTargets"
-        >
-          Install to another agent…
-        </button>
-        <button
-          v-if="canRemove(menu.installation)"
-          type="button"
-          role="menuitem"
-          class="flex w-full flex-col gap-(--ah-space-1) rounded-sm px-(--ah-space-3) py-(--ah-space-2) text-left text-base text-status-broken hover:bg-accent-tint"
-          data-testid="installation-remove"
-          @click="removeInstallation"
-        >
-          Remove…
-        </button>
+        <RowHighlight role="presentation" surface-class="rounded-sm">
+          <button
+            type="button"
+            role="menuitem"
+            data-highlight-row
+            class="flex w-full flex-col gap-(--ah-space-1) rounded-sm px-(--ah-space-3) py-(--ah-space-2) text-left text-base text-text"
+            data-testid="installation-reveal"
+            @click="revealInstallation"
+          >
+            Reveal in Finder
+          </button>
+          <button
+            v-if="copyTargets.length > 0"
+            type="button"
+            role="menuitem"
+            data-highlight-row
+            class="flex w-full flex-col gap-(--ah-space-1) rounded-sm px-(--ah-space-3) py-(--ah-space-2) text-left text-base text-text"
+            data-testid="installation-install-from"
+            @click="showCopyTargets"
+          >
+            Install to another agent…
+          </button>
+          <button
+            v-if="canRemove(menu.installation)"
+            type="button"
+            role="menuitem"
+            data-highlight-row
+            class="flex w-full flex-col gap-(--ah-space-1) rounded-sm px-(--ah-space-3) py-(--ah-space-2) text-left text-base text-status-broken"
+            data-testid="installation-remove"
+            @click="removeInstallation"
+          >
+            Remove…
+          </button>
+        </RowHighlight>
       </template>
 
       <template v-else>
@@ -256,6 +261,7 @@ import { normaliseResourceName } from '../../../shared/scan'
 import { revealInFinder } from '../bridge/client'
 import InstallTargetList from '../components/InstallTargetList/InstallTargetList.vue'
 import SkillStatus from '../components/SkillStatus/SkillStatus.vue'
+import RowHighlight from '../components/ui/RowHighlight/RowHighlight.vue'
 import { useHighlight } from '../composables/useHighlight'
 import { useProvidedWriteFlow } from '../composables/useWriteFlow'
 import { deriveCopyTargets, type InstallTarget } from '../derive/install'

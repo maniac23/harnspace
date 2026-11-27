@@ -73,13 +73,14 @@ for (const [key, value] of Object.entries(tokens.elevation)) {
 // are the rest. Deriving the list means a new duration cannot be emitted in one
 // place and forgotten in the other.
 const motionDurations = Object.keys(tokens.motion).filter((key) => key !== 'reduced' && !key.startsWith('ease-'))
+const motionEasings = Object.keys(tokens.motion).filter((key) => key.startsWith('ease-'))
 
 push()
 push('  /* motion */')
 for (const key of motionDurations) {
   push(`  ${name(`motion-${key}`)}: ${tokens.motion[key]}ms;`)
 }
-for (const key of ['ease-enter', 'ease-exit', 'ease-shell']) {
+for (const key of motionEasings) {
   push(`  ${name(key)}: ${tokens.motion[key]};`)
 }
 

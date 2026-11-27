@@ -7,7 +7,7 @@
                this control. With the header gone, it sits beside the section
                title and appears only while the sidebar is collapsed. -->
           <button
-            v-if="isCollapsed"
+            v-if="!isContentShown"
             type="button"
             class="ds-interactive grid size-8 shrink-0 place-items-center rounded-row text-ink-muted hover:bg-accent-tint hover:text-ink [-webkit-app-region:no-drag]"
             aria-label="Show sidebar"
@@ -15,7 +15,7 @@
             data-testid="sidebar-toggle"
             @click="toggle"
           >
-            <PanelLeft :size="22" :stroke-width="1.5" aria-hidden="true" />
+            <SidebarToggleIcon is-collapsed />
           </button>
           <h1 class="truncate text-title-1 text-ink">Skills</h1>
         </div>
@@ -114,7 +114,7 @@
         </Button>
       </div>
 
-      <div v-else class="flex flex-col gap-0.5" data-testid="skills-rows">
+      <RowHighlight v-else class="flex flex-col gap-0.5" data-testid="skills-rows">
         <!-- `ListRow` cannot express this row: its name and description are two
              flex items that shrink together, so a long description takes a
              name such as `code-review` down to `co…`. The same typography,
@@ -125,8 +125,9 @@
           v-for="skill in visibleRows"
           :key="skill.key"
           :to="{ name: 'skill', params: { name: skill.key } }"
+          data-highlight-row
           :data-skill-key="skill.key"
-          class="ds-interactive flex min-h-row-list items-center gap-3 rounded-row px-2 py-2 hover:bg-accent-tint aria-[current=page]:bg-accent-tint"
+          class="ds-interactive flex min-h-row-list items-center gap-3 rounded-row px-2 py-2 aria-[current=page]:bg-accent-tint"
           @click="closeMenus"
         >
           <IconTile size="md" tone="neutral">
@@ -143,13 +144,13 @@
           <StatusChip :status="summaryStatus(skill)" />
           <ChevronRight :size="14" :stroke-width="1.5" class="shrink-0 text-ink-subtle" aria-hidden="true" />
         </RouterLink>
-      </div>
+      </RowHighlight>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ChevronRight, PanelLeft, Search } from '@lucide/vue'
+import { ChevronRight, Search } from '@lucide/vue'
 import { storeToRefs } from 'pinia'
 import { computed, nextTick, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
@@ -157,7 +158,9 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 import Button from '@/components/ui/Button/Button.vue'
 import EmptyState from '@/components/ui/EmptyState/EmptyState.vue'
 import IconTile from '@/components/ui/IconTile/IconTile.vue'
+import RowHighlight from '@/components/ui/RowHighlight/RowHighlight.vue'
 import SearchField from '@/components/ui/SearchField/SearchField.vue'
+import SidebarToggleIcon from '@/components/ui/SidebarToggleIcon/SidebarToggleIcon.vue'
 import { useSidebarStore } from '@/stores/sidebar'
 
 import { RESCAN_TITLE } from '../shared/no-ops'
@@ -184,7 +187,7 @@ const route = useRoute()
 const router = useRouter()
 
 const sidebar = useSidebarStore()
-const { isCollapsed } = storeToRefs(sidebar)
+const { isContentShown } = storeToRefs(sidebar)
 const { toggle } = sidebar
 
 const emit = defineEmits<{ focusDetail: [] }>()

@@ -28,7 +28,7 @@
           :warning="warning"
         />
 
-        <div class="overflow-hidden rounded-lg border border-border bg-surface">
+        <RowHighlight surface-class="rounded-none" class="overflow-hidden rounded-lg border border-border bg-surface">
           <table class="w-full border-collapse text-base" data-testid="mcp-table">
             <thead>
               <tr>
@@ -65,7 +65,8 @@
               <tr
                 v-for="row in surface.rows"
                 :key="row.key"
-                class="cursor-pointer border-t border-border transition-colors hover:bg-accent-tint"
+                data-highlight-row
+                class="cursor-pointer border-t border-border"
                 data-testid="mcp-row"
                 :data-mcp-key="row.key"
                 @click="open(row)"
@@ -133,7 +134,7 @@
               </tr>
             </tbody>
           </table>
-        </div>
+        </RowHighlight>
       </template>
 
       <div
@@ -211,6 +212,7 @@ import { RouterLink, useRouter } from 'vue-router'
 import { revealInFinder } from '../bridge/client'
 import McpSourceWarning from '../components/McpSourceWarning/McpSourceWarning.vue'
 import Button from '../components/ui/Button/Button.vue'
+import RowHighlight from '../components/ui/RowHighlight/RowHighlight.vue'
 import { useScanFreshness } from '../composables/useScanFreshness'
 import type { McpRow } from '../derive/mcp'
 import { useAppStateStore } from '../stores/app-state'

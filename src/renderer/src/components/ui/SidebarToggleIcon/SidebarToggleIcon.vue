@@ -16,7 +16,7 @@
       y1="4"
       x2="10"
       y2="20"
-      class="ds-sidebar-icon ease-shell"
+      class="ds-sidebar-icon"
       :class="isCollapsed ? '-translate-x-1' : 'translate-x-0'"
     />
   </svg>

@@ -48,16 +48,16 @@
 
 /*
  * The toggle glyph's panel line travels with the label fade, so it finishes just
- * as the open toggle row leaves rather than being clipped mid-slide. Its curve
- * is the mapped `ease-shell` utility, applied beside this class.
+ * as the open toggle row leaves rather than being clipped mid-slide.
  */
 @utility ds-sidebar-icon {
   transition-property: translate;
   transition-duration: calc(var(--ds-motion-shell) / 2);
+  transition-timing-function: var(--ds-ease-shell);
 }
 
 /* The shared hover surface: the reference's 200ms fade on CSS `ease`. */
-@utility ds-sidebar-highlight {
+@utility ds-row-highlight {
   transition-property: opacity;
   transition-duration: var(--ds-motion-highlight);
   transition-timing-function: ease;

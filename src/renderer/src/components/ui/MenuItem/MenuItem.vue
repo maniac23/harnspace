@@ -3,7 +3,8 @@
     type="button"
     role="menuitem"
     :disabled="disabled"
-    class="ds-interactive flex h-control-lg w-full items-center rounded-row px-3 text-left text-base text-ink hover:bg-accent-tint disabled:pointer-events-none disabled:text-ink-subtle"
+    data-highlight-row
+    class="ds-interactive flex h-control-lg w-full items-center rounded-row px-3 text-left text-base text-ink disabled:pointer-events-none disabled:text-ink-subtle"
   >
     <slot />
   </button>

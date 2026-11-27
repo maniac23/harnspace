@@ -78,7 +78,7 @@
           </div>
         </div>
 
-        <div class="overflow-hidden rounded-card border border-border bg-surface">
+        <RowHighlight surface-class="rounded-none" class="overflow-hidden rounded-card border border-border bg-surface">
           <!-- No spinner or skeleton: a scan of this size is quick, and the old
                result is the honest thing to keep on screen while it runs. -->
           <p
@@ -160,7 +160,8 @@
             <tbody>
               <template v-for="row in store.visibleRows" :key="row.key">
                 <tr
-                  class="cursor-pointer border-t border-border transition-colors hover:bg-accent-tint focus-within:bg-accent-tint"
+                  data-highlight-row
+                  class="cursor-pointer border-t border-border focus-within:bg-accent-tint"
                   data-testid="mcp-row"
                   :data-mcp-key="row.key"
                   @click="open(row)"
@@ -235,7 +236,7 @@
               </tr>
             </tbody>
           </table>
-        </div>
+        </RowHighlight>
       </template>
     </div>
   </div>
@@ -261,6 +262,7 @@ import Button from '@/components/ui/Button/Button.vue'
 import EmptyState from '@/components/ui/EmptyState/EmptyState.vue'
 import PageHeader from '@/components/ui/PageHeader/PageHeader.vue'
 import Pill from '@/components/ui/Pill/Pill.vue'
+import RowHighlight from '@/components/ui/RowHighlight/RowHighlight.vue'
 import SearchField from '@/components/ui/SearchField/SearchField.vue'
 import StatusChip from '../shared/StatusChip.vue'
 

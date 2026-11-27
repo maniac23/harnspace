@@ -4,7 +4,7 @@
     :aria-current="isSectionCurrent ? 'page' : undefined"
     class="ds-interactive flex items-center rounded-row text-ink-muted hover:text-ink aria-[current=page]:bg-accent-tint aria-[current=page]:font-medium aria-[current=page]:text-ink"
     :class="isContentShown ? 'h-row-sidebar gap-2.5 px-2.5' : 'h-10 justify-center'"
-    data-sidebar-row
+    data-highlight-row
   >
     <span class="grid size-4 shrink-0 place-items-center">
       <slot name="icon" />

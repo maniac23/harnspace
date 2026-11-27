@@ -192,7 +192,8 @@
       <button
         type="button"
         role="menuitem"
-        class="ds-interactive flex h-control-lg w-full items-center rounded-row px-3 text-left text-base text-status-broken hover:bg-accent-tint"
+        data-highlight-row
+        class="ds-interactive flex h-control-lg w-full items-center rounded-row px-3 text-left text-base text-status-broken"
         data-testid="installation-remove"
         @click="remove"
       >

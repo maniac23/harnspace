@@ -267,39 +267,41 @@
         <GuideSection
           id="rows"
           title="List rows"
-          note="Height follows content: name, description, status, trailing action."
+          note="Height follows content: name, description, status, trailing action. One surface follows the pointer."
         >
           <Card>
-            <div class="-mx-2 divide-y divide-border">
-              <ListRow>
-                <template #name>deploy</template>
-                <template #description>Ship a release to staging and production.</template>
-                <template #status><StatusLabel>Managed</StatusLabel></template>
-                <template #trailing>
-                  <ChevronRight class="text-ink-subtle" :size="14" :stroke-width="1.5" aria-hidden="true" />
-                </template>
-              </ListRow>
-              <ListRow>
-                <template #name>code-review</template>
-                <template #description>Review a diff against the repo's standards.</template>
-                <template #status>
-                  <StatusLabel tone="drifted" icon="info">Drifted</StatusLabel>
-                </template>
-                <template #trailing>
-                  <ChevronRight class="text-ink-subtle" :size="14" :stroke-width="1.5" aria-hidden="true" />
-                </template>
-              </ListRow>
-              <ListRow>
-                <template #name>release-notes</template>
-                <template #description>No description</template>
-                <template #status>
-                  <StatusLabel tone="broken" icon="warning">Broken</StatusLabel>
-                </template>
-                <template #trailing>
-                  <ChevronRight class="text-ink-subtle" :size="14" :stroke-width="1.5" aria-hidden="true" />
-                </template>
-              </ListRow>
-            </div>
+            <RowHighlight class="-mx-2">
+              <div class="divide-y divide-border">
+                <ListRow is-highlightable>
+                  <template #name>deploy</template>
+                  <template #description>Ship a release to staging and production.</template>
+                  <template #status><StatusLabel>Managed</StatusLabel></template>
+                  <template #trailing>
+                    <ChevronRight class="text-ink-subtle" :size="14" :stroke-width="1.5" aria-hidden="true" />
+                  </template>
+                </ListRow>
+                <ListRow is-highlightable>
+                  <template #name>code-review</template>
+                  <template #description>Review a diff against the repo's standards.</template>
+                  <template #status>
+                    <StatusLabel tone="drifted" icon="info">Drifted</StatusLabel>
+                  </template>
+                  <template #trailing>
+                    <ChevronRight class="text-ink-subtle" :size="14" :stroke-width="1.5" aria-hidden="true" />
+                  </template>
+                </ListRow>
+                <ListRow is-highlightable>
+                  <template #name>release-notes</template>
+                  <template #description>No description</template>
+                  <template #status>
+                    <StatusLabel tone="broken" icon="warning">Broken</StatusLabel>
+                  </template>
+                  <template #trailing>
+                    <ChevronRight class="text-ink-subtle" :size="14" :stroke-width="1.5" aria-hidden="true" />
+                  </template>
+                </ListRow>
+              </div>
+            </RowHighlight>
           </Card>
 
           <div class="mt-3 space-y-1">
@@ -551,6 +553,7 @@ import MenuItem from '@/components/ui/MenuItem/MenuItem.vue'
 import Notice from '@/components/ui/Notice/Notice.vue'
 import PageHeader from '@/components/ui/PageHeader/PageHeader.vue'
 import Pill from '@/components/ui/Pill/Pill.vue'
+import RowHighlight from '@/components/ui/RowHighlight/RowHighlight.vue'
 import SearchField from '@/components/ui/SearchField/SearchField.vue'
 import Select from '@/components/ui/Select/Select.vue'
 import Sidebar from '@/components/ui/Sidebar/Sidebar.vue'

@@ -1,21 +1,24 @@
 <template>
   <nav
     aria-label="Sections"
-    class="flex w-(--ah-size-sidebar-width) shrink-0 flex-col gap-(--ah-space-1) border-r border-border px-(--ah-space-3) pt-(--ah-size-toolbar) pb-(--ah-space-3)"
+    class="flex w-(--ah-size-sidebar-width) shrink-0 flex-col border-r border-border px-(--ah-space-3) pt-(--ah-size-toolbar) pb-(--ah-space-3)"
     data-testid="app-sidebar"
   >
-    <RouterLink
-      v-for="item in ITEMS"
-      :key="item.section"
-      :to="item.to"
-      class="flex h-(--ah-size-row-sidebar) items-center rounded-md px-(--ah-space-3) text-base transition-colors"
-      :class="isCurrent(item.to) ? 'bg-accent-tint text-text' : 'text-text hover:bg-accent-tint'"
-      :aria-current="isCurrent(item.to) ? 'page' : undefined"
-      data-testid="app-sidebar-link"
-      :data-section="item.section"
-    >
-      {{ item.label }}
-    </RouterLink>
+    <RowHighlight class="flex flex-col gap-(--ah-space-1)" surface-class="rounded-md">
+      <RouterLink
+        v-for="item in ITEMS"
+        :key="item.section"
+        :to="item.to"
+        class="flex h-(--ah-size-row-sidebar) items-center rounded-md px-(--ah-space-3) text-base transition-colors"
+        :class="isCurrent(item.to) ? 'bg-accent-tint text-text' : 'text-text'"
+        :aria-current="isCurrent(item.to) ? 'page' : undefined"
+        data-highlight-row
+        data-testid="app-sidebar-link"
+        :data-section="item.section"
+      >
+        {{ item.label }}
+      </RouterLink>
+    </RowHighlight>
   </nav>
 </template>
 
@@ -24,6 +27,7 @@ import { RouterLink } from 'vue-router'
 
 import { useCurrentPath } from '../../composables/useCurrentPath'
 import { SHIPPED_ROUTE_PATHS } from '../../routes'
+import RowHighlight from '../ui/RowHighlight/RowHighlight.vue'
 
 /**
  * The one navigation column, rendered by `App.vue` outside the routed view so
