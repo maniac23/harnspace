@@ -12,7 +12,7 @@ import type { SenderFacts } from '../../src/main/ipc/guard'
 import type { Invoker } from '../../src/main/ipc/registry'
 import type { WriteService } from '../../src/main/write/service'
 import type { ScanProgress } from '../../src/shared/ipc/events'
-import type { AppState } from '../../src/shared/ipc/state'
+import type { AppState, Theme } from '../../src/shared/ipc/state'
 import type { WriteProgress } from '../../src/shared/write'
 import { createFixtureHome, type FixtureHome } from './fixture-home'
 
@@ -38,6 +38,8 @@ export interface CompositionFixtureOptions {
   readonly writeClipboard?: (text: string) => void
   /** Where `writes:previewInstall` would ask for a folder; a test names one. */
   readonly pickDirectory?: () => Promise<string | null>
+  /** Native appearance applied from the saved theme; a spy in a test. */
+  readonly applyThemeSource?: (theme: Theme) => void
   /** `writes:progress`, collected by a test that asserts the journal's steps. */
   readonly pushWriteProgress?: (progress: WriteProgress) => void
   /** Fixed clock, so a fixture's scan timestamps are predictable. */
@@ -119,6 +121,7 @@ export const createCompositionFixture = (
         reveal: options.reveal ?? (() => {}),
         writeClipboard: options.writeClipboard ?? (() => {}),
         pickDirectory: options.pickDirectory ?? (async () => null),
+        applyThemeSource: options.applyThemeSource ?? (() => {}),
         push: push,
         pushProgress: pushProgress,
         pushWriteProgress: options.pushWriteProgress ?? (() => {}),

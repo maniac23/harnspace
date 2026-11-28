@@ -2,7 +2,7 @@ import type { Database } from 'better-sqlite3'
 
 import type { AgentId } from '../shared/agents'
 import type { ScanProgress } from '../shared/ipc/events'
-import type { AppState } from '../shared/ipc/state'
+import type { AppState, Theme } from '../shared/ipc/state'
 import { mcpClipboardJson } from '../shared/mcp'
 import { findMcpEntry } from '../shared/mcp-lookup'
 import type { ScanResult } from '../shared/scan'
@@ -43,6 +43,8 @@ export interface CompositionOptions {
   readonly writeClipboard: (text: string) => void
   /** `dialog.showOpenDialog` in the app; the install picker runs inside main. */
   readonly pickDirectory: () => Promise<string | null>
+  /** `nativeTheme.themeSource` in the app; a no-op in a headless harness. */
+  readonly applyThemeSource: (theme: Theme) => void
   readonly push: (state: AppState) => void
   /** `scan:progress` to the registered windows; a spy in a test. */
   readonly pushProgress: (progress: ScanProgress) => void
@@ -89,6 +91,11 @@ export const createComposition = (options: CompositionOptions): Composition => {
   recoverJournals({ db: options.db, home: options.home, backupsRoot: options.backupsRoot })
 
   const settings = createSettingsStore({ db: options.db, log: options.log })
+
+  // Native appearance is part of the saved state, not the OS default: set it
+  // before the launch creates its window, so vibrancy and the traffic lights
+  // are already themed for the first frame.
+  options.applyThemeSource(settings.read().settings.theme)
 
   /**
    * The backups retention has pruned during this launch. The write sheet shows
@@ -314,16 +321,17 @@ export const createComposition = (options: CompositionOptions): Composition => {
       return null
     },
     'settings:set': async (patch) => {
-      const before = settings.read().settings.agentSelection
+      const before = settings.read().settings
       const next = state.applySettingsPatch(patch)
       options.push(next)
+      if (next.settings.theme !== before.theme) options.applyThemeSource(next.settings.theme)
 
       // A selection change after Setup scopes the next pass: deselected agents
       // are never read, so they cannot leak into a count (`discovery.md`). A
       // pass already running would still hold the old selection, so it is
       // superseded rather than allowed to import stale counts. A write in
       // flight defers the pass until it settles, never overlapping it.
-      if (hasSelectionChanged(before, next.settings.agentSelection) && settings.read().setupCompleted) {
+      if (hasSelectionChanged(before.agentSelection, next.settings.agentSelection) && settings.read().setupCompleted) {
         startScheduledScan()
       }
       return null

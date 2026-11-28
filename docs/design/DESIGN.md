@@ -146,8 +146,8 @@ Six durations and a ceiling, named `fast`, `base`, `highlight`, `large`, `shell`
 
 ## Themes, window and glass
 
-- **Three values — light, dark, system — resolved by `nativeTheme` and written as `data-theme` on the root before first paint.** One block per theme in `tokens.css`; no `prefers-color-scheme` block, because a media-query fallback would be a second copy of the dark values and therefore a second source of truth.
-- **The window is created hidden** until it is ready to show, with a transparent backing surface over the native vibrancy, so there is no white flash and no opaque paint over the glass.
+- **Three values — light, dark, system — saved in settings and applied to `nativeTheme.themeSource` before the window exists.** `nativeTheme` resolves them and the document is served with `data-theme` before first paint; later changes arrive as a state push. `system` follows macOS. One block per theme in `tokens.css`; no `prefers-color-scheme` block, because a media-query fallback would be a second copy of the dark values and therefore a second source of truth.
+- **The window is created hidden** until it is ready to show, with a transparent backing surface over the native vibrancy and the `glass-sidebar` tint on the document layer, so the material is corrected for the theme and there is no white flash and no opaque paint over the glass. The content column stays opaque `canvas`.
 - **The window chrome reads `glass.*` for its mechanics and `chrome` for the traffic lights**: titlebar style, traffic-light position, vibrancy material, scroll-edge fade and corner smoothing from `glass.*`; the lights' fills and hover glyph from the `chrome` roles in the Colour table.
 - **The sidebar's traffic-light row and the page header are the drag regions**, marked with `ds-drag`; a screen that carries its own header instead of `PageHeader` — Skills, whose list column is its header — makes that band the drag region ([skills-ux.md](../product/skills-ux.md)). Controls inside them opt out with `ds-no-drag`. Nothing is reserved above the header, and there is no toolbar ([ADR 0014](../adr/0014-shell-chrome-rail-header-drag.md)).
 

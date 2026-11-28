@@ -1,12 +1,22 @@
 import { nativeTheme } from 'electron'
 import type { BrowserWindowConstructorOptions } from 'electron'
 
+import type { Theme } from '../shared/ipc/state'
 import tokens from '../tokens/tokens.json'
 
 export type ThemeName = 'light' | 'dark'
 
-/** The system appearance, resolved in main so the window and the document agree. */
+/** The scheme's resolved theme; `themeSource` is already applied, so this follows the saved setting, with `system` resolving through macOS. */
 export const resolveTheme = (): ThemeName => (nativeTheme.shouldUseDarkColors ? 'dark' : 'light')
+
+/**
+ * The saved setting drives native appearance too: vibrancy and the traffic
+ * lights resolve from the same theme as the document. `system` keeps following
+ * macOS, which is exactly what `themeSource` means.
+ */
+export const applyThemeSource = (theme: Theme): void => {
+  nativeTheme.themeSource = theme
+}
 
 type WindowChrome = Pick<
   BrowserWindowConstructorOptions,

@@ -13,9 +13,14 @@
  * The app window is backed by native vibrancy. `base.css` paints the opaque
  * canvas for the script-free error page, which links it directly; the app
  * overrides that here so the sidebar can show the desktop through it. The
- * content column paints its own `canvas`, so only the column is translucent.
+ * document layer carries the `glass-sidebar` tint exactly once, so the native
+ * material is corrected for the resolved theme; the sidebar paints nothing of
+ * its own, and the content column paints opaque `canvas` over that tint.
  */
-html,
+html {
+  background-color: var(--ds-glass-sidebar);
+}
+
 body {
   background-color: transparent;
 }

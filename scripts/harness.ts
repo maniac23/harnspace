@@ -77,6 +77,7 @@ export const createHeadlessComposition = (options: {
     reveal: () => {},
     writeClipboard: () => {},
     pickDirectory: async () => null,
+    applyThemeSource: () => {},
     push: () => {},
     pushProgress: () => {},
     pushWriteProgress: () => {},

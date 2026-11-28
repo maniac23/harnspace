@@ -94,11 +94,13 @@ try {
   await page.setViewportSize({ width: 1600, height: 1000 })
 
   for (const theme of themes) {
-    // The document follows `prefers-color-scheme`: the renderer re-resolves the
-    // stored `system` preference on every state push, so emulation is the one
-    // lever that survives that push. `nativeTheme` would only move the window
-    // chrome, which no screenshot captures.
-    await page.emulateMedia({ colorScheme: theme })
+    // The saved setting drives native appearance, so the theme goes through
+    // the bridge: emulation would only move `prefers-color-scheme` and leave
+    // the vibrancy and traffic lights on the previous scheme.
+    await page.evaluate(async (value) => {
+      await globalThis.agentHub.settings.set({ theme: value })
+    }, theme)
+    await page.waitForFunction((value) => document.documentElement.dataset.theme === value, theme)
 
     for (const [name, route, ready] of routes) {
       await page.goto(`app://agent-hub${route}`)

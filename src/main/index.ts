@@ -9,7 +9,7 @@ import { openIndexDatabase, pruneCommittedJournal } from './db/database'
 import { SCHEMA_VERSION } from './db/schema-version'
 import { createLogSink, type LogSink } from './diagnostics/log'
 import { logPath } from './diagnostics/paths'
-import { resolveTheme } from './design-tokens'
+import { applyThemeSource, resolveTheme } from './design-tokens'
 import { pushScanProgress, pushState, pushWriteProgress, registerChannels } from './ipc/channels'
 import { handleAppScheme, registerAppSchemePrivileges, RENDERER_ORIGIN } from './renderer-host/scheme'
 import { createMainWindow, START_ROUTES, type MainWindowOptions, type StartRoute } from './window'
@@ -150,6 +150,7 @@ const startApplication = (paths: AppPaths, log: LogSink): void => {
     reveal: (path) => shell.showItemInFolder(path),
     writeClipboard: (text) => clipboard.writeText(text),
     pickDirectory: () => pickDirectory(),
+    applyThemeSource,
     push: pushState,
     pushProgress: pushScanProgress,
     pushWriteProgress,

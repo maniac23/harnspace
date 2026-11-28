@@ -7,6 +7,7 @@ import { _electron as electron, expect, test, type ElectronApplication, type Pag
 
 import tokens from '../../src/tokens/tokens.json'
 import { productionContentSecurityPolicy } from '../../src/main/csp'
+import type { Theme } from '../../src/shared/ipc/state'
 
 /**
  * The one end-to-end seam. It launches the *packaged* app, not
@@ -37,6 +38,21 @@ const launchApp = async (): Promise<void> => {
   app = await electron.launch(launchOptions)
   page = await app.firstWindow()
   await page.waitForLoadState('domcontentloaded')
+}
+
+const setTheme = (theme: Theme): Promise<unknown> =>
+  page.evaluate(async (value) => {
+    const api = (globalThis as unknown as { agentHub: { settings: { set(patch: unknown): Promise<unknown> } } })
+      .agentHub
+    return api.settings.set({ theme: value })
+  }, theme)
+
+const nativeThemeSource = (): Promise<string> => app.evaluate(({ nativeTheme }) => nativeTheme.themeSource)
+
+/** A `#RRGGBB` token as Chromium reports it, so an assertion compares colours. */
+const rgb = (hex: string): string => {
+  const value = hex.replace('#', '')
+  return `rgb(${parseInt(value.slice(0, 2), 16)}, ${parseInt(value.slice(2, 4), 16)}, ${parseInt(value.slice(4, 6), 16)})`
 }
 
 const logRecords = (): { event: string; session: string }[] =>
@@ -314,6 +330,10 @@ test('a setting written through the bridge survives a relaunch', async () => {
   await app.close()
   await launchApp()
 
+  // Applied from the settings store before the window exists, not after the
+  // renderer has mounted.
+  expect(await nativeThemeSource()).toBe('dark')
+
   const state = await page.evaluate(async () => {
     const api = (globalThis as unknown as { agentHub: { app: { state(): Promise<unknown> } } }).agentHub
     return api.app.state()
@@ -322,19 +342,43 @@ test('a setting written through the bridge survives a relaunch', async () => {
 })
 
 test('a pushed state reaches the store, so the push and not the reply changes the theme', async () => {
-  await page.evaluate(async () => {
-    await (
-      globalThis as unknown as { agentHub: { settings: { set(patch: unknown): Promise<unknown> } } }
-    ).agentHub.settings.set({ theme: 'light' })
-  })
+  await setTheme('light')
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
 
-  await page.evaluate(async () => {
-    await (
-      globalThis as unknown as { agentHub: { settings: { set(patch: unknown): Promise<unknown> } } }
-    ).agentHub.settings.set({ theme: 'dark' })
-  })
+  await setTheme('dark')
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+})
+
+test('the saved theme drives native appearance, and System still follows macOS', async () => {
+  await setTheme('light')
+  await expect.poll(nativeThemeSource).toBe('light')
+  await expect.poll(() => app.evaluate(({ nativeTheme }) => nativeTheme.shouldUseDarkColors)).toBe(false)
+
+  await setTheme('dark')
+  await expect.poll(nativeThemeSource).toBe('dark')
+  await expect.poll(() => app.evaluate(({ nativeTheme }) => nativeTheme.shouldUseDarkColors)).toBe(true)
+
+  await setTheme('system')
+  await expect.poll(nativeThemeSource).toBe('system')
+})
+
+test('the window layer carries the sidebar tint while the content column stays opaque', async () => {
+  await setTheme('dark')
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+
+  const backgrounds = await page.evaluate(() => {
+    const content = document.querySelector('.bg-canvas')
+    if (content === null) throw new Error('the content column is not rendered')
+    return {
+      html: getComputedStyle(document.documentElement).backgroundColor,
+      body: getComputedStyle(document.body).backgroundColor,
+      content: getComputedStyle(content).backgroundColor,
+    }
+  })
+
+  expect(backgrounds.html).toBe(tokens.color.dark['glass-sidebar'])
+  expect(backgrounds.body).toBe('rgba(0, 0, 0, 0)')
+  expect(backgrounds.content).toBe(rgb(tokens.color.dark.canvas))
 })
 
 test('the Skills list renders the scan’s rows from the pushed state', async () => {

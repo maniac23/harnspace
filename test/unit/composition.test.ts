@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import type { AppState } from '../../src/shared/ipc/state'
+import type { AppState, Theme } from '../../src/shared/ipc/state'
 import { AppStateSchema } from '../../src/shared/ipc/state'
 import { TRUSTED_SENDER, createCompositionFixture } from '../support/composition'
 
@@ -28,6 +28,27 @@ describe('the app composition', () => {
         revision: bootState.revision + 1,
         settings: { ...bootState.settings, theme: 'dark' },
       })
+    } finally {
+      fixture.dispose()
+    }
+  })
+
+  it('applies the saved theme to native appearance at launch and only when it changes', async () => {
+    const applied = vi.fn<(theme: Theme) => void>()
+    const fixture = createCompositionFixture('agent-hub-composition-', { applyThemeSource: applied })
+
+    try {
+      const { invoke } = fixture.open()
+
+      expect(applied).toHaveBeenCalledTimes(1)
+      expect(applied).toHaveBeenLastCalledWith('system')
+
+      await invoke('settings:set', { theme: 'dark' }, TRUSTED_SENDER)
+      expect(applied).toHaveBeenLastCalledWith('dark')
+
+      applied.mockClear()
+      await invoke('settings:set', {}, TRUSTED_SENDER)
+      expect(applied).not.toHaveBeenCalled()
     } finally {
       fixture.dispose()
     }
