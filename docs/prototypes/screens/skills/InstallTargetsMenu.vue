@@ -6,7 +6,7 @@
          `InstallTargetList`. Only the anchor differs — it hangs from the
          control that opened it, so a card's menu and the header agree. -->
     <div
-      class="fixed z-40 w-popover -translate-x-full rounded-xl border border-glass-hairline bg-glass-tint p-3 shadow-popover backdrop-blur-(--ah-glass-blur) backdrop-saturate-(--ah-glass-saturate)"
+      class="fixed z-40 w-popover -translate-x-full rounded-popover border border-glass-hairline ds-glass p-3 shadow-popover"
       :style="{ left: `${menu.x}px`, top: `${menu.y}px` }"
       role="menu"
       aria-label="Install into an agent"

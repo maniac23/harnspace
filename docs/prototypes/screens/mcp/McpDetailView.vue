@@ -180,7 +180,7 @@
             <dt class="w-80 shrink-0 font-mono text-small text-ink-subtle">{{ field.label }}</dt>
             <dd class="min-w-0 break-words font-mono text-mono text-ink">
               {{ field.value }}
-              <span v-if="field.isMasked === true" class="ml-2 font-sans text-caption text-ink-subtle">hidden</span>
+              <span v-if="field.isMasked === true" class="ml-2 font-ui text-caption text-ink-subtle">hidden</span>
             </dd>
           </div>
         </dl>

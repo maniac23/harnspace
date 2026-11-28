@@ -5,7 +5,7 @@
     @click.self="emit('close')"
   >
     <section
-      class="w-140 overflow-hidden rounded-popover border border-glass-hairline bg-glass-tint shadow-sheet backdrop-blur-(--ah-glass-blur) backdrop-saturate-(--ah-glass-saturate)"
+      class="w-140 overflow-hidden rounded-popover border border-glass-hairline ds-glass shadow-sheet"
       role="dialog"
       aria-modal="true"
       aria-labelledby="command-palette-title"
