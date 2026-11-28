@@ -121,7 +121,7 @@ One spacing scale with a half step. Gaps inside a row come from its small steps,
 | `rail`, `rail-top`                     | the collapsed column, clear of the traffic lights, and the row it reserves |
 | `popover`, `sheet`                     | overlay widths                                                             |
 
-There is no toolbar height: the page header replaced the toolbar, and it reserves nothing above itself ([ADR 0014](../adr/0014-shell-chrome-rail-header-drag.md)). The `toolbar` token survives only until the views that still ask for it migrate. The smallest control sits below WCAG 2.5.8's target minimum and survives on the spacing exception — targets are always far enough apart that a target circle never overlaps its neighbour; a denser layout uses a larger control.
+There is no toolbar height: the page header replaced the toolbar, and it reserves nothing above itself ([ADR 0014](../adr/0014-shell-chrome-rail-header-drag.md)). The smallest control sits below WCAG 2.5.8's target minimum and survives on the spacing exception — targets are always far enough apart that a target circle never overlaps its neighbour; a denser layout uses a larger control.
 
 One radius scale, no per-view invention:
 
