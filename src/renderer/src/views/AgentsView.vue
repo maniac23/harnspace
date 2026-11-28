@@ -89,7 +89,7 @@
           :data-availability="display"
         >
           <div class="flex flex-col gap-4">
-            <header class="flex items-start gap-3">
+            <header class="flex items-center gap-3">
               <IconTile size="md" tone="raised">
                 <AgentMark :agent="agent.agentId" :size="16" />
               </IconTile>
@@ -120,7 +120,7 @@
                 :data-kind="group.kind"
               >
                 <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                  <h3 class="text-caption uppercase tracking-overline text-ink-subtle">{{ group.plural }}</h3>
+                  <h3 class="ds-overline">{{ group.plural }}</h3>
                   <span class="text-small tabular-nums text-ink-subtle">
                     <span :data-testid="`agent-count-${group.kind}`">{{ countText(agent, group) }}</span>
                     <template v-if="countSuffix(agent, group) !== ''">{{ countSuffix(agent, group) }}</template>

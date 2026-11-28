@@ -102,12 +102,7 @@
         </dl>
 
         <details v-if="entry.canShowSnippet" open class="border-t border-border">
-          <summary
-            class="cursor-pointer px-5 py-3 text-caption uppercase tracking-overline text-ink-subtle"
-            data-testid="mcp-snippet-summary"
-          >
-            JSON snippet
-          </summary>
+          <summary class="ds-overline cursor-pointer px-5 py-3" data-testid="mcp-snippet-summary">JSON snippet</summary>
           <p class="px-5 text-caption text-ink-subtle" data-testid="mcp-snippet-note">
             Normalised view, not a file to paste; envFile contents are not read.
           </p>

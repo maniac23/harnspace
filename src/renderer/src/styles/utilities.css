@@ -11,9 +11,9 @@
   transition-timing-function: var(--ds-ease-enter);
 }
 
-/* Uppercase section labels. The only letter-spaced text in the system. */
+/* Uppercase section labels: the only weight-700 text in the system. */
 @utility ds-overline {
-  font: var(--ds-type-caption);
+  font: var(--ds-type-overline);
   letter-spacing: var(--ds-tracking-overline);
   text-transform: uppercase;
   color: var(--ds-text-subtle);

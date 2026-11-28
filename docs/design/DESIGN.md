@@ -102,10 +102,11 @@ System families only, because the app is offline by acceptance criterion: the UI
 | `base`        | the default: rows, labels, controls |
 | `base-medium` | row names, active navigation        |
 | `small`       | metadata, hints                     |
-| `caption`     | chips, uppercase section labels     |
+| `caption`     | chips, metadata                     |
+| `overline`    | uppercase section labels            |
 | `mono`        | paths, hashes, file sizes           |
 
-Each step carries its weight from the token, so a title renders as a title wherever the step is used, not only on an `<h1>`. The heaviest weight is reserved for titles and section headers, never for a row. Numbers a user compares — counts, file sizes, hashes — use `tabular-nums`. Uppercase captions carry `tracking-overline`; nothing else is letter-spaced.
+Each step carries its weight from the token, so a title renders as a title wherever the step is used, not only on an `<h1>`. The heaviest weight is reserved for titles and section headers, never for a row; the `overline` section label carries it. Numbers a user compares — counts, file sizes, hashes — use `tabular-nums`. Uppercase section labels use `overline`; uppercase captions carry `tracking-overline`, and nothing else is letter-spaced.
 
 ## Space, size, radius
 

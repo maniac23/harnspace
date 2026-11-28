@@ -1,7 +1,7 @@
 <template>
   <dl class="grid grid-cols-3 gap-4" aria-label="Scan counts" data-testid="setup-scan-counts">
     <div v-for="kind in RESOURCE_KINDS" :key="kind" class="flex flex-col gap-1">
-      <dt class="text-caption uppercase tracking-overline text-ink-muted">{{ RESOURCE_KIND_PLURALS[kind] }}</dt>
+      <dt class="text-overline uppercase tracking-overline text-ink-muted">{{ RESOURCE_KIND_PLURALS[kind] }}</dt>
       <dd class="font-mono text-title-2 tabular-nums text-ink" :data-testid="`setup-scan-count-${kind}`">
         {{ counts[kind] ?? '—' }}
       </dd>

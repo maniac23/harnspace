@@ -11,7 +11,7 @@
       role="menu"
       aria-label="Install into an agent"
     >
-      <p class="px-3 pt-2 pb-3 text-caption tracking-overline text-ink-subtle uppercase">Install into</p>
+      <p class="ds-overline px-3 pt-2 pb-3">Install into</p>
       <InstallTargetList :targets="menu.targets" test-id="install-target" @select="choose" />
     </div>
   </div>

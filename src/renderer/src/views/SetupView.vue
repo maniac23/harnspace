@@ -89,7 +89,7 @@
 
               <div class="flex flex-col gap-3">
                 <section v-for="group in agent.groups" :key="group.kind">
-                  <h3 class="text-caption uppercase tracking-overline text-ink-subtle">{{ group.plural }}</h3>
+                  <h3 class="ds-overline">{{ group.plural }}</h3>
                   <ul class="mt-1.5">
                     <li
                       v-for="path in group.paths"

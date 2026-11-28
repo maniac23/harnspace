@@ -84,7 +84,7 @@
               <thead>
                 <tr class="border-b border-border">
                   <th scope="col" class="px-5 py-3 text-left align-bottom">
-                    <span class="text-caption font-medium uppercase tracking-overline text-ink-muted">Server</span>
+                    <span class="text-overline uppercase tracking-overline text-ink-muted">Server</span>
                   </th>
                   <th
                     v-for="column in surface.columns"
@@ -117,7 +117,7 @@
                     </span>
                   </th>
                   <th scope="col" class="px-3 py-3 text-left align-bottom">
-                    <span class="text-caption font-medium uppercase tracking-overline text-ink-muted">Status</span>
+                    <span class="text-overline uppercase tracking-overline text-ink-muted">Status</span>
                   </th>
                 </tr>
               </thead>

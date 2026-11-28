@@ -96,6 +96,9 @@
   --text-caption: var(--ds-type-caption-size);
   --text-caption--line-height: var(--ds-type-caption-line-height);
   --text-caption--font-weight: var(--ds-type-caption-weight);
+  --text-overline: var(--ds-type-overline-size);
+  --text-overline--line-height: var(--ds-type-overline-line-height);
+  --text-overline--font-weight: var(--ds-type-overline-weight);
   --text-mono: var(--ds-type-mono-size);
   --text-mono--line-height: var(--ds-type-mono-line-height);
   --text-mono--font-weight: var(--ds-type-mono-weight);

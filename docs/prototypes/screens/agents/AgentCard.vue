@@ -1,7 +1,7 @@
 <template>
   <Card>
     <div class="flex flex-col gap-4" :data-agent-id="agent.id" :data-availability="display">
-      <header class="flex items-start gap-3">
+      <header class="flex items-center gap-3">
         <IconTile size="md" tone="raised">
           <AgentGlyph :agent="agent.id" :size="16" />
         </IconTile>
@@ -31,7 +31,7 @@
           :data-kind="kind.kind"
         >
           <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <h3 class="text-caption uppercase tracking-overline text-ink-subtle">
+            <h3 class="ds-overline">
               {{ RESOURCE_KIND_PLURALS[kind.kind] }}
             </h3>
             <span class="text-small tabular-nums text-ink-subtle" :data-count="kind.kind">

@@ -26,7 +26,7 @@
 
       <div class="flex flex-col gap-1 p-2" role="listbox" aria-label="Commands">
         <template v-for="group in GROUPS" :key="group.label">
-          <p class="px-3 pt-2 pb-1 text-caption tracking-overline text-ink-subtle uppercase">{{ group.label }}</p>
+          <p class="ds-overline px-3 pt-2 pb-1">{{ group.label }}</p>
           <div
             v-for="command in group.commands"
             :key="command.label"

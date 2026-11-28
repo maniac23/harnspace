@@ -40,7 +40,7 @@
               class="border-t border-border pt-3 first:border-t-0 first:pt-0"
               :data-kind="kind.kind"
             >
-              <h3 class="text-caption uppercase tracking-overline text-ink-subtle">
+              <h3 class="ds-overline">
                 {{ RESOURCE_KIND_PLURALS[kind.kind] }}
               </h3>
               <ul class="mt-1.5">

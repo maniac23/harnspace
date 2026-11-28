@@ -99,7 +99,7 @@
         <GuideSection
           id="type"
           title="Typography"
-          note="System UI and mono families. The heaviest weight is reserved for titles."
+          note="System UI and mono families. The heaviest weight is reserved for titles and section labels."
         >
           <div class="rounded-card border border-border bg-surface">
             <div
@@ -113,7 +113,7 @@
               </div>
               <p
                 class="min-w-0 truncate text-ink"
-                :class="step.name === 'caption' ? 'uppercase tracking-overline' : ''"
+                :class="step.name === 'overline' ? 'uppercase tracking-overline' : ''"
                 :style="{ font: `var(--ds-type-${step.name})` }"
               >
                 {{ step.sample }}
@@ -661,7 +661,8 @@ const typeSteps = [
   { name: 'base', role: 'rows, labels, controls', sample: 'Git Workflow' },
   { name: 'base-medium', role: 'row names, active nav', sample: 'React Best Practices' },
   { name: 'small', role: 'metadata, hints', sample: 'Claude Code · Codex' },
-  { name: 'caption', role: 'chips, overlines', sample: 'INSTALLATIONS' },
+  { name: 'caption', role: 'chips, metadata', sample: 'Managed' },
+  { name: 'overline', role: 'uppercase section labels', sample: 'Installations' },
   { name: 'mono', role: 'paths and hashes', sample: '~/.claude/skills/deploy' },
 ]
 
