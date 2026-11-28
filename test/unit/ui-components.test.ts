@@ -372,6 +372,16 @@ describe('the rail', () => {
     expect(nav.classes()).toContain('mt-4')
   })
 
+  it('gives each group air above and below its label', () => {
+    const wrapper = mountWith(SidebarGroup, {
+      props: { label: 'Inventory' },
+      slots: { default: '<div>Row</div>' },
+    })
+
+    expect(wrapper.classes()).toContain('pb-4')
+    expect(wrapper.get('p').classes()).toContain('pb-1.5')
+  })
+
   it('keeps the label in the accessibility tree in the rail', async () => {
     const wrapper = await mountShell()
     const sidebar = useSidebarStore()

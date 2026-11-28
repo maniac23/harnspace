@@ -1,7 +1,7 @@
 <template>
-  <div class="pb-3">
+  <div class="pb-4">
     <p
-      class="ds-overline ds-sidebar-fade"
+      class="ds-overline ds-sidebar-fade pb-1.5"
       :class="[isContentShown ? 'px-2.5' : 'sr-only', isLabelPainted ? 'opacity-100' : 'opacity-0']"
     >
       {{ label }}
