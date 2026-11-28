@@ -1,14 +1,16 @@
 #!/usr/bin/env node
 // Mechanical repo rules that ESLint cannot express: one folder per component,
-// no `index.ts` barrel, every dependency pinned to an exact version, and no
-// arbitrary Tailwind value outside the vendored registry. Run by `pnpm lint`,
-// so the pre-commit hook and CI get it for free.
+// no `index.ts` barrel, every dependency pinned to an exact version, no
+// arbitrary Tailwind value outside the vendored registry, and no token read in
+// a class attribute. Run by `pnpm lint`, so the pre-commit hook and CI get it
+// for free.
 //
 // A barrel is cheap to add and invisible in review; a case-only folder rename
 // that git records wrongly checks out as two directories on Linux; a caret
 // version looks harmless and installs differently next week; `tracking-[0.06em]`
-// reads like a value but is a second source of truth beside tokens.json. All
-// four are mechanical, so all four are checked here rather than trusted to a
+// reads like a value but is a second source of truth beside tokens.json; and
+// `h-(--ds-space-1)` reads like a token while skipping the file that maps it.
+// All five are mechanical, so all five are checked here rather than trusted to a
 // reviewer.
 
 import { readFileSync, readdirSync, statSync } from 'node:fs'
@@ -20,6 +22,7 @@ const VENDORED_UI = join(RENDERER, 'components', 'ui')
 const BARREL = /^index\.(ts|js|vue)$/
 const EXACT_VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/
 const ARBITRARY_UTILITY = /[a-z][a-z0-9-]*-\[[^\]]+\]/g
+const TOKEN_READ = /[a-z][a-z0-9-]*-\(--[a-z0-9-]+\)/g
 const CLASS_ATTRIBUTE = /\s:?class="([^"]*)"/g
 
 const failures = []
@@ -69,33 +72,60 @@ walk(COMPONENTS)
 checkDependencyPins()
 
 /**
- * `DESIGN.md`: values live in `tokens.json` and nowhere else. A
- * Tailwind arbitrary value is a value restated in a class attribute, where no
- * test and no token change can reach it. Vendored registry components are
- * excluded: their arbitrary values are the registry's, not this repo's.
+ * Two rules read class attributes, and each names its own failure.
+ *
+ * `DESIGN.md`: values live in `tokens.json` and nowhere else. A Tailwind
+ * arbitrary value is a value restated in a class attribute, where no test and
+ * no token change can reach it. Vendored registry components are excluded:
+ * their arbitrary values are the registry's, not this repo's.
+ *
+ * `components.md`: a token is reached through `theme.css`, so a class names a
+ * utility rather than spelling the variable. `h-(--ds-space-1)` compiles like
+ * any token-mapped step and reads like one, which is why it survives review;
+ * the registry exemption does not cover it, because the token it names is this
+ * repo's, not the registry's.
  */
-const checkArbitraryValues = (directory) => {
+const CLASS_RULES = [
+  {
+    pattern: ARBITRARY_UTILITY,
+    vendoredExempt: true,
+    failure: (path, line, utility) =>
+      `no arbitrary value: ${path}:${line} — "${utility}" belongs in src/tokens/tokens.json`,
+  },
+  {
+    pattern: TOKEN_READ,
+    vendoredExempt: false,
+    failure: (path, line, utility) =>
+      `no token read: ${path}:${line} — "${utility}" names a variable; map it in theme.css`,
+  },
+]
+
+const checkClassAttributes = (directory, vendored = false) => {
   for (const entry of readdirSync(directory)) {
     const path = join(directory, entry)
     const stats = statSync(path)
 
     if (stats.isDirectory()) {
-      if (path !== VENDORED_UI) checkArbitraryValues(path)
+      checkClassAttributes(path, vendored || path === VENDORED_UI)
       continue
     }
     if (!entry.endsWith('.vue')) continue
 
     const source = readFileSync(path, 'utf8')
     for (const attribute of source.matchAll(CLASS_ATTRIBUTE)) {
-      for (const utility of attribute[1].matchAll(ARBITRARY_UTILITY)) {
-        const line = source.slice(0, attribute.index + attribute[0].indexOf(attribute[1])).split('\n').length
-        failures.push(`no arbitrary value: ${path}:${line} — "${utility[0]}" belongs in src/tokens/tokens.json`)
+      const line = source.slice(0, attribute.index + attribute[0].indexOf(attribute[1])).split('\n').length
+
+      for (const rule of CLASS_RULES) {
+        if (vendored && rule.vendoredExempt) continue
+        for (const utility of attribute[1].matchAll(rule.pattern)) {
+          failures.push(rule.failure(path, line, utility[0]))
+        }
       }
     }
   }
 }
 
-checkArbitraryValues(RENDERER)
+checkClassAttributes(RENDERER)
 
 if (failures.length > 0) {
   console.error(`structure:\n  ${failures.join('\n  ')}`)
@@ -103,5 +133,5 @@ if (failures.length > 0) {
 }
 
 console.log(
-  `structure: ${COMPONENTS} is clean, no arbitrary values outside components/ui, and every dependency is pinned`,
+  `structure: ${COMPONENTS} is clean, no arbitrary values outside components/ui, no token reads in class attributes, and every dependency is pinned`,
 )

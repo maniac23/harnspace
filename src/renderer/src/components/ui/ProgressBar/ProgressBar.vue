@@ -1,5 +1,5 @@
 <template>
-  <span class="ds-progress-bar block h-(--ds-space-1) w-full rounded-pill bg-accent" aria-hidden="true" />
+  <span class="ds-progress-bar block w-full rounded-pill bg-accent" aria-hidden="true" />
 </template>
 
 <script setup lang="ts">

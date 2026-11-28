@@ -89,8 +89,11 @@
  * The one infinite animation the system permits: an indeterminate scan or
  * write. The duration token is zeroed under reduced motion, which leaves the
  * rule painted still; the caller's status text already carries the state.
+ * The rule's height is here rather than in the class list: the caller sets how
+ * wide it runs, and the one measurement stays a token read inside a stylesheet.
  */
 @utility ds-progress-bar {
+  height: var(--ds-space-1);
   animation: ds-progress-pulse var(--ds-motion-indeterminate) var(--ds-ease-enter) infinite;
 }
 
