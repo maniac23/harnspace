@@ -67,6 +67,7 @@ interface BridgeCalls {
   readonly startScan: ReturnType<typeof vi.fn>
   readonly resetIndex: ReturnType<typeof vi.fn>
   readonly copySnapshot: ReturnType<typeof vi.fn>
+  readonly reveal: ReturnType<typeof vi.fn>
 }
 
 const calls: BridgeCalls = {
@@ -74,6 +75,7 @@ const calls: BridgeCalls = {
   startScan: vi.fn(),
   resetIndex: vi.fn(),
   copySnapshot: vi.fn(),
+  reveal: vi.fn(),
 }
 
 const mounted: VueWrapper[] = []
@@ -99,12 +101,14 @@ beforeEach(() => {
   calls.startScan.mockReset().mockResolvedValue({ ok: true, data: null })
   calls.resetIndex.mockReset().mockResolvedValue({ ok: true, data: null })
   calls.copySnapshot.mockReset().mockResolvedValue({ ok: true, data: null })
+  calls.reveal.mockReset().mockResolvedValue({ ok: true, data: null })
 
   vi.stubGlobal('agentHub', {
     app: { resetIndex: calls.resetIndex },
     settings: { set: calls.setSettings },
     scan: { start: calls.startScan },
     diagnostics: { copySnapshot: calls.copySnapshot },
+    system: { reveal: calls.reveal },
   })
 })
 
@@ -119,16 +123,35 @@ describe('Settings → General', () => {
 
     expect(router.currentRoute.value.fullPath).toBe('/settings/general')
     expect(wrapper.get('[data-testid="settings-general"]')).toBeDefined()
-    expect(wrapper.findAll('[data-testid="settings-theme-option"]')).toHaveLength(3)
+    expect(wrapper.get('[data-testid="settings-theme"]').findAll('option')).toHaveLength(3)
     expect(wrapper.get('[data-testid="settings-rescan"]').text()).toContain('Rescan')
     expect(wrapper.get('[data-testid="settings-reset"]').text()).toContain('Reset index')
+  })
+
+  it('orders the Settings nav and marks the current section', async () => {
+    const { wrapper } = await mountAt('/settings/general')
+
+    const links = wrapper.findAll('[data-testid="settings-nav-link"]')
+    expect(links.map((link) => link.attributes('data-section'))).toEqual(['general', 'agents', 'backups', 'about'])
+    expect(links[0]?.attributes('aria-current')).toBe('page')
+    expect(links[0]?.classes()).toContain('bg-accent-tint')
+    expect(links[0]?.classes()).toContain('text-base-medium')
+  })
+
+  it('reveals the shared skills folder in Finder', async () => {
+    const { wrapper } = await mountAt('/settings/general')
+
+    await wrapper.get('[data-testid="settings-reveal-skills"]').trigger('click')
+    await flushPromises()
+
+    expect(calls.reveal).toHaveBeenCalledWith({ kind: 'source', agentId: 'codex', sourceId: 'skills-native' })
   })
 
   it('writes the theme and reflects the pushed choice', async () => {
     const { wrapper, router } = await mountAt('/settings/general')
     const store = useAppStateStore()
 
-    await wrapper.get('[data-theme-value="dark"] input').setValue(true)
+    await wrapper.get('[data-testid="settings-theme"]').setValue('dark')
     await flushPromises()
 
     expect(calls.setSettings).toHaveBeenCalledWith({ theme: 'dark' })
@@ -137,19 +160,18 @@ describe('Settings → General', () => {
     store.ingest(appState({ revision: 2, settings: { theme: 'dark', agentSelection: [...AGENT_IDS] } }))
     await flushPromises()
 
-    expect((wrapper.get('[data-theme-value="dark"] input').element as HTMLInputElement).checked).toBe(true)
+    expect((wrapper.get('[data-testid="settings-theme"]').element as HTMLSelectElement).value).toBe('dark')
   })
 
   it('restores the pushed theme when the write is refused', async () => {
     calls.setSettings.mockResolvedValue({ ok: false, error: { code: 'internal' } })
     const { wrapper } = await mountAt('/settings/general')
 
-    await wrapper.get('[data-theme-value="dark"] input').setValue(true)
+    await wrapper.get('[data-testid="settings-theme"]').setValue('dark')
     await flushPromises()
 
     expect(wrapper.get('[data-testid="settings-theme-error"]').text()).toContain('could not be saved')
-    expect((wrapper.get('[data-theme-value="dark"] input').element as HTMLInputElement).checked).toBe(false)
-    expect((wrapper.get('[data-theme-value="system"] input').element as HTMLInputElement).checked).toBe(true)
+    expect((wrapper.get('[data-testid="settings-theme"]').element as HTMLSelectElement).value).toBe('system')
   })
 
   it('rescans from Settings and explains a refusal while a write or scan runs', async () => {
@@ -248,13 +270,34 @@ describe('Settings → Agents', () => {
     expect(wrapper.text()).toContain('without a restart')
     expect(wrapper.text()).toContain('never read')
   })
+
+  it('says where an empty selection is fixed', async () => {
+    const { wrapper } = await mountAt(
+      '/settings/agents',
+      appState({ settings: { theme: 'system', agentSelection: [] } }),
+    )
+
+    expect(wrapper.get('[data-testid="settings-no-agents"]').text()).toContain('No agents are selected')
+    expect(wrapper.get('[data-testid="settings-no-agents"]').text()).toContain('Select at least one agent below')
+  })
+
+  it('names the agents whose skills are read-only', async () => {
+    const { wrapper } = await mountAt('/settings/agents')
+
+    const notice = wrapper.get('[data-testid="settings-read-only"]').text()
+    expect(notice).toContain('Read-only agents')
+    expect(notice).toContain('Cursor')
+    expect(notice).toContain('Copilot')
+    expect(notice).toContain('never changes them')
+  })
 })
 
 describe('Settings → About', () => {
   it('shows the version, Run setup again and Copy diagnostics', async () => {
     const { wrapper } = await mountAt('/settings/about')
 
-    expect(wrapper.get('[data-testid="about-version"]').text()).toContain('Version 1.2.3')
+    expect(wrapper.get('[data-testid="about-version"]').text()).toContain('Version')
+    expect(wrapper.get('[data-testid="about-version"]').text()).toContain('1.2.3')
     expect(wrapper.get('[data-testid="about-run-setup"]').text()).toContain('Run setup again')
     expect(wrapper.get('[data-testid="about-copy-diagnostics"]').text()).toContain('Copy diagnostics')
   })

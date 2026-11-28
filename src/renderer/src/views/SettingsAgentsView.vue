@@ -1,58 +1,63 @@
 <template>
-  <main class="flex min-h-screen flex-col bg-canvas" data-testid="settings-agents">
-    <header
-      class="flex h-(--ah-size-toolbar) shrink-0 items-center gap-(--ah-space-5) border-b border-border px-(--ah-space-6)"
-    >
-      <h1 class="text-title-3 text-text">Agents</h1>
-      <span class="flex-1" />
-      <SettingsNav />
-    </header>
+  <main class="flex min-h-0 flex-1 flex-col bg-canvas" data-testid="settings-agents">
+    <div class="mx-auto flex w-full max-w-3xl flex-col gap-6 px-8 pt-8 pb-12">
+      <PageHeader title="Agents">
+        <template #description>
+          Every available agent starts selected. A deselected agent is never read and contributes nothing to any count;
+          this is a filter, not a migration. Re-enabling one reads it again on the next scan, without a restart.
+        </template>
+        <template #actions>
+          <SettingsNav />
+        </template>
+      </PageHeader>
 
-    <div class="mx-auto flex w-full max-w-3xl flex-col gap-(--ah-space-6) px-(--ah-space-9) py-(--ah-space-9)">
-      <p class="max-w-3xl text-body text-text-muted">
-        Every available agent starts selected. A deselected agent is never read and contributes nothing to any count;
-        this is a filter, not a migration. Re-enabling one reads it again on the next scan, without a restart.
-      </p>
+      <Notice v-if="store.hasNoSelectedAgents" data-testid="settings-no-agents">
+        <span class="font-medium">No agents are selected.</span> Agent Hub reads only the agents you select. With none
+        selected nothing is read. Select at least one agent below to start reading it.
+      </Notice>
 
-      <fieldset class="flex flex-col gap-(--ah-space-3)">
-        <legend class="mb-(--ah-space-2) text-caption uppercase tracking-overline text-text-muted">
-          Agents to scan
-        </legend>
-        <label
-          v-for="agent in store.agents.agents"
-          :key="agent.agentId"
-          class="flex items-start gap-(--ah-space-4) rounded-lg border border-border bg-surface p-(--ah-space-5)"
-          :class="isUnavailable(agent) ? 'opacity-60' : ''"
-          data-testid="settings-agent-choice"
-          :data-agent-id="agent.agentId"
-        >
-          <input
-            type="checkbox"
-            class="mt-(--ah-space-1) size-(--ah-space-4)"
-            :checked="isSelected(agent.agentId)"
-            :disabled="isUnavailable(agent) && !isSelected(agent.agentId)"
-            data-testid="settings-agent-toggle"
-            @change="toggleAgent(agent.agentId, $event)"
-          />
-          <span class="flex min-w-0 flex-1 flex-col gap-(--ah-space-1)">
-            <span class="flex items-baseline gap-(--ah-space-3)">
-              <span class="text-base-medium text-text" data-testid="settings-agent-name">{{ agent.name }}</span>
-              <span
-                class="text-small text-text-subtle"
-                data-testid="settings-agent-availability"
-                :data-availability="agentAvailabilityOf(agent)"
-              >
-                {{ AGENT_AVAILABILITY_LABELS[agentAvailabilityOf(agent)] }}
+      <Card>
+        <div class="divide-y divide-border">
+          <FormRow
+            v-for="agent in store.agents.agents"
+            :key="agent.agentId"
+            :label="agent.name"
+            :class="isUnavailable(agent) ? 'opacity-60' : ''"
+            data-testid="settings-agent-row"
+            :data-agent-id="agent.agentId"
+            :data-availability="agentAvailabilityOf(agent)"
+          >
+            <template #hint>
+              <span class="flex flex-wrap items-baseline gap-x-2">
+                <span data-testid="settings-agent-availability" :data-availability="agentAvailabilityOf(agent)">
+                  {{ AGENT_AVAILABILITY_LABELS[agentAvailabilityOf(agent)] }}
+                </span>
+                <span aria-hidden="true">·</span>
+                <span>Skills {{ skillCapabilityLabelOf(agent.agentId) }}</span>
               </span>
-            </span>
-            <code class="break-all font-mono text-mono text-text-subtle" data-testid="settings-agent-path">
-              {{ rootPathsOf(agent.agentId) }}
-            </code>
-          </span>
-        </label>
-      </fieldset>
+              <code
+                class="mt-1 block break-all font-mono text-caption text-ink-subtle"
+                data-testid="settings-agent-path"
+              >
+                {{ rootPathsOf(agent.agentId) }}
+              </code>
+            </template>
 
-      <p v-if="store.isScanning" class="text-small text-text-muted" data-testid="settings-agents-scanning">
+            <input
+              type="checkbox"
+              class="size-4 accent-accent"
+              :checked="isSelected(agent.agentId)"
+              :disabled="isUnavailable(agent) && !isSelected(agent.agentId)"
+              :aria-label="`Scan ${agent.name}`"
+              data-testid="settings-agent-toggle"
+              :data-agent-id="agent.agentId"
+              @change="toggleAgent(agent.agentId, $event)"
+            />
+          </FormRow>
+        </div>
+      </Card>
+
+      <p v-if="store.isScanning" class="text-small text-ink-muted" data-testid="settings-agents-scanning">
         Reading the new selection now. Counts and statuses update when the scan finishes.
       </p>
       <p
@@ -63,10 +68,16 @@
       >
         {{ selectionError }}
       </p>
-      <p v-if="noAgentsFound" class="text-small text-text-muted" data-testid="settings-no-agents">
+      <p v-if="noAgentsFound" class="text-small text-ink-muted" data-testid="settings-agents-none-found">
         None of the five agents were found on this Mac. The Dashboard explains the empty inventory; launching an agent
         once followed by a rescan is enough to bring it in.
       </p>
+
+      <Notice v-if="readOnlyAgents.length > 0" tone="neutral" data-testid="settings-read-only">
+        <span class="font-medium">Read-only agents.</span> {{ joinNames(readOnlyAgents) }}
+        {{ readOnlyAgents.length === 1 ? 'is' : 'are' }} read-only for skills — Agent Hub has no writer for their
+        skills, so it lists them and never changes them. Every agent’s plugins and MCP servers are read-only too.
+      </Notice>
     </div>
   </main>
 </template>
@@ -74,10 +85,24 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 
+import type { SkillCapability } from '../../../shared/adapters/types'
 import type { AgentId } from '../../../shared/agents'
 import { writeSettings } from '../bridge/client'
 import SettingsNav from '../components/SettingsNav/SettingsNav.vue'
-import { type AgentRow, agentAvailabilityOf, AGENT_AVAILABILITY_LABELS, hasNoAvailableAgents } from '../derive/agents'
+import Card from '../components/ui/Card/Card.vue'
+import FormRow from '../components/ui/FormRow/FormRow.vue'
+import Notice from '../components/ui/Notice/Notice.vue'
+import PageHeader from '../components/ui/PageHeader/PageHeader.vue'
+import {
+  agentAvailabilityOf,
+  AGENT_AVAILABILITY_LABELS,
+  agentDescriptorOf,
+  agentDescriptorsInOrder,
+  agentProseName,
+  type AgentRow,
+  hasNoAvailableAgents,
+} from '../derive/agents'
+import { joinNames } from '../derive/names'
 import { useAppStateStore } from '../stores/app-state'
 
 /**
@@ -89,16 +114,35 @@ import { useAppStateStore } from '../stores/app-state'
  */
 const store = useAppStateStore()
 
+const SKILL_CAPABILITY_LABELS: Readonly<Record<SkillCapability, string>> = {
+  none: 'Not read',
+  read: 'Read only',
+  'read+write': 'Read and write',
+}
+
 const selectionError = ref<string | undefined>()
 
 const isSelected = (agentId: AgentId): boolean => (store.state?.settings.agentSelection ?? []).includes(agentId)
 
 const isUnavailable = (agent: AgentRow): boolean => agentAvailabilityOf(agent) === 'unavailable'
 
+const skillCapabilityLabelOf = (agentId: AgentId): string => {
+  const capability = agentDescriptorOf(store.state?.adapters ?? [], agentId)?.capabilities.skill
+  return capability === undefined ? 'Unknown' : SKILL_CAPABILITY_LABELS[capability]
+}
+
 const rootPathsOf = (agentId: AgentId): string => {
-  const descriptor = store.state?.adapters.find((candidate) => candidate.agentId === agentId)
+  const descriptor = agentDescriptorOf(store.state?.adapters ?? [], agentId)
   return descriptor === undefined ? 'No path is declared' : descriptor.rootPath.join(' · ')
 }
+
+/** A read-only skill source has no writer, so the notice names the agents it applies to. */
+const readOnlyAgents = computed<readonly string[]>(() => {
+  const adapters = store.state?.adapters ?? []
+  return agentDescriptorsInOrder(adapters)
+    .filter((adapter) => adapter.capabilities.skill === 'read')
+    .map((adapter) => agentProseName(adapters, adapter.agentId))
+})
 
 const noAgentsFound = computed(() => hasNoAvailableAgents(store.agents))
 

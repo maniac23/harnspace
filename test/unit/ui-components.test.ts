@@ -138,6 +138,20 @@ describe('fields', () => {
     expect(wrapper.emitted('update:modelValue')?.[0]).toEqual(['b'])
   })
 
+  it('FormRow lets a caller split the label without losing its typography', () => {
+    const wrapper = mountWith(FormRow, {
+      slots: {
+        label: '<span data-testid="operation">Remove</span><span data-testid="resource">deploy</span>',
+        default: '<span />',
+      },
+    })
+
+    const label = wrapper.get('p')
+    expect(label.classes()).toContain('text-base')
+    expect(label.get('[data-testid="operation"]').text()).toBe('Remove')
+    expect(label.get('[data-testid="resource"]').text()).toBe('deploy')
+  })
+
   it('SearchField is v-model-able and shows its shortcut', async () => {
     const wrapper = mountWith(SearchField, {
       props: { modelValue: '', placeholder: 'Search skills', shortcut: '⌘K' },

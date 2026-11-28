@@ -88,6 +88,19 @@ describe('the renderer store', () => {
     )
   })
 
+  it('reports an empty agent selection before and after the first push', () => {
+    const store = useAppStateStore()
+
+    expect(store.hasNoSelectedAgents).toBe(true)
+
+    store.ingest(stateAt(1))
+    expect(store.hasNoSelectedAgents).toBe(false)
+
+    const empty = stateAt(2)
+    store.ingest({ ...empty, settings: { ...empty.settings, agentSelection: [] } })
+    expect(store.hasNoSelectedAgents).toBe(true)
+  })
+
   it('derives counts and availability from the scan, and zeroes before one arrives', () => {
     const store = useAppStateStore()
 

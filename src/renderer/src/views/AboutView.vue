@@ -1,56 +1,60 @@
 <template>
-  <main class="flex min-h-screen flex-col bg-canvas" data-testid="about">
-    <header
-      class="flex h-(--ah-size-toolbar) shrink-0 items-center gap-(--ah-space-5) border-b border-border px-(--ah-space-6)"
-    >
-      <h1 class="text-title-3 text-text">About</h1>
-      <span class="flex-1" />
-      <SettingsNav />
-    </header>
+  <main class="flex min-h-0 flex-1 flex-col bg-canvas" data-testid="about">
+    <div class="mx-auto flex w-full max-w-3xl flex-col gap-6 px-8 pt-8 pb-12">
+      <PageHeader title="About">
+        <template #description>Version, diagnostics and the first-run disclosure.</template>
+        <template #actions>
+          <SettingsNav />
+        </template>
+      </PageHeader>
 
-    <div class="mx-auto flex w-full max-w-3xl flex-col gap-(--ah-space-8) px-(--ah-space-9) py-(--ah-space-9)">
-      <section class="flex flex-col gap-(--ah-space-3)">
-        <h2 class="text-title-2 text-text">Agent Hub</h2>
-        <p class="font-mono text-mono text-text-subtle" data-testid="about-version">
-          Version {{ store.appVersion ?? 'unknown' }}
-        </p>
-        <p class="text-body text-text-muted">
-          Setup is the first-run disclosure: the folders Agent Hub reads, which agents are scanned, the theme, and one
-          scan. Running it again re-reads the disclosure and changes nothing on disk; completion is already recorded and
-          stays recorded.
-        </p>
-        <div>
-          <Button as-child variant="secondary" data-testid="about-run-setup">
-            <RouterLink to="/setup/1?restart=1">Run setup again</RouterLink>
-          </Button>
-        </div>
-      </section>
+      <Card>
+        <div class="divide-y divide-border">
+          <FormRow label="Version" hint="Agent Hub" data-testid="about-version">
+            <span class="font-mono text-mono text-ink-muted">{{ store.appVersion ?? 'unknown' }}</span>
+          </FormRow>
 
-      <section
-        class="flex flex-col gap-(--ah-space-3) border-t border-border pt-(--ah-space-7)"
-        aria-labelledby="about-diagnostics-heading"
-      >
-        <h2 id="about-diagnostics-heading" class="text-title-2 text-text">Diagnostics</h2>
-        <p class="text-body text-text-muted">
-          Copy diagnostics puts the app's versions, this session's state and scan summary, failed writes and the last
-          500 lines of the local log on the clipboard. The log lives at
-          <code class="font-mono text-mono text-text-subtle">~/Library/Logs/Agent Hub/main.log</code>, is bounded and
-          rotated, and nothing leaves this Mac. There is no diagnostics screen and no setting to change any of this.
-        </p>
-        <div class="flex items-center gap-(--ah-space-4)">
-          <Button variant="secondary" data-testid="about-copy-diagnostics" @click="copy"> Copy diagnostics </Button>
-          <span v-if="copied === 'diagnostics'" class="text-small text-text-muted" data-testid="about-copy-feedback">
-            Copied to the clipboard.
-          </span>
-          <span
-            v-else-if="copyError !== undefined"
-            class="text-small text-status-broken"
-            data-testid="about-copy-error"
+          <FormRow label="Diagnostics">
+            <template #hint>
+              Copy diagnostics puts the app's versions, this session's state and scan summary, failed writes and the
+              last 500 lines of the local log on the clipboard. The log lives at
+              <code class="font-mono text-mono text-ink-subtle">~/Library/Logs/Agent Hub/main.log</code>, is bounded and
+              rotated, and nothing leaves this Mac. There is no diagnostics screen and no setting to change any of this.
+            </template>
+
+            <div class="flex flex-col items-end gap-1.5">
+              <Button variant="secondary" size="lg" data-testid="about-copy-diagnostics" @click="copy">
+                Copy diagnostics
+              </Button>
+              <p
+                v-if="copied === 'diagnostics'"
+                class="text-small text-ink-muted"
+                role="status"
+                data-testid="about-copy-feedback"
+              >
+                Copied to the clipboard.
+              </p>
+              <p
+                v-else-if="copyError !== undefined"
+                class="text-small text-status-broken"
+                role="alert"
+                data-testid="about-copy-error"
+              >
+                {{ copyError }}
+              </p>
+            </div>
+          </FormRow>
+
+          <FormRow
+            label="Setup"
+            hint="The first-run disclosure: the folders Agent Hub reads, which agents are scanned, the theme, and one scan. Running it again changes nothing on disk."
           >
-            {{ copyError }}
-          </span>
+            <Button as-child variant="secondary" size="lg" data-testid="about-run-setup">
+              <RouterLink to="/setup/1?restart=1">Run setup again</RouterLink>
+            </Button>
+          </FormRow>
         </div>
-      </section>
+      </Card>
     </div>
   </main>
 </template>
@@ -62,6 +66,9 @@ import { RouterLink } from 'vue-router'
 import { copyDiagnostics } from '../bridge/client'
 import SettingsNav from '../components/SettingsNav/SettingsNav.vue'
 import Button from '../components/ui/Button/Button.vue'
+import Card from '../components/ui/Card/Card.vue'
+import FormRow from '../components/ui/FormRow/FormRow.vue'
+import PageHeader from '../components/ui/PageHeader/PageHeader.vue'
 import { useCopyFeedback } from '../composables/useCopyFeedback'
 import { useAppStateStore } from '../stores/app-state'
 

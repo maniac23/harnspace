@@ -126,6 +126,8 @@ export const useAppStateStore = defineStore('appState', () => {
     return reply
   }
 
+  const hasNoSelectedAgents = computed(() => (state.value?.settings.agentSelection ?? []).length === 0)
+
   /**
    * Both read surfaces share one rule: a selection emptied after the last scan
    * is already known to the renderer, and waiting for the next pass would show
@@ -134,7 +136,7 @@ export const useAppStateStore = defineStore('appState', () => {
   const withEmptySelection = <Surface extends { readonly kind: string }>(
     surface: Surface,
   ): Surface | { readonly kind: 'no-agents' } => {
-    if (surface.kind !== 'no-scan' && state.value?.settings.agentSelection.length === 0) {
+    if (surface.kind !== 'no-scan' && state.value !== null && hasNoSelectedAgents.value) {
       return { kind: 'no-agents' }
     }
     return surface
@@ -215,6 +217,7 @@ export const useAppStateStore = defineStore('appState', () => {
     availableAgentCount,
     appVersion,
     theme,
+    hasNoSelectedAgents,
     skills,
     plugins,
     mcp,

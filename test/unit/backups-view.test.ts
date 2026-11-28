@@ -156,7 +156,7 @@ describe('the Backups screen', () => {
 
     const row = wrapper.get('[data-testid="backup-row"]')
     expect(row.attributes('data-usable')).toBe('true')
-    expect(row.get('[data-testid="backup-usable"]').text()).toBe('Restorable')
+    expect(row.get('[data-testid="backup-usable"]').text()).toBe('Manifest readable')
     expect(row.get('[data-testid="backup-operation"]').text()).toBe('Remove')
     expect(row.text()).toContain('deploy')
     expect(row.get('[data-testid="backup-agent"]').text()).toBe('OpenCode')
@@ -168,13 +168,23 @@ describe('the Backups screen', () => {
     expect(wrapper.get('[data-testid="backups-count"]').text()).toBe('1 backup')
   })
 
+  it('names retention as prunable backups with safety exemptions', async () => {
+    const { wrapper } = await mountBackups()
+
+    expect(wrapper.get('[data-testid="backups-retention"]').text()).toContain(
+      'up to 20 prunable backups; safety exemptions apply',
+    )
+    expect(wrapper.text()).toContain('Never pruned')
+    expect(wrapper.text()).not.toContain('the newest 20 are kept')
+  })
+
   it('lists an unusable manifest rather than hiding it, with only Reveal and Delete', async () => {
     const { wrapper } = await mountBackups(appState([{ id: 'bkp_BROKEN', usable: false }]))
 
     const row = wrapper.get('[data-testid="backup-row"]')
     expect(row.attributes('data-usable')).toBe('false')
     expect(row.get('[data-testid="backup-operation"]').text()).toBe('Unreadable backup')
-    expect(row.get('[data-testid="backup-unusable"]').text()).toBe('Unusable')
+    expect(row.get('[data-testid="backup-unusable"]').text()).toBe('Manifest unreadable')
     expect(row.get('[data-testid="backup-unusable-note"]').text()).toContain('cannot be restored')
     expect(wrapper.find('[data-testid="backup-restore-bkp_BROKEN"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="backup-reveal-bkp_BROKEN"]').exists()).toBe(true)

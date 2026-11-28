@@ -1,166 +1,151 @@
 <template>
-  <main class="flex min-h-screen flex-col bg-canvas" data-testid="settings-general">
-    <header
-      class="flex h-(--ah-size-toolbar) shrink-0 items-center gap-(--ah-space-5) border-b border-border px-(--ah-space-6)"
-    >
-      <h1 class="text-title-3 text-text">General</h1>
-      <span class="flex-1" />
-      <SettingsNav />
-    </header>
+  <main class="flex min-h-0 flex-1 flex-col bg-canvas" data-testid="settings-general">
+    <div class="mx-auto flex w-full max-w-3xl flex-col gap-6 px-8 pt-8 pb-12">
+      <PageHeader title="General">
+        <template #description> Theme and read sources. Preferences apply immediately and are remembered. </template>
+        <template #actions>
+          <SettingsNav />
+        </template>
+      </PageHeader>
 
-    <div class="mx-auto flex w-full max-w-3xl flex-col gap-(--ah-space-8) px-(--ah-space-9) py-(--ah-space-9)">
-      <section class="flex flex-col gap-(--ah-space-4)" aria-labelledby="settings-theme-heading">
-        <div class="flex flex-col gap-(--ah-space-2)">
-          <h2 id="settings-theme-heading" class="text-title-2 text-text">Theme</h2>
-          <p class="text-body text-text-muted">
-            The choice applies immediately and is remembered. System follows the appearance macOS reports.
-          </p>
-        </div>
-
-        <fieldset :key="themeFormKey" class="flex flex-col gap-(--ah-space-3)">
-          <legend class="mb-(--ah-space-2) text-caption uppercase tracking-overline text-text-muted">Appearance</legend>
-          <label
-            v-for="option in THEME_OPTIONS"
-            :key="option.value"
-            class="flex items-start gap-(--ah-space-4) rounded-lg border border-border bg-surface p-(--ah-space-5)"
-            data-testid="settings-theme-option"
-            :data-theme-value="option.value"
+      <Card>
+        <div class="divide-y divide-border">
+          <FormRow
+            label="Theme"
+            hint="Applies immediately and is remembered. System follows the appearance macOS reports."
           >
-            <input
-              type="radio"
-              name="settings-theme"
-              class="mt-(--ah-space-1) size-(--ah-space-4)"
-              :value="option.value"
-              :checked="store.theme === option.value"
-              @change="chooseTheme(option.value)"
-            />
-            <span class="flex flex-col gap-(--ah-space-1)">
-              <span class="text-base-medium text-text">{{ option.label }}</span>
-              <span class="text-small text-text-subtle">{{ option.description }}</span>
-            </span>
-          </label>
-        </fieldset>
+            <div class="w-56">
+              <Select
+                :key="themeFormKey"
+                :model-value="store.theme"
+                aria-label="Theme"
+                data-testid="settings-theme"
+                @update:model-value="chooseTheme"
+              >
+                <option v-for="option in THEME_OPTIONS" :key="option.value" :value="option.value">
+                  {{ option.label }}
+                </option>
+              </Select>
+              <p
+                v-if="themeError !== undefined"
+                class="mt-1.5 text-small text-status-broken"
+                role="alert"
+                data-testid="settings-theme-error"
+              >
+                {{ themeError }}
+              </p>
+            </div>
+          </FormRow>
 
-        <p
-          v-if="themeError !== undefined"
-          class="text-small text-status-broken"
-          role="alert"
-          data-testid="settings-theme-error"
-        >
-          {{ themeError }}
-        </p>
-      </section>
+          <FormRow label="Skills folder" :hint="skillsFolderHint">
+            <Button variant="secondary" size="lg" data-testid="settings-reveal-skills" @click="revealSkillsFolder">
+              Reveal in Finder
+            </Button>
+          </FormRow>
 
-      <section
-        class="flex flex-col gap-(--ah-space-4) border-t border-border pt-(--ah-space-7)"
-        aria-labelledby="settings-rescan-heading"
-      >
-        <div class="flex flex-col gap-(--ah-space-2)">
-          <h2 id="settings-rescan-heading" class="text-title-2 text-text">Rescan</h2>
-          <p class="text-body text-text-muted">
-            Read the selected agents' folders again. A scan and a write never run at the same time, so a rescan started
-            during a write is refused rather than queued.
-          </p>
+          <FormRow label="Rescan">
+            <template #hint>
+              <span v-if="store.isScanning">
+                A pass is in flight. Counts and statuses stay from the last completed scan until it finishes.
+              </span>
+              <span v-else>
+                Counts and statuses are from the last completed scan; a pass in flight is not shown as a result.
+              </span>
+            </template>
+
+            <div v-if="store.isScanning" class="flex flex-col items-end gap-1.5" role="status">
+              <span class="font-medium text-ink" data-testid="settings-scan-status">Scanning…</span>
+              <ProgressBar class="w-32" />
+              <code class="font-mono text-caption text-ink-subtle" data-testid="settings-scan-progress">
+                {{ progressLabel }}
+              </code>
+            </div>
+            <div v-else class="flex flex-col items-end gap-1.5">
+              <Button
+                variant="secondary"
+                size="lg"
+                :disabled="store.hasNoSelectedAgents"
+                data-testid="settings-rescan"
+                @click="rescan"
+              >
+                Rescan now
+              </Button>
+              <p
+                v-if="rescanError !== undefined"
+                class="text-small text-status-broken"
+                role="alert"
+                data-testid="settings-rescan-error"
+              >
+                {{ rescanError }}
+              </p>
+            </div>
+          </FormRow>
         </div>
+      </Card>
 
-        <div class="flex flex-col gap-(--ah-space-4) rounded-lg border border-border bg-surface p-(--ah-space-6)">
-          <template v-if="store.isScanning">
-            <p class="text-base-medium text-text" data-testid="settings-scan-status">Scanning…</p>
-            <progress
-              class="h-(--ah-space-1) w-full accent-accent"
-              :value="progressValue"
-              :max="progressMax"
-              data-testid="settings-scan-progressbar"
+      <section class="flex flex-col gap-3 border-t border-border pt-7" aria-labelledby="settings-reset-heading">
+        <h2 id="settings-reset-heading" class="text-title-2 text-ink">Reset index</h2>
+
+        <Card>
+          <FormRow
+            label="Index"
+            hint="Clearing the index costs rebuild time and nothing else. Managed records, backups and settings are kept, so every status is rebuilt rather than lost, and a fresh scan starts straight away."
+          >
+            <Button
+              v-if="!isConfirmingReset"
+              variant="secondary"
+              size="lg"
+              data-testid="settings-reset"
+              :disabled="isResetting"
+              @click="isConfirmingReset = true"
             >
-              {{ progressLabel }}
-            </progress>
-            <p class="font-mono text-mono text-text-subtle" data-testid="settings-scan-progress">{{ progressLabel }}</p>
-          </template>
-          <template v-else>
-            <p class="text-small text-text-muted" data-testid="settings-scan-note">
-              Counts and statuses are from the last completed scan; a pass in flight is not shown as a result.
-            </p>
-            <Button variant="secondary" size="sm" data-testid="settings-rescan" @click="rescan">Rescan now</Button>
-          </template>
+              Reset index…
+            </Button>
+          </FormRow>
 
           <p
-            v-if="rescanError !== undefined"
-            class="text-small text-status-broken"
-            role="alert"
-            data-testid="settings-rescan-error"
+            v-if="hasReset && !isConfirmingReset"
+            class="border-t border-border pt-4 text-small text-ink-muted"
+            data-testid="settings-reset-done"
           >
-            {{ rescanError }}
-          </p>
-        </div>
-      </section>
-
-      <section
-        class="flex flex-col gap-(--ah-space-4) border-t border-border pt-(--ah-space-7)"
-        aria-labelledby="settings-reset-heading"
-      >
-        <div class="flex flex-col gap-(--ah-space-2)">
-          <h2 id="settings-reset-heading" class="text-title-2 text-text">Reset index</h2>
-          <p class="text-body text-text-muted">
-            Clearing the index costs rebuild time and nothing else. Managed records, backups and settings are kept, so
-            every status is rebuilt rather than lost, and a fresh scan starts straight away.
-          </p>
-        </div>
-
-        <div
-          v-if="!isConfirmingReset"
-          class="flex flex-col gap-(--ah-space-3) rounded-lg border border-border bg-surface p-(--ah-space-6)"
-        >
-          <p v-if="hasReset" class="text-small text-text-muted" data-testid="settings-reset-done">
             The index was rebuilt from the selected agents' folders. Managed records and backups were kept.
           </p>
-          <Button
-            variant="secondary"
-            size="sm"
-            data-testid="settings-reset"
-            :disabled="isResetting"
-            @click="isConfirmingReset = true"
-          >
-            Reset index…
-          </Button>
-        </div>
 
-        <div
-          v-else
-          class="flex flex-col gap-(--ah-space-4) rounded-lg border border-border bg-surface p-(--ah-space-6)"
-        >
-          <p class="text-small text-text" data-testid="settings-reset-confirm-copy">
-            Reset the index now? The derived row is cleared and every selected agent is read again. Managed records,
-            backups and settings are untouched; nothing on disk is deleted.
-          </p>
-          <div class="flex items-center gap-(--ah-space-3)">
-            <Button
-              variant="destructive"
-              size="sm"
-              data-testid="settings-reset-confirm"
-              :disabled="isResetting"
-              @click="reset"
+          <div v-if="isConfirmingReset" class="border-t border-border pt-4">
+            <p class="text-small text-ink" data-testid="settings-reset-confirm-copy">
+              Reset the index now? The derived row is cleared and every selected agent is read again. Managed records,
+              backups and settings are untouched; nothing on disk is deleted.
+            </p>
+            <div class="mt-4 flex justify-end gap-3">
+              <Button
+                variant="ghost"
+                size="lg"
+                data-testid="settings-reset-cancel"
+                :disabled="isResetting"
+                @click="isConfirmingReset = false"
+              >
+                Cancel
+              </Button>
+              <Button
+                variant="destructive"
+                size="lg"
+                data-testid="settings-reset-confirm"
+                :disabled="isResetting"
+                @click="reset"
+              >
+                {{ isResetting ? 'Resetting…' : 'Reset index' }}
+              </Button>
+            </div>
+            <p
+              v-if="resetError !== undefined"
+              class="mt-3 text-small text-status-broken"
+              role="alert"
+              data-testid="settings-reset-error"
             >
-              {{ isResetting ? 'Resetting…' : 'Reset index' }}
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              data-testid="settings-reset-cancel"
-              :disabled="isResetting"
-              @click="isConfirmingReset = false"
-            >
-              Cancel
-            </Button>
+              {{ resetError }}
+            </p>
           </div>
-          <p
-            v-if="resetError !== undefined"
-            class="text-small text-status-broken"
-            role="alert"
-            data-testid="settings-reset-error"
-          >
-            {{ resetError }}
-          </p>
-        </div>
+        </Card>
       </section>
     </div>
   </main>
@@ -171,19 +156,27 @@ import { computed, ref } from 'vue'
 
 import type { IpcErrorCode } from '../../../shared/ipc/envelope'
 import type { Theme } from '../../../shared/ipc/state'
-import { resetIndex, writeSettings } from '../bridge/client'
+import { resetIndex, revealInFinder, writeSettings } from '../bridge/client'
 import SettingsNav from '../components/SettingsNav/SettingsNav.vue'
 import Button from '../components/ui/Button/Button.vue'
-import { agentDisplayName } from '../derive/agents'
+import Card from '../components/ui/Card/Card.vue'
+import FormRow from '../components/ui/FormRow/FormRow.vue'
+import PageHeader from '../components/ui/PageHeader/PageHeader.vue'
+import ProgressBar from '../components/ui/ProgressBar/ProgressBar.vue'
+import Select from '../components/ui/Select/Select.vue'
+import { agentDescriptorsInOrder, agentDisplayName, agentProseName } from '../derive/agents'
+import { joinNames } from '../derive/names'
 import { THEME_OPTIONS } from '../derive/theme'
 import { useAppStateStore } from '../stores/app-state'
 
 /**
- * `renderer-host.md`'s Settings → General: theme, rescan and reset index.
- * Nothing here exports, imports, edits a path or changes retention — those are
- * `scope.md`'s Out list, and their absence is the surface.
+ * `renderer-host.md`'s Settings → General: theme, the shared skills folder,
+ * rescan and reset index. Nothing here exports, imports, edits a path or changes
+ * retention — those are `scope.md`'s Out list, and their absence is the surface.
  */
 const store = useAppStateStore()
+
+const SKILLS_FOLDER_PATH = '~/.agents/skills'
 
 const themeError = ref<string | undefined>()
 const rescanError = ref<string | undefined>()
@@ -193,24 +186,66 @@ const isResetting = ref(false)
 const hasReset = ref(false)
 const resetError = ref<string | undefined>()
 
-/** Remounting the radios restores the pushed choice after a failed write. */
+/** Remounting the select restores the pushed choice after a failed write. */
 const themeFormKey = ref(0)
 
 /** One refusal rule, two screens' copy: a conflict names the other half. */
 const errorCopy = (code: IpcErrorCode, conflict: string, fallback: string): string =>
   code === 'conflict' ? conflict : fallback
 
-const chooseTheme = async (theme: Theme): Promise<void> => {
+const isTheme = (value: string): value is Theme => THEME_OPTIONS.some((option) => option.value === value)
+
+const chooseTheme = async (value: string): Promise<void> => {
+  if (!isTheme(value)) return
+
   themeError.value = undefined
-  const reply = await writeSettings({ theme })
+  const reply = await writeSettings({ theme: value })
   if (reply.ok) return
 
   themeError.value = 'That theme could not be saved. Try again.'
   themeFormKey.value += 1
 }
 
-const progressValue = computed(() => store.scanProgress?.index ?? 0)
-const progressMax = computed(() => store.scanProgress?.total ?? 1)
+/**
+ * `~/.agents/skills` is Codex's native skill source and the shared source the
+ * other agents read, so it is the folder the row names and reveals. The owner
+ * is found in registry order rather than hardcoded, and readers are derived
+ * from the registry, so the label and the reveal target cannot disagree.
+ */
+const skillsFolder = computed(() => {
+  const adapters = store.state?.adapters ?? []
+  const owner = agentDescriptorsInOrder(adapters)
+    .flatMap((adapter) =>
+      adapter.sources
+        .filter((source) => source.kind === 'skill' && source.path === SKILLS_FOLDER_PATH)
+        .map((source) => ({ adapter, source })),
+    )
+    .at(0)
+  const path = owner?.source.path ?? SKILLS_FOLDER_PATH
+  const readers = agentDescriptorsInOrder(adapters).flatMap((adapter) => {
+    const isReader =
+      adapter.capabilities.skill !== 'none' &&
+      adapter.sources.some((source) => source.kind === 'skill' && source.path === path)
+    return isReader ? [agentProseName(adapters, adapter.agentId)] : []
+  })
+
+  return {
+    path,
+    readers,
+    target: owner === undefined ? undefined : { agentId: owner.adapter.agentId, sourceId: owner.source.id },
+  }
+})
+
+const skillsFolderHint = computed(() => {
+  const { path, readers } = skillsFolder.value
+  return readers.length === 0 ? path : `${path} · read by ${joinNames(readers)}`
+})
+
+const revealSkillsFolder = (): void => {
+  if (skillsFolder.value.target === undefined) return
+  void revealInFinder({ kind: 'source', ...skillsFolder.value.target })
+}
+
 const progressLabel = computed(() => {
   const current = store.scanProgress
   if (current === null) return ''

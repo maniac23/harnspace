@@ -1,5 +1,5 @@
 import type { AdapterDescriptor, SourceDescriptor } from '../../../shared/adapters/types'
-import { agentRank, type AgentId } from '../../../shared/agents'
+import { AGENT_IDS, agentRank, type AgentId } from '../../../shared/agents'
 import {
   RESOURCE_KINDS,
   type HomePath,
@@ -125,9 +125,27 @@ export const AGENT_AVAILABILITY_LABELS: Readonly<Record<AgentDisplayState, strin
 
 const ZERO_COUNTS: Readonly<Record<ResourceKind, number>> = { skill: 0, plugin: 0, mcp: 0 }
 
+export const agentDescriptorOf = (
+  adapters: readonly AdapterDescriptor[],
+  agentId: AgentId,
+): AdapterDescriptor | undefined => adapters.find((adapter) => adapter.agentId === agentId)
+
+/** The registry in the canonical agent order, with unknown ids omitted. */
+export const agentDescriptorsInOrder = (adapters: readonly AdapterDescriptor[]): readonly AdapterDescriptor[] =>
+  AGENT_IDS.flatMap((agentId) => {
+    const adapter = agentDescriptorOf(adapters, agentId)
+    return adapter === undefined ? [] : [adapter]
+  })
+
 /** The display name the registry carries, or the id when it has no descriptor. */
 export const agentDisplayName = (adapters: readonly AdapterDescriptor[], agentId: AgentId): string =>
-  adapters.find((adapter) => adapter.agentId === agentId)?.displayName ?? agentId
+  agentDescriptorOf(adapters, agentId)?.displayName ?? agentId
+
+/** Prose uses the product's short spelling for Copilot; rows keep the full display name. */
+export const agentProseName = (adapters: readonly AdapterDescriptor[], agentId: AgentId): string => {
+  const displayName = agentDisplayName(adapters, agentId)
+  return agentId === 'copilot-vscode' ? 'Copilot' : displayName
+}
 
 const pathsOf = (source: SourceDescriptor, unreadablePaths: ReadonlySet<HomePath>): AgentSourcePath => ({
   sourceId: source.id,

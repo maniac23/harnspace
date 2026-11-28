@@ -1,11 +1,13 @@
 <template>
-  <nav aria-label="Settings" class="flex items-center gap-(--ah-space-4)">
+  <nav aria-label="Settings" class="ds-no-drag flex items-center gap-1">
     <RouterLink
       v-for="item in ITEMS"
       :key="item.to"
       :to="item.to"
-      class="text-small"
-      :class="isCurrent(item.to) ? 'font-medium text-text' : 'text-text-muted hover:text-text'"
+      class="ds-interactive rounded-row px-2.5 py-1"
+      :class="
+        isCurrent(item.to) ? 'bg-accent-tint text-base-medium text-ink' : 'text-base text-ink-muted hover:text-ink'
+      "
       :aria-current="isCurrent(item.to) ? 'page' : undefined"
       data-testid="settings-nav-link"
       :data-section="item.section"
@@ -14,7 +16,7 @@
     </RouterLink>
     <RouterLink
       :to="SHIPPED_ROUTE_PATHS.dashboard"
-      class="text-small text-text-muted hover:text-text"
+      class="ds-interactive rounded-row px-2.5 py-1 text-base text-ink-muted hover:text-ink"
       data-testid="settings-dashboard-link"
     >
       Dashboard
@@ -29,14 +31,14 @@ import { useCurrentPath } from '../../composables/useCurrentPath'
 import { SHIPPED_ROUTE_PATHS } from '../../routes'
 
 /**
- * The four Settings screens, in the route table's order. A shared nav rather
- * than four copies: the section names and paths are `renderer-host.md`'s, and a
- * second spelling would be the place they drift apart.
+ * The four Settings screens in the prototype's reading order. A shared nav
+ * rather than four copies: a second spelling of the sections would be the place
+ * their order and names drift apart.
  */
 const ITEMS = [
   { section: 'general', label: 'General', to: SHIPPED_ROUTE_PATHS.settingsGeneral },
-  { section: 'backups', label: 'Backups', to: SHIPPED_ROUTE_PATHS.settingsBackups },
   { section: 'agents', label: 'Agents', to: SHIPPED_ROUTE_PATHS.settingsAgents },
+  { section: 'backups', label: 'Backups', to: SHIPPED_ROUTE_PATHS.settingsBackups },
   { section: 'about', label: 'About', to: SHIPPED_ROUTE_PATHS.settingsAbout },
 ] as const
 
