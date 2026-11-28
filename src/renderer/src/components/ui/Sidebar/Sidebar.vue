@@ -64,10 +64,11 @@ import RowHighlight from '../RowHighlight/RowHighlight.vue'
 import SidebarToggleIcon from '../SidebarToggleIcon/SidebarToggleIcon.vue'
 
 /**
- * The navigation column at two widths: 280 open, an 80px rail when collapsed.
- * 280 is the design system's width; 80 is this app's, because the native
- * traffic lights span x16–68 and a 64px rail would put the icons underneath
- * them (ADR 0014). The rail reserves 44px above its first row for the lights.
+ * The navigation column at two widths: 280 open, an 88px rail when collapsed.
+ * 280 is the design system's width; 88 is this app's, because the native
+ * traffic lights span x16–68 and the rail keeps a 20px gap to its right edge
+ * (a 64px rail would put the icons underneath them, ADR 0014). The rail
+ * reserves 44px above its first row for the lights.
  *
  * The width and that top reserve travel on the shell's curve, the one layout
  * exception in `DESIGN.md`. Labels and the parts the rail removes fade over the

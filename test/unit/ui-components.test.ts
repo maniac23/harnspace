@@ -343,7 +343,7 @@ describe('the rail', () => {
     expect(links[0]?.attributes('aria-current')).toBeUndefined()
   })
 
-  it('starts at 280 and collapses to the 80px rail with ⌘\\, persisting the answer', async () => {
+  it('starts at 280 and collapses to the rail with ⌘\\, persisting the answer', async () => {
     const wrapper = await mountShell()
     const aside = wrapper.get('aside')
 

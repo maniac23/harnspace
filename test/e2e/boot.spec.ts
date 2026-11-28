@@ -5,6 +5,7 @@ import { join } from 'node:path'
 
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from '@playwright/test'
 
+import tokens from '../../src/tokens/tokens.json'
 import { productionContentSecurityPolicy } from '../../src/main/csp'
 
 /**
@@ -18,6 +19,9 @@ const ORIGIN = 'app://agent-hub'
 const DASHBOARD_URL = `${ORIGIN}/dashboard`
 const SKILLS_URL = `${ORIGIN}/skills`
 const SETTINGS_URL = `${ORIGIN}/settings/general`
+// The rail's width is the token's, so a deliberate change to it updates this
+// test instead of failing it. The token file is the single source of truth.
+const tokenSizes = tokens.size
 
 let app: ElectronApplication
 let page: Page
@@ -169,15 +173,21 @@ test('the navigation column collapses to the rail and restores from the page hea
   const sidebar = page.getByTestId('app-sidebar')
   await expect(sidebar).toHaveClass(/w-sidebar/)
 
+  const sidebarWidth = async (): Promise<number> => Math.round((await sidebar.boundingBox())?.width ?? 0)
+
   await page.getByRole('button', { name: 'Hide sidebar' }).click()
   await expect(sidebar).toHaveClass(/w-rail/)
   await expect(sidebar).toHaveClass(/pt-rail-top/)
+  // The width animates, so measure once the transition has settled. The rail
+  // is the token's width, which leaves the lights' x68 edge a 20px gap.
+  await expect.poll(sidebarWidth).toBe(tokenSizes.rail)
 
   const restore = page.getByRole('button', { name: 'Show sidebar' })
   await expect(restore).toBeVisible()
   await restore.click()
 
   await expect(sidebar).toHaveClass(/w-sidebar/)
+  await expect.poll(sidebarWidth).toBe(tokenSizes.sidebar)
   await expect(page.getByRole('button', { name: 'Hide sidebar' })).toBeVisible()
 })
 

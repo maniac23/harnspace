@@ -1,4 +1,4 @@
-# Shell chrome: no toolbar, a draggable header, an 80px rail
+# Shell chrome: no toolbar, a draggable header, an 88px rail
 
 Status: accepted
 
@@ -6,7 +6,7 @@ All twelve views opened with a 52px toolbar: a title on the left, actions on the
 
 So **the sidebar's traffic-light row and the page header are the drag regions.** Nothing is reserved above the header: the panel's first child sits flush to its rounded corner, and a pinned banner (a scan that failed) is flush too. Controls inside those regions opt out with `no-drag` — the sidebar toggle, the header's breadcrumb line and action cluster — and the banner opts out entirely, because its `Rescan` has to stay clickable at the window's edge.
 
-The sidebar collapses to an **80px rail**, not 64: the traffic lights span x16–68, and a 64px rail puts its icons underneath them. The toggle rides the traffic-light row while the sidebar is open, on a row whose centre is the lights' centre, and moves to the page header's breadcrumb line once it is collapsed. `⌘\` does the same from the keyboard and the state persists across launches.
+The sidebar collapses to an **88px rail**, not 64: the traffic lights span x16–68, and an 88px rail leaves a 20px gap to its right edge, while a 64px rail puts its icons underneath them. The toggle rides the traffic-light row while the sidebar is open, on a row whose centre is the lights' centre, and moves to the page header's breadcrumb line once it is collapsed. `⌘\` does the same from the keyboard and the state persists across launches.
 
 The sidebar itself is 280px when open and carries a brand block, a `Search ⌘K` row, three groups — Overview, Inventory, System — and a footer with scan freshness and a `Rescan` action. Freshness lives there rather than in a toolbar, because a toolbar no longer exists and because "what am I looking at" belongs with navigation.
 
@@ -22,6 +22,6 @@ The sidebar itself is 280px when open and carries a brand block, a `Search ⌘K`
 - Header text is not selectable, and double-click-to-zoom does not work on it — Electron does not forward that gesture for drag regions. This is the price of having no titlebar.
 - Every view loses its toolbar, and with it the per-view `data-testid` hooks and the toolbar assertions in the view tests. Those are rewritten by the chrome work, not preserved.
 - With a failed scan, the banner owns the top edge, so the header — and the toggle with it — shifts down by the banner's height.
-- The rail is the one geometry the design system does not define: `Sidebar` is 280 and always open. Its `head-action` slot is where the toggle goes when expanded, which is why the port was cheap.
+- The rail is app geometry, not the design system's: its `Sidebar` is 280 and always open. The rail's width lives in the `rail` token, and the collapsed `Sidebar` adds the rail form. Its `head-action` slot is where the toggle goes when expanded, which is why the port was cheap.
 
 **Falsifier.** If dragging the header turns out to be undiscoverable — reports of "the window won't move" — the fallback is the reserved strip, and the cost is 28px on every screen. Reopen this ADR with the report.
