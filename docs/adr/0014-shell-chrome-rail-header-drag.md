@@ -4,7 +4,7 @@ Status: accepted
 
 All twelve views opened with a 52px toolbar: a title on the left, actions on the right, a hairline. The design system's `PageHeader` replaces it with breadcrumb, `title-1`, description and local actions that scroll with the content, and it rejects any strip above itself. Removing the toolbar leaves the window with no titlebar to drag — `hiddenInset` puts the traffic lights over an inset panel, not over a bar — and the sidebar with no collapsed form.
 
-So **the page header is the drag region.** Nothing is reserved above it: the panel's first child sits flush to its rounded corner, and a pinned banner (a scan that failed) is flush too. Controls inside the header opt out with `no-drag` — the sidebar toggle and the action cluster — and the banner opts out entirely, because its `Rescan` has to stay clickable at the window's edge.
+So **the sidebar's traffic-light row and the page header are the drag regions.** Nothing is reserved above the header: the panel's first child sits flush to its rounded corner, and a pinned banner (a scan that failed) is flush too. Controls inside those regions opt out with `no-drag` — the sidebar toggle, the header's breadcrumb line and action cluster — and the banner opts out entirely, because its `Rescan` has to stay clickable at the window's edge.
 
 The sidebar collapses to an **80px rail**, not 64: the traffic lights span x16–68, and a 64px rail puts its icons underneath them. The toggle rides the traffic-light row while the sidebar is open, on a row whose centre is the lights' centre, and moves to the page header's breadcrumb line once it is collapsed. `⌘\` does the same from the keyboard and the state persists across launches.
 

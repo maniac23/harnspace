@@ -1,7 +1,10 @@
 <template>
-  <header class="flex items-end justify-between gap-6 pb-4">
+  <header class="ds-drag flex items-end justify-between gap-6 pb-4">
     <div class="min-w-0">
-      <nav v-if="!isContentShown || $slots.breadcrumbs" class="mb-2 flex items-center gap-2 text-small text-ink-subtle">
+      <nav
+        v-if="!isContentShown || $slots.breadcrumbs"
+        class="ds-no-drag mb-2 flex items-center gap-2 text-small text-ink-subtle"
+      >
         <button
           v-if="!isContentShown"
           type="button"
@@ -21,7 +24,7 @@
         <slot name="description" />
       </p>
     </div>
-    <div v-if="$slots.actions" class="flex shrink-0 items-center gap-2">
+    <div v-if="$slots.actions" class="ds-no-drag flex shrink-0 items-center gap-2">
       <slot name="actions" />
     </div>
   </header>

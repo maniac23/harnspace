@@ -130,14 +130,20 @@ test('the navigation column reaches every section with Tab and Enter', async () 
   }, DASHBOARD_URL)
   await expect(page.getByTestId('dashboard')).toBeVisible()
 
-  // Tab from the document reaches the column first, in its one order.
+  // Tab from the document reaches the column first, in its one order: the open
+  // toggle, the palette search, then the six destinations.
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
-  const tabbed: (string | null)[] = []
-  for (let index = 0; index < 6; index += 1) {
+  const expectedFocus = ['Hide sidebar', 'Search', 'dashboard', 'skills', 'plugins', 'mcp', 'agents', 'settings']
+  for (const expected of expectedFocus) {
     await page.keyboard.press('Tab')
-    tabbed.push(await page.evaluate(() => document.activeElement?.getAttribute('data-section') ?? null))
+    const focused = await page.evaluate(
+      () =>
+        document.activeElement?.getAttribute('data-section') ??
+        document.activeElement?.getAttribute('aria-label') ??
+        null,
+    )
+    expect(focused).toBe(expected)
   }
-  expect(tabbed).toEqual(['dashboard', 'skills', 'plugins', 'mcp', 'agents', 'settings'])
 
   // Skills was the section with no entry point; it is now one Enter from the column.
   await page.locator('[data-testid="app-sidebar-link"][data-section="skills"]').focus()
@@ -151,6 +157,27 @@ test('the navigation column reaches every section with Tab and Enter', async () 
     await page.keyboard.press('Enter')
     await expect(page.getByTestId(section === 'settings' ? 'settings-general' : section)).toBeVisible()
   }
+})
+
+test('the navigation column collapses to the rail and restores from the page header', async () => {
+  await app.evaluate(async ({ BrowserWindow }, url) => {
+    await BrowserWindow.getAllWindows()[0]?.loadURL(url)
+  }, DASHBOARD_URL)
+  await expect(page.getByTestId('dashboard')).toBeVisible()
+
+  const sidebar = page.getByTestId('app-sidebar')
+  await expect(sidebar).toHaveClass(/w-sidebar/)
+
+  await page.getByRole('button', { name: 'Hide sidebar' }).click()
+  await expect(sidebar).toHaveClass(/w-rail/)
+  await expect(sidebar).toHaveClass(/pt-rail-top/)
+
+  const restore = page.getByRole('button', { name: 'Show sidebar' })
+  await expect(restore).toBeVisible()
+  await restore.click()
+
+  await expect(sidebar).toHaveClass(/w-sidebar/)
+  await expect(page.getByRole('button', { name: 'Hide sidebar' })).toBeVisible()
 })
 
 test('exposes the bridge and nothing of Electron or Node', async () => {

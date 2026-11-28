@@ -2,7 +2,7 @@ import { join } from 'node:path'
 
 import { app, BrowserWindow } from 'electron'
 
-import { canvasColour, resolveTheme, windowChrome } from './design-tokens'
+import { windowChrome } from './design-tokens'
 import type { LogSink } from './diagnostics/log'
 import { registerWindow } from './ipc/channels'
 import { ERROR_PAGE_PATH, RENDERER_ORIGIN } from './renderer-host/scheme'
@@ -28,8 +28,11 @@ export interface MainWindowOptions {
 
 /**
  * One window, one session, no partition. The window is created hidden and shown
- * on `ready-to-show`, so the first thing the user sees is the resolved canvas
- * with the first route already painted.
+ * on `ready-to-show`, so the first thing the user sees is the first route
+ * already painted. Its backing surface is transparent, not the resolved canvas:
+ * the sidebar's native vibrancy is underneath the document, and an opaque
+ * backing colour would paint over it. The document paints the content column
+ * itself, so there is nothing white to flash before that first frame.
  */
 export const createMainWindow = (options: MainWindowOptions): BrowserWindow => {
   const window = new BrowserWindow({
@@ -38,7 +41,6 @@ export const createMainWindow = (options: MainWindowOptions): BrowserWindow => {
     minWidth: 960,
     minHeight: 600,
     show: false,
-    backgroundColor: canvasColour(resolveTheme()),
     ...windowChrome,
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),

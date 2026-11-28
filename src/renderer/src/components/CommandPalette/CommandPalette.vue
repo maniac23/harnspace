@@ -114,6 +114,7 @@ import {
   Settings,
   SlidersHorizontal,
 } from '@lucide/vue'
+import { storeToRefs } from 'pinia'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch, type Component } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
@@ -125,6 +126,7 @@ import type { InstallTarget } from '../../derive/install'
 import { deriveSkillDetail } from '../../derive/skills'
 import { SHIPPED_ROUTE_PATHS } from '../../routes'
 import { useAppStateStore } from '../../stores/app-state'
+import { useCommandPaletteStore } from '../../stores/command-palette'
 import InstallTargetList from '../InstallTargetList/InstallTargetList.vue'
 import SearchField from '../ui/SearchField/SearchField.vue'
 
@@ -154,7 +156,9 @@ const route = useRoute()
 const router = useRouter()
 const { targets, isInstallEnabled, previewInstall } = useProvidedWriteFlow()
 
-const isOpen = ref(false)
+const palette = useCommandPaletteStore()
+const { close, toggle } = palette
+const { isOpen } = storeToRefs(palette)
 const view = ref<PaletteView>('commands')
 const query = ref('')
 const activeId = ref<string | null>(null)
@@ -182,35 +186,6 @@ const selectedSkill = computed<InstallationRef | null>(() => {
 
   return { agentId: installation.agentId, sourceId: installation.sourceId, resourceName: detail.name }
 })
-
-const close = (): void => {
-  if (!isOpen.value) return
-  isOpen.value = false
-  view.value = 'commands'
-  query.value = ''
-  activeId.value = null
-
-  const target = trigger
-  trigger = null
-  void nextTick(() => {
-    if (target?.isConnected === true) target.focus()
-  })
-}
-
-const open = (): void => {
-  if (isOpen.value) return
-  trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null
-  view.value = 'commands'
-  query.value = ''
-  isOpen.value = true
-  activeId.value = firstEnabledId()
-  void nextTick(() => field.value?.focus())
-}
-
-const toggle = (): void => {
-  if (isOpen.value) close()
-  else open()
-}
 
 const showInstall = (): void => {
   view.value = 'install'
@@ -436,6 +411,27 @@ const onWindowKeydown = (event: KeyboardEvent): void => {
 
 watch(query, () => {
   activeId.value = firstEnabledId()
+})
+
+watch(isOpen, (isPaletteOpen) => {
+  if (isPaletteOpen) {
+    trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    view.value = 'commands'
+    query.value = ''
+    activeId.value = firstEnabledId()
+    void nextTick(() => field.value?.focus())
+    return
+  }
+
+  view.value = 'commands'
+  query.value = ''
+  activeId.value = null
+
+  const target = trigger
+  trigger = null
+  void nextTick(() => {
+    if (target?.isConnected === true) target.focus()
+  })
 })
 
 onMounted(() => window.addEventListener('keydown', onWindowKeydown, true))

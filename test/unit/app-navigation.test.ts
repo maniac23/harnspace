@@ -1,11 +1,12 @@
 // @vitest-environment happy-dom
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
 import App from '../../src/renderer/src/App.vue'
 import { routes } from '../../src/renderer/src/router'
+import { SIDEBAR_RAIL_STORAGE_KEY } from '../../src/renderer/src/stores/sidebar'
 
 /**
  * The shell the design names: one navigation column, present on every section
@@ -21,6 +22,12 @@ const SECTIONS = [
   { section: 'mcp', label: 'MCP servers', href: '/mcp' },
   { section: 'agents', label: 'Agents', href: '/agents' },
   { section: 'settings', label: 'Settings', href: '/settings' },
+] as const
+
+const GROUPS = [
+  { label: 'Overview', sections: ['dashboard'] },
+  { label: 'Inventory', sections: ['skills', 'plugins', 'mcp', 'agents'] },
+  { label: 'System', sections: ['settings'] },
 ] as const
 
 const mounted: VueWrapper[] = []
@@ -40,17 +47,42 @@ const mountAt = async (path: string): Promise<VueWrapper> => {
   return wrapper
 }
 
+beforeEach(() => {
+  globalThis.localStorage.clear()
+  document.documentElement.style.removeProperty('--ds-motion-shell')
+})
+
 afterEach(() => {
   for (const wrapper of mounted.splice(0)) wrapper.unmount()
 })
 
-describe('the navigation column', () => {
-  it('renders every section in order and marks Dashboard as current', async () => {
-    const wrapper = await mountAt('/dashboard')
-    const nav = wrapper.get('[data-testid="app-sidebar"]')
+const pressRailShortcut = async (): Promise<void> => {
+  window.dispatchEvent(
+    new KeyboardEvent('keydown', { key: '\\', code: 'Backslash', metaKey: true, bubbles: true, cancelable: true }),
+  )
+  await flushPromises()
+}
 
-    expect(nav.element.tagName).toBe('NAV')
+describe('the navigation column', () => {
+  it('renders every section in its group and marks Dashboard as current', async () => {
+    const wrapper = await mountAt('/dashboard')
+    const sidebar = wrapper.get('[data-testid="app-sidebar"]')
+    const nav = sidebar.get('nav')
+
+    expect(sidebar.element.tagName).toBe('ASIDE')
     expect(nav.attributes('aria-label')).toBe('Sections')
+    expect(sidebar.get('[aria-label="Hide sidebar"]').classes()).toContain('ds-no-drag')
+
+    const header = wrapper.get('header')
+    expect(header.classes()).toContain('ds-drag')
+    expect(header.find('.ds-no-drag').exists()).toBe(true)
+
+    const groups = wrapper.findAll('[data-testid="app-sidebar-group"]')
+    expect(groups.map((group) => group.get('p').text())).toEqual(GROUPS.map((group) => group.label))
+    expect(groups.map((group) => group.attributes('data-group'))).toEqual(GROUPS.map((group) => group.label))
+    expect(groups.map((group) => group.findAll('[data-testid="app-sidebar-link"]').length)).toEqual(
+      GROUPS.map((group) => group.sections.length),
+    )
 
     const links = wrapper.findAll('[data-testid="app-sidebar-link"]')
     expect(links.map((link) => link.text())).toEqual(SECTIONS.map((item) => item.label))
@@ -59,11 +91,68 @@ describe('the navigation column', () => {
     expect(nav.get('[aria-current="page"]').text()).toBe('Dashboard')
   })
 
+  it('gives every row one 16px interface glyph at the icon stroke', async () => {
+    const wrapper = await mountAt('/dashboard')
+
+    for (const link of wrapper.findAll('[data-testid="app-sidebar-link"]')) {
+      const icon = link.get('svg')
+      expect(icon.attributes('width')).toBe('16')
+      expect(icon.attributes('height')).toBe('16')
+      expect(icon.attributes('stroke-width')).toBe('1.5')
+      expect(icon.attributes('aria-hidden')).toBe('true')
+    }
+  })
+
   it('paints no background of its own, so the window’s vibrancy stays visible', async () => {
     const wrapper = await mountAt('/dashboard')
-    const nav = wrapper.get('[data-testid="app-sidebar"]')
+    const sidebar = wrapper.get('[data-testid="app-sidebar"]')
 
-    expect(nav.classes().filter((name) => name.startsWith('bg-'))).toEqual([])
+    expect(sidebar.classes().filter((name) => name.startsWith('bg-'))).toEqual([])
+  })
+
+  it('collapses to the rail from the head control and restores from the page header', async () => {
+    const wrapper = await mountAt('/dashboard')
+    const sidebar = wrapper.get('[data-testid="app-sidebar"]')
+
+    await wrapper.get('[aria-label="Hide sidebar"]').trigger('click')
+    await flushPromises()
+
+    expect(sidebar.classes()).toContain('w-rail')
+    expect(sidebar.classes()).toContain('pt-rail-top')
+    expect(globalThis.localStorage.getItem(SIDEBAR_RAIL_STORAGE_KEY)).toBe('true')
+
+    await wrapper.get('[aria-label="Show sidebar"]').trigger('click')
+    await flushPromises()
+
+    expect(sidebar.classes()).toContain('w-sidebar')
+    expect(globalThis.localStorage.getItem(SIDEBAR_RAIL_STORAGE_KEY)).toBe('false')
+  })
+
+  it('collapses with ⌘\\ and restores the stored width on the next mount', async () => {
+    const wrapper = await mountAt('/dashboard')
+    await pressRailShortcut()
+
+    expect(wrapper.get('[data-testid="app-sidebar"]').classes()).toContain('w-rail')
+
+    const restored = await mountAt('/dashboard')
+    expect(restored.get('[data-testid="app-sidebar"]').classes()).toContain('w-rail')
+  })
+
+  it('opens the command palette from the search row', async () => {
+    const wrapper = await mountAt('/dashboard')
+
+    await wrapper.get('[data-testid="app-sidebar-search"]').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="command-palette"]').exists()).toBe(true)
+  })
+
+  it('shows scan freshness and its one Rescan action in the footer', async () => {
+    const wrapper = await mountAt('/dashboard')
+    const footer = wrapper.get('[data-testid="app-sidebar-footer"]')
+
+    expect(footer.text()).toContain('No scan has finished yet')
+    expect(footer.get('button').text()).toBe('Rescan')
   })
 
   it.each([

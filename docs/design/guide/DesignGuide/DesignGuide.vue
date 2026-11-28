@@ -1,6 +1,6 @@
 <template>
   <div class="flex h-screen overflow-hidden">
-    <Sidebar>
+    <Sidebar nav-label="Sections">
       <template #brand>
         <SidebarBrand name="Graphite & Sage">
           <Sparkles :size="16" :stroke-width="1.5" aria-hidden="true" />

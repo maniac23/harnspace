@@ -67,8 +67,18 @@
 }
 
 /*
- * A control inside the window's drag region opts out so it stays clickable.
- * The page header and the pinned scan-failure banner are the two carriers.
+ * A surface that moves the window. The sidebar's traffic-light row and the page
+ * header carry it; every control inside them opts out with `ds-no-drag`, or it
+ * becomes part of the drag handle and stops responding to clicks.
+ */
+@utility ds-drag {
+  -webkit-app-region: drag;
+}
+
+/*
+ * A control inside the window's drag regions opts out so it stays clickable.
+ * The sidebar toggle, the page header's breadcrumb and actions, and the pinned
+ * scan-failure banner carry it.
  */
 @utility ds-no-drag {
   -webkit-app-region: no-drag;

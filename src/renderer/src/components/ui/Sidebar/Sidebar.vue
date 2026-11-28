@@ -4,7 +4,7 @@
     :class="isCollapsed ? 'w-rail pt-rail-top' : 'w-sidebar pt-0'"
   >
     <div
-      class="ds-sidebar-fade flex shrink-0 items-center justify-end px-4"
+      class="ds-sidebar-fade ds-drag flex shrink-0 items-center justify-end px-4"
       :class="[
         isContentShown ? 'h-12 visible' : 'h-0 invisible overflow-hidden',
         isLabelPainted ? 'opacity-100' : 'opacity-0',
@@ -14,7 +14,7 @@
       <slot name="head-action">
         <button
           type="button"
-          class="ds-interactive grid size-8 place-items-center rounded-row text-ink-muted hover:bg-accent-tint hover:text-ink"
+          class="ds-interactive ds-no-drag grid size-8 place-items-center rounded-row text-ink-muted hover:bg-accent-tint hover:text-ink"
           aria-label="Hide sidebar"
           title="Hide sidebar — ⌘\"
           @click="toggle"
@@ -39,7 +39,11 @@
       </div>
     </div>
 
-    <nav class="mt-4 min-h-0 flex-1 overflow-y-auto pb-3" :class="isContentShown ? 'px-3' : 'px-2'">
+    <nav
+      class="mt-4 min-h-0 flex-1 overflow-y-auto pb-3"
+      :aria-label="navLabel"
+      :class="isContentShown ? 'px-3' : 'px-2'"
+    >
       <RowHighlight :is-suspended="isMoving">
         <slot />
       </RowHighlight>
@@ -75,6 +79,13 @@ import SidebarToggleIcon from '../SidebarToggleIcon/SidebarToggleIcon.vue'
  * with a default when the shell supplies none. Collapsed, the control lives on
  * the page header's breadcrumb line; ⌘\ works from either state.
  */
+interface Props {
+  /** The navigation landmark's name; the shell supplies `Sections`. */
+  navLabel: string
+}
+
+defineProps<Props>()
+
 const sidebar = useSidebarStore()
 const { isCollapsed, isContentShown, isLabelPainted, isMoving } = storeToRefs(sidebar)
 const { toggle } = sidebar

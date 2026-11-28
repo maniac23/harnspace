@@ -1,5 +1,5 @@
 <template>
-  <Sidebar>
+  <Sidebar nav-label="Sections">
     <template #brand>
       <SidebarBrand name="Agent Hub">
         <Waypoints :size="16" :stroke-width="1.5" aria-hidden="true" />

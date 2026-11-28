@@ -313,7 +313,7 @@ describe('the rail', () => {
     const Shell = defineComponent({
       components: { Sidebar, SidebarBrand, SidebarGroup, SidebarItem },
       template: `
-        <Sidebar>
+        <Sidebar nav-label="Sections">
           <template #brand><SidebarBrand name="Agent Hub" /></template>
           <SidebarGroup label="Inventory">
             <SidebarItem to="/skills"><template #icon><span /></template>Skills</SidebarItem>
@@ -373,7 +373,7 @@ describe('the rail', () => {
     const Shell = defineComponent({
       components: { Sidebar, SidebarFooter },
       template: `
-        <Sidebar>
+        <Sidebar nav-label="Sections">
           <template #footer>
             <SidebarFooter
               status="Scanned 2 minutes ago"

@@ -71,6 +71,7 @@ beforeEach(() => {
 
 afterEach(() => {
   for (const wrapper of mounted.splice(0)) wrapper.unmount()
+  vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
 
@@ -85,6 +86,42 @@ describe('the command palette', () => {
     expect(wrapper.find('[data-testid="command-palette"]').exists()).toBe(false)
   })
 
+  it('owns exactly one global capture keydown listener, whichever surface opens it', async () => {
+    const addEventListener = vi.spyOn(window, 'addEventListener')
+
+    await mountAt()
+
+    const captureKeydown = addEventListener.mock.calls.filter(
+      ([type, , options]) => type === 'keydown' && options === true,
+    )
+    expect(captureKeydown).toHaveLength(1)
+  })
+
+  it('opens from the sidebar search row and keeps ⌘K as the same open state', async () => {
+    const { wrapper } = await mountAt()
+
+    await wrapper.get('[data-testid="app-sidebar-search"]').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="command-palette"]').exists()).toBe(true)
+    expect(document.activeElement).toBe(wrapper.get('[data-testid="command-palette-input"]').element)
+
+    await press('k', { metaKey: true })
+    expect(wrapper.find('[data-testid="command-palette"]').exists()).toBe(false)
+  })
+
+  it('rescans from the sidebar footer without opening the palette', async () => {
+    const { wrapper, router } = await mountAt('/skills')
+    const bridge = rendererBridge()
+
+    await wrapper.get('[data-testid="app-sidebar-footer"] button').trigger('click')
+    await flushPromises()
+
+    expect(bridge.scan.start).toHaveBeenCalledTimes(1)
+    expect(wrapper.find('[data-testid="command-palette"]').exists()).toBe(false)
+    expect(router.currentRoute.value.path).toBe('/skills')
+  })
+
   it('is a listbox with an accessible name, not a dialog or a focus trap', async () => {
     const { wrapper } = await mountAndOpen()
     const listbox = wrapper.get('[role="listbox"]')
@@ -95,7 +132,7 @@ describe('the command palette', () => {
     expect(input.attributes('role')).toBe('combobox')
     expect(input.attributes('aria-label')).toBe('Commands')
     expect(input.attributes('aria-controls')).toBe('command-palette-commands')
-    expect(wrapper.get('kbd').text()).toBe('Esc')
+    expect(wrapper.get('[data-testid="command-palette"]').get('kbd').text()).toBe('Esc')
     expect(listbox.attributes('aria-label')).toBe('Commands')
     expect(panel.attributes('role')).toBeUndefined()
     expect(panel.attributes('aria-modal')).toBeUndefined()
