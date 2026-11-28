@@ -360,6 +360,18 @@ describe('the rail', () => {
     expect(wrapper.get('a > span:last-child').classes()).toContain('sr-only')
   })
 
+  it('leaves 24px below the header when open and the old 16px in the rail', async () => {
+    const wrapper = await mountShell()
+    const nav = wrapper.get('nav')
+
+    expect(nav.classes()).toContain('mt-6')
+
+    useSidebarStore().toggle()
+    await nextTick()
+
+    expect(nav.classes()).toContain('mt-4')
+  })
+
   it('keeps the label in the accessibility tree in the rail', async () => {
     const wrapper = await mountShell()
     const sidebar = useSidebarStore()

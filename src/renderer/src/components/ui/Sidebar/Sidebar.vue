@@ -40,9 +40,9 @@
     </div>
 
     <nav
-      class="mt-4 min-h-0 flex-1 overflow-y-auto pb-3"
+      class="min-h-0 flex-1 overflow-y-auto pb-3"
       :aria-label="navLabel"
-      :class="isContentShown ? 'px-3' : 'px-2'"
+      :class="isContentShown ? 'mt-6 px-3' : 'mt-4 px-2'"
     >
       <RowHighlight :is-suspended="isMoving">
         <slot />
@@ -78,6 +78,10 @@ import SidebarToggleIcon from '../SidebarToggleIcon/SidebarToggleIcon.vue'
  * The open column's toggle rides the traffic-light row through `head-action`
  * with a default when the shell supplies none. Collapsed, the control lives on
  * the page header's breadcrumb line; ⌘\ works from either state.
+ *
+ * The wider gap below the brand/search block belongs to the open layout only;
+ * the rail keeps the tight gap below its brand row, so the traffic-light
+ * reserve gains no dead space (#100).
  */
 interface Props {
   /** The navigation landmark's name; the shell supplies `Sections`. */
