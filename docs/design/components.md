@@ -35,7 +35,7 @@ The renderer does not yet carry a scan-failure outcome (audit F-07 is deferred),
 pnpm dlx shadcn-vue@2.9.0 add <name> --yes --overwrite
 ```
 
-Then hold it to the contracts above — folder and file names, template first, flat props, token mapping, no `dark:`, no ring classes, `cn` checked — and run `pnpm check`. When the change is visible, `pnpm screens` writes one PNG per route to `test-results/screens/` from the packaged app.
+Then hold it to the contracts above — folder and file names, template first, flat props, token mapping, no `dark:`, no ring classes, `cn` checked — and run `pnpm check`. When the change is visible, `pnpm screens` writes one PNG per route to `test-results/screens/` from the packaged app, plus a `-dark` copy from the same pass.
 
 ## Why not run `init`
 

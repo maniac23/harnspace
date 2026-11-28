@@ -84,17 +84,31 @@ const app = await electron.launch({
   env: { ...process.env, AGENT_HUB_DATA_DIR: dataDir, AGENT_HUB_HOME: homeRoot },
 })
 
+const themes = ['light', 'dark']
+
 try {
   const page = await app.firstWindow()
   await page.waitForLoadState('domcontentloaded')
-  await page.setViewportSize({ width: 1280, height: 900 })
+  // Wide enough that the content column clears 1024px, so a screen that still
+  // centres itself shows the gap in the capture instead of hiding it.
+  await page.setViewportSize({ width: 1600, height: 1000 })
 
-  for (const [name, route, ready] of routes) {
-    await page.goto(`app://agent-hub${route}`)
-    await page.waitForSelector(ready ?? 'main')
-    const file = join(outputDir, `${name}.png`)
-    await page.screenshot({ path: file, fullPage: true })
-    console.log(`${route} -> ${file}`)
+  for (const theme of themes) {
+    // The document follows `prefers-color-scheme`: the renderer re-resolves the
+    // stored `system` preference on every state push, so emulation is the one
+    // lever that survives that push. `nativeTheme` would only move the window
+    // chrome, which no screenshot captures.
+    await page.emulateMedia({ colorScheme: theme })
+
+    for (const [name, route, ready] of routes) {
+      await page.goto(`app://agent-hub${route}`)
+      await page.waitForSelector(ready ?? 'main')
+      // Light keeps the plain name; dark adds a suffix, so a single pass still
+      // reads as the reference screenshots.
+      const file = join(outputDir, theme === 'light' ? `${name}.png` : `${name}-${theme}.png`)
+      await page.screenshot({ path: file, fullPage: true })
+      console.log(`${route} (${theme}) -> ${file}`)
+    }
   }
 } finally {
   await app.close()

@@ -1,6 +1,6 @@
 <template>
   <main class="flex min-h-0 flex-1 flex-col bg-canvas" data-testid="agents">
-    <div class="mx-auto flex w-full flex-col gap-4 px-8 pt-8 pb-12">
+    <div class="flex w-full flex-col gap-4 px-8 pt-8 pb-12">
       <PageHeader title="Agents">
         <template #breadcrumbs>
           <span>Inventory</span>

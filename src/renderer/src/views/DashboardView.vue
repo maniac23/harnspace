@@ -1,6 +1,6 @@
 <template>
   <main class="flex min-h-0 flex-1 flex-col bg-canvas" data-testid="dashboard">
-    <div class="mx-auto w-full max-w-5xl px-8 pt-8 pb-12">
+    <div class="w-full px-8 pt-8 pb-12">
       <PageHeader title="Dashboard">
         <template #breadcrumbs>
           <span>Overview</span>
