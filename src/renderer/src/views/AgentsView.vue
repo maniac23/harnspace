@@ -1,208 +1,388 @@
 <template>
-  <main class="flex min-h-screen flex-col bg-canvas" data-testid="agents">
-    <header
-      class="flex h-(--ah-size-toolbar) shrink-0 items-center gap-(--ah-space-5) border-b border-border px-(--ah-space-6)"
-    >
-      <h1 class="text-title-3 text-text">Agents</h1>
-      <span class="flex-1" />
-      <p class="text-small text-text-subtle" data-testid="agents-freshness">{{ freshness }}</p>
-      <RouterLink
-        to="/dashboard"
-        class="text-base-medium text-accent-strong hover:underline"
-        data-testid="agents-dashboard-link"
+  <main class="flex min-h-0 flex-1 flex-col bg-canvas" data-testid="agents">
+    <div class="mx-auto flex w-full flex-col gap-4 px-8 pt-8 pb-12">
+      <PageHeader title="Agents">
+        <template #breadcrumbs>
+          <span>Inventory</span>
+          <span class="px-1.5" aria-hidden="true">›</span>
+          <span>Agents</span>
+        </template>
+        <template #description>{{ description }}</template>
+        <template #actions>
+          <Pill
+            :variant="isFresh ? 'ok' : 'neutral'"
+            size="md"
+            dot
+            class="h-7 gap-2 px-3.5"
+            data-testid="agents-freshness"
+          >
+            {{ freshness }}
+          </Pill>
+          <Button
+            variant="secondary"
+            size="lg"
+            :disabled="store.isScanning"
+            data-testid="agents-rescan"
+            @click="rescan"
+          >
+            <RefreshCw :size="16" :stroke-width="1.5" aria-hidden="true" />
+            Rescan
+          </Button>
+        </template>
+      </PageHeader>
+
+      <div
+        v-if="store.isScanning"
+        role="status"
+        class="flex flex-wrap items-center gap-3"
+        data-testid="agents-scanning"
       >
-        Dashboard
-      </RouterLink>
-    </header>
+        <p class="text-small text-ink-muted">
+          <span class="font-medium text-ink">Scanning…</span>
+          the cards below are from the last completed scan.
+        </p>
+        <ProgressBar class="w-40" />
+        <span class="font-mono text-caption text-ink-subtle">{{ progressLabel }}</span>
+      </div>
 
-    <div class="mx-auto flex w-full max-w-5xl flex-col gap-(--ah-space-6) px-(--ah-space-9) py-(--ah-space-9)">
-      <p class="max-w-3xl text-body text-text-muted">
-        Agent Hub reads the user-level folders below. Availability means the agent's own directory exists; a
-        compatibility path is read only when the agent that owns it is available. Nothing outside this Mac is read.
-      </p>
+      <!-- The zero state qualifies every card below it, so it sits above them
+           and the cards stay: absent agents are a fact the screen still shows. -->
+      <EmptyState v-if="zeroState !== undefined" data-testid="agents-zero" :data-zero-state="store.agents.summary.kind">
+        <template #icon>
+          <Bot :size="20" :stroke-width="1.5" aria-hidden="true" />
+        </template>
+        <template #title>{{ zeroState.title }}</template>
+        <template #description>
+          <span>{{ zeroState.description }}</span>
+          <span
+            v-if="zeroState.folders.length > 0"
+            class="mt-2 flex flex-col gap-y-0.5 font-mono text-caption text-ink-subtle"
+          >
+            <span v-for="folder in zeroState.folders" :key="folder">{{ folder }}</span>
+          </span>
+        </template>
+        <template #action>
+          <Button v-if="zeroState.action.to !== undefined" as-child variant="secondary" size="sm">
+            <RouterLink :to="zeroState.action.to" data-testid="agents-zero-action">{{
+              zeroState.action.label
+            }}</RouterLink>
+          </Button>
+          <Button
+            v-else
+            variant="secondary"
+            size="sm"
+            :disabled="store.isScanning"
+            data-testid="agents-zero-action"
+            @click="rescan"
+          >
+            {{ zeroState.action.label }}
+          </Button>
+        </template>
+      </EmptyState>
 
-      <section
-        v-if="zeroState !== undefined"
-        class="flex flex-col gap-(--ah-space-4) rounded-lg border border-border bg-surface p-(--ah-space-7)"
-        data-testid="agents-zero"
-        :data-zero-kind="store.agents.summary.kind"
-      >
-        <h2 class="text-title-3 text-text">{{ zeroState.title }}</h2>
-        <p class="max-w-3xl text-body text-text-muted">{{ zeroState.message }}</p>
-      </section>
-
-      <div class="flex flex-col gap-(--ah-space-5)" data-testid="agents-list">
-        <article
-          v-for="agent in store.agents.agents"
+      <div class="flex w-full flex-col gap-4" data-testid="agents-list">
+        <Card
+          v-for="{ agent, display } in agents"
           :key="agent.agentId"
-          class="overflow-hidden rounded-lg border border-border bg-surface"
-          :class="agent.unreadableGroups.length > 0 ? 'border-l-status-broken' : ''"
           data-testid="agent-row"
           :data-agent-id="agent.agentId"
+          :data-availability="display"
         >
-          <div class="flex items-baseline gap-(--ah-space-4) px-(--ah-space-6) pt-(--ah-space-5) pb-(--ah-space-4)">
-            <h2 class="text-title-3 text-text" data-testid="agent-name">{{ agent.name }}</h2>
-            <span
-              class="inline-flex items-center rounded-pill border border-border px-(--ah-space-3) py-(--ah-space-1) text-caption"
-              :class="AVAILABILITY_TONE[agentDisplayStateOf(agent)]"
-              data-testid="agent-availability"
-              :data-availability="agentDisplayStateOf(agent)"
-            >
-              {{ AGENT_AVAILABILITY_LABELS[agentDisplayStateOf(agent)] }}
-            </span>
-            <span class="ml-auto whitespace-nowrap text-small text-text-subtle">
-              <span v-for="(kind, index) in RESOURCE_KINDS" :key="kind">
-                <span v-if="index > 0"> · </span>
-                {{ RESOURCE_KIND_PLURALS[kind] }}
-                <b class="font-medium tabular-nums text-text" :data-testid="`agent-count-${kind}`">
-                  {{ agent.counts[kind] }}
-                </b>
-              </span>
-            </span>
-          </div>
-
-          <div
-            v-for="group in agent.unreadableGroups"
-            :key="`error-${group.kind}`"
-            class="mx-(--ah-space-6) mb-(--ah-space-4) flex items-center gap-(--ah-space-3) border-l border-status-broken bg-surface-raised px-(--ah-space-4) py-(--ah-space-3) text-small text-text-muted"
-            data-testid="agent-error"
-          >
-            <TriangleAlert class="size-(--ah-type-caption-size) shrink-0 text-status-broken" aria-hidden="true" />
-            <span>
-              Could not read this agent's {{ group.label.toLowerCase() }} source. That kind is unknown, not empty.
-            </span>
-            <span class="flex-1" />
-            <Button
-              v-if="group.degradedSource !== undefined"
-              variant="secondary"
-              size="sm"
-              data-testid="agent-error-reveal"
-              @click="reveal(agent.agentId, group.degradedSource.sourceId)"
-            >
-              Reveal in Finder
-            </Button>
-          </div>
-
-          <div class="px-(--ah-space-6) pb-(--ah-space-5)">
-            <section
-              v-for="group in agent.groups"
-              :key="group.kind"
-              class="border-t border-border pt-(--ah-space-4) first:border-t-0 first:pt-0"
-              :data-testid="`agent-kind-${group.kind}`"
-            >
-              <div class="mb-(--ah-space-2) flex items-baseline gap-(--ah-space-3)">
-                <span class="text-caption uppercase tracking-overline text-text-muted">{{ group.plural }}</span>
-                <span class="text-small tabular-nums text-text-subtle">
-                  {{ group.count }} {{ group.count === 1 ? 'installation' : 'installations' }}
-                </span>
-                <span v-if="group.state === 'unreadable'" class="text-caption text-status-broken">Unreadable</span>
-                <span v-else-if="group.state === 'partial'" class="text-caption text-status-drifted">Partial</span>
-              </div>
-
-              <ul>
-                <li
-                  v-for="path in group.paths"
-                  :key="path.sourceId"
-                  class="flex min-h-(--ah-size-row-list) items-center gap-(--ah-space-4)"
-                  data-testid="agent-path-row"
-                >
-                  <code class="min-w-0 flex-1 truncate font-mono text-mono text-text-subtle" data-testid="agent-path">
-                    {{ path.path }}
-                  </code>
-                  <span class="text-caption" :class="path.role === 'compat' ? 'text-text-subtle' : 'text-text-muted'">
-                    {{ path.role }}
-                  </span>
-                  <span v-if="isUnreadablePath(group, path)" class="text-caption text-status-broken">not read</span>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    data-testid="agent-reveal"
-                    @click="reveal(agent.agentId, path.sourceId)"
+          <div class="flex flex-col gap-4">
+            <header class="flex items-start gap-3">
+              <IconTile size="md" tone="raised">
+                <AgentMark :agent="agent.agentId" :size="16" />
+              </IconTile>
+              <div class="min-w-0 flex-1">
+                <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <h2 class="text-title-3 text-ink" data-testid="agent-name">{{ agent.name }}</h2>
+                  <Pill
+                    :variant="display === 'available' ? 'ok' : 'neutral'"
+                    :dot="display === 'available'"
+                    size="md"
+                    :title="AVAILABILITY_TITLES[display]"
+                    data-testid="agent-availability"
+                    :data-availability="display"
                   >
-                    Reveal
+                    <CircleHelp v-if="display === 'unknown'" :size="14" :stroke-width="1.5" aria-hidden="true" />
+                    {{ AGENT_AVAILABILITY_LABELS[display] }}
+                  </Pill>
+                </div>
+              </div>
+            </header>
+
+            <div class="flex flex-col gap-3">
+              <section
+                v-for="group in agent.groups"
+                :key="group.kind"
+                class="border-t border-border pt-3 first:border-t-0 first:pt-0"
+                :data-testid="`agent-kind-${group.kind}`"
+                :data-kind="group.kind"
+              >
+                <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                  <h3 class="text-caption uppercase tracking-overline text-ink-subtle">{{ group.plural }}</h3>
+                  <span class="text-small tabular-nums text-ink-subtle">
+                    <span :data-testid="`agent-count-${group.kind}`">{{ countText(agent, group) }}</span>
+                    <template v-if="countSuffix(agent, group) !== ''">{{ countSuffix(agent, group) }}</template>
+                  </span>
+                  <StatusLabel
+                    v-if="group.state === 'unreadable' || group.state === 'partial'"
+                    :tone="group.state === 'unreadable' ? 'broken' : 'drifted'"
+                    icon="warning"
+                  >
+                    {{ group.state === 'unreadable' ? 'Unreadable' : 'Partial' }}
+                  </StatusLabel>
+                  <StatusLabel v-if="group.broken !== undefined" tone="broken" icon="warning">
+                    {{ group.broken.count }} Broken
+                  </StatusLabel>
+                  <span class="ml-auto text-caption text-ink-subtle">
+                    Agent Hub may:
+                    <span class="text-ink">{{ AGENT_CAPABILITY_LABELS[group.capability] }}</span>
+                  </span>
+                </div>
+
+                <!-- Read-only is a capability, not a disability: the reason sits at
+                     full strength here and the paths and Reveal below stay ordinary. -->
+                <p v-if="group.readOnlyReason !== undefined" class="mt-1 text-caption text-ink-subtle">
+                  {{ group.readOnlyReason }}
+                </p>
+
+                <div
+                  v-if="group.state === 'unreadable' || group.state === 'partial'"
+                  class="mt-2 flex items-center gap-2 border-l px-3 py-2 text-small text-ink-muted"
+                  :class="
+                    group.state === 'unreadable'
+                      ? 'border-status-broken bg-surface-raised'
+                      : 'border-status-drifted bg-surface-raised'
+                  "
+                  data-testid="agent-kind-degraded"
+                >
+                  <TriangleAlert
+                    :size="14"
+                    :stroke-width="1.5"
+                    class="shrink-0"
+                    :class="group.state === 'unreadable' ? 'text-status-broken' : 'text-status-drifted'"
+                    aria-hidden="true"
+                  />
+                  <span class="min-w-0 flex-1">{{ degradationCopy(agent, group) }}</span>
+                  <Button
+                    v-if="group.degradedSource !== undefined"
+                    variant="secondary"
+                    size="sm"
+                    class="shrink-0"
+                    data-testid="agent-kind-degraded-reveal"
+                    @click="reveal(agent.agentId, group.degradedSource.sourceId)"
+                  >
+                    Reveal in Finder
                   </Button>
-                </li>
-              </ul>
-            </section>
+                </div>
+
+                <p v-if="group.broken !== undefined" class="mt-1 text-small text-ink-muted">{{ group.broken.note }}</p>
+
+                <ul class="mt-1.5">
+                  <li
+                    v-for="path in group.paths"
+                    :key="path.sourceId"
+                    class="flex min-h-7 items-center gap-3"
+                    data-testid="agent-source"
+                  >
+                    <code
+                      class="min-w-0 flex-1 break-all font-mono text-mono text-ink-muted"
+                      :title="path.path"
+                      data-testid="agent-path"
+                    >
+                      {{ path.path }}
+                    </code>
+                    <span class="text-caption text-ink-subtle">{{ path.role }}</span>
+                    <span
+                      v-if="isUnreadablePath(group, path)"
+                      class="text-caption text-status-broken"
+                      data-testid="agent-source-unreadable"
+                    >
+                      not read
+                    </span>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      data-testid="agent-reveal"
+                      @click="reveal(agent.agentId, path.sourceId)"
+                    >
+                      Reveal
+                    </Button>
+                  </li>
+                </ul>
+              </section>
+            </div>
           </div>
-        </article>
+        </Card>
       </div>
     </div>
   </main>
 </template>
 
 <script setup lang="ts">
-import { TriangleAlert } from '@lucide/vue'
+import { Bot, CircleHelp, RefreshCw, TriangleAlert } from '@lucide/vue'
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 
 import type { AgentId } from '../../../shared/agents'
-import { RESOURCE_KINDS } from '../../../shared/scan'
 import { revealInFinder } from '../bridge/client'
+import AgentMark from '../components/AgentMark/AgentMark.vue'
 import Button from '../components/ui/Button/Button.vue'
+import Card from '../components/ui/Card/Card.vue'
+import EmptyState from '../components/ui/EmptyState/EmptyState.vue'
+import IconTile from '../components/ui/IconTile/IconTile.vue'
+import PageHeader from '../components/ui/PageHeader/PageHeader.vue'
+import Pill from '../components/ui/Pill/Pill.vue'
+import ProgressBar from '../components/ui/ProgressBar/ProgressBar.vue'
+import StatusLabel from '../components/ui/StatusLabel/StatusLabel.vue'
 import { useScanFreshness } from '../composables/useScanFreshness'
 import {
   type AgentDisplayState,
   type AgentKindGroup,
+  type AgentRow,
   type AgentSourcePath,
+  agentDisplayName,
   agentDisplayStateOf,
   AGENT_AVAILABILITY_LABELS,
+  AGENT_CAPABILITY_LABELS,
+  selectedAgentRootFolders,
 } from '../derive/agents'
-import { RESOURCE_KIND_PLURALS } from '../derive/resource-kinds'
+import { SHIPPED_ROUTE_PATHS } from '../routes'
 import { useAppStateStore } from '../stores/app-state'
 
 /**
- * One card per agent, in registry order: availability, per-kind counts, every
- * source path the descriptor declares, and Reveal on each path. An unreadable
- * kind degrades that kind alone (`adapters.md`, "Errors are scoped to (agent,
- * kind)"), which is why the error sits inside the card rather than above the
- * list.
+ * The Agents screen: one card per agent in registry order, each whole on its
+ * own — availability, capability per kind and every source. The zero state is
+ * the only thing above the cards; there is no filter, no sorting and no
+ * selection control, because selection lives in Settings → Agents.
  */
 const store = useAppStateStore()
-const freshness = useScanFreshness()
+const scanFreshness = useScanFreshness({ whileScanning: 'last-scan' })
 
-// Availability is a fact, not an action: the accent belongs to buttons and
-// links, so these differ by text tone only.
-const AVAILABILITY_TONE: Readonly<Record<AgentDisplayState, string>> = {
-  available: 'text-text',
-  unavailable: 'text-text-subtle',
-  'not-selected': 'text-text-subtle',
-  unknown: 'text-text-subtle',
+const AVAILABILITY_TITLES: Readonly<Record<AgentDisplayState, string>> = {
+  available: 'The last scan found this agent’s own folder.',
+  unavailable: 'The last scan looked for this agent and found no folder.',
+  unknown: 'No completed scan has observed this agent; unknown is not unavailable.',
+  'not-selected': 'This agent is not selected, so it is not being read. Its counts are from the last scan.',
 }
 
-const zeroState = computed<{ title: string; message: string } | undefined>(() => {
+interface ZeroAction {
+  readonly label: string
+  readonly to?: string
+}
+
+interface ZeroState {
+  readonly title: string
+  readonly description: string
+  readonly folders: readonly string[]
+  readonly action: ZeroAction
+}
+
+const selectedFolders = computed(() =>
+  selectedAgentRootFolders(store.state?.adapters ?? [], store.state?.settings.agentSelection ?? []),
+)
+
+const freshness = computed(() =>
+  store.agents.summary.kind === 'none-selected' ? 'No agents selected' : scanFreshness.value,
+)
+
+const isFresh = computed(
+  () => store.agents.summary.kind !== 'none-selected' && store.state?.scan !== null && store.state?.scan !== undefined,
+)
+
+const description = computed(() => {
   switch (store.agents.summary.kind) {
+    case 'no-scan':
+      return 'The paths come from the app itself. Availability and counts arrive with the first scan.'
+    case 'none-selected':
+      return 'No agents are selected, so nothing is being read. Choose agents in Settings → Agents.'
+    case 'awaiting-scan':
+      return 'The selected agents have not been observed yet, so their availability is unknown — not unavailable.'
+    case 'none-available':
+      return 'The scan finished and found none of the selected agents at their usual folders on this Mac.'
+    case 'some':
+      return 'One card per agent in registry order. Availability is what the last scan observed; capability is what Agent Hub may read or write.'
+  }
+})
+
+const zeroState = computed<ZeroState | undefined>(() => {
+  switch (store.agents.summary.kind) {
+    case 'no-scan':
+      return {
+        title: 'No scan has finished yet',
+        description:
+          'The paths below come from the app itself, while availability and counts arrive with the first scan and nothing has been read from them.',
+        folders: [],
+        action: { label: 'Rescan' },
+      }
     case 'none-selected':
       return {
         title: 'No agents are selected',
-        message:
-          'Agent Hub reads only the agents you select. With none selected, every count is zero because nothing was looked at — not because nothing exists. Choose agents in Settings → Agents.',
+        description:
+          'Agent Hub reads only the agents you select, so nothing is read while the cards keep the last scan’s counts and say Not selected.',
+        folders: [],
+        action: { label: 'Settings → Agents', to: SHIPPED_ROUTE_PATHS.settingsAgents },
       }
     case 'awaiting-scan':
       return {
         title: 'Waiting for the next scan',
-        message:
-          'Availability is only known for agents the last scan read. The newly selected agents have not been read yet; the next scan will cover them, and the paths below are where it will look.',
+        description:
+          'The selected agents have not been observed yet, so until a scan reads them their availability is unknown — not unavailable — and the paths below are where it will look.',
+        folders: [],
+        action: { label: 'Rescan' },
       }
     case 'none-available':
       return {
         title: 'None of the selected agents were found',
-        message:
-          'Agent Hub looked for Claude Code, Codex, OpenCode, Cursor and Copilot in VS Code at their usual user-level folders on this Mac. None of the selected agents exist yet. Launch one of them once, then rescan; the paths below are where it will look.',
-      }
-    case 'no-scan':
-      return {
-        title: 'No scan has finished yet',
-        message:
-          'The paths below come from the app itself, but availability and counts arrive with the first scan. Nothing has been read from them.',
+        description:
+          'Agent Hub looked for the selected agents at their usual user-level folders on this Mac, so launch one once and rescan; the paths below are where it will look.',
+        folders: selectedFolders.value,
+        action: { label: 'Rescan' },
       }
     case 'some':
       return undefined
   }
 })
 
+const agents = computed(() => store.agents.agents.map((agent) => ({ agent, display: agentDisplayStateOf(agent) })))
+
+const progressLabel = computed(() => {
+  const progress = store.scanProgress
+  if (progress === null) return ''
+  return `${agentDisplayName(store.state?.adapters ?? [], progress.agentId)} · ${progress.sourceId}`
+})
+
+const isUnknownCount = (agent: AgentRow): boolean => agent.isAvailable === null
+
+const countText = (agent: AgentRow, group: AgentKindGroup): string =>
+  isUnknownCount(agent) ? '—' : String(group.count)
+
+const countSuffix = (agent: AgentRow, group: AgentKindGroup): string => {
+  if (isUnknownCount(agent)) return ''
+  return group.count === 1 ? ' installation' : ' installations'
+}
+
+const degradationCopy = (agent: AgentRow, group: AgentKindGroup): string => {
+  const path = group.degradedSource?.path
+  const count = countText(agent, group)
+
+  if (group.state === 'unreadable') {
+    return path === undefined
+      ? `This kind could not be read, so it is unknown, not empty: ${count} is what the scan could read.`
+      : `Could not read ${path}. This kind is unknown, not empty: ${count} is what the scan could read.`
+  }
+  return path === undefined
+    ? 'Only part of this kind could be read, so this count may be missing resources.'
+    : `Only part of ${path} could be read, so this count may be missing resources.`
+}
+
 const isUnreadablePath = (group: AgentKindGroup, path: AgentSourcePath): boolean =>
   group.state === 'unreadable' && (path.isUnreadable || group.degradedSource?.sourceId === path.sourceId)
+
+const rescan = (): void => {
+  void store.startScan()
+}
 
 const reveal = (agentId: AgentId, sourceId: string): void => {
   void revealInFinder({ kind: 'source', agentId, sourceId })

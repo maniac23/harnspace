@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest'
 
 import { claudeCodeDescriptor } from '../../src/main/adapters/claude-code/descriptor'
 import { codexDescriptor } from '../../src/main/adapters/codex/descriptor'
+import { cursorDescriptor } from '../../src/main/adapters/cursor/descriptor'
 import type { AdapterDescriptor } from '../../src/shared/adapters/types'
 import type { AgentObservation, Problem, ScanResult } from '../../src/shared/scan'
-import { deriveAgentsSurface, kindDegradations } from '../../src/renderer/src/derive/agents'
+import { agentReadOnlyReason, deriveAgentsSurface, kindDegradations } from '../../src/renderer/src/derive/agents'
+import { installation } from '../support/scan-fixtures'
 
 const adapters: readonly AdapterDescriptor[] = [codexDescriptor, claudeCodeDescriptor]
 
@@ -159,8 +161,9 @@ describe('the Agents surface', () => {
     )
 
     const claude = surface.agents.find((agent) => agent.agentId === 'claude-code')
-    expect(claude?.unreadableGroups.map((group) => group.kind)).toEqual(['skill'])
-    expect(claude?.unreadableGroups[0]?.degradedSource).toEqual({
+    const skill = claude?.groups.find((group) => group.kind === 'skill')
+    expect(skill?.state).toBe('unreadable')
+    expect(skill?.degradedSource).toEqual({
       sourceId: 'skills-native',
       path: '~/.claude/skills',
       problemCode: 'source-unreadable',
@@ -275,5 +278,107 @@ describe('the Agents surface', () => {
     expect(kindDegradations(surface).skill).toEqual([
       { agentId: 'claude-code', agentName: 'Claude Code', state: 'partial' },
     ])
+  })
+
+  it('reports the descriptor capability for every kind', () => {
+    const claude = deriveAgentsSurface(null, adapters, ['claude-code']).agents.find(
+      (agent) => agent.agentId === 'claude-code',
+    )
+    expect(claude?.groups.map((group) => [group.kind, group.capability])).toEqual([
+      ['skill', 'read+write'],
+      ['plugin', 'read'],
+      ['mcp', 'read'],
+    ])
+    expect(claude?.groups.find((group) => group.kind === 'plugin')?.readOnlyReason).toContain(
+      'no write path for plugins',
+    )
+    expect(claude?.groups.find((group) => group.kind === 'skill')?.readOnlyReason).toBeUndefined()
+
+    const cursor = deriveAgentsSurface(null, [cursorDescriptor], ['cursor']).agents[0]
+    expect(cursor?.groups.map((group) => group.capability)).toEqual(['read', 'read', 'read'])
+  })
+
+  it('explains a read-only kind without making it look disabled', () => {
+    expect(agentReadOnlyReason('Cursor', 'skill')).toBe(
+      'Read-only: Agent Hub has no write path for Cursor’s skills, so it lists them and never changes them.',
+    )
+    expect(agentReadOnlyReason('Claude Code', 'plugin')).toContain('no write path for plugins')
+    expect(agentReadOnlyReason('Claude Code', 'mcp')).toContain('no write path for MCP')
+  })
+
+  it('counts the Broken installations of a kind and explains them in one line', () => {
+    const scan: ScanResult = {
+      ...scanOf([observation({ counts: { skill: 7, plugin: 2, mcp: 1 } })]),
+      installations: [
+        installation({
+          name: 'store',
+          status: 'broken',
+          problem: {
+            code: 'missing-manifest',
+            severity: 'resource-broken',
+            path: '~/.claude/skills/store',
+            message: 'ENOENT',
+          },
+        }),
+      ],
+    }
+
+    const surface = deriveAgentsSurface(scan, adapters, ['claude-code'])
+    const skill = surface.agents[0]?.groups.find((group) => group.kind === 'skill')
+    expect(skill?.broken).toEqual({
+      count: 1,
+      note: 'store: There is no SKILL.md in this folder; the other 6 were read.',
+    })
+    expect(surface.agents[0]?.groups.find((group) => group.kind === 'plugin')?.broken).toBeUndefined()
+  })
+
+  it('explains every Broken installation in the kind note', () => {
+    const scan: ScanResult = {
+      ...scanOf([observation({ counts: { skill: 4, plugin: 0, mcp: 0 } })]),
+      installations: [
+        installation({
+          name: 'store',
+          status: 'broken',
+          problem: {
+            code: 'missing-manifest',
+            severity: 'resource-broken',
+            path: '~/.claude/skills/store',
+            message: 'ENOENT',
+          },
+        }),
+        installation({
+          name: 'helper',
+          status: 'broken',
+          resourcePath: '~/.claude/skills/helper',
+          problem: {
+            code: 'parse-error',
+            severity: 'resource-broken',
+            path: '~/.claude/skills/helper/SKILL.md',
+            message: 'frontmatter',
+          },
+        }),
+        installation({ name: 'release', status: 'detected' }),
+        installation({ name: 'deploy', status: 'detected' }),
+      ],
+    }
+
+    const surface = deriveAgentsSurface(scan, adapters, ['claude-code'])
+    const skill = surface.agents[0]?.groups.find((group) => group.kind === 'skill')
+    expect(skill?.broken?.note).toBe(
+      'store: There is no SKILL.md in this folder; helper: The frontmatter could not be parsed; the other 2 were read.',
+    )
+  })
+
+  it('does not count a shadowed Broken installation as the visible one', () => {
+    const scan: ScanResult = {
+      ...scanOf([observation({ counts: { skill: 2, plugin: 0, mcp: 0 } })]),
+      installations: [
+        installation({ status: 'broken' }),
+        installation({ status: 'broken', name: 'store-copy', shadowedBy: 'store' }),
+      ],
+    }
+
+    const surface = deriveAgentsSurface(scan, adapters, ['claude-code'])
+    expect(surface.agents[0]?.groups.find((group) => group.kind === 'skill')?.broken?.count).toBe(1)
   })
 })

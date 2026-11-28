@@ -12,7 +12,16 @@ import { useAppStateStore } from '../stores/app-state'
  * The clock ticks separately from state pushes: a scan finishes and then time
  * keeps passing, so "Scanned 2 minutes ago" must advance without one.
  */
-export const useScanFreshness = (): ComputedRef<string> => {
+export interface ScanFreshnessOptions {
+  /**
+   * What to say while a scan runs. The status sentence is the default because
+   * the counts on screen are the last scan's; a screen that already shows the
+   * scan in its own row asks for the last completed scan's age instead.
+   */
+  readonly whileScanning?: 'status' | 'last-scan'
+}
+
+export const useScanFreshness = (options: ScanFreshnessOptions = {}): ComputedRef<string> => {
   const store = useAppStateStore()
   const now = ref(Date.now())
   let timer: ReturnType<typeof setInterval> | undefined
@@ -29,7 +38,11 @@ export const useScanFreshness = (): ComputedRef<string> => {
 
   return computed(() => {
     if (store.isScanning) {
-      return store.state?.scan === null ? 'Scanning…' : 'Scanning… counts from the last scan stand'
+      if (store.state?.scan === null || store.state?.scan === undefined) return 'Scanning…'
+      if (options.whileScanning === 'last-scan') {
+        return `Scanned ${describeScanAge(store.state.scan.completedAt, now.value)}`
+      }
+      return 'Scanning… counts from the last scan stand'
     }
     if (store.state?.scan === null || store.state?.scan === undefined) return 'No scan has finished yet'
     return `Scanned ${describeScanAge(store.state.scan.completedAt, now.value)}`

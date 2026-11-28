@@ -148,7 +148,12 @@ import PageHeader from '../components/ui/PageHeader/PageHeader.vue'
 import ProgressBar from '../components/ui/ProgressBar/ProgressBar.vue'
 import StatusLabel from '../components/ui/StatusLabel/StatusLabel.vue'
 import { useScanFreshness } from '../composables/useScanFreshness'
-import { type KindDegradation, type KindDegradationState, kindDegradations } from '../derive/agents'
+import {
+  type KindDegradation,
+  type KindDegradationState,
+  kindDegradations,
+  selectedAgentRootFolders,
+} from '../derive/agents'
 import { problemCodeCopy } from '../derive/problem-copy'
 import { RESOURCE_KIND_NOUNS } from '../derive/resource-kinds'
 import { SHIPPED_ROUTE_PATHS } from '../routes'
@@ -227,13 +232,9 @@ interface Presentation {
   readonly panel?: Panel
 }
 
-const selectedFolders = computed(() => {
-  const selection = new Set(store.state?.settings.agentSelection ?? [])
-  const adapters = store.state?.adapters ?? []
-  return [
-    ...new Set(adapters.filter((adapter) => selection.has(adapter.agentId)).flatMap((adapter) => adapter.rootPath)),
-  ]
-})
+const selectedFolders = computed(() =>
+  selectedAgentRootFolders(store.state?.adapters ?? [], store.state?.settings.agentSelection ?? []),
+)
 
 const degradations = computed(() => kindDegradations(store.agents))
 

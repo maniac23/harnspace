@@ -779,9 +779,9 @@ const partStates = async () => {
       await waitForDashboard(page)
       await visit(page, '/agents')
       errorSeen.agents = {
-        errorRows: await page.getByTestId('agent-error').count(),
-        errorText: await page.getByTestId('agent-error').allTextContents(),
-        reveal: await page.getByTestId('agent-error-reveal').count(),
+        errorRows: await page.getByTestId('agent-kind-degraded').count(),
+        errorText: await page.getByTestId('agent-kind-degraded').allTextContents(),
+        reveal: await page.getByTestId('agent-kind-degraded-reveal').count(),
       }
       await visit(page, '/skills')
       errorSeen.skills = {

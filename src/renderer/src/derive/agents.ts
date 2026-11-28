@@ -1,8 +1,9 @@
-import type { AdapterDescriptor, SourceDescriptor } from '../../../shared/adapters/types'
+import type { AdapterDescriptor, Capabilities, SourceDescriptor } from '../../../shared/adapters/types'
 import { AGENT_IDS, agentRank, type AgentId } from '../../../shared/agents'
 import {
   RESOURCE_KINDS,
   type HomePath,
+  type Installation,
   type KindState,
   type Problem,
   type ProblemCode,
@@ -11,7 +12,8 @@ import {
   type ScanResult,
   type SourceRole,
 } from '../../../shared/scan'
-import { RESOURCE_KIND_LABELS, RESOURCE_KIND_PLURALS } from './resource-kinds'
+import { problemCopy } from './problem-copy'
+import { RESOURCE_KIND_PLURALS } from './resource-kinds'
 import { isPathOwnedBySource } from './source-path'
 
 /**
@@ -44,16 +46,29 @@ export interface AgentKindSource {
   readonly problemCode: ProblemCode
 }
 
+export type AgentCapability = Capabilities[ResourceKind]
+
+/** The Broken installations of one kind, with the sentence that explains them. */
+export interface AgentKindBroken {
+  readonly count: number
+  readonly note: string
+}
+
 export interface AgentKindGroup {
   readonly kind: ResourceKind
-  readonly label: string
   readonly plural: string
+  /** What Agent Hub may do with this kind for this agent. */
+  readonly capability: AgentCapability
   /** Non-shadowed Installations of this kind, as the scan counted them. */
   readonly count: number
   readonly state: KindState | null
   readonly paths: readonly AgentSourcePath[]
   /** The source an `unreadable` or `partial` kind came from, when the scan named one. */
   readonly degradedSource?: AgentKindSource
+  /** Non-shadowed Broken installations, counted and explained in one line. */
+  readonly broken?: AgentKindBroken
+  /** The read-only sentence, when the capability is read. */
+  readonly readOnlyReason?: string
 }
 
 export interface AgentRow {
@@ -64,7 +79,6 @@ export interface AgentRow {
   readonly isAvailable: boolean | null
   readonly counts: Readonly<Record<ResourceKind, number>>
   readonly groups: readonly AgentKindGroup[]
-  readonly unreadableGroups: readonly AgentKindGroup[]
 }
 
 export type AgentSummaryKind = 'no-scan' | 'none-selected' | 'awaiting-scan' | 'none-available' | 'some'
@@ -123,6 +137,24 @@ export const AGENT_AVAILABILITY_LABELS: Readonly<Record<AgentDisplayState, strin
   unknown: 'Not scanned yet',
 }
 
+export const AGENT_CAPABILITY_LABELS: Readonly<Record<AgentCapability, string>> = {
+  none: 'Not read',
+  read: 'Read only',
+  'read+write': 'Read and write',
+}
+
+const READ_ONLY_REASONS: Readonly<Record<ResourceKind, (agentName: string) => string>> = {
+  skill: (agentName) =>
+    `Read-only: Agent Hub has no write path for ${agentName}’s skills, so it lists them and never changes them.`,
+  plugin: () =>
+    'Read-only: Agent Hub has no write path for plugins, so it lists these and never installs, removes or enables one.',
+  mcp: () =>
+    'Read-only: Agent Hub has no write path for MCP, so it shows these servers and never edits this configuration.',
+}
+
+/** The sentence a read-only kind says in place, so it never looks disabled. */
+export const agentReadOnlyReason = (agentName: string, kind: ResourceKind): string => READ_ONLY_REASONS[kind](agentName)
+
 const ZERO_COUNTS: Readonly<Record<ResourceKind, number>> = { skill: 0, plugin: 0, mcp: 0 }
 
 export const agentDescriptorOf = (
@@ -136,6 +168,17 @@ export const agentDescriptorsInOrder = (adapters: readonly AdapterDescriptor[]):
     const adapter = agentDescriptorOf(adapters, agentId)
     return adapter === undefined ? [] : [adapter]
   })
+
+/** The selected agents' root folders, deduped, as a zero state lists them. */
+export const selectedAgentRootFolders = (
+  adapters: readonly AdapterDescriptor[],
+  selection: readonly AgentId[],
+): readonly HomePath[] => {
+  const selected = new Set(selection)
+  return [
+    ...new Set(adapters.filter((adapter) => selected.has(adapter.agentId)).flatMap((adapter) => adapter.rootPath)),
+  ]
+}
 
 /** The display name the registry carries, or the id when it has no descriptor. */
 export const agentDisplayName = (adapters: readonly AdapterDescriptor[], agentId: AgentId): string =>
@@ -180,11 +223,47 @@ const degradedSourceOf = (
     : { sourceId: match.source.id, path: match.source.path, problemCode: match.problem.code }
 }
 
+/**
+ * Broken is a count plus one sentence: the scan saw the installation but could
+ * not read it. A shadowed copy is not the copy on screen, so it never counts.
+ */
+const brokenOf = (
+  installations: readonly Installation[],
+  agentId: AgentId,
+  kind: ResourceKind,
+  total: number,
+): AgentKindBroken | undefined => {
+  const broken = installations.filter(
+    (installation) =>
+      installation.agentId === agentId &&
+      installation.kind === kind &&
+      installation.status === 'broken' &&
+      installation.shadowedBy === undefined,
+  )
+  if (broken.length === 0) return undefined
+
+  const brokenCopy = broken
+    .map(
+      (installation) =>
+        `${installation.name}: ${
+          installation.problem === undefined
+            ? 'could not be read'
+            : problemCopy(installation.problem, kind).replace(/\.$/, '')
+        }`,
+    )
+    .join('; ')
+  const other = total - broken.length
+  const otherCopy = other <= 0 ? '' : other === 1 ? '; the other one was read' : `; the other ${other} were read`
+
+  return { count: broken.length, note: `${brokenCopy}${otherCopy}.` }
+}
+
 const groupsOf = (
   descriptor: AdapterDescriptor,
   observation: ScanResult['agents'][number] | undefined,
   problems: readonly Problem[],
   unreadablePaths: ReadonlySet<HomePath>,
+  installations: readonly Installation[],
 ): AgentKindGroup[] =>
   RESOURCE_KINDS.flatMap((kind) => {
     const state = observation?.kinds[kind] ?? null
@@ -193,15 +272,21 @@ const groupsOf = (
 
     const paths = sources.map((source) => pathsOf(source, unreadablePaths))
     const degradedSource = degradedSourceOf(sources, problems, state)
+    const count = observation?.counts[kind] ?? 0
+    const broken = brokenOf(installations, descriptor.agentId, kind, count)
+    const capability = descriptor.capabilities[kind]
+    const readOnlyReason = capability === 'read' ? agentReadOnlyReason(descriptor.displayName, kind) : undefined
 
     const group: AgentKindGroup = {
       kind,
-      label: RESOURCE_KIND_LABELS[kind],
       plural: RESOURCE_KIND_PLURALS[kind],
-      count: observation?.counts[kind] ?? 0,
+      capability,
+      count,
       state,
       paths,
       ...(degradedSource === undefined ? {} : { degradedSource }),
+      ...(broken === undefined ? {} : { broken }),
+      ...(readOnlyReason === undefined ? {} : { readOnlyReason }),
     }
     return [group]
   })
@@ -223,12 +308,13 @@ export const deriveAgentsSurface = (
   const observations = new Map((scan?.agents ?? []).map((observation) => [observation.agentId, observation]))
   const problems = scan?.problems ?? []
   const unreadablePaths = unreadablePathsOf(problems)
+  const installations = scan?.installations ?? []
 
   const agents: AgentRow[] = [...adapters]
     .sort((left, right) => agentRank(left.agentId) - agentRank(right.agentId))
     .map((descriptor) => {
       const observation = observations.get(descriptor.agentId)
-      const groups = groupsOf(descriptor, observation, problems, unreadablePaths)
+      const groups = groupsOf(descriptor, observation, problems, unreadablePaths, installations)
 
       return {
         agentId: descriptor.agentId,
@@ -237,7 +323,6 @@ export const deriveAgentsSurface = (
         isAvailable: observation === undefined ? null : observation.available,
         counts: observation?.counts ?? ZERO_COUNTS,
         groups,
-        unreadableGroups: groups.filter((group) => group.state === 'unreadable'),
       }
     })
 
