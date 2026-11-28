@@ -97,6 +97,8 @@ const mountAt = async (path: string, state = appState()): Promise<{ wrapper: Vue
 }
 
 beforeEach(() => {
+  globalThis.localStorage.clear()
+
   calls.setSettings.mockReset().mockResolvedValue({ ok: true, data: null })
   calls.startScan.mockReset().mockResolvedValue({ ok: true, data: null })
   calls.resetIndex.mockReset().mockResolvedValue({ ok: true, data: null })
@@ -219,6 +221,33 @@ describe('Settings → General', () => {
 
     expect(calls.resetIndex).toHaveBeenCalledTimes(1)
     expect(wrapper.get('[data-testid="settings-reset-done"]').text()).toContain('Managed records and backups were kept')
+  })
+})
+
+describe('Settings → restore control', () => {
+  const SETTINGS_PATHS = ['/settings/general', '/settings/agents', '/settings/backups', '/settings/about'] as const
+
+  it.each(SETTINGS_PATHS)('anchors exactly one restore control to the tab row on %s', async (path) => {
+    const { wrapper } = await mountAt(path)
+
+    expect(wrapper.find('[aria-label="Show sidebar"]').exists()).toBe(false)
+
+    await wrapper.get('[aria-label="Hide sidebar"]').trigger('click')
+    await flushPromises()
+
+    const nav = wrapper.get('nav[aria-label="Settings"]')
+    const restore = nav.get('[aria-label="Show sidebar"]')
+    expect(wrapper.findAll('[aria-label="Show sidebar"]')).toHaveLength(1)
+    expect(nav.element.firstElementChild).toBe(restore.element)
+    expect(wrapper.get('header').find('[aria-label="Show sidebar"]').exists()).toBe(false)
+    // No empty breadcrumb line either: the title keeps its open-state rhythm.
+    expect(wrapper.get('header').find('nav').exists()).toBe(false)
+
+    await restore.trigger('click')
+    await flushPromises()
+
+    expect(wrapper.get('[data-testid="app-sidebar"]').classes()).toContain('w-sidebar')
+    expect(wrapper.find('[aria-label="Show sidebar"]').exists()).toBe(false)
   })
 })
 

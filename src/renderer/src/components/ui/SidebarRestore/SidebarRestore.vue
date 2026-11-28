@@ -23,8 +23,8 @@ import SidebarToggleIcon from '../SidebarToggleIcon/SidebarToggleIcon.vue'
  * hide control on the traffic-light row (ADR 0014). Visibility follows the
  * store's `isContentShown`, the layout half of the travel, so the control turns
  * over at the collapse's midpoint exactly as `PageHeader` always has.
- * `PageHeader` and a screen's own header share this control, so neither owns a
- * second copy of the button's markup or its store wiring.
+ * `PageHeader`, a screen's own header and Settings' tab row share this control,
+ * so none owns a second copy of the button's markup or its store wiring.
  */
 const sidebar = useSidebarStore()
 const { isContentShown } = storeToRefs(sidebar)

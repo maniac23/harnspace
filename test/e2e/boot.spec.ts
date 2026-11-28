@@ -17,6 +17,7 @@ const executablePath = join(appBundle, 'Contents', 'MacOS', 'Agent Hub')
 const ORIGIN = 'app://agent-hub'
 const DASHBOARD_URL = `${ORIGIN}/dashboard`
 const SKILLS_URL = `${ORIGIN}/skills`
+const SETTINGS_URL = `${ORIGIN}/settings/general`
 
 let app: ElectronApplication
 let page: Page
@@ -202,6 +203,25 @@ test('the Skills screen restores the rail from its own list header', async () =>
   await expect(sidebar).toHaveClass(/w-rail/)
   await page.keyboard.press('Meta+Backslash')
   await expect(sidebar).toHaveClass(/w-sidebar/)
+})
+
+test('the Settings tab row is the rail’s one restore control', async () => {
+  await app.evaluate(async ({ BrowserWindow }, url) => {
+    await BrowserWindow.getAllWindows()[0]?.loadURL(url)
+  }, SETTINGS_URL)
+  await expect(page.getByTestId('settings-general')).toBeVisible()
+
+  const sidebar = page.getByTestId('app-sidebar')
+  await page.getByRole('button', { name: 'Hide sidebar' }).click()
+  await expect(sidebar).toHaveClass(/w-rail/)
+
+  const restore = page.getByRole('navigation', { name: 'Settings' }).getByRole('button', { name: 'Show sidebar' })
+  await expect(restore).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Show sidebar' })).toHaveCount(1)
+  await restore.click()
+
+  await expect(sidebar).toHaveClass(/w-sidebar/)
+  await expect(page.getByRole('button', { name: 'Show sidebar' })).toHaveCount(0)
 })
 
 test('exposes the bridge and nothing of Electron or Node', async () => {

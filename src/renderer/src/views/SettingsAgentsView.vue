@@ -1,8 +1,8 @@
 <template>
   <main class="flex min-h-0 flex-1 flex-col bg-canvas" data-testid="settings-agents">
-    <div class="mx-auto flex w-full max-w-4xl flex-col gap-6 px-8 pt-8 pb-12">
+    <div class="flex w-full flex-col gap-6 px-8 pt-8 pb-12">
       <SettingsNav />
-      <PageHeader title="Agents">
+      <PageHeader title="Agents" :show-restore="false">
         <template #description>
           Every available agent starts selected. A deselected agent is never read and contributes nothing to any count;
           this is a filter, not a migration. Re-enabling one reads it again on the next scan, without a restart.

@@ -2,10 +2,10 @@
   <header class="ds-drag flex items-end justify-between gap-6 pb-4">
     <div class="min-w-0">
       <nav
-        v-if="!isContentShown || $slots.breadcrumbs"
+        v-if="$slots.breadcrumbs || (showRestore && !isContentShown)"
         class="ds-no-drag mb-2 flex items-center gap-2 text-small text-ink-subtle"
       >
-        <SidebarRestore class="mr-1" />
+        <SidebarRestore v-if="showRestore" class="mr-1" />
         <slot name="breadcrumbs" />
       </nav>
       <h1 class="text-title-1 text-ink">
@@ -32,13 +32,17 @@ import SidebarRestore from '../SidebarRestore/SidebarRestore.vue'
  * out. When the sidebar is a rail, the restore toggle rides this breadcrumb
  * line, level with the traffic lights; the sidebar's own toggle is on its
  * traffic-light row only while it is open (ADR 0014). The control itself is
- * shared with screens that carry their own header instead of this one.
+ * shared with screens that carry their own header instead of this one, and
+ * `showRestore` lets a screen whose own header carries it opt out here so the
+ * rail never gets two.
  */
 interface Props {
   title?: string
+  /** Screens whose own header carries the rail's restore control opt out here. */
+  showRestore?: boolean
 }
 
-withDefaults(defineProps<Props>(), { title: '' })
+withDefaults(defineProps<Props>(), { title: '', showRestore: true })
 
 const sidebar = useSidebarStore()
 const { isContentShown } = storeToRefs(sidebar)

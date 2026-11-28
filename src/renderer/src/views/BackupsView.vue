@@ -1,8 +1,8 @@
 <template>
   <main class="flex min-h-0 flex-1 flex-col bg-canvas" data-testid="backups">
-    <div class="mx-auto flex w-full max-w-4xl flex-col gap-6 px-8 pt-8 pb-12">
+    <div class="flex w-full flex-col gap-6 px-8 pt-8 pb-12">
       <SettingsNav />
-      <PageHeader title="Backups">
+      <PageHeader title="Backups" :show-restore="false">
         <template #description>
           A backup is taken immediately before every write. Restoring one puts its files back, or removes the target
           when the backup recorded that nothing was there; the state it replaces is backed up too, so a restore is

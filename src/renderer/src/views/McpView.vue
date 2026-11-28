@@ -1,6 +1,6 @@
 <template>
   <main class="flex min-h-0 flex-1 flex-col bg-canvas" data-testid="mcp">
-    <div class="mx-auto flex w-full max-w-6xl flex-col gap-5 px-8 pt-8 pb-12">
+    <div class="flex w-full flex-col gap-5 px-8 pt-8 pb-12">
       <PageHeader title="MCP servers">
         <template #breadcrumbs>
           <span>Inventory</span>

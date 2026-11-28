@@ -1,6 +1,6 @@
 <template>
   <main v-if="detail !== undefined" class="flex min-h-0 flex-1 flex-col bg-canvas" data-testid="mcp-detail">
-    <div ref="entriesRoot" class="mx-auto flex w-full max-w-6xl flex-col gap-5 px-8 pt-6 pb-12">
+    <div ref="entriesRoot" class="flex w-full flex-col gap-5 px-8 pt-6 pb-12">
       <RouterLink
         :to="{ name: 'mcp' }"
         class="self-start text-small text-accent-strong hover:underline"
@@ -118,7 +118,7 @@
   </main>
 
   <main v-else-if="unavailable !== null" class="flex min-h-0 flex-1 flex-col bg-canvas" data-testid="mcp-detail">
-    <div class="mx-auto flex w-full max-w-6xl flex-col gap-5 px-8 pt-6 pb-12" data-testid="mcp-detail-unavailable">
+    <div class="flex w-full flex-col gap-5 px-8 pt-6 pb-12" data-testid="mcp-detail-unavailable">
       <RouterLink
         :to="{ name: 'mcp' }"
         class="self-start text-small text-accent-strong hover:underline"
