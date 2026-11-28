@@ -133,6 +133,7 @@ describe('Settings → General', () => {
 
     const links = wrapper.findAll('[data-testid="settings-nav-link"]')
     expect(links.map((link) => link.attributes('data-section'))).toEqual(['general', 'agents', 'backups', 'about'])
+    expect(wrapper.findAll('nav[aria-label="Settings"] a')).toHaveLength(4)
     expect(links[0]?.attributes('aria-current')).toBe('page')
     expect(links[0]?.classes()).toContain('bg-accent-tint')
     expect(links[0]?.classes()).toContain('text-base-medium')

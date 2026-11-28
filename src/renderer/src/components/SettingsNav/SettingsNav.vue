@@ -1,5 +1,5 @@
 <template>
-  <nav aria-label="Settings" class="ds-no-drag flex items-center gap-1">
+  <nav aria-label="Settings" class="ds-no-drag flex w-full items-center gap-1">
     <RouterLink
       v-for="item in ITEMS"
       :key="item.to"
@@ -13,13 +13,6 @@
       :data-section="item.section"
     >
       {{ item.label }}
-    </RouterLink>
-    <RouterLink
-      :to="SHIPPED_ROUTE_PATHS.dashboard"
-      class="ds-interactive rounded-row px-2.5 py-1 text-base text-ink-muted hover:text-ink"
-      data-testid="settings-dashboard-link"
-    >
-      Dashboard
     </RouterLink>
   </nav>
 </template>
