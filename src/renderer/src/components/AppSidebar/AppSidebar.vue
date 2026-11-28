@@ -1,16 +1,16 @@
 <template>
   <nav
     aria-label="Sections"
-    class="flex w-(--ah-size-sidebar-width) shrink-0 flex-col border-r border-border px-(--ah-space-3) pt-(--ah-size-toolbar) pb-(--ah-space-3)"
+    class="flex w-sidebar shrink-0 flex-col border-r border-border px-1.5 pt-toolbar pb-1.5"
     data-testid="app-sidebar"
   >
-    <RowHighlight class="flex flex-col gap-(--ah-space-1)" surface-class="rounded-md">
+    <RowHighlight class="flex flex-col gap-0.5" surface-class="rounded-control">
       <RouterLink
         v-for="item in ITEMS"
         :key="item.section"
         :to="item.to"
-        class="flex h-(--ah-size-row-sidebar) items-center rounded-md px-(--ah-space-3) text-base transition-colors"
-        :class="isCurrent(item.to) ? 'bg-accent-tint text-text' : 'text-text'"
+        class="flex h-row-sidebar items-center rounded-control px-1.5 text-base transition-colors"
+        :class="isCurrent(item.to) ? 'bg-accent-tint text-ink' : 'text-ink'"
         :aria-current="isCurrent(item.to) ? 'page' : undefined"
         data-highlight-row
         data-testid="app-sidebar-link"

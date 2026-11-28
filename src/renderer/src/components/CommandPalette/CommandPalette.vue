@@ -4,7 +4,7 @@
 
     <section
       ref="panel"
-      class="ds-glass absolute top-24 left-1/2 flex max-h-2/3 w-sheet -translate-x-1/2 flex-col overflow-hidden rounded-sheet border border-glass-hairline shadow-sheet"
+      class="ds-glass absolute top-24 left-1/2 flex max-h-2/3 w-sheet -translate-x-1/2 flex-col overflow-hidden rounded-sheet border border-(--ds-glass-hairline) shadow-sheet"
       data-testid="command-palette-panel"
       @keydown="onPanelKeydown"
     >
