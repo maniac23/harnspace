@@ -15,10 +15,10 @@
 
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 
 const COMPONENTS = 'src/renderer/src/components'
 const RENDERER = 'src/renderer/src'
-const VENDORED_UI = join(RENDERER, 'components', 'ui')
 const BARREL = /^index\.(ts|js|vue)$/
 const EXACT_VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/
 const ARBITRARY_UTILITY = /[a-z][a-z0-9-]*-\[[^\]]+\]/g
@@ -68,9 +68,6 @@ const walk = (directory) => {
   }
 }
 
-walk(COMPONENTS)
-checkDependencyPins()
-
 /**
  * Two rules read class attributes, and each names its own failure.
  *
@@ -100,38 +97,61 @@ const CLASS_RULES = [
   },
 ]
 
-const checkClassAttributes = (directory, vendored = false) => {
-  for (const entry of readdirSync(directory)) {
-    const path = join(directory, entry)
-    const stats = statSync(path)
+/**
+ * Walks `root` for class attributes and returns every failure the rules name.
+ *
+ * The vendored registry is the `components/ui` subtree of `root`: production
+ * passes the renderer, a test passes a fixture tree. Findings are returned
+ * rather than printed so `process.exit` stays in `main`.
+ */
+export const findClassAttributeFailures = (root) => {
+  const vendoredRoot = join(root, 'components', 'ui')
+  const found = []
 
-    if (stats.isDirectory()) {
-      checkClassAttributes(path, vendored || path === VENDORED_UI)
-      continue
-    }
-    if (!entry.endsWith('.vue')) continue
+  const visit = (directory, vendored = false) => {
+    for (const entry of readdirSync(directory)) {
+      const path = join(directory, entry)
+      const stats = statSync(path)
 
-    const source = readFileSync(path, 'utf8')
-    for (const attribute of source.matchAll(CLASS_ATTRIBUTE)) {
-      const line = source.slice(0, attribute.index + attribute[0].indexOf(attribute[1])).split('\n').length
+      if (stats.isDirectory()) {
+        visit(path, vendored || path === vendoredRoot)
+        continue
+      }
+      if (!entry.endsWith('.vue')) continue
 
-      for (const rule of CLASS_RULES) {
-        if (vendored && rule.vendoredExempt) continue
-        for (const utility of attribute[1].matchAll(rule.pattern)) {
-          failures.push(rule.failure(path, line, utility[0]))
+      const source = readFileSync(path, 'utf8')
+      for (const attribute of source.matchAll(CLASS_ATTRIBUTE)) {
+        const line = source.slice(0, attribute.index + attribute[0].indexOf(attribute[1])).split('\n').length
+
+        for (const rule of CLASS_RULES) {
+          if (vendored && rule.vendoredExempt) continue
+          for (const utility of attribute[1].matchAll(rule.pattern)) {
+            found.push(rule.failure(path, line, utility[0]))
+          }
         }
       }
     }
   }
+
+  visit(root)
+  return found
 }
 
-checkClassAttributes(RENDERER)
+const main = () => {
+  walk(COMPONENTS)
+  checkDependencyPins()
+  failures.push(...findClassAttributeFailures(RENDERER))
 
-if (failures.length > 0) {
-  console.error(`structure:\n  ${failures.join('\n  ')}`)
-  process.exit(1)
+  if (failures.length > 0) {
+    console.error(`structure:\n  ${failures.join('\n  ')}`)
+    process.exit(1)
+  }
+
+  console.log(
+    `structure: ${COMPONENTS} is clean, no arbitrary values outside components/ui, no token reads in class attributes, and every dependency is pinned`,
+  )
 }
 
-console.log(
-  `structure: ${COMPONENTS} is clean, no arbitrary values outside components/ui, no token reads in class attributes, and every dependency is pinned`,
-)
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+  main()
+}

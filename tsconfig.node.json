@@ -23,6 +23,7 @@
     "docs/design/guide/vite.config.mts",
     "docs/prototypes/screens/vite.config.mts",
     "scripts/**/*.ts",
+    "scripts/**/*.mts",
     "src/main/**/*.ts",
     "src/preload/**/*.ts",
     "src/shared/**/*.ts",
