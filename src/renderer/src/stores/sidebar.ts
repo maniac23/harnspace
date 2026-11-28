@@ -2,9 +2,9 @@ import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 
 /**
- * The rail's one source of truth. `Sidebar`, its rows and the page header's
- * restore control all read this store, so collapsing from the keyboard and
- * from either toggle cannot leave two answers behind.
+ * The rail's one source of truth. `Sidebar`, its rows and the shared restore
+ * control all read this store, so collapsing from the keyboard and from either
+ * toggle cannot leave two answers behind.
  *
  * Persistence is local to the renderer: the rail changes no fact on disk and
  * belongs to this window, so it is not app state and not an IPC setting.

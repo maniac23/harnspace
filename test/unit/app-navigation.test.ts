@@ -120,11 +120,13 @@ describe('the navigation column', () => {
     expect(sidebar.classes()).toContain('w-rail')
     expect(sidebar.classes()).toContain('pt-rail-top')
     expect(globalThis.localStorage.getItem(SIDEBAR_RAIL_STORAGE_KEY)).toBe('true')
+    expect(wrapper.findAll('[aria-label="Show sidebar"]')).toHaveLength(1)
 
     await wrapper.get('[aria-label="Show sidebar"]').trigger('click')
     await flushPromises()
 
     expect(sidebar.classes()).toContain('w-sidebar')
+    expect(wrapper.find('[aria-label="Show sidebar"]').exists()).toBe(false)
     expect(globalThis.localStorage.getItem(SIDEBAR_RAIL_STORAGE_KEY)).toBe('false')
   })
 

@@ -13,10 +13,14 @@
       >
         <!-- The header never scrolls with the rows: the section title, the
              count, the one primary action, the search field and the chips stay
-             put while the rows move (`docs/product/skills-ux.md`). -->
-        <div class="shrink-0 px-5 pt-6 pb-3">
+             put while the rows move (`docs/product/skills-ux.md`). This band is
+             the Skills section's drag region, so every control opts out. -->
+        <div class="ds-drag shrink-0 px-5 pt-6 pb-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <h1 class="truncate text-title-1 text-ink">Skills</h1>
+            <div class="flex min-w-0 items-center gap-2">
+              <SidebarRestore />
+              <h1 class="truncate text-title-1 text-ink">Skills</h1>
+            </div>
             <div class="flex items-center gap-2">
               <span
                 class="ds-tabular inline-flex h-6 items-center rounded-pill bg-canvas px-2.5 text-small text-ink-muted"
@@ -74,7 +78,7 @@
           <!-- The status chips narrow the same rows the field searches. Each
                count is taken after the text filter, so a chip never promises a
                row the query hid, and neither filter touches the route. -->
-          <div class="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="Filter by status">
+          <div class="ds-no-drag mt-3 flex flex-wrap gap-1.5" role="group" aria-label="Filter by status">
             <button
               v-for="entry in FACETS"
               :key="entry.id"
@@ -244,6 +248,7 @@ import IconTile from '../components/ui/IconTile/IconTile.vue'
 import ProgressBar from '../components/ui/ProgressBar/ProgressBar.vue'
 import RowHighlight from '../components/ui/RowHighlight/RowHighlight.vue'
 import SearchField from '../components/ui/SearchField/SearchField.vue'
+import SidebarRestore from '../components/ui/SidebarRestore/SidebarRestore.vue'
 import { useProvidedWriteFlow } from '../composables/useWriteFlow'
 import { handleListKey } from '../composables/useListKeys'
 import { searchInputIn, useSearchFilter } from '../composables/useSearchFilter'

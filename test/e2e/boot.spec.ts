@@ -180,6 +180,30 @@ test('the navigation column collapses to the rail and restores from the page hea
   await expect(page.getByRole('button', { name: 'Hide sidebar' })).toBeVisible()
 })
 
+test('the Skills screen restores the rail from its own list header', async () => {
+  await app.evaluate(async ({ BrowserWindow }, url) => {
+    await BrowserWindow.getAllWindows()[0]?.loadURL(url)
+  }, SKILLS_URL)
+  await expect(page.getByTestId('skills')).toBeVisible()
+
+  const sidebar = page.getByTestId('app-sidebar')
+  await page.getByRole('button', { name: 'Hide sidebar' }).click()
+  await expect(sidebar).toHaveClass(/w-rail/)
+
+  const restore = page.getByTestId('skills-list').getByRole('button', { name: 'Show sidebar' })
+  await expect(restore).toBeVisible()
+  await restore.click()
+
+  await expect(sidebar).toHaveClass(/w-sidebar/)
+  await expect(restore).toHaveCount(0)
+
+  // The keyboard equivalent works from this screen too, not just the button.
+  await page.getByRole('button', { name: 'Hide sidebar' }).click()
+  await expect(sidebar).toHaveClass(/w-rail/)
+  await page.keyboard.press('Meta+Backslash')
+  await expect(sidebar).toHaveClass(/w-sidebar/)
+})
+
 test('exposes the bridge and nothing of Electron or Node', async () => {
   const globals = await page.evaluate(() => {
     const scope = globalThis as unknown as Record<string, unknown>
@@ -213,6 +237,13 @@ test('creates the index and the session marker before the first window', () => {
 })
 
 test('delivers the policy as a response header on the document that painted', async () => {
+  // The reload below re-requests whatever the window holds, so land on the
+  // document under test rather than on whichever route an earlier test left.
+  await app.evaluate(async ({ BrowserWindow }, url) => {
+    await BrowserWindow.getAllWindows()[0]?.loadURL(url)
+  }, DASHBOARD_URL)
+  await expect(page.getByTestId('dashboard')).toBeVisible()
+
   // Observed on the wire rather than re-requested: the response under test is
   // the one the window actually committed, not one the test invented.
   const captured = app.evaluate(({ session }, documentUrl) => {

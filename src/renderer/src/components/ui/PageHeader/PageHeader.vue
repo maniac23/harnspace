@@ -5,16 +5,7 @@
         v-if="!isContentShown || $slots.breadcrumbs"
         class="ds-no-drag mb-2 flex items-center gap-2 text-small text-ink-subtle"
       >
-        <button
-          v-if="!isContentShown"
-          type="button"
-          class="ds-interactive ds-no-drag mr-1 grid size-8 place-items-center rounded-row text-ink-muted hover:bg-accent-tint hover:text-ink"
-          aria-label="Show sidebar"
-          title="Show sidebar — ⌘\"
-          @click="toggle"
-        >
-          <SidebarToggleIcon is-collapsed />
-        </button>
+        <SidebarRestore class="mr-1" />
         <slot name="breadcrumbs" />
       </nav>
       <h1 class="text-title-1 text-ink">
@@ -34,13 +25,14 @@
 import { storeToRefs } from 'pinia'
 
 import { useSidebarStore } from '../../../stores/sidebar'
-import SidebarToggleIcon from '../SidebarToggleIcon/SidebarToggleIcon.vue'
+import SidebarRestore from '../SidebarRestore/SidebarRestore.vue'
 
 /**
  * The page header is the window's drag region in the shell, so its controls opt
  * out. When the sidebar is a rail, the restore toggle rides this breadcrumb
  * line, level with the traffic lights; the sidebar's own toggle is on its
- * traffic-light row only while it is open (ADR 0014).
+ * traffic-light row only while it is open (ADR 0014). The control itself is
+ * shared with screens that carry their own header instead of this one.
  */
 interface Props {
   title?: string
@@ -50,5 +42,4 @@ withDefaults(defineProps<Props>(), { title: '' })
 
 const sidebar = useSidebarStore()
 const { isContentShown } = storeToRefs(sidebar)
-const { toggle } = sidebar
 </script>

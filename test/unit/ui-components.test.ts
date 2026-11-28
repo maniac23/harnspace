@@ -29,6 +29,7 @@ import SidebarBrand from '../../src/renderer/src/components/ui/SidebarBrand/Side
 import SidebarFooter from '../../src/renderer/src/components/ui/SidebarFooter/SidebarFooter.vue'
 import SidebarGroup from '../../src/renderer/src/components/ui/SidebarGroup/SidebarGroup.vue'
 import SidebarItem from '../../src/renderer/src/components/ui/SidebarItem/SidebarItem.vue'
+import SidebarRestore from '../../src/renderer/src/components/ui/SidebarRestore/SidebarRestore.vue'
 import StatusLabel from '../../src/renderer/src/components/ui/StatusLabel/StatusLabel.vue'
 import { SIDEBAR_RAIL_STORAGE_KEY, useSidebarStore } from '../../src/renderer/src/stores/sidebar'
 
@@ -431,6 +432,22 @@ describe('the rail', () => {
 
     await restore.trigger('click')
     expect(header.find('[aria-label="Show sidebar"]').exists()).toBe(false)
+  })
+
+  it('ships one restore control for the page header and a screen’s own header', async () => {
+    const restore = mountWith(SidebarRestore)
+
+    expect(restore.find('button').exists()).toBe(false)
+
+    useSidebarStore().toggle()
+    await nextTick()
+
+    const button = restore.get('button[aria-label="Show sidebar"]')
+    expect(button.classes()).toContain('ds-interactive')
+    expect(button.classes()).toContain('ds-no-drag')
+
+    await button.trigger('click')
+    expect(restore.find('button').exists()).toBe(false)
   })
 })
 

@@ -68,8 +68,9 @@
 
 /*
  * A surface that moves the window. The sidebar's traffic-light row and the page
- * header carry it; every control inside them opts out with `ds-no-drag`, or it
- * becomes part of the drag handle and stops responding to clicks.
+ * header carry it, and so does a screen's own header when the screen has no
+ * page header (Skills); every control inside them opts out with `ds-no-drag`,
+ * or it becomes part of the drag handle and stops responding to clicks.
  */
 @utility ds-drag {
   -webkit-app-region: drag;

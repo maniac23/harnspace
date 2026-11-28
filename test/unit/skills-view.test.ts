@@ -9,6 +9,7 @@ import type { HomePath, Problem, ResourceFile, ScanResult } from '../../src/shar
 import App from '../../src/renderer/src/App.vue'
 import { routes } from '../../src/renderer/src/router'
 import { useAppStateStore } from '../../src/renderer/src/stores/app-state'
+import { SIDEBAR_RAIL_STORAGE_KEY } from '../../src/renderer/src/stores/sidebar'
 import { appState, installation, resource, scanOf } from '../support/scan-fixtures'
 
 /**
@@ -133,6 +134,7 @@ const keydown = (target: EventTarget, key: string, init: KeyboardEventInit = {})
 
 afterEach(() => {
   for (const wrapper of mounted.splice(0)) wrapper.unmount()
+  globalThis.localStorage.clear()
 })
 
 describe('the Skills split view', () => {
@@ -571,5 +573,56 @@ describe('the Skills split view', () => {
 
     expect(wrapper.get('[data-testid="skills-no-agents"]').text()).toContain('No agents are selected')
     expect(wrapper.find('[data-testid="skills-empty"]').exists()).toBe(false)
+  })
+
+  it('restores the rail from the list header beside the title', async () => {
+    globalThis.localStorage.setItem(SIDEBAR_RAIL_STORAGE_KEY, 'true')
+
+    const { wrapper } = await mountSkills(baseScan())
+    const list = wrapper.get('[data-testid="skills-list"]')
+    const restore = list.get('[aria-label="Show sidebar"]')
+
+    expect(restore.attributes('title')).toBe('Show sidebar — ⌘\\')
+    expect(restore.attributes('type')).toBe('button')
+    expect(restore.classes()).toContain('ds-no-drag')
+
+    await restore.trigger('click')
+    await flushPromises()
+
+    expect(wrapper.get('[data-testid="app-sidebar"]').classes()).toContain('w-sidebar')
+    expect(list.find('[aria-label="Show sidebar"]').exists()).toBe(false)
+  })
+
+  it('keeps the restore control while a skill is selected', async () => {
+    globalThis.localStorage.setItem(SIDEBAR_RAIL_STORAGE_KEY, 'true')
+
+    const { wrapper } = await mountSkills(baseScan(), '/skills/review')
+
+    expect(wrapper.find('[data-testid="skills-list"] [aria-label="Show sidebar"]').exists()).toBe(true)
+    expect(wrapper.get('[data-testid="skill-detail-name"]').text()).toBe('Review')
+  })
+
+  it('expands the rail from the Skills screen with ⌘\\', async () => {
+    globalThis.localStorage.setItem(SIDEBAR_RAIL_STORAGE_KEY, 'true')
+
+    const { wrapper } = await mountSkills(baseScan())
+
+    window.dispatchEvent(
+      new KeyboardEvent('keydown', { key: '\\', code: 'Backslash', metaKey: true, bubbles: true, cancelable: true }),
+    )
+    await flushPromises()
+
+    expect(wrapper.get('[data-testid="app-sidebar"]').classes()).toContain('w-sidebar')
+    expect(wrapper.find('[aria-label="Show sidebar"]').exists()).toBe(false)
+  })
+
+  it('makes the list header the drag region and every control in it opt out', async () => {
+    const { wrapper } = await mountSkills(baseScan())
+    const list = wrapper.get('[data-testid="skills-list"]')
+
+    expect(list.get(':scope > .ds-drag').classes()).toContain('ds-drag')
+    expect(list.get('[aria-label="Filter by status"]').classes()).toContain('ds-no-drag')
+    expect(list.get('[data-testid="skills-filter"]').classes()).toContain('ds-no-drag')
+    expect(list.get('[data-testid="skills-install"]').element.closest('.ds-no-drag')).not.toBeNull()
   })
 })
