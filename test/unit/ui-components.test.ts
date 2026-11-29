@@ -412,6 +412,7 @@ describe('the rail', () => {
 
     expect(wrapper.get('p').classes()).not.toContain('sr-only')
     expect(action.classes()).toContain('w-full')
+    expect(action.classes()).toContain('h-control-lg!')
 
     useSidebarStore().toggle()
     await nextTick()

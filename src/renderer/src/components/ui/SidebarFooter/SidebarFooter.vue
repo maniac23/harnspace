@@ -10,7 +10,7 @@
     <Button
       :variant="variant"
       :title="actionTitle"
-      :class="isContentShown ? 'w-full' : 'size-control-xl justify-center rounded-pill px-0'"
+      :class="isContentShown ? 'w-full h-control-lg!' : 'size-control-xl justify-center rounded-pill px-0'"
       @click="emit('action')"
     >
       <slot name="icon" />
@@ -33,7 +33,9 @@ import type { ButtonVariants } from '../Button/variants'
 
 /**
  * The navigation column's footer: scan freshness plus one action, which is all
- * ADR 0014 puts there. Open, the status is a line above a full-width button.
+ * ADR 0014 puts there. Open, the status is a line above a full-width button at
+ * the 28px control height; the `!` is Tailwind's important modifier, because the
+ * Button's `md` size also sets a height and its 24px rule is emitted later.
  * In the rail the status and the button's label stay in the accessibility tree
  * but leave the picture, and the button becomes the chrome prototype's 32px
  * circle — an equal-sided control rather than a squat pill.
