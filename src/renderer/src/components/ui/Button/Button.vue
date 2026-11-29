@@ -6,7 +6,7 @@
     :as="as"
     :as-child="asChild"
     :type="isNativeButton ? type : undefined"
-    :class="[buttonVariants({ variant, size }), props.class]"
+    :class="cn(buttonVariants({ variant, size }), props.class)"
   >
     <slot />
   </Primitive>
@@ -16,6 +16,7 @@
 import { Primitive } from 'reka-ui'
 import { computed, type Component, type HTMLAttributes } from 'vue'
 
+import { cn } from '../../../lib/cn'
 import { buttonVariants, type ButtonVariants } from './variants'
 
 // Flat rather than `interface Props extends PrimitiveProps`: the SFC compiler
@@ -40,10 +41,10 @@ const props = withDefaults(defineProps<Props>(), {
 /**
  * `type="button"` is the default so a Button inside a form never submits.
  * An `as-child` button renders its child (usually a link), which must not
- * receive a `type` attribute at all. The variant classes are bound as an array
- * rather than through `cn`: the `cn` engine classifies a token colour such as
- * `text-status-broken` as a font size and drops it when a size step is present.
- * Vue's own class merge keeps both, and no call site overrides a variant class.
+ * receive a `type` attribute at all. Variant classes merge with the call
+ * site's through this repo's `cn`, which knows the token names: a call site
+ * that asks for a box no size step provides wins, and a caller's colour
+ * replaces the variant's without the type step being read as a colour.
  */
 const isNativeButton = computed(() => !props.asChild && props.as === 'button')
 </script>

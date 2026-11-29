@@ -446,14 +446,14 @@ describe('the rail', () => {
 
     expect(wrapper.get('p').classes()).not.toContain('sr-only')
     expect(action.classes()).toContain('w-full')
-    expect(action.classes()).toContain('h-control-lg!')
+    expect(action.classes()).toContain('h-control-lg')
 
     useSidebarStore().toggle()
     await nextTick()
 
     expect(wrapper.get('aside').classes()).toContain('w-rail')
     expect(wrapper.get('p').classes()).toContain('sr-only')
-    expect(action.classes()).toContain('size-control-xl!')
+    expect(action.classes()).toContain('size-control-xl')
     expect(action.classes()).toContain('rounded-pill')
     expect(action.text()).toBe('Rescan')
   })
