@@ -14,8 +14,8 @@
         selected nothing is read. Select at least one agent below to start reading it.
       </Notice>
 
-      <Card>
-        <div class="divide-y divide-border">
+      <Card :padded="false">
+        <div class="divide-y divide-border px-5">
           <FormRow
             v-for="agent in store.agents.agents"
             :key="agent.agentId"
@@ -25,6 +25,10 @@
             :data-agent-id="agent.agentId"
             :data-availability="agentAvailabilityOf(agent)"
           >
+            <template #leading>
+              <AgentMark :agent="agent.agentId" :size="16" />
+            </template>
+
             <template #hint>
               <span class="flex flex-wrap items-baseline gap-x-2">
                 <span data-testid="settings-agent-availability" :data-availability="agentAvailabilityOf(agent)">
@@ -86,6 +90,7 @@ import { computed, ref } from 'vue'
 import type { SkillCapability } from '../../../shared/adapters/types'
 import type { AgentId } from '../../../shared/agents'
 import { writeSettings } from '../bridge/client'
+import AgentMark from '../components/AgentMark/AgentMark.vue'
 import SettingsNav from '../components/SettingsNav/SettingsNav.vue'
 import Card from '../components/ui/Card/Card.vue'
 import FormRow from '../components/ui/FormRow/FormRow.vue'

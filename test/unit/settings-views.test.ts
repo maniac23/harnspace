@@ -13,6 +13,8 @@ import { AGENT_IDS, type AgentId } from '../../src/shared/agents'
 import type { AppState } from '../../src/shared/ipc/state'
 import type { AgentObservation, ScanResult } from '../../src/shared/scan'
 import App from '../../src/renderer/src/App.vue'
+import claudeCodeMark from '../../src/renderer/src/assets/agents/claude-code.svg'
+import opencodeMark from '../../src/renderer/src/assets/agents/opencode.svg'
 import { routes } from '../../src/renderer/src/router'
 import { useAppStateStore } from '../../src/renderer/src/stores/app-state'
 
@@ -252,6 +254,39 @@ describe('Settings → restore control', () => {
 })
 
 describe('Settings → Agents', () => {
+  it('leads every row with the agent’s own mark at glyph size, leaving the toggle alone', async () => {
+    const { wrapper } = await mountAt('/settings/agents')
+
+    const claude = wrapper.get('[data-testid="settings-agent-row"][data-agent-id="claude-code"]')
+    expect(claude.findAll('img')).toHaveLength(1)
+    expect(claude.get('img').attributes('src')).toBe(claudeCodeMark)
+    expect(claude.get('img').attributes('style')).toContain('width: 16px')
+    expect(claude.get('img').attributes('style')).toContain('height: 16px')
+
+    const codex = wrapper.get('[data-testid="settings-agent-row"][data-agent-id="codex"]')
+    expect(codex.findAll('img')).toHaveLength(1)
+    expect(codex.get('img').attributes('style')).toContain('width: 16px')
+
+    // The OpenCode chip is full bleed, so AgentMark paints it two points smaller.
+    const opencode = wrapper.get('[data-testid="settings-agent-row"][data-agent-id="opencode"]')
+    expect(opencode.findAll('img')).toHaveLength(1)
+    expect(opencode.get('img').attributes('src')).toBe(opencodeMark)
+    expect(opencode.get('img').attributes('style')).toContain('width: 14px')
+
+    expect(claude.findAll('[data-testid="settings-agent-toggle"]')).toHaveLength(1)
+    expect((claude.get('[data-testid="settings-agent-toggle"]').element as HTMLInputElement).checked).toBe(true)
+    expect(claude.get('[data-testid="settings-agent-toggle"]').attributes('aria-label')).toBe('Scan Claude Code')
+  })
+
+  it('flushes the divided agent list so the card does not double the row padding', async () => {
+    const { wrapper } = await mountAt('/settings/agents')
+
+    const list = wrapper.get('[data-testid="settings-agent-row"]').element.parentElement
+    expect(list?.classList).toContain('px-5')
+    expect(list?.parentElement?.classList.contains('p-5')).toBe(false)
+    expect(list?.parentElement?.classList.contains('px-5')).toBe(false)
+  })
+
   it('writes the selection and lets a selected-but-unavailable agent be deselected', async () => {
     const { wrapper } = await mountAt('/settings/agents')
     const store = useAppStateStore()
