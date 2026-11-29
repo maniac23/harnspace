@@ -348,8 +348,10 @@
             size="md"
             :data-testid="`${operation}-reveal-backup`"
             @click="emit('reveal-backup', sheet.backupId)"
-            >Reveal backup</Button
           >
+            <FolderOpen :size="16" :stroke-width="1.5" aria-hidden="true" />
+            Reveal backup
+          </Button>
         </footer>
       </template>
 

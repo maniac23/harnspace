@@ -29,6 +29,8 @@ const slots = useSlots()
 /**
  * A divided list owns its side padding so the first and last rows sit one row
  * padding from the card edge; every other body keeps the card's own padding.
+ * `padded=false` hands the body's padding entirely to the caller, so it is for
+ * a list body, not for a card that keeps its title row.
  */
 const bodyClass = computed(() => {
   if (!props.padded) return undefined
