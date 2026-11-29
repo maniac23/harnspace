@@ -12,18 +12,15 @@
             label="Theme"
             hint="Applies immediately and is remembered. System follows the appearance macOS reports."
           >
-            <div class="w-56">
-              <Select
+            <div>
+              <ThemeToggle
                 :key="themeFormKey"
                 :model-value="store.theme"
+                :options="THEME_OPTIONS"
                 aria-label="Theme"
                 data-testid="settings-theme"
                 @update:model-value="chooseTheme"
-              >
-                <option v-for="option in THEME_OPTIONS" :key="option.value" :value="option.value">
-                  {{ option.label }}
-                </option>
-              </Select>
+              />
               <p
                 v-if="themeError !== undefined"
                 class="mt-1.5 text-small text-status-broken"
@@ -163,7 +160,7 @@ import Card from '../components/ui/Card/Card.vue'
 import FormRow from '../components/ui/FormRow/FormRow.vue'
 import PageHeader from '../components/ui/PageHeader/PageHeader.vue'
 import ProgressBar from '../components/ui/ProgressBar/ProgressBar.vue'
-import Select from '../components/ui/Select/Select.vue'
+import ThemeToggle from '../components/ui/ThemeToggle/ThemeToggle.vue'
 import { agentDescriptorsInOrder, agentDisplayName, agentProseName } from '../derive/agents'
 import { joinNames } from '../derive/names'
 import { THEME_OPTIONS } from '../derive/theme'
@@ -186,18 +183,14 @@ const isResetting = ref(false)
 const hasReset = ref(false)
 const resetError = ref<string | undefined>()
 
-/** Remounting the select restores the pushed choice after a failed write. */
+/** Remounting the toggle restores the pushed choice after a failed write. */
 const themeFormKey = ref(0)
 
 /** One refusal rule, two screens' copy: a conflict names the other half. */
 const errorCopy = (code: IpcErrorCode, conflict: string, fallback: string): string =>
   code === 'conflict' ? conflict : fallback
 
-const isTheme = (value: string): value is Theme => THEME_OPTIONS.some((option) => option.value === value)
-
-const chooseTheme = async (value: string): Promise<void> => {
-  if (!isTheme(value)) return
-
+const chooseTheme = async (value: Theme): Promise<void> => {
   themeError.value = undefined
   const reply = await writeSettings({ theme: value })
   if (reply.ok) return

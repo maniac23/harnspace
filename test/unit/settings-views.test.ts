@@ -127,7 +127,8 @@ describe('Settings → General', () => {
 
     expect(router.currentRoute.value.fullPath).toBe('/settings/general')
     expect(wrapper.get('[data-testid="settings-general"]')).toBeDefined()
-    expect(wrapper.get('[data-testid="settings-theme"]').findAll('option')).toHaveLength(3)
+    expect(wrapper.get('[data-testid="settings-theme"]').findAll('button[role="radio"]')).toHaveLength(3)
+    expect(wrapper.get('[data-testid="settings-theme"]').find('select').exists()).toBe(false)
     expect(wrapper.get('[data-testid="settings-rescan"]').text()).toContain('Rescan')
     expect(wrapper.get('[data-testid="settings-reset"]').text()).toContain('Reset index')
   })
@@ -156,7 +157,7 @@ describe('Settings → General', () => {
     const { wrapper, router } = await mountAt('/settings/general')
     const store = useAppStateStore()
 
-    await wrapper.get('[data-testid="settings-theme"]').setValue('dark')
+    await wrapper.get('[data-testid="settings-theme"] button[aria-label="Dark"]').trigger('click')
     await flushPromises()
 
     expect(calls.setSettings).toHaveBeenCalledWith({ theme: 'dark' })
@@ -165,18 +166,25 @@ describe('Settings → General', () => {
     store.ingest(appState({ revision: 2, settings: { theme: 'dark', agentSelection: [...AGENT_IDS] } }))
     await flushPromises()
 
-    expect((wrapper.get('[data-testid="settings-theme"]').element as HTMLSelectElement).value).toBe('dark')
+    expect(wrapper.get('[data-testid="settings-theme"] button[aria-label="Dark"]').attributes('aria-checked')).toBe(
+      'true',
+    )
   })
 
   it('restores the pushed theme when the write is refused', async () => {
     calls.setSettings.mockResolvedValue({ ok: false, error: { code: 'internal' } })
     const { wrapper } = await mountAt('/settings/general')
 
-    await wrapper.get('[data-testid="settings-theme"]').setValue('dark')
+    await wrapper.get('[data-testid="settings-theme"] button[aria-label="Dark"]').trigger('click')
     await flushPromises()
 
     expect(wrapper.get('[data-testid="settings-theme-error"]').text()).toContain('could not be saved')
-    expect((wrapper.get('[data-testid="settings-theme"]').element as HTMLSelectElement).value).toBe('system')
+    expect(wrapper.get('[data-testid="settings-theme"] button[aria-label="System"]').attributes('aria-checked')).toBe(
+      'true',
+    )
+    expect(wrapper.get('[data-testid="settings-theme"] button[aria-label="Dark"]').attributes('aria-checked')).toBe(
+      'false',
+    )
   })
 
   it('rescans from Settings and explains a refusal while a write or scan runs', async () => {
