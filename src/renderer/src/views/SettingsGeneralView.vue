@@ -6,8 +6,8 @@
         <template #description> Theme and read sources. Preferences apply immediately and are remembered. </template>
       </PageHeader>
 
-      <Card>
-        <div class="divide-y divide-border">
+      <Card :padded="false">
+        <div class="divide-y divide-border px-5">
           <FormRow
             label="Theme"
             hint="Applies immediately and is remembered. System follows the appearance macOS reports."

@@ -76,7 +76,7 @@
           data-testid="installation"
         >
           <IconTile size="md" tone="raised">
-            <Terminal :size="16" :stroke-width="1.5" aria-hidden="true" />
+            <AgentMark :agent="installation.agentId" :size="16" />
           </IconTile>
 
           <div class="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -240,7 +240,7 @@
 </template>
 
 <script setup lang="ts">
-import { Ellipsis, ExternalLink, FileText, Package, Terminal, TriangleAlert } from '@lucide/vue'
+import { Ellipsis, ExternalLink, FileText, Package, TriangleAlert } from '@lucide/vue'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 

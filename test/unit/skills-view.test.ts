@@ -7,6 +7,8 @@ import { createMemoryHistory, createRouter, type Router } from 'vue-router'
 import type { AgentId } from '../../src/shared/agents'
 import type { HomePath, Problem, ResourceFile, ScanResult } from '../../src/shared/scan'
 import App from '../../src/renderer/src/App.vue'
+import claudeCodeMark from '../../src/renderer/src/assets/agents/claude-code.svg'
+import opencodeMark from '../../src/renderer/src/assets/agents/opencode.svg'
 import { routes } from '../../src/renderer/src/router'
 import { useAppStateStore } from '../../src/renderer/src/stores/app-state'
 import { SIDEBAR_RAIL_STORAGE_KEY } from '../../src/renderer/src/stores/sidebar'
@@ -415,6 +417,16 @@ describe('the Skills split view', () => {
     expect(health.text()).toBe('Healthy')
 
     expect(wrapper.findAll('[data-testid="installation"]')).toHaveLength(3)
+    const tiles = wrapper.findAll('[data-testid="installation"] > div:first-child')
+    expect(tiles).toHaveLength(3)
+    expect(tiles[0]?.get('img').attributes('src')).toBe(claudeCodeMark)
+    expect(tiles[0]?.classes()).toContain('size-8')
+    expect(tiles[2]?.get('img').attributes('src')).toBe(opencodeMark)
+    expect(tiles[2]?.get('img').attributes('style')).toContain('width: 14px')
+    for (const tile of tiles) {
+      expect(tile.find('img').exists()).toBe(true)
+      expect(tile.find('svg').exists()).toBe(false)
+    }
     expect(
       wrapper
         .findAll('[data-testid="installation-status"] [data-status]')

@@ -9,16 +9,29 @@
       </h2>
       <slot name="action" />
     </header>
-    <div :class="title || $slots.header ? 'px-5 pb-5' : 'p-5'">
+    <div :class="bodyClass">
       <slot />
     </div>
   </section>
 </template>
 
 <script setup lang="ts">
+import { computed, useSlots } from 'vue'
+
 interface Props {
   title?: string
+  padded?: boolean
 }
 
-defineProps<Props>()
+const props = withDefaults(defineProps<Props>(), { padded: true })
+const slots = useSlots()
+
+/**
+ * A divided list owns its side padding so the first and last rows sit one row
+ * padding from the card edge; every other body keeps the card's own padding.
+ */
+const bodyClass = computed(() => {
+  if (!props.padded) return undefined
+  return props.title === undefined && slots.header === undefined ? 'p-5' : 'px-5 pb-5'
+})
 </script>

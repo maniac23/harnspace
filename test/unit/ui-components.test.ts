@@ -153,6 +153,40 @@ describe('fields', () => {
     expect(label.get('[data-testid="resource"]').text()).toBe('deploy')
   })
 
+  it('FormRow puts an optional leading slot before the label and hint', () => {
+    const wrapper = mountWith(FormRow, {
+      props: { label: 'Claude Code', hint: 'Available' },
+      slots: { leading: '<img data-testid="leading" alt="" />', default: '<span />' },
+    })
+
+    const column = wrapper.get('.grid > div')
+    const children = [...column.element.children]
+
+    expect(children[0]?.getAttribute('data-testid')).toBe('leading')
+    expect(column.get('p').text()).toBe('Claude Code')
+    expect(column.text()).toContain('Available')
+  })
+
+  it('FormRow renders the label block full width when no leading slot is given', () => {
+    const wrapper = mountWith(FormRow, {
+      props: { label: 'Theme', hint: 'Light, dark or system.' },
+      slots: { default: '<span />' },
+    })
+
+    const column = wrapper.get('.grid > div')
+    expect(column.element.children[0]?.getAttribute('class')).toContain('min-w-0')
+    expect(column.element.children[0]?.getAttribute('class')).toContain('flex-1')
+  })
+
+  it('Card pads its body by default and drops every side padding when told to', () => {
+    const padded = mountWith(Card, { slots: { default: 'Body' } })
+    expect(padded.get('section > div').classes()).toContain('p-5')
+
+    const flush = mountWith(Card, { props: { padded: false }, slots: { default: 'Body' } })
+    expect(flush.get('section > div').classes()).not.toContain('p-5')
+    expect(flush.get('section > div').classes()).not.toContain('px-5')
+  })
+
   it('SearchField is v-model-able and shows its shortcut', async () => {
     const wrapper = mountWith(SearchField, {
       props: { modelValue: '', placeholder: 'Search skills', shortcut: '⌘K' },
