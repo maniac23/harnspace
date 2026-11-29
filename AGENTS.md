@@ -23,3 +23,7 @@ Green is `pnpm check`: format, lint, typecheck, unit and packaged e2e. The pre-c
 ### UI components
 
 Every `components/ui` component comes from the shadcn-vue registry and is patched to this repo's rules. Read `docs/design/components.md` before adding or editing one.
+
+### Parallel work
+
+`pnpm worktree <branch>` creates `../agent-hub-<branch>` on a new branch from `main` and links this checkout's `node_modules` into it, so a second agent can run its own tests without a second install. It stays outside the repo because the test and lint walks start at the repo root.
