@@ -3,13 +3,18 @@
     <Notice v-for="warning in warnings" :key="`${warning.agentId}:${warning.sourceId}`" tone="warning">
       {{ copy(warning) }}
       <template #action>
-        <Button variant="secondary" size="sm" @click="reveal(warning)">Reveal in Finder</Button>
+        <Button variant="secondary" size="sm" @click="reveal(warning)">
+          <FolderOpen :size="16" :stroke-width="1.5" aria-hidden="true" />
+          Reveal in Finder
+        </Button>
       </template>
     </Notice>
   </div>
 </template>
 
 <script setup lang="ts">
+import { FolderOpen } from '@lucide/vue'
+
 import { revealInFinder } from '../../bridge/client'
 import type { PluginWarning } from '../../derive/plugins'
 import Button from '../ui/Button/Button.vue'

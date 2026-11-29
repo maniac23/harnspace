@@ -85,8 +85,10 @@
             size="md"
             data-testid="remove-reveal"
             @click="emit('reveal')"
-            >Reveal in Finder</Button
           >
+            <FolderOpen :size="16" :stroke-width="1.5" aria-hidden="true" />
+            Reveal in Finder
+          </Button>
           <Button v-else variant="destructive" size="md" data-testid="remove-confirm" @click="emit('execute')">{{
             readerAgentNames.length > 0 ? 'Remove anyway' : 'Remove'
           }}</Button>
@@ -165,8 +167,10 @@
             size="md"
             data-testid="restore-reveal"
             @click="emit('reveal')"
-            >Reveal in Finder</Button
           >
+            <FolderOpen :size="16" :stroke-width="1.5" aria-hidden="true" />
+            Reveal in Finder
+          </Button>
           <Button v-else size="md" data-testid="restore-confirm" @click="emit('execute')">Restore</Button>
         </footer>
       </template>
@@ -206,8 +210,10 @@
             size="md"
             data-testid="install-reveal"
             @click="emit('reveal')"
-            >Reveal in Finder</Button
           >
+            <FolderOpen :size="16" :stroke-width="1.5" aria-hidden="true" />
+            Reveal in Finder
+          </Button>
           <Button v-else size="md" data-testid="install-confirm" @click="emit('execute')">Install</Button>
         </footer>
       </template>
@@ -388,7 +394,7 @@
 </template>
 
 <script setup lang="ts">
-import { Check, Info, TriangleAlert } from '@lucide/vue'
+import { Check, FolderOpen, Info, TriangleAlert } from '@lucide/vue'
 import { computed, onMounted, ref } from 'vue'
 
 import type { AgentId } from '../../../../shared/agents'

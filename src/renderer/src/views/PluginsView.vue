@@ -218,6 +218,7 @@
                     :data-plugin-key="row.key"
                     @click="reveal(row)"
                   >
+                    <FolderOpen :size="16" :stroke-width="1.5" aria-hidden="true" />
                     Reveal
                   </Button>
                 </div>
@@ -240,7 +241,7 @@
 </template>
 
 <script setup lang="ts">
-import { Box } from '@lucide/vue'
+import { Box, FolderOpen } from '@lucide/vue'
 import { computed, nextTick, ref, watch } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 

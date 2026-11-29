@@ -115,6 +115,7 @@
                         data-testid="setup-path-reveal"
                         @click="reveal(agent.agentId, path.sourceId)"
                       >
+                        <FolderOpen :size="16" :stroke-width="1.5" aria-hidden="true" />
                         Reveal
                       </Button>
                     </li>
@@ -351,6 +352,7 @@
                   data-testid="setup-scan-unreadable-reveal"
                   @click="revealDegradation"
                 >
+                  <FolderOpen :size="16" :stroke-width="1.5" aria-hidden="true" />
                   Reveal in Finder
                 </Button>
               </div>
@@ -410,7 +412,7 @@
 </template>
 
 <script setup lang="ts">
-import { FolderSearch } from '@lucide/vue'
+import { FolderOpen, FolderSearch } from '@lucide/vue'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 

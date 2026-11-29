@@ -453,6 +453,16 @@ describe('the Skills split view', () => {
     expect(wrapper.get('[data-testid="installation-caption-native"]').text()).toBe('Native installation')
   })
 
+  it('puts the folder glyph and a title on the inline reveal, never the external-link arrow', async () => {
+    const { wrapper } = await mountSkills(baseScan(), '/skills/deploy')
+
+    const reveal = wrapper.get('[data-testid="installation-reveal-inline"]')
+    expect(reveal.attributes('aria-label')).toBe('Reveal Claude Code in Finder')
+    expect(reveal.attributes('title')).toBe('Reveal Claude Code in Finder')
+    expect(reveal.get('svg').classes()).toContain('lucide-folder-open')
+    expect(wrapper.find('svg.lucide-external-link').exists()).toBe(false)
+  })
+
   it('shows the raw SKILL.md and resets the preview tab when the skill changes', async () => {
     const { wrapper, router } = await mountSkills(baseScan(), '/skills/deploy')
 

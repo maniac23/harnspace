@@ -288,6 +288,7 @@
                 data-testid="mcp-source-reveal"
                 @click="revealInFinder({ kind: 'source', agentId: source.agentId, sourceId: source.sourceId })"
               >
+                <FolderOpen :size="16" :stroke-width="1.5" aria-hidden="true" />
                 Reveal in Finder
               </Button>
             </div>
@@ -299,7 +300,17 @@
 </template>
 
 <script setup lang="ts">
-import { ArrowUpRight, CircleHelp, FileSearch, RefreshCw, ScanLine, SearchX, TriangleAlert, Users } from '@lucide/vue'
+import {
+  ArrowUpRight,
+  CircleHelp,
+  FileSearch,
+  FolderOpen,
+  RefreshCw,
+  ScanLine,
+  SearchX,
+  TriangleAlert,
+  Users,
+} from '@lucide/vue'
 import { computed, nextTick, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 

@@ -173,6 +173,7 @@
                     data-testid="agent-kind-degraded-reveal"
                     @click="reveal(agent.agentId, group.degradedSource.sourceId)"
                   >
+                    <FolderOpen :size="16" :stroke-width="1.5" aria-hidden="true" />
                     Reveal in Finder
                   </Button>
                 </div>
@@ -207,6 +208,7 @@
                       data-testid="agent-reveal"
                       @click="reveal(agent.agentId, path.sourceId)"
                     >
+                      <FolderOpen :size="16" :stroke-width="1.5" aria-hidden="true" />
                       Reveal
                     </Button>
                   </li>
@@ -221,7 +223,7 @@
 </template>
 
 <script setup lang="ts">
-import { Bot, CircleHelp, RefreshCw, TriangleAlert } from '@lucide/vue'
+import { Bot, CircleHelp, FolderOpen, RefreshCw, TriangleAlert } from '@lucide/vue'
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 

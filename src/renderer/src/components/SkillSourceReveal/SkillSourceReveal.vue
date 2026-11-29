@@ -1,8 +1,13 @@
 <template>
-  <Button :variant="variant" size="sm" data-testid="skills-reveal" @click="reveal">Reveal in Finder</Button>
+  <Button :variant="variant" size="sm" data-testid="skills-reveal" @click="reveal">
+    <FolderOpen :size="16" :stroke-width="1.5" aria-hidden="true" />
+    Reveal in Finder
+  </Button>
 </template>
 
 <script setup lang="ts">
+import { FolderOpen } from '@lucide/vue'
+
 import type { SkillSource } from '../../derive/skills'
 import { revealInFinder } from '../../bridge/client'
 import Button from '../ui/Button/Button.vue'
