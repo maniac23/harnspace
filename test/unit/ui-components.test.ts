@@ -178,13 +178,31 @@ describe('fields', () => {
     expect(column.element.children[0]?.getAttribute('class')).toContain('flex-1')
   })
 
-  it('Card pads its body by default and drops every side padding when told to', () => {
-    const padded = mountWith(Card, { slots: { default: 'Body' } })
-    expect(padded.get('section > div').classes()).toContain('p-5')
+  it.each([
+    { name: 'untitled padded', isTitled: false, body: 'padded', expectedClasses: ['p-5'] },
+    { name: 'titled padded', isTitled: true, body: 'padded', expectedClasses: ['px-5', 'pb-5'] },
+    { name: 'untitled flush', isTitled: false, body: 'flush', expectedClasses: [] },
+    { name: 'titled flush', isTitled: true, body: 'flush', expectedClasses: [] },
+  ])('Card computes $name body padding in one place', ({ isTitled, body, expectedClasses }) => {
+    const wrapper = mountWith(Card, {
+      props: { title: isTitled ? 'Title' : undefined, body },
+      slots: { default: 'Body' },
+    })
 
-    const flush = mountWith(Card, { props: { padded: false }, slots: { default: 'Body' } })
-    expect(flush.get('section > div').classes()).not.toContain('p-5')
-    expect(flush.get('section > div').classes()).not.toContain('px-5')
+    expect(wrapper.get('section > div').classes()).toEqual(expectedClasses)
+  })
+
+  it.each([
+    { name: 'untitled', isTitled: false },
+    { name: 'titled', isTitled: true },
+  ])('Card supports a $name padded divided-list body without restating side padding', ({ isTitled }) => {
+    const wrapper = mountWith(Card, {
+      props: { title: isTitled ? 'Title' : undefined, body: 'list' },
+      slots: { default: '<div class="divide-y divide-border"><div>Row</div></div>' },
+    })
+
+    expect(wrapper.get('section > div').classes()).toEqual(['px-5'])
+    expect(wrapper.get('section > div > div').classes()).not.toContain('px-5')
   })
 
   it('SearchField is v-model-able and shows its shortcut', async () => {

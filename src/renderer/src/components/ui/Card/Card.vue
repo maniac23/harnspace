@@ -18,22 +18,26 @@
 <script setup lang="ts">
 import { computed, useSlots } from 'vue'
 
+const cardBody = { padded: 'padded', flush: 'flush', list: 'list' } as const
+
+export type CardBody = (typeof cardBody)[keyof typeof cardBody]
+
 interface Props {
   title?: string
-  padded?: boolean
+  body?: CardBody
 }
 
-const props = withDefaults(defineProps<Props>(), { padded: true })
+const props = defineProps<Props>()
 const slots = useSlots()
 
 /**
- * A divided list owns its side padding so the first and last rows sit one row
- * padding from the card edge; every other body keeps the card's own padding.
- * `padded=false` hands the body's padding entirely to the caller, so it is for
- * a list body, not for a card that keeps its title row.
+ * `padded` (the default) keeps titled/untitled body spacing, `flush` removes
+ * body padding, and `list` keeps a divided list inset without restating side
+ * padding, with unchanged row vertical spacing.
  */
 const bodyClass = computed(() => {
-  if (!props.padded) return undefined
+  if (props.body === cardBody.flush) return undefined
+  if (props.body === cardBody.list) return 'px-5'
   return props.title === undefined && slots.header === undefined ? 'p-5' : 'px-5 pb-5'
 })
 </script>

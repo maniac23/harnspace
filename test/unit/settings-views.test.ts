@@ -133,6 +133,16 @@ describe('Settings → General', () => {
     expect(wrapper.get('[data-testid="settings-reset"]').text()).toContain('Reset index')
   })
 
+  it('insets the divided list without restating side padding at the call site', async () => {
+    const { wrapper } = await mountAt('/settings/general')
+
+    const list = wrapper.get('.divide-y')
+    expect(list.classes()).toContain('divide-border')
+    expect(list.classes()).not.toContain('px-5')
+    expect(list.element.parentElement?.classList.contains('px-5')).toBe(true)
+    expect(list.element.parentElement?.classList.contains('p-5')).toBe(false)
+  })
+
   it('orders the Settings nav and marks the current section', async () => {
     const { wrapper } = await mountAt('/settings/general')
 
@@ -286,13 +296,14 @@ describe('Settings → Agents', () => {
     expect(claude.get('[data-testid="settings-agent-toggle"]').attributes('aria-label')).toBe('Scan Claude Code')
   })
 
-  it('flushes the divided agent list so the card does not double the row padding', async () => {
+  it('insets the divided agent list without restating side padding at the call site', async () => {
     const { wrapper } = await mountAt('/settings/agents')
 
-    const list = wrapper.get('[data-testid="settings-agent-row"]').element.parentElement
-    expect(list?.classList).toContain('px-5')
-    expect(list?.parentElement?.classList.contains('p-5')).toBe(false)
-    expect(list?.parentElement?.classList.contains('px-5')).toBe(false)
+    const list = wrapper.get('.divide-y')
+    expect(list.classes()).toContain('divide-border')
+    expect(list.classes()).not.toContain('px-5')
+    expect(list.element.parentElement?.classList.contains('px-5')).toBe(true)
+    expect(list.element.parentElement?.classList.contains('p-5')).toBe(false)
   })
 
   it('writes the selection and lets a selected-but-unavailable agent be deselected', async () => {
@@ -373,6 +384,16 @@ describe('Settings → About', () => {
     expect(wrapper.get('[data-testid="about-version"]').text()).toContain('1.2.3')
     expect(wrapper.get('[data-testid="about-run-setup"]').text()).toContain('Run setup again')
     expect(wrapper.get('[data-testid="about-copy-diagnostics"]').text()).toContain('Copy diagnostics')
+  })
+
+  it('insets the divided list without restating side padding at the call site', async () => {
+    const { wrapper } = await mountAt('/settings/about')
+
+    const list = wrapper.get('.divide-y')
+    expect(list.classes()).toContain('divide-border')
+    expect(list.classes()).not.toContain('px-5')
+    expect(list.element.parentElement?.classList.contains('px-5')).toBe(true)
+    expect(list.element.parentElement?.classList.contains('p-5')).toBe(false)
   })
 
   it('copies diagnostics and confirms on the clipboard write', async () => {

@@ -14,8 +14,8 @@
         selected nothing is read. Select at least one agent below to start reading it.
       </Notice>
 
-      <Card :padded="false">
-        <div class="divide-y divide-border px-5">
+      <Card body="list">
+        <div class="divide-y divide-border">
           <FormRow
             v-for="agent in store.agents.agents"
             :key="agent.agentId"

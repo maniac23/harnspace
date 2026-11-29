@@ -168,6 +168,16 @@ describe('the Backups screen', () => {
     expect(wrapper.get('[data-testid="backups-count"]').text()).toBe('1 backup')
   })
 
+  it('insets the divided list without restating side padding at the call site', async () => {
+    const { wrapper } = await mountBackups()
+
+    const list = wrapper.get('.divide-y')
+    expect(list.classes()).toContain('divide-border')
+    expect(list.classes()).not.toContain('px-5')
+    expect(list.element.parentElement?.classList.contains('px-5')).toBe(true)
+    expect(list.element.parentElement?.classList.contains('p-5')).toBe(false)
+  })
+
   it('names retention as prunable backups with safety exemptions', async () => {
     const { wrapper } = await mountBackups()
 

@@ -31,8 +31,8 @@
       </Notice>
 
       <div v-if="store.backups.kind === 'rows'" data-testid="backups-list">
-        <Card :padded="false">
-          <div class="divide-y divide-border px-5">
+        <Card body="list">
+          <div class="divide-y divide-border">
             <div v-for="row in store.backups.rows" :key="row.id">
               <FormRow data-testid="backup-row" :data-backup-id="row.id" :data-usable="row.isUsable">
                 <template #label>

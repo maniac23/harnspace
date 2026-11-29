@@ -6,8 +6,8 @@
         <template #description>Version, diagnostics and the first-run disclosure.</template>
       </PageHeader>
 
-      <Card :padded="false">
-        <div class="divide-y divide-border px-5">
+      <Card body="list">
+        <div class="divide-y divide-border">
           <FormRow label="Version" hint="Agent Hub" data-testid="about-version">
             <span class="font-mono text-mono text-ink-muted">{{ store.appVersion ?? 'unknown' }}</span>
           </FormRow>
