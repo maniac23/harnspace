@@ -34,7 +34,7 @@ The one problem is a Broken plugin: `~/.claude/plugins/store/.claude-plugin/plug
 
 ## How each number was taken
 
-- **Launch.** Measured from process spawn to a Dashboard whose version, counts and freshness all came from main (`dashboard-count-skill` numeric and freshness starting `Scanned`). This includes Playwright's attach, so it is an upper bound on the user-visible time. The scan number is the app's own logged `durationMs`, not a second stopwatch.
+- **Launch.** Measured from process spawn to a Dashboard whose counts came from main (`dashboard-count-skill` numeric and `dashboard-count-mcp` numeric, both from the same first payload). This includes Playwright's attach, so it is an upper bound on the user-visible time. The scan number is the app's own logged `durationMs`, not a second stopwatch.
 - **Cold vs warm.** Every launch scans: `composition.ts` runs the launch pass before the window exists. Cold also clears the derived `last_scan` row (the `DELETE` behind `Settings → Reset index`), which is the "cold while scanning" case; warm leaves it, so the pass imports over an existing result. The two are within 8 ms of each other because the scan is 37 ms and Electron boot plus window show is the rest.
 - **Scan at 5,000 files.** A fixture home with 1,000 skills under `~/.agents/skills` (five files each) read through Codex, so the cap is exercised without touching the real home. The counters prove the files were read rather than skipped.
 - **Cancellation.** On that same fixture: `scan.start()`, then `scan.cancel()` immediately, three times. A discarded pass is one whose stored generation did not advance; the settle time is how long `cancel()` took to resolve. The 37 ms real-home pass is too short to be a fair cancellation test.

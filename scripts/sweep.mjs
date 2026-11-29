@@ -77,15 +77,9 @@ const launch = async (options) =>
 const waitForDashboard = async (page, timeout = 30_000) => {
   await page.waitForFunction(
     () => {
-      const version = document.querySelector('[data-testid="dashboard-version"]')?.textContent ?? ''
-      const count = document.querySelector('[data-testid="dashboard-count-skill"]')
-      const freshness = document.querySelector('[data-testid="dashboard-freshness"]')?.textContent ?? ''
-      return (
-        version.includes('Version') &&
-        count !== null &&
-        /^\d+$/.test((count.textContent ?? '').trim()) &&
-        freshness.startsWith('Scanned')
-      )
+      const skill = document.querySelector('[data-testid="dashboard-count-skill"]')
+      const mcp = document.querySelector('[data-testid="dashboard-count-mcp"]')
+      return /^\d+$/.test((skill?.textContent ?? '').trim()) && /^\d+$/.test((mcp?.textContent ?? '').trim())
     },
     undefined,
     { timeout },

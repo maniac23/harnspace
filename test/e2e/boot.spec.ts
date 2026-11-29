@@ -134,15 +134,15 @@ test('Skip lands on the same scanned Dashboard as finishing', async () => {
   expect(page.url()).toBe(DASHBOARD_URL)
 })
 
-test('the first paint already carries the version, the scan and its counts from main', async () => {
-  const version = await app.evaluate(({ app: electronApp }) => electronApp.getVersion())
-
-  await expect(page.getByTestId('dashboard-version')).toHaveText(`Version ${version}`)
+test('the first paint already carries the scan and its counts from main', async () => {
   await expect(page.getByTestId('dashboard-count-skill')).toHaveText('1')
   await expect(page.getByTestId('dashboard-count-plugin')).toHaveText('1')
   await expect(page.getByTestId('dashboard-count-mcp')).toHaveText('1')
   await expect(page.getByTestId('dashboard-agents-available')).toHaveText('1')
   await expect(page.getByText('Counts arrive with the first scan.')).toHaveCount(0)
+  // Version and freshness live elsewhere now; neither rides this header.
+  await expect(page.getByTestId('dashboard-version')).toHaveCount(0)
+  await expect(page.getByTestId('dashboard-freshness')).toHaveCount(0)
 })
 
 test('the navigation column reaches every section with Tab and Enter', async () => {
