@@ -8,14 +8,6 @@
           <span>Dashboard</span>
         </template>
         <template #description>{{ presentation.description }}</template>
-        <template #actions>
-          <div class="flex flex-col items-end gap-1">
-            <p class="font-mono text-mono text-ink-subtle" data-testid="dashboard-version">
-              Version {{ store.appVersion ?? 'unknown' }}
-            </p>
-            <p class="text-small text-ink-subtle" data-testid="dashboard-freshness">{{ freshness }}</p>
-          </div>
-        </template>
       </PageHeader>
 
       <div class="mt-2 flex flex-col gap-6">
@@ -147,7 +139,6 @@ import Notice from '../components/ui/Notice/Notice.vue'
 import PageHeader from '../components/ui/PageHeader/PageHeader.vue'
 import ProgressBar from '../components/ui/ProgressBar/ProgressBar.vue'
 import StatusLabel from '../components/ui/StatusLabel/StatusLabel.vue'
-import { useScanFreshness } from '../composables/useScanFreshness'
 import {
   type KindDegradation,
   type KindDegradationState,
@@ -174,7 +165,6 @@ import { useAppStateStore } from '../stores/app-state'
  * that source.
  */
 const store = useAppStateStore()
-const freshness = useScanFreshness()
 
 const UNKNOWN_COUNT = '—'
 const NO_AGENTS_DESCRIPTION = 'No agents are selected, so nothing is being read.'

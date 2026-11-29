@@ -1,9 +1,10 @@
 # Dashboard and Agents: what I have, and what is being read
 
 The Dashboard answers "what do I have" in one push: counts per kind, availability of the
-selected agents, how old the scan is, and the conditions a person has to look at. The Agents
+selected agents, and the conditions a person has to look at. The Agents
 screen answers "what is being read": one card per agent, the paths the scanner will read, and
-what the last scan made of them. The prototype they were agreed through is
+what the last scan made of them. Scan freshness is the shell's, in the sidebar footer and the
+Agents header, and is not repeated here. The prototype they were agreed through is
 [`docs/prototypes/screens/dashboard`](../prototypes/screens/dashboard/index.html), served by
 `pnpm prototypes`.
 
@@ -43,9 +44,10 @@ Owned elsewhere, and not restated:
 selection changed and the next scan has not covered it yet`, and `None of the selected agents
 were found` are four different facts. Showing `0` without the notice makes absence look like
   inventory.
-- **Freshness is recomputed, not stamped.** `Scanned 2 minutes ago` is derived from
-  `scan.completedAt` against a clock that ticks; a computed string with no clock would freeze
-  until the next push.
+- **Freshness is recomputed, not stamped.** The sidebar footer's `Scanned 2 minutes ago` is
+  derived from `scan.completedAt` against a clock that ticks; a computed string with no clock
+  would freeze until the next push. The Dashboard does not repeat it: how old the scan is
+  belongs to the shell, not to the counts.
 - **The attention list is renderer-derived.** Main computes the scan; the renderer decides what
   needs a person's eyes. It holds non-shadowed Installations whose status is Broken or Drifted,
   Broken first, with the problem message on a Broken row.
@@ -128,7 +130,7 @@ Dashboard's own rendering is `test/unit/dashboard-view.test.ts`.
   observation — never `Not available` and never a `none-available` notice.
 - Changing the selection does not rewrite the counts of an agent the last scan observed.
 - A deselected agent keeps its card, its paths and its last counts, and reads `Not selected`.
-- The freshness line advances while the window is open, with no new push.
+- The sidebar footer's freshness line advances while the window is open, with no new push.
 - A Dashboard kind card keeps the count the scan read, labels the kind `Unreadable` or
   `Partial`, names the failed source and marks no other kind.
 - An unreadable kind's Reveal names the source the scan failed to read, not the group's first
