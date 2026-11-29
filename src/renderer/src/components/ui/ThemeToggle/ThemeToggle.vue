@@ -1,11 +1,11 @@
 <template>
   <div
-    class="relative inline-flex h-control-lg items-center rounded-pill border border-border bg-surface-raised p-0.5"
+    class="relative inline-flex h-control-xl items-center rounded-pill bg-surface-raised p-0.5 ring-1 ring-border"
     role="radiogroup"
     v-bind="$attrs"
   >
     <span
-      class="pointer-events-none absolute left-0.5 top-0.5 size-control-md rounded-pill bg-accent transition-transform"
+      class="pointer-events-none absolute left-0.5 top-0.5 size-control-lg rounded-pill bg-accent transition-transform"
       :class="indicatorTranslateClass"
       aria-hidden="true"
     />
@@ -15,7 +15,7 @@
       :key="option.value"
       type="button"
       role="radio"
-      class="ds-interactive relative size-control-md shrink-0 rounded-pill"
+      class="ds-interactive relative flex size-control-lg shrink-0 items-center justify-center rounded-pill p-0"
       :class="isActive(option) ? 'text-on-accent' : 'text-ink-muted hover:text-ink'"
       :aria-checked="isActive(option)"
       :aria-label="option.label"
@@ -24,7 +24,7 @@
       @click="onClick($event, option)"
       @keydown="onKeydown($event)"
     >
-      <component :is="iconFor(option.value)" :size="16" :stroke-width="1.5" aria-hidden="true" />
+      <component :is="iconFor(option.value)" :size="18" :stroke-width="1.5" aria-hidden="true" />
     </button>
   </div>
 </template>
@@ -55,7 +55,7 @@ const THEME_ICONS: Record<Theme, Component> = {
   system: Monitor,
 }
 
-const INDICATOR_TRANSLATE_CLASSES = ['translate-x-0', 'translate-x-6', 'translate-x-12'] as const
+const INDICATOR_TRANSLATE_CLASSES = ['translate-x-0', 'translate-x-7', 'translate-x-14'] as const
 const NEXT_KEYS: readonly string[] = ['ArrowRight', 'ArrowDown']
 const PREVIOUS_KEYS: readonly string[] = ['ArrowLeft', 'ArrowUp']
 
