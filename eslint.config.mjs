@@ -107,14 +107,30 @@ export default withVueTs(
       },
     },
     rules: {
-      // rules/typescript.md: a boolean takes an is/has/can/should prefix. Only
-      // the shapes the rule can see the type of are checked. A method or an
-      // interface signature returning boolean is invisible to
-      // `naming-convention`, and the three boolean properties that predate the
-      // rule (`setupCompleted` on the wire, `mirrorToConsole`, the vendored
-      // `asChild`) need their own rename pass before `property` joins this list.
       '@typescript-eslint/naming-convention': [
         'error',
+        // rules/typescript.md wants camelCase. Module constants use UPPER_CASE,
+        // and component/schema values PascalCase, throughout the repo; keep
+        // those established `const` forms while mutable names stay camelCase.
+        { selector: 'variable', format: ['camelCase'] },
+        {
+          selector: 'variable',
+          modifiers: ['const'],
+          format: ['camelCase', 'UPPER_CASE', 'PascalCase'],
+        },
+        // Destructuring an Electron name such as `BrowserWindow` keeps its type.
+        // The PascalCase filter keeps this from shadowing the boolean rule for
+        // ordinary parameters.
+        {
+          selector: 'parameter',
+          filter: { regex: '^[A-Z]', match: true },
+          format: ['PascalCase'],
+        },
+        // A boolean takes an is/has/can/should prefix. Only shapes whose type
+        // is visible are checked; a method returning boolean is invisible, and
+        // the three boolean properties that predate the rule (`setupCompleted`
+        // on the wire, `mirrorToConsole`, the vendored `asChild`) need their own
+        // rename pass before `property` joins this list.
         {
           selector: ['variable', 'parameter'],
           types: ['boolean'],

@@ -1,17 +1,17 @@
 #!/usr/bin/env node
 // Mechanical repo rules that ESLint cannot express: one folder per component,
 // no `index.ts` barrel, every dependency pinned to an exact version, no
-// arbitrary Tailwind value outside the vendored registry, and no token read in
-// a class attribute. Run by `pnpm lint`, so the pre-commit hook and CI get it
-// for free.
+// arbitrary Tailwind value outside the vendored registry, no token read in
+// a class attribute, and no concrete value in `DESIGN.md`. Run by `pnpm lint`,
+// so the pre-commit hook and CI get it for free.
 //
 // A barrel is cheap to add and invisible in review; a case-only folder rename
 // that git records wrongly checks out as two directories on Linux; a caret
 // version looks harmless and installs differently next week; `tracking-[0.06em]`
-// reads like a value but is a second source of truth beside tokens.json; and
-// `h-(--ds-space-1)` reads like a token while skipping the file that maps it.
-// All five are mechanical, so all five are checked here rather than trusted to a
-// reviewer.
+// reads like a value but is a second source of truth beside tokens.json;
+// `h-(--ds-space-1)` reads like a token while skipping the file that maps it;
+// and a pixel value in `DESIGN.md` contradicts its no-value rule. All six are
+// mechanical, so all six are checked here rather than trusted to a reviewer.
 
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
@@ -24,6 +24,12 @@ const EXACT_VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/
 const ARBITRARY_UTILITY = /[a-z][a-z0-9-]*-\[[^\]]+\]/g
 const TOKEN_READ = /[a-z][a-z0-9-]*-\(--[a-z0-9-]+\)/g
 const CLASS_ATTRIBUTE = /\s:?class="([^"]*)"/g
+const DESIGN = 'docs/design/DESIGN.md'
+const CONCRETE_COLOUR =
+  /#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\((?:[^()]|\([^)]*\))*\)/gi
+const CONCRETE_SIZE =
+  /(?<![\w.-])-?(?:\d+(?:\.\d*)?|\.\d+)\s*(?:vmax|vmin|rem|rlh|svw|svh|lvw|lvh|dvw|dvh|px|em|ex|ch|cap|ic|lh|vw|vh|vi|vb|cm|mm|in|pt|pc|fr|deg|grad|rad|turn|ms|s|%)(?![\w-])/gi
+const CONCRETE_MOTION = /\b\d+(?:\.\d+)?\s*\/\s*\d+(?:\.\d+)?\b/g
 
 const failures = []
 
@@ -137,10 +143,38 @@ export const findClassAttributeFailures = (root) => {
   return found
 }
 
+/**
+ * `DESIGN.md` names roles, never values: concrete colours, sizes and motion
+ * belong in `tokens.json`. Token names such as `space.5`, `px-5`, or `accent`
+ * stay valid. A colour function is reported whole, not again as its `%` stop.
+ */
+export const findDesignValueFailures = (source) => {
+  const found = []
+  const patterns = [CONCRETE_COLOUR, CONCRETE_SIZE, CONCRETE_MOTION]
+
+  for (const [index, line] of source.split('\n').entries()) {
+    const covered = []
+
+    for (const pattern of patterns) {
+      for (const match of line.matchAll(pattern)) {
+        const start = match.index
+        const end = start + match[0].length
+        if (covered.some(([from, to]) => start < to && end > from)) continue
+
+        covered.push([start, end])
+        found.push(`no concrete value: ${DESIGN}:${index + 1} — "${match[0]}" belongs in src/tokens/tokens.json`)
+      }
+    }
+  }
+
+  return found
+}
+
 const main = () => {
   walk(COMPONENTS)
   checkDependencyPins()
   failures.push(...findClassAttributeFailures(RENDERER))
+  failures.push(...findDesignValueFailures(readFileSync(DESIGN, 'utf8')))
 
   if (failures.length > 0) {
     console.error(`structure:\n  ${failures.join('\n  ')}`)
@@ -148,7 +182,7 @@ const main = () => {
   }
 
   console.log(
-    `structure: ${COMPONENTS} is clean, no arbitrary values outside components/ui, no token reads in class attributes, and every dependency is pinned`,
+    `structure: ${COMPONENTS} is clean, no arbitrary values outside components/ui, no token reads in class attributes, no concrete values in ${DESIGN}, and every dependency is pinned`,
   )
 }
 

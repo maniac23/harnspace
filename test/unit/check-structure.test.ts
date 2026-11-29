@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { findClassAttributeFailures } from '../../scripts/check-structure.mjs'
+import { findClassAttributeFailures, findDesignValueFailures } from '../../scripts/check-structure.mjs'
 
 /**
  * The class-attribute rules live in `scripts/check-structure.mjs` and never had
@@ -83,6 +83,30 @@ describe('class-attribute rules', () => {
     })
 
     expect(findClassAttributeFailures(root)).toEqual([])
+  })
+})
+
+describe('DESIGN.md no-value rule', () => {
+  it('rejects concrete colour, size and motion values', () => {
+    const source = 'Card uses #FFFFFF, rgb(0 0 0 / 50%), inset 16 px, a 200ms transition, and a 500/40 spring.\n'
+
+    expect(findDesignValueFailures(source)).toEqual([
+      'no concrete value: docs/design/DESIGN.md:1 — "#FFFFFF" belongs in src/tokens/tokens.json',
+      'no concrete value: docs/design/DESIGN.md:1 — "rgb(0 0 0 / 50%)" belongs in src/tokens/tokens.json',
+      'no concrete value: docs/design/DESIGN.md:1 — "16 px" belongs in src/tokens/tokens.json',
+      'no concrete value: docs/design/DESIGN.md:1 — "200ms" belongs in src/tokens/tokens.json',
+      'no concrete value: docs/design/DESIGN.md:1 — "500/40" belongs in src/tokens/tokens.json',
+    ])
+  })
+
+  it('allows token names, roles, and token-source links', () => {
+    const source = [
+      'Spacing uses `space.5`; generated Tailwind uses `px-5`.',
+      'Every value lives in [`src/tokens/tokens.json`](../../src/tokens/tokens.json).',
+      'Colour is `accent`; background is `surface`; radius is `card`.',
+    ].join('\n')
+
+    expect(findDesignValueFailures(source)).toEqual([])
   })
 })
 
