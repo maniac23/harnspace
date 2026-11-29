@@ -419,7 +419,7 @@ describe('the rail', () => {
 
     expect(wrapper.get('aside').classes()).toContain('w-rail')
     expect(wrapper.get('p').classes()).toContain('sr-only')
-    expect(action.classes()).toContain('size-control-xl')
+    expect(action.classes()).toContain('size-control-xl!')
     expect(action.classes()).toContain('rounded-pill')
     expect(action.text()).toBe('Rescan')
   })
