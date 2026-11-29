@@ -64,17 +64,15 @@
             <span class="min-w-0 break-words font-mono text-mono text-ink-subtle" data-testid="plugin-detail-path">
               {{ plugin.path }}
             </span>
-            <Button
+            <RevealButton
+              is-icon-only
               variant="ghost"
               size="sm"
               class="shrink-0"
-              :aria-label="`Reveal ${plugin.name} in Finder`"
-              :title="`Reveal ${plugin.name} in Finder`"
+              :accessible-name="`Reveal ${plugin.name} in Finder`"
               data-testid="plugin-detail-reveal"
               @click="reveal"
-            >
-              <FolderOpen :size="14" :stroke-width="1.5" class="size-3.5" aria-hidden="true" />
-            </Button>
+            />
           </dd>
         </div>
 
@@ -153,7 +151,7 @@
 </template>
 
 <script setup lang="ts">
-import { Box, FolderOpen, TriangleAlert } from '@lucide/vue'
+import { Box, TriangleAlert } from '@lucide/vue'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
@@ -161,6 +159,7 @@ import { normaliseResourceName } from '../../../shared/scan'
 import { revealInFinder } from '../bridge/client'
 import AgentMark from '../components/AgentMark/AgentMark.vue'
 import PluginContents from '../components/PluginContents/PluginContents.vue'
+import RevealButton from '../components/RevealButton/RevealButton.vue'
 import SkillStatus from '../components/SkillStatus/SkillStatus.vue'
 import Button from '../components/ui/Button/Button.vue'
 import IconTile from '../components/ui/IconTile/IconTile.vue'

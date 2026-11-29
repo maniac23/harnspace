@@ -79,16 +79,14 @@
 
         <footer class="mt-4 flex justify-end gap-2">
           <Button variant="ghost" size="md" data-testid="remove-cancel" @click="emit('close')">Cancel</Button>
-          <Button
+          <RevealButton
             v-if="sheet.plan.conflicts.length > 0"
+            label="Reveal in Finder"
             variant="secondary"
             size="md"
             data-testid="remove-reveal"
             @click="emit('reveal')"
-          >
-            <FolderOpen :size="16" :stroke-width="1.5" aria-hidden="true" />
-            Reveal in Finder
-          </Button>
+          />
           <Button v-else variant="destructive" size="md" data-testid="remove-confirm" @click="emit('execute')">{{
             readerAgentNames.length > 0 ? 'Remove anyway' : 'Remove'
           }}</Button>
@@ -161,16 +159,14 @@
 
         <footer class="mt-4 flex justify-end gap-2">
           <Button variant="ghost" size="md" data-testid="restore-cancel" @click="emit('close')">Cancel</Button>
-          <Button
+          <RevealButton
             v-if="sheet.plan.conflicts.length > 0"
+            label="Reveal in Finder"
             variant="secondary"
             size="md"
             data-testid="restore-reveal"
             @click="emit('reveal')"
-          >
-            <FolderOpen :size="16" :stroke-width="1.5" aria-hidden="true" />
-            Reveal in Finder
-          </Button>
+          />
           <Button v-else size="md" data-testid="restore-confirm" @click="emit('execute')">Restore</Button>
         </footer>
       </template>
@@ -204,16 +200,14 @@
 
         <footer class="mt-4 flex justify-end gap-2">
           <Button variant="ghost" size="md" data-testid="install-cancel" @click="emit('close')">Cancel</Button>
-          <Button
+          <RevealButton
             v-if="sheet.plan.conflicts.length > 0"
+            label="Reveal in Finder"
             variant="secondary"
             size="md"
             data-testid="install-reveal"
             @click="emit('reveal')"
-          >
-            <FolderOpen :size="16" :stroke-width="1.5" aria-hidden="true" />
-            Reveal in Finder
-          </Button>
+          />
           <Button v-else size="md" data-testid="install-confirm" @click="emit('execute')">Install</Button>
         </footer>
       </template>
@@ -342,16 +336,14 @@
 
         <footer class="mt-4 flex justify-end gap-2">
           <Button variant="ghost" size="md" :data-testid="`${operation}-close`" @click="emit('close')">Close</Button>
-          <Button
+          <RevealButton
             v-if="sheet.backupId !== undefined"
+            label="Reveal backup"
             variant="secondary"
             size="md"
             :data-testid="`${operation}-reveal-backup`"
             @click="emit('reveal-backup', sheet.backupId)"
-          >
-            <FolderOpen :size="16" :stroke-width="1.5" aria-hidden="true" />
-            Reveal backup
-          </Button>
+          />
         </footer>
       </template>
 
@@ -396,7 +388,7 @@
 </template>
 
 <script setup lang="ts">
-import { Check, FolderOpen, Info, TriangleAlert } from '@lucide/vue'
+import { Check, Info, TriangleAlert } from '@lucide/vue'
 import { computed, onMounted, ref } from 'vue'
 
 import type { AgentId } from '../../../../shared/agents'
@@ -419,6 +411,7 @@ import {
 import { useAppStateStore } from '../../stores/app-state'
 import PlanConflicts from '../PlanConflicts/PlanConflicts.vue'
 import PlanRows from '../PlanRows/PlanRows.vue'
+import RevealButton from '../RevealButton/RevealButton.vue'
 import Button from '../ui/Button/Button.vue'
 import ProgressBar from '../ui/ProgressBar/ProgressBar.vue'
 

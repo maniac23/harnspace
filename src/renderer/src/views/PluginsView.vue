@@ -209,7 +209,8 @@
                     </span>
                   </RouterLink>
 
-                  <Button
+                  <RevealButton
+                    label="Reveal"
                     variant="secondary"
                     size="sm"
                     class="shrink-0"
@@ -217,10 +218,7 @@
                     data-testid="plugin-reveal"
                     :data-plugin-key="row.key"
                     @click="reveal(row)"
-                  >
-                    <FolderOpen :size="16" :stroke-width="1.5" aria-hidden="true" />
-                    Reveal
-                  </Button>
+                  />
                 </div>
               </div>
             </div>
@@ -241,7 +239,7 @@
 </template>
 
 <script setup lang="ts">
-import { Box, FolderOpen } from '@lucide/vue'
+import { Box } from '@lucide/vue'
 import { computed, nextTick, ref, watch } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 
@@ -250,6 +248,7 @@ import { normaliseResourceName } from '../../../shared/scan'
 import { revealInFinder } from '../bridge/client'
 import PluginContents from '../components/PluginContents/PluginContents.vue'
 import PluginSourceWarnings from '../components/PluginSourceWarnings/PluginSourceWarnings.vue'
+import RevealButton from '../components/RevealButton/RevealButton.vue'
 import SkillStatus from '../components/SkillStatus/SkillStatus.vue'
 import Button from '../components/ui/Button/Button.vue'
 import EmptyState from '../components/ui/EmptyState/EmptyState.vue'

@@ -4,7 +4,7 @@ Two kinds of picture sit in the interface: interface glyphs from Lucide, which f
 
 ## Interface glyphs
 
-`@lucide/vue` is the set — the maintained package; `lucide-vue-next` is deprecated. One stroke weight: 1.5, passed at the call site rather than set by a wrapper.
+`@lucide/vue` is the set — the maintained package; `lucide-vue-next` is deprecated. One stroke weight: 1.5, passed at the call site rather than set by an icon wrapper. A shared affordance such as `RevealButton` passes it once on behalf of every call site it owns.
 
 | Size | Job                                                                                 |
 | ---- | ----------------------------------------------------------------------------------- |

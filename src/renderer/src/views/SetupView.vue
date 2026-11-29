@@ -108,16 +108,14 @@
                       >
                         Not readable
                       </span>
-                      <Button
+                      <RevealButton
+                        label="Reveal"
                         variant="ghost"
                         size="sm"
                         :aria-label="`Reveal ${path.path} in Finder`"
                         data-testid="setup-path-reveal"
                         @click="reveal(agent.agentId, path.sourceId)"
-                      >
-                        <FolderOpen :size="16" :stroke-width="1.5" aria-hidden="true" />
-                        Reveal
-                      </Button>
+                      />
                     </li>
                   </ul>
                 </section>
@@ -344,17 +342,15 @@
                 <code v-if="degradation.path !== undefined" class="font-mono text-mono break-all text-ink-subtle">
                   {{ degradation.path }}
                 </code>
-                <Button
+                <RevealButton
                   v-if="degradation.sourceId !== undefined"
+                  label="Reveal in Finder"
                   variant="secondary"
                   size="sm"
                   class="self-start"
                   data-testid="setup-scan-unreadable-reveal"
                   @click="revealDegradation"
-                >
-                  <FolderOpen :size="16" :stroke-width="1.5" aria-hidden="true" />
-                  Reveal in Finder
-                </Button>
+                />
               </div>
 
               <div
@@ -412,7 +408,7 @@
 </template>
 
 <script setup lang="ts">
-import { FolderOpen, FolderSearch } from '@lucide/vue'
+import { FolderSearch } from '@lucide/vue'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
@@ -421,6 +417,7 @@ import type { Theme } from '../../../shared/ipc/state'
 import { RESOURCE_KINDS, type ResourceKind, type SourceRole } from '../../../shared/scan'
 import { completeSetup, revealInFinder, startScan, writeSettings } from '../bridge/client'
 import AgentMark from '../components/AgentMark/AgentMark.vue'
+import RevealButton from '../components/RevealButton/RevealButton.vue'
 import SetupScanCounts from '../components/SetupScanCounts/SetupScanCounts.vue'
 import SetupStepRail from '../components/SetupStepRail/SetupStepRail.vue'
 import Button from '../components/ui/Button/Button.vue'

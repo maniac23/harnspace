@@ -107,16 +107,15 @@
             <span data-testid="installation-status">
               <SkillStatus :status="installation.status" />
             </span>
-            <button
-              type="button"
+            <RevealButton
+              is-icon-only
+              variant="ghost"
+              size="sm"
               :class="ICON_BUTTON"
-              :aria-label="`Reveal ${installation.agentName} in Finder`"
-              :title="`Reveal ${installation.agentName} in Finder`"
+              :accessible-name="`Reveal ${installation.agentName} in Finder`"
               data-testid="installation-reveal-inline"
               @click="revealRow(installation)"
-            >
-              <FolderOpen :size="14" :stroke-width="1.5" aria-hidden="true" />
-            </button>
+            />
             <button
               type="button"
               :class="ICON_BUTTON"
@@ -241,7 +240,7 @@
 </template>
 
 <script setup lang="ts">
-import { Ellipsis, FileText, FolderOpen, Package, TriangleAlert } from '@lucide/vue'
+import { Ellipsis, FileText, Package, TriangleAlert } from '@lucide/vue'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
@@ -250,6 +249,7 @@ import { installationStatusRank, normaliseResourceName } from '../../../shared/s
 import { revealInFinder } from '../bridge/client'
 import AgentMark from '../components/AgentMark/AgentMark.vue'
 import InstallTargetList from '../components/InstallTargetList/InstallTargetList.vue'
+import RevealButton from '../components/RevealButton/RevealButton.vue'
 import SkillStatus from '../components/SkillStatus/SkillStatus.vue'
 import Button from '../components/ui/Button/Button.vue'
 import IconTile from '../components/ui/IconTile/IconTile.vue'

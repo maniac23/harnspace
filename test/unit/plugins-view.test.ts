@@ -198,6 +198,12 @@ describe('the Plugins screen', () => {
     expect(first?.text()).toContain('2 skills')
     expect(first?.get('[data-testid="plugin-reveal"]').text()).toBe('Reveal')
     expect(first?.get('[data-testid="plugin-reveal"] svg').classes()).toContain('lucide-folder-open')
+    // The caller's test id, class and arbitrary data attribute reach the button
+    // that `RevealButton` renders.
+    expect(first?.get('[data-testid="plugin-reveal"]').classes()).toContain('shrink-0')
+    expect(first?.get('[data-testid="plugin-reveal"]').attributes('data-plugin-key')).toBe(
+      first?.attributes('data-plugin-key'),
+    )
     // Reveal is a sibling of the link, never a control inside it.
     expect(first?.get('[data-testid="plugin-reveal"]').element.closest('a')).toBeNull()
     expect(wrapper.find('[data-testid="plugin-group"]').exists()).toBe(false)

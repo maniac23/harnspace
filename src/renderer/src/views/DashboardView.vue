@@ -42,16 +42,14 @@
               <p class="text-small text-ink-muted">{{ degradationMessage(issue, kind) }}</p>
               <template v-if="issue.path !== undefined">
                 <code class="font-mono text-mono break-all text-ink-subtle">{{ issue.path }}</code>
-                <Button
+                <RevealButton
+                  label="Reveal in Finder"
                   variant="secondary"
                   size="sm"
                   class="self-start"
                   data-testid="dashboard-kind-reveal"
                   @click="reveal(issue)"
-                >
-                  <FolderOpen :size="16" :stroke-width="1.5" aria-hidden="true" />
-                  Reveal in Finder
-                </Button>
+                />
               </template>
             </div>
           </div>
@@ -126,13 +124,14 @@
 </template>
 
 <script setup lang="ts">
-import { Bot, Box, FileText, FolderOpen, FolderSearch, FolderX, Network, RefreshCw } from '@lucide/vue'
+import { Bot, Box, FileText, FolderSearch, FolderX, Network, RefreshCw } from '@lucide/vue'
 import { computed, type Component } from 'vue'
 import { RouterLink } from 'vue-router'
 
 import { RESOURCE_KINDS, type ResourceKind } from '../../../shared/scan'
 import { revealInFinder } from '../bridge/client'
 import AttentionList from '../components/AttentionList/AttentionList.vue'
+import RevealButton from '../components/RevealButton/RevealButton.vue'
 import Button from '../components/ui/Button/Button.vue'
 import CountCard from '../components/ui/CountCard/CountCard.vue'
 import EmptyState from '../components/ui/EmptyState/EmptyState.vue'

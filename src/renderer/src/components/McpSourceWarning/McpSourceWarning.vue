@@ -2,21 +2,17 @@
   <Notice tone="warning" data-testid="mcp-warning">
     {{ message }}
     <template #action>
-      <Button variant="secondary" size="sm" data-testid="mcp-warning-reveal" @click="reveal">
-        <FolderOpen :size="16" :stroke-width="1.5" aria-hidden="true" />
-        Reveal in Finder
-      </Button>
+      <RevealButton label="Reveal in Finder" data-testid="mcp-warning-reveal" @click="reveal" />
     </template>
   </Notice>
 </template>
 
 <script setup lang="ts">
-import { FolderOpen } from '@lucide/vue'
 import { computed } from 'vue'
 
 import { revealInFinder } from '../../bridge/client'
 import type { McpWarning } from '../../derive/mcp'
-import Button from '../ui/Button/Button.vue'
+import RevealButton from '../RevealButton/RevealButton.vue'
 import Notice from '../ui/Notice/Notice.vue'
 
 /**

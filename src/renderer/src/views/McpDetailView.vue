@@ -48,10 +48,7 @@
             {{ enablementCopy(entry.enablement) }}
           </span>
           <span class="flex-1" />
-          <Button variant="ghost" size="sm" data-testid="mcp-reveal" @click="reveal(entry)">
-            <FolderOpen :size="16" :stroke-width="1.5" aria-hidden="true" />
-            Reveal
-          </Button>
+          <RevealButton label="Reveal" variant="ghost" size="sm" data-testid="mcp-reveal" @click="reveal(entry)" />
           <Button v-if="entry.canShowSnippet" variant="secondary" size="sm" data-testid="mcp-copy" @click="copy(entry)">
             Copy as JSON
           </Button>
@@ -158,7 +155,7 @@
 </template>
 
 <script setup lang="ts">
-import { Check, EyeOff, FolderOpen, ScanLine, TriangleAlert } from '@lucide/vue'
+import { Check, EyeOff, ScanLine, TriangleAlert } from '@lucide/vue'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
@@ -166,6 +163,7 @@ import type { McpEnablement } from '../../../shared/mcp'
 import { normaliseResourceName } from '../../../shared/scan'
 import { copyMcpJson, revealInFinder } from '../bridge/client'
 import AgentMark from '../components/AgentMark/AgentMark.vue'
+import RevealButton from '../components/RevealButton/RevealButton.vue'
 import Button from '../components/ui/Button/Button.vue'
 import EmptyState from '../components/ui/EmptyState/EmptyState.vue'
 import Notice from '../components/ui/Notice/Notice.vue'

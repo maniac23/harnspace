@@ -1,16 +1,11 @@
 <template>
-  <Button :variant="variant" size="sm" data-testid="skills-reveal" @click="reveal">
-    <FolderOpen :size="16" :stroke-width="1.5" aria-hidden="true" />
-    Reveal in Finder
-  </Button>
+  <RevealButton label="Reveal in Finder" :variant="variant" data-testid="skills-reveal" @click="reveal" />
 </template>
 
 <script setup lang="ts">
-import { FolderOpen } from '@lucide/vue'
-
 import type { SkillSource } from '../../derive/skills'
 import { revealInFinder } from '../../bridge/client'
-import Button from '../ui/Button/Button.vue'
+import RevealButton from '../RevealButton/RevealButton.vue'
 import type { ButtonVariants } from '../ui/Button/variants'
 
 // An identity, never a path: main decides where Finder lands, so a source that

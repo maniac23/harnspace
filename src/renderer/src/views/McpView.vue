@@ -282,15 +282,13 @@
             <span class="text-small text-ink-muted">{{ source.agentName }}</span>
             <code class="font-mono text-mono break-all text-ink-subtle">{{ source.path }}</code>
             <div class="mt-1 self-start">
-              <Button
+              <RevealButton
+                label="Reveal in Finder"
                 variant="secondary"
                 size="sm"
                 data-testid="mcp-source-reveal"
                 @click="revealInFinder({ kind: 'source', agentId: source.agentId, sourceId: source.sourceId })"
-              >
-                <FolderOpen :size="16" :stroke-width="1.5" aria-hidden="true" />
-                Reveal in Finder
-              </Button>
+              />
             </div>
           </div>
         </div>
@@ -300,17 +298,7 @@
 </template>
 
 <script setup lang="ts">
-import {
-  ArrowUpRight,
-  CircleHelp,
-  FileSearch,
-  FolderOpen,
-  RefreshCw,
-  ScanLine,
-  SearchX,
-  TriangleAlert,
-  Users,
-} from '@lucide/vue'
+import { ArrowUpRight, CircleHelp, FileSearch, RefreshCw, ScanLine, SearchX, TriangleAlert, Users } from '@lucide/vue'
 import { computed, nextTick, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 
@@ -318,6 +306,7 @@ import { AGENT_SHORT_NAMES } from '../../../shared/agents'
 import { revealInFinder } from '../bridge/client'
 import McpSourceWarning from '../components/McpSourceWarning/McpSourceWarning.vue'
 import AgentMark from '../components/AgentMark/AgentMark.vue'
+import RevealButton from '../components/RevealButton/RevealButton.vue'
 import Button from '../components/ui/Button/Button.vue'
 import EmptyState from '../components/ui/EmptyState/EmptyState.vue'
 import PageHeader from '../components/ui/PageHeader/PageHeader.vue'

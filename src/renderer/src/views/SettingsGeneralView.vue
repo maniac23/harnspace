@@ -33,10 +33,13 @@
           </FormRow>
 
           <FormRow label="Skills folder" :hint="skillsFolderHint">
-            <Button variant="secondary" size="lg" data-testid="settings-reveal-skills" @click="revealSkillsFolder">
-              <FolderOpen :size="16" :stroke-width="1.5" aria-hidden="true" />
-              Reveal in Finder
-            </Button>
+            <RevealButton
+              label="Reveal in Finder"
+              variant="secondary"
+              size="lg"
+              data-testid="settings-reveal-skills"
+              @click="revealSkillsFolder"
+            />
           </FormRow>
 
           <FormRow label="Rescan">
@@ -148,13 +151,13 @@
 </template>
 
 <script setup lang="ts">
-import { FolderOpen } from '@lucide/vue'
 import { computed, ref } from 'vue'
 
 import type { IpcErrorCode } from '../../../shared/ipc/envelope'
 import type { Theme } from '../../../shared/ipc/state'
 import { resetIndex, revealInFinder, writeSettings } from '../bridge/client'
 import SettingsNav from '../components/SettingsNav/SettingsNav.vue'
+import RevealButton from '../components/RevealButton/RevealButton.vue'
 import Button from '../components/ui/Button/Button.vue'
 import Card from '../components/ui/Card/Card.vue'
 import FormRow from '../components/ui/FormRow/FormRow.vue'

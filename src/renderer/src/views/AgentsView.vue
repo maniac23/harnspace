@@ -165,17 +165,15 @@
                     aria-hidden="true"
                   />
                   <span class="min-w-0 flex-1">{{ degradationCopy(agent, group) }}</span>
-                  <Button
+                  <RevealButton
                     v-if="group.degradedSource !== undefined"
+                    label="Reveal in Finder"
                     variant="secondary"
                     size="sm"
                     class="shrink-0"
                     data-testid="agent-kind-degraded-reveal"
                     @click="reveal(agent.agentId, group.degradedSource.sourceId)"
-                  >
-                    <FolderOpen :size="16" :stroke-width="1.5" aria-hidden="true" />
-                    Reveal in Finder
-                  </Button>
+                  />
                 </div>
 
                 <p v-if="group.broken !== undefined" class="mt-1 text-small text-ink-muted">{{ group.broken.note }}</p>
@@ -202,15 +200,13 @@
                     >
                       not read
                     </span>
-                    <Button
+                    <RevealButton
+                      label="Reveal"
                       variant="ghost"
                       size="sm"
                       data-testid="agent-reveal"
                       @click="reveal(agent.agentId, path.sourceId)"
-                    >
-                      <FolderOpen :size="16" :stroke-width="1.5" aria-hidden="true" />
-                      Reveal
-                    </Button>
+                    />
                   </li>
                 </ul>
               </section>
@@ -223,13 +219,14 @@
 </template>
 
 <script setup lang="ts">
-import { Bot, CircleHelp, FolderOpen, RefreshCw, TriangleAlert } from '@lucide/vue'
+import { Bot, CircleHelp, RefreshCw, TriangleAlert } from '@lucide/vue'
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 
 import type { AgentId } from '../../../shared/agents'
 import { revealInFinder } from '../bridge/client'
 import AgentMark from '../components/AgentMark/AgentMark.vue'
+import RevealButton from '../components/RevealButton/RevealButton.vue'
 import Button from '../components/ui/Button/Button.vue'
 import Card from '../components/ui/Card/Card.vue'
 import EmptyState from '../components/ui/EmptyState/EmptyState.vue'

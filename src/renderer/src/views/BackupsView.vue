@@ -88,15 +88,13 @@
                   >
                     Restore…
                   </Button>
-                  <Button
+                  <RevealButton
+                    label="Reveal"
                     variant="ghost"
                     size="lg"
                     :data-testid="`backup-reveal-${row.id}`"
                     @click="revealBackup(row.id)"
-                  >
-                    <FolderOpen :size="16" :stroke-width="1.5" aria-hidden="true" />
-                    Reveal
-                  </Button>
+                  />
                   <Button
                     variant="destructive"
                     size="lg"
@@ -153,11 +151,12 @@
 </template>
 
 <script setup lang="ts">
-import { Archive, FolderOpen } from '@lucide/vue'
+import { Archive } from '@lucide/vue'
 import { ref } from 'vue'
 
 import { BACKUP_LIMIT } from '../../../shared/backups'
 import type { IpcErrorCode } from '../../../shared/ipc/envelope'
+import RevealButton from '../components/RevealButton/RevealButton.vue'
 import SettingsNav from '../components/SettingsNav/SettingsNav.vue'
 import Button from '../components/ui/Button/Button.vue'
 import Card from '../components/ui/Card/Card.vue'

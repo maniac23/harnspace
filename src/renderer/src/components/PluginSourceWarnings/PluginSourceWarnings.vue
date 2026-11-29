@@ -3,21 +3,16 @@
     <Notice v-for="warning in warnings" :key="`${warning.agentId}:${warning.sourceId}`" tone="warning">
       {{ copy(warning) }}
       <template #action>
-        <Button variant="secondary" size="sm" @click="reveal(warning)">
-          <FolderOpen :size="16" :stroke-width="1.5" aria-hidden="true" />
-          Reveal in Finder
-        </Button>
+        <RevealButton label="Reveal in Finder" @click="reveal(warning)" />
       </template>
     </Notice>
   </div>
 </template>
 
 <script setup lang="ts">
-import { FolderOpen } from '@lucide/vue'
-
 import { revealInFinder } from '../../bridge/client'
 import type { PluginWarning } from '../../derive/plugins'
-import Button from '../ui/Button/Button.vue'
+import RevealButton from '../RevealButton/RevealButton.vue'
 import Notice from '../ui/Notice/Notice.vue'
 
 // A plugin source that was not read whole keeps the rows that were read and
