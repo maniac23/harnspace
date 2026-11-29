@@ -111,10 +111,11 @@
               type="button"
               :class="ICON_BUTTON"
               :aria-label="`Reveal ${installation.agentName} in Finder`"
+              :title="`Reveal ${installation.agentName} in Finder`"
               data-testid="installation-reveal-inline"
               @click="revealRow(installation)"
             >
-              <ExternalLink :size="16" :stroke-width="1.5" aria-hidden="true" />
+              <FolderOpen :size="14" :stroke-width="1.5" aria-hidden="true" />
             </button>
             <button
               type="button"
@@ -240,7 +241,7 @@
 </template>
 
 <script setup lang="ts">
-import { Ellipsis, ExternalLink, FileText, Package, Terminal, TriangleAlert } from '@lucide/vue'
+import { Ellipsis, FileText, FolderOpen, Package, Terminal, TriangleAlert } from '@lucide/vue'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 

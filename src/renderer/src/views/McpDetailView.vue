@@ -48,7 +48,10 @@
             {{ enablementCopy(entry.enablement) }}
           </span>
           <span class="flex-1" />
-          <Button variant="ghost" size="sm" data-testid="mcp-reveal" @click="reveal(entry)">Reveal</Button>
+          <Button variant="ghost" size="sm" data-testid="mcp-reveal" @click="reveal(entry)">
+            <FolderOpen :size="16" :stroke-width="1.5" aria-hidden="true" />
+            Reveal
+          </Button>
           <Button v-if="entry.canShowSnippet" variant="secondary" size="sm" data-testid="mcp-copy" @click="copy(entry)">
             Copy as JSON
           </Button>
@@ -155,7 +158,7 @@
 </template>
 
 <script setup lang="ts">
-import { Check, EyeOff, ScanLine, TriangleAlert } from '@lucide/vue'
+import { Check, EyeOff, FolderOpen, ScanLine, TriangleAlert } from '@lucide/vue'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 

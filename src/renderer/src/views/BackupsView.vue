@@ -94,6 +94,7 @@
                     :data-testid="`backup-reveal-${row.id}`"
                     @click="revealBackup(row.id)"
                   >
+                    <FolderOpen :size="16" :stroke-width="1.5" aria-hidden="true" />
                     Reveal
                   </Button>
                   <Button
@@ -152,7 +153,7 @@
 </template>
 
 <script setup lang="ts">
-import { Archive } from '@lucide/vue'
+import { Archive, FolderOpen } from '@lucide/vue'
 import { ref } from 'vue'
 
 import { BACKUP_LIMIT } from '../../../shared/backups'

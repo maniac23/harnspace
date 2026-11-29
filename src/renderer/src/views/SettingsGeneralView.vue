@@ -37,6 +37,7 @@
 
           <FormRow label="Skills folder" :hint="skillsFolderHint">
             <Button variant="secondary" size="lg" data-testid="settings-reveal-skills" @click="revealSkillsFolder">
+              <FolderOpen :size="16" :stroke-width="1.5" aria-hidden="true" />
               Reveal in Finder
             </Button>
           </FormRow>
@@ -150,6 +151,7 @@
 </template>
 
 <script setup lang="ts">
+import { FolderOpen } from '@lucide/vue'
 import { computed, ref } from 'vue'
 
 import type { IpcErrorCode } from '../../../shared/ipc/envelope'

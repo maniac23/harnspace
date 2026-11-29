@@ -57,6 +57,7 @@
                   data-testid="dashboard-kind-reveal"
                   @click="reveal(issue)"
                 >
+                  <FolderOpen :size="16" :stroke-width="1.5" aria-hidden="true" />
                   Reveal in Finder
                 </Button>
               </template>
@@ -133,7 +134,7 @@
 </template>
 
 <script setup lang="ts">
-import { Bot, Box, FileText, FolderSearch, FolderX, Network, RefreshCw } from '@lucide/vue'
+import { Bot, Box, FileText, FolderOpen, FolderSearch, FolderX, Network, RefreshCw } from '@lucide/vue'
 import { computed, type Component } from 'vue'
 import { RouterLink } from 'vue-router'
 

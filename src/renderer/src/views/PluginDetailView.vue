@@ -69,10 +69,11 @@
               size="sm"
               class="shrink-0"
               :aria-label="`Reveal ${plugin.name} in Finder`"
+              :title="`Reveal ${plugin.name} in Finder`"
               data-testid="plugin-detail-reveal"
               @click="reveal"
             >
-              <ExternalLink :size="14" :stroke-width="1.5" aria-hidden="true" />
+              <FolderOpen :size="14" :stroke-width="1.5" class="size-3.5" aria-hidden="true" />
             </Button>
           </dd>
         </div>
@@ -152,7 +153,7 @@
 </template>
 
 <script setup lang="ts">
-import { Box, ExternalLink, TriangleAlert } from '@lucide/vue'
+import { Box, FolderOpen, TriangleAlert } from '@lucide/vue'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 

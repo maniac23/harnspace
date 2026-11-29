@@ -197,6 +197,7 @@ describe('the Plugins screen', () => {
     expect(first?.text()).toContain('~/.claude/plugins/build-tools')
     expect(first?.text()).toContain('2 skills')
     expect(first?.get('[data-testid="plugin-reveal"]').text()).toBe('Reveal')
+    expect(first?.get('[data-testid="plugin-reveal"] svg').classes()).toContain('lucide-folder-open')
     // Reveal is a sibling of the link, never a control inside it.
     expect(first?.get('[data-testid="plugin-reveal"]').element.closest('a')).toBeNull()
     expect(wrapper.find('[data-testid="plugin-group"]').exists()).toBe(false)
@@ -218,6 +219,18 @@ describe('the Plugins screen', () => {
     expect(wrapper.get('[data-testid="plugin-contents"]').text()).toContain('1 command')
     expect(wrapper.get('[data-testid="plugin-preview"]').text()).toContain('# Build-tools')
     expect(wrapper.findAll('[data-testid="plugin-row"][data-selected="true"]')).toHaveLength(1)
+  })
+
+  it('puts the folder glyph and a title on the detail reveal, never the external-link arrow', async () => {
+    const { wrapper } = await mountPlugins(baseScan(), '/plugins/claude-code/build-tools/1.2.0')
+
+    const reveal = wrapper.get('[data-testid="plugin-detail-reveal"]')
+    expect(reveal.attributes('aria-label')).toBe('Reveal build-tools in Finder')
+    expect(reveal.attributes('title')).toBe('Reveal build-tools in Finder')
+    expect(reveal.get('svg').classes()).toContain('lucide-folder-open')
+    // 14px, explicitly opted out of Button's 16px `[&_svg]` default.
+    expect(reveal.get('svg').classes()).toContain('size-3.5')
+    expect(wrapper.find('svg.lucide-external-link').exists()).toBe(false)
   })
 
   it('previews the manifest projection and resets to Overview when the bundle changes', async () => {
