@@ -18,7 +18,7 @@ Single-context: `GLOSSARY.md` at the root, decisions in `docs/adr/`. See `docs/a
 
 ### Verification
 
-Green is `pnpm check`: format, lint, typecheck, unit and packaged e2e. The pre-commit hook and CI run the same pieces, so run the one command rather than assembling a subset of them.
+Green is `pnpm check`: format, lint, typecheck, unit and packaged e2e. Pre-commit runs `pnpm exec lint-staged` to stage formatting fixes, then runs the same `pnpm check` as CI; run `pnpm check` directly rather than assembling a subset.
 
 ### UI components
 
