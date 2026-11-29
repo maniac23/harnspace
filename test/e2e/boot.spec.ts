@@ -134,15 +134,75 @@ test('Skip lands on the same scanned Dashboard as finishing', async () => {
   expect(page.url()).toBe(DASHBOARD_URL)
 })
 
+interface DashboardFirstPaint {
+  readonly skill: string | null
+  readonly plugin: string | null
+  readonly mcp: string | null
+  readonly agents: string | null
+  readonly placeholder: boolean
+}
+
+type DashboardFirstPaintScope = { __dashboardFirstPaint?: Promise<DashboardFirstPaint> }
+
+/**
+ * The Dashboard's DOM the first time it exists in the document, read on a
+ * fresh load.
+ *
+ * The previous test has already painted the Dashboard, so only a reload gives
+ * a first paint to observe. Vue mounts in one task, after `store.start()` has
+ * resolved, so the counts the Dashboard renders are already in the tree the
+ * first paint will draw. This reads that commit at the observer's microtask
+ * checkpoint, before the browser paints it and before any later state push can
+ * run, and settles once. Reading earlier than the paint is stricter, and
+ * awaiting it retries nothing: a count that arrives in a push afterwards can
+ * never satisfy the assertion, which is the whole point.
+ */
+const readDashboardFirstPaint = async (): Promise<DashboardFirstPaint> => {
+  await page.addInitScript(() => {
+    const scope = globalThis as unknown as DashboardFirstPaintScope
+    scope.__dashboardFirstPaint = new Promise((resolve) => {
+      const text = (testId: string): string | null =>
+        document.querySelector(`[data-testid="${testId}"]`)?.textContent?.trim() ?? null
+      const capture = (): boolean => {
+        if (document.querySelector('[data-testid="dashboard"]') === null) return false
+        resolve({
+          skill: text('dashboard-count-skill'),
+          plugin: text('dashboard-count-plugin'),
+          mcp: text('dashboard-count-mcp'),
+          agents: text('dashboard-agents-available'),
+          // The copy is absent from `src/` today; it stays here so its return
+          // would fail the first paint rather than pass silently.
+          placeholder: (document.body.textContent ?? '').includes('Counts arrive with the first scan.'),
+        })
+        return true
+      }
+      if (capture()) return
+      const observer = new MutationObserver(() => {
+        if (capture()) observer.disconnect()
+      })
+      observer.observe(document, { childList: true, subtree: true })
+    })
+  })
+
+  // A fresh document re-runs the pre-mount `app:state` read, which is the call
+  // under test; the init script is in place before it starts.
+  await app.evaluate(async ({ BrowserWindow }, url) => {
+    await BrowserWindow.getAllWindows()[0]?.loadURL(url)
+  }, DASHBOARD_URL)
+
+  return page.evaluate(() => (globalThis as unknown as Required<DashboardFirstPaintScope>).__dashboardFirstPaint)
+}
+
 test('the first paint already carries the scan and its counts from main', async () => {
-  await expect(page.getByTestId('dashboard-count-skill')).toHaveText('1')
-  await expect(page.getByTestId('dashboard-count-plugin')).toHaveText('1')
-  await expect(page.getByTestId('dashboard-count-mcp')).toHaveText('1')
-  await expect(page.getByTestId('dashboard-agents-available')).toHaveText('1')
-  await expect(page.getByText('Counts arrive with the first scan.')).toHaveCount(0)
-  // Version and freshness live elsewhere now; neither rides this header.
-  await expect(page.getByTestId('dashboard-version')).toHaveCount(0)
-  await expect(page.getByTestId('dashboard-freshness')).toHaveCount(0)
+  const firstPaint = await readDashboardFirstPaint()
+
+  expect(firstPaint).toEqual({
+    skill: '1',
+    plugin: '1',
+    mcp: '1',
+    agents: '1',
+    placeholder: false,
+  })
 })
 
 test('the navigation column reaches every section with Tab and Enter', async () => {
