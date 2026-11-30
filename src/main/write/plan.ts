@@ -1,7 +1,7 @@
 import { lstatSync, readlinkSync, statSync } from 'node:fs'
-import { dirname } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 
-import type { AgentId } from '../../shared/agents'
+import { AGENT_SHORT_NAMES, type AgentId } from '../../shared/agents'
 import type { InstallationStatus } from '../../shared/scan'
 import {
   CONFLICT_CODES,
@@ -16,6 +16,9 @@ import {
   type WriteWarning,
 } from '../../shared/write'
 import { displayHomePath } from '../adapters/home-path'
+import { readTextFile } from '../adapters/read-text'
+import { SKILL_RULES } from '../adapters/skill-rules'
+import { inspectSkillManifest, SKILL_MANIFEST, type ManifestProblem } from '../adapters/skill-source'
 import { compareBytes } from '../fs/naming'
 import { errorCode, messageOf } from '../fs/errors'
 import type { HomeRoot } from '../paths'
@@ -81,6 +84,30 @@ const targetUnreadable = (targetPath: string, error: unknown): WriteConflict => 
   const code = errorCode(error)
   if (code === 'ENOENT') return { code: 'target-absent', message: `the target is gone: ${targetPath}` }
   return { code: 'target-unreadable', message: messageOf(error) }
+}
+
+/**
+ * A manifest failure as the sheet's reason. The target agent and the rule it
+ * applies are named here, so "invalid skill" never reaches the log or a test
+ * without saying which agent would reject the source.
+ */
+const invalidSource = (agentId: AgentId, problem: ManifestProblem): WriteConflict => {
+  const agent = AGENT_SHORT_NAMES[agentId]
+  switch (problem.code) {
+    case 'missing-manifest':
+      return { code: 'source-invalid', message: `${agent} needs a readable SKILL.md in the folder.` }
+    case 'missing-required-field':
+      return {
+        code: 'source-invalid',
+        message: `${agent} requires a ${problem.field ?? 'frontmatter field'} in SKILL.md frontmatter.`,
+      }
+    case 'name-mismatch':
+      return { code: 'source-invalid', message: `${agent} requires an acceptable name: ${problem.message}.` }
+    case 'parse-error':
+      return { code: 'source-invalid', message: `${agent} cannot use this SKILL.md: ${problem.message}.` }
+    default:
+      return { code: 'source-invalid', message: `${agent} cannot read this SKILL.md: ${problem.message}.` }
+  }
 }
 
 const originPath = (home: HomeRoot, absolute: string): string =>
@@ -186,7 +213,6 @@ export const planInstall = (options: InstallPlanOptions): WritePlan => {
     })
   }
 
-  let entries: TreeEntry[]
   try {
     if (!statSync(options.sourcePath).isDirectory()) {
       return blocked(base, {
@@ -194,6 +220,21 @@ export const planInstall = (options: InstallPlanOptions): WritePlan => {
         message: `an install copies a directory: ${options.sourcePath}`,
       })
     }
+  } catch (error) {
+    return blocked(base, unreadable(options.sourcePath, error))
+  }
+
+  const manifest = inspectSkillManifest(
+    readTextFile(join(options.sourcePath, SKILL_MANIFEST), (options.caps ?? DEFAULT_CAPS).maxFileBytes),
+    basename(options.sourcePath),
+    SKILL_RULES[options.agentId],
+  )
+  if (manifest.problem !== undefined) {
+    return blocked(base, invalidSource(options.agentId, manifest.problem))
+  }
+
+  let entries: TreeEntry[]
+  try {
     entries = collectTree(options.sourcePath)
   } catch (error) {
     return blocked(base, unreadable(options.sourcePath, error))

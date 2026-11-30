@@ -280,21 +280,22 @@ The step names the write path's own sequence, so the moment-of-failure message c
 
 `WritePlan` is reused whole, and its `conflicts` and `warnings` are closed unions so the preview's copy map can be exhaustive. The cases come from [`write-path.md`](write-path.md)'s prose, named once here:
 
-| Conflict                | Case                                                            |
-| ----------------------- | --------------------------------------------------------------- |
-| `target-exists`         | a skill of the same name is already in the target               |
-| `target-absent`         | a remove or restore target is gone                              |
-| `target-outside-home`   | the target is not below the home root                           |
-| `target-not-directory`  | a remove target is a flat file, which needs its own sequence    |
-| `target-unreadable`     | the target cannot be read or hashed                             |
-| `agent-unavailable`     | the target agent's own root directory is absent                 |
-| `source-absent`         | the chosen source directory is gone                             |
-| `source-not-directory`  | an install source is not a directory                            |
-| `source-unreadable`     | the source cannot be read or hashed                             |
-| `escaping-symlink`      | a symlink inside a tree resolves outside it                     |
-| `backup-absent`         | the chosen backup has no manifest                               |
-| `backup-corrupt`        | the chosen backup fails verification                            |
-| `backup-unknown-format` | the chosen backup is a newer format than this build understands |
+| Conflict                | Case                                                                  |
+| ----------------------- | --------------------------------------------------------------------- |
+| `target-exists`         | a skill of the same name is already in the target                     |
+| `target-absent`         | a remove or restore target is gone                                    |
+| `target-outside-home`   | the target is not below the home root                                 |
+| `target-not-directory`  | a remove target is a flat file, which needs its own sequence          |
+| `target-unreadable`     | the target cannot be read or hashed                                   |
+| `agent-unavailable`     | the target agent's own root directory is absent                       |
+| `source-absent`         | the chosen source directory is gone                                   |
+| `source-not-directory`  | an install source is not a directory                                  |
+| `source-invalid`        | the source’s `SKILL.md` or frontmatter fails the target agent’s rules |
+| `source-unreadable`     | the source cannot be read or hashed                                   |
+| `escaping-symlink`      | a symlink inside a tree resolves outside it                           |
+| `backup-absent`         | the chosen backup has no manifest                                     |
+| `backup-corrupt`        | the chosen backup fails verification                                  |
+| `backup-unknown-format` | the chosen backup is a newer format than this build understands       |
 
 | Warning                  | Case                                                        |
 | ------------------------ | ----------------------------------------------------------- |

@@ -44,6 +44,10 @@ _Avoid_: directory, path, root
 A named unit of agent instructions described by frontmatter; usually a directory containing a `SKILL.md`, and in OpenCode's case sometimes a single Markdown file. Agent Hub only ever installs the directory form.
 _Avoid_: capability, prompt, command
 
+**Skill rules**:
+The manifest fields one agent requires of a skill, and whether its frontmatter `name` must match the folder or be lowercase and short. The scan and the install preview ask the same per-agent rules before either calls a source valid.
+_Avoid_: validation, schema
+
 **Plugin**:
 A distributable bundle of skills, commands, agents, hooks, and MCP servers, described by a manifest.
 _Avoid_: package, extension, add-on

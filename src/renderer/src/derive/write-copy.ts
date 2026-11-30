@@ -29,6 +29,8 @@ export const CONFLICT_COPY: Readonly<Record<ConflictCode, string>> = {
   'agent-unavailable': 'That agent’s own folder does not exist on this Mac, so there is nowhere to install.',
   'source-absent': 'The chosen folder is gone. Preview again and choose it once more.',
   'source-not-directory': 'The chosen item is not a folder. A skill is installed from a folder.',
+  'source-invalid':
+    'That folder is not a skill the target agent accepts. Check its SKILL.md and frontmatter, then preview again.',
   'source-unreadable': 'The chosen folder cannot be read. Check its permissions and preview again.',
   'escaping-symlink': 'A link inside the chosen folder points outside it, so Agent Hub will not copy it.',
   'backup-absent': 'The backup is gone.',

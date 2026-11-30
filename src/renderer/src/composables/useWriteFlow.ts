@@ -202,6 +202,7 @@ export const useWriteFlow = () => {
   const isSourceConflict = (code: ConflictCode): boolean =>
     code === 'source-absent' ||
     code === 'source-not-directory' ||
+    code === 'source-invalid' ||
     code === 'source-unreadable' ||
     code === 'escaping-symlink'
 

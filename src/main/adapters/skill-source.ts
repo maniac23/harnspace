@@ -5,12 +5,12 @@ import { basename, join, sep } from 'node:path'
 import { parse as parseYaml } from 'yaml'
 
 import type { SourceDescriptor, SourceReadResult } from '../../shared/adapters/types'
-import type { HomePath, ParsedResource, Problem, ResourceFile } from '../../shared/scan'
+import type { HomePath, ParsedResource, Problem, ProblemCode, ResourceFile } from '../../shared/scan'
 import { compareBytes, isFinderJunk, isWriteArtefact } from '../fs/naming'
 import { errorCode, messageOf } from '../fs/errors'
 import { displayHomePath, resolveHomePath } from './home-path'
 import { truncatedListing } from './problems'
-import { readTextFile } from './read-text'
+import { readTextFile, type TextRead } from './read-text'
 import type { CodecEnvironment } from './types'
 
 /**
@@ -25,7 +25,7 @@ import type { CodecEnvironment } from './types'
  * and Finder junk is not part of a skill.
  */
 
-const MANIFEST = 'SKILL.md'
+export const SKILL_MANIFEST = 'SKILL.md'
 const FLAT = '.md'
 const MAX_NESTING = 6
 const MAX_COPILOT_NAME_LENGTH = 64
@@ -189,12 +189,24 @@ const walkFiles = (
     return { files, problems }
   })
 
-interface ManifestRead {
+/** One manifest fact a scan or a write cannot use. */
+export interface ManifestProblem {
+  readonly code: ProblemCode
+  readonly message: string
+  /** Set for `missing-required-field`, so the write path can name the rule. */
+  readonly field?: 'name' | 'description'
+}
+
+export interface ManifestInspection {
   readonly name: string
   readonly description?: string
-  readonly problem?: Problem
+  readonly problem?: ManifestProblem
   /** Top-level keys as the file spells them; `undefined` when it did not parse. */
   readonly frontmatter?: Readonly<Record<string, string>>
+}
+
+interface ManifestRead extends Omit<ManifestInspection, 'problem'> {
+  readonly problem?: Problem
 }
 
 type FrontmatterRead =
@@ -222,11 +234,10 @@ const readFrontmatter = (text: string): FrontmatterRead => {
   return { isOk: true, data: parsed as Record<string, unknown> }
 }
 
-const fieldProblem = (path: HomePath, field: 'name' | 'description', label: string): Problem => ({
+const fieldProblem = (field: 'name' | 'description', label: string): ManifestProblem => ({
   code: 'missing-required-field',
-  severity: 'resource-broken',
-  path,
   message: `${label} has no ${field}`,
+  field,
 })
 
 /**
@@ -253,72 +264,24 @@ const frontmatterOf = (data: Record<string, unknown>): Readonly<Record<string, s
 }
 
 /**
- * Read one manifest. Parsing failures are Broken resources; the per-agent field
- * rules are applied here so a missing name on Codex and a folder mismatch on
- * Cursor are the same shape of fact.
+ * Read one manifest against one agent's rules. The scan and the write path
+ * share this decision: a folder the target would not read as a skill must not
+ * be copied, and a folder it would read must not be called Broken. It takes the
+ * text a caller already read, so it needs no cache or scan environment.
  */
-const readManifestAt = (
-  manifestPath: string,
+export const inspectSkillManifest = (
+  textRead: TextRead,
   entryName: string,
-  context: SkillContext,
-  label = MANIFEST,
-): ManifestRead => {
-  const { environment, rules } = context
-  const manifestHome = displayHomePath(environment.home, manifestPath)
-
-  let stat
-  try {
-    stat = statSync(manifestPath)
-  } catch (error) {
-    return {
-      name: entryName,
-      problem: {
-        code: errorCode(error) === 'ENOENT' ? 'missing-manifest' : 'unclassified',
-        severity: 'resource-broken',
-        path: manifestHome,
-        message: messageOf(error),
-      },
-    }
-  }
-
-  if (!stat.isFile()) {
-    return {
-      name: entryName,
-      problem: {
-        code: 'missing-manifest',
-        severity: 'resource-broken',
-        path: manifestHome,
-        message: `${label} is not a file`,
-      },
-    }
-  }
-
-  const textRead = environment.cache.read(`text:${manifestPath}`, () =>
-    readTextFile(manifestPath, environment.caps.maxFileBytes),
-  )
+  rules: SkillRules,
+  label = SKILL_MANIFEST,
+): ManifestInspection => {
   if (!textRead.isOk) {
-    return {
-      name: entryName,
-      problem: {
-        code: textRead.failure.code,
-        severity: 'resource-broken',
-        path: manifestHome,
-        message: textRead.failure.message,
-      },
-    }
+    return { name: entryName, problem: { code: textRead.failure.code, message: textRead.failure.message } }
   }
 
   const frontmatter = readFrontmatter(textRead.text)
   if (!frontmatter.isOk) {
-    return {
-      name: entryName,
-      problem: {
-        code: 'parse-error',
-        severity: 'resource-broken',
-        path: manifestHome,
-        message: frontmatter.message,
-      },
-    }
+    return { name: entryName, problem: { code: 'parse-error', message: frontmatter.message } }
   }
 
   const { data } = frontmatter
@@ -329,24 +292,14 @@ const readManifestAt = (
     return {
       name: entryName,
       ...frontmatterField,
-      problem: {
-        code: 'parse-error',
-        severity: 'resource-broken',
-        path: manifestHome,
-        message: 'frontmatter name is not a string',
-      },
+      problem: { code: 'parse-error', message: 'frontmatter name is not a string' },
     }
   }
   if (data.description !== undefined && typeof data.description !== 'string') {
     return {
       name: entryName,
       ...frontmatterField,
-      problem: {
-        code: 'parse-error',
-        severity: 'resource-broken',
-        path: manifestHome,
-        message: 'frontmatter description is not a string',
-      },
+      problem: { code: 'parse-error', message: 'frontmatter description is not a string' },
     }
   }
 
@@ -355,10 +308,10 @@ const readManifestAt = (
   const name = declared !== '' ? declared : entryName
 
   if (rules.isNameRequired && declared === '') {
-    return { name, ...frontmatterField, problem: fieldProblem(manifestHome, 'name', label) }
+    return { name, ...frontmatterField, problem: fieldProblem('name', label) }
   }
   if (rules.isDescriptionRequired && (description === undefined || description === '')) {
-    return { name, ...frontmatterField, problem: fieldProblem(manifestHome, 'description', label) }
+    return { name, ...frontmatterField, problem: fieldProblem('description', label) }
   }
   if (rules.isNameMatchedToDirectory && declared !== '' && declared !== entryName) {
     return {
@@ -366,8 +319,6 @@ const readManifestAt = (
       ...frontmatterField,
       problem: {
         code: 'name-mismatch',
-        severity: 'resource-broken',
-        path: manifestHome,
         message: `frontmatter name "${declared}" does not match the directory "${entryName}"`,
       },
     }
@@ -382,14 +333,44 @@ const readManifestAt = (
       ...frontmatterField,
       problem: {
         code: 'name-mismatch',
-        severity: 'resource-broken',
-        path: manifestHome,
         message: 'a Copilot skill name is lowercase and at most 64 characters',
       },
     }
   }
 
   return description === undefined ? { name, ...frontmatterField } : { name, description, ...frontmatterField }
+}
+
+/**
+ * Read one manifest as a scan Problem. Parsing failures are Broken resources;
+ * the per-agent field rules are applied by `inspectSkillManifest`, so a missing
+ * name on Codex and a folder mismatch on Cursor are the same shape of fact.
+ */
+const readManifestAt = (
+  manifestPath: string,
+  entryName: string,
+  context: SkillContext,
+  label = SKILL_MANIFEST,
+): ManifestRead => {
+  const { environment, rules } = context
+  const manifestHome = displayHomePath(environment.home, manifestPath)
+  const textRead = environment.cache.read(`text:${manifestPath}`, () =>
+    readTextFile(manifestPath, environment.caps.maxFileBytes),
+  )
+  const inspection = inspectSkillManifest(textRead, entryName, rules, label)
+  if (inspection.problem === undefined) {
+    return {
+      name: inspection.name,
+      ...(inspection.description === undefined ? {} : { description: inspection.description }),
+      ...(inspection.frontmatter === undefined ? {} : { frontmatter: inspection.frontmatter }),
+    }
+  }
+
+  const { code, message } = inspection.problem
+  return {
+    ...inspection,
+    problem: { code, message, severity: 'resource-broken', path: manifestHome },
+  }
 }
 
 const skillResource = (
@@ -502,7 +483,7 @@ const readSkillDirectorySource = (context: SkillContext): SourceReadResult => {
     }
     if (!isDirectory) continue
 
-    const manifest = readManifestAt(join(directory, MANIFEST), entry.name, context)
+    const manifest = readManifestAt(join(directory, SKILL_MANIFEST), entry.name, context)
     const walk = walkFiles(directory, directoryHome, realSourceRoot, environment)
     problems.push(...walk.problems)
     if (manifest.problem !== undefined) problems.push(manifest.problem)
@@ -567,14 +548,14 @@ const readFlatOrNestedSkillSource = (context: SkillContext): SourceReadResult =>
 
     let manifestStat
     try {
-      manifestStat = statSync(join(directory, MANIFEST))
+      manifestStat = statSync(join(directory, SKILL_MANIFEST))
     } catch {
       manifestStat = undefined
     }
 
     if (manifestStat?.isFile() === true) {
       const entryName = basename(directory)
-      const manifest = readManifestAt(join(directory, MANIFEST), entryName, context)
+      const manifest = readManifestAt(join(directory, SKILL_MANIFEST), entryName, context)
       const walk = walkFiles(directory, directoryHome, realSourceRoot, environment)
       problems.push(...walk.problems)
       if (manifest.problem !== undefined) problems.push(manifest.problem)

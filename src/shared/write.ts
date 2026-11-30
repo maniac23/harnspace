@@ -28,6 +28,7 @@ export const CONFLICT_CODES = [
   'agent-unavailable',
   'source-absent',
   'source-not-directory',
+  'source-invalid',
   'source-unreadable',
   'escaping-symlink',
   'backup-absent',

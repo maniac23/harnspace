@@ -1,5 +1,7 @@
 # Agent Hub — Executive summary of the product audit
 
+> **Frozen 2026-11-30:** findings were recorded against commit `4dd1bb3`; line references are historical, so verify them against HEAD before relying on one.
+
 **Date of audit:** 2026-11-23
 **Repository state:** working tree based on `main` at `1811e3a` (referenced by `docs/product/criteria-sweep.md`); packaged build at `76f9762` used for the round-trip.
 **Method:** read-only repository inspection plus three parallel investigations (technical, product/UX, market), followed by strategic synthesis and roadmap planning. No source file, configuration file, test, dependency or existing document was modified.

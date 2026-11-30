@@ -100,6 +100,8 @@ type AdapterHooks = {
 
 **A writable skill is installed and removed by the write path, not by a per-agent hook** ([ADR-0013](../adr/0013-writes-are-shared-not-adapter-hooks.md)). The capability declares the affordance and requires exactly one native skill source (rule 5), which is the target; the plan copies a directory, and no agent's skill format needs agent-specific writing beyond that copy. A `validateSkill`/`installSkill` pair would restate the shared sequence per agent for no gain, and would be a second truth about what a write does. If a future agent needs a different write shape, that is when a hook and this section change together.
 
+**The manifest rules are exported, not restated.** Each adapter's `SkillRules` — required fields, folder-name matching, Copilot's casing and length limit — is a named export beside its codec, and `skill-rules.ts` maps every `AgentId` to its rules. The scan and `planInstall` both call `inspectSkillManifest` with the **target** agent's rules, so a source the follow-up scan would call Broken is refused before backup instead of being promised as Managed. Adding an agent cannot skip the write path's copy: the map is exhaustive over `AgentId`.
+
 **There is no `serialize`, and that is deliberate.** No kind is writable except skills, and installing a skill copies a directory — it does not compose a manifest. Adding a serializer now would specify a contract no code implements. When a plugin or MCP kind becomes writable, `serialize` is added without touching the descriptor: every write target is already a source.
 
 ```ts
@@ -266,6 +268,7 @@ Unit tests run against a fixture home, with `HOME` overridden (`AGENT_HUB_HOME`;
 
 - every descriptor's `rootPath` and source paths resolve inside the fixture — a test cannot touch a real agent directory;
 - a source with one malformed `SKILL.md` yields a `resource-broken` problem and the other skills in that source, not an exception;
+- the write path's source validation and the scan agree: a missing `SKILL.md`, malformed YAML, a missing required field, or a folder-name mismatch returns the same `Problem` code, and every `AgentId` has exported `SkillRules`;
 - an unreadable source yields `kind-unavailable` for that kind and does not affect the agent's other kinds;
 - a vendor-managed pack yields no Installation for any agent: fixture trees for `~/.cursor/skills-cursor` and `~/.codex/skills` produce zero rows, including no Broken one;
 - a Codex plugin cache laid out as `<marketplace>/<plugin>/<version>/.codex-plugin/plugin.json` yields one plugin per version directory, found at depth 3, and a plugin without that manifest is Broken rather than absent;

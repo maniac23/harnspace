@@ -66,7 +66,8 @@ A plan is deterministic and side-effect free: same inputs, same plan. Producing 
 
 - **Hashes are the authority.** `expectedSourceHash` is the tree hash of what will be copied; `expectedTargetHash` is the tree hash of what will be replaced or deleted. Execution re-checks them at the last moment ([Q3](#concurrency)).
 - **`targetStatus` is labelled as of the last scan** and the UI must say so, because a scan can be minutes old.
-- **`conflicts` block.** A skill of the same name already in the target, an unstaged source, an escaping symlink, an unavailable agent, or a target that is not a writable agent's install source. A blocked plan has no execute step at all — cancel and Reveal in Finder are the only actions.
+- **`conflicts` block.** A skill of the same name already in the target, a source whose `SKILL.md` the target agent's rules reject, an unstaged source, an escaping symlink, an unavailable agent, or a target that is not a writable agent's install source. A blocked plan has no execute step at all — cancel and Reveal in Finder are the only actions.
+- **The target agent validates the source before it is hashed.** Once a picked folder or an Installation is known to be a directory, the plan reads its `SKILL.md` with that adapter's exported `SkillRules` — the same rules the scan uses. A missing or unreadable manifest, malformed YAML, a missing required field, or a folder-name mismatch where the agent requires one is one blocking `source-invalid` conflict, naming the agent and the rule. Nothing is copied: no backup, journal, stage directory or managed record.
 - **`otherReaders` is the neutral-directory story.** It lists every other (agent, source) pair that resolves to the same path, which is what makes a remove preview honest. A source that reaches the path through a symlink counts, because deleting the directory strands that link; removing the link itself counts only pairs that read that exact link, because its referent survives.
 - **Caps apply at plan time**, using #4's limits: a tree over 5,000 files, or an individual file over the metadata cap, produces a warning or a conflict before anything is written.
 - **An absent target directory is a warning, not a conflict.** When an agent's native skill source does not exist yet — `~/.config/opencode/skills` on a machine that has never had one — the plan carries `source-parent-absent` and the install creates the directory before staging. The preview says so, and the install proceeds; a target that exists is still `target-exists` and blocks.
@@ -83,7 +84,7 @@ All three operations are the same primitive: **a rename of the target**, plus wh
 
 ### Install
 
-1. Plan: hash the source tree, check the target is absent, collect readers and conflicts.
+1. Plan: validate the source manifest against the target agent's rules, hash the source tree, check the target is absent, collect readers and conflicts.
 2. Journal entry → `planned`.
 3. Free-space estimate for the backup and the staged tree. Insufficient → abort, nothing touched.
 4. Re-check the source hash, then capture the source into a backup with `phase: after` — the state the install creates — carrying the record the install will write. A stale source or a Detected skill in the way aborts; neither is captured.
@@ -207,6 +208,7 @@ Against a fixture home, no real agent directory reachable:
 - a hand-edited Managed Installation is Drifted at the next scan, and restoring the install's own backup names the changed file and returns it to Managed;
 - `kill -9` simulated at every journal state leaves either the old tree or the verified new tree, and the next launch reconciles to one of them. The harness names a state in `AGENT_HUB_ABORT_AT`; the write writes a marker and stops itself there, and the test kills it with `SIGKILL`. Nothing in a shipped launch sets the variable.
 - a source modified between plan and commit aborts with the target untouched;
+- a source whose `SKILL.md` fails the target agent's rules is a blocking `source-invalid` plan, and no backup, journal entry, stage directory or managed record is created;
 - an install into an absent native skill source warns `source-parent-absent`, creates the directory, and the follow-up scan reports the target as Managed;
 - a `rename` onto an existing non-empty directory fails and nothing is lost;
 - verification mismatch triggers automatic rollback from the backup;

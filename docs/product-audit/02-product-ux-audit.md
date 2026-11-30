@@ -1,5 +1,7 @@
 # Agent Hub — Product and UX audit
 
+> **Frozen 2026-11-30:** findings were recorded against commit `4dd1bb3`; line references are historical, so verify them against HEAD before relying on one.
+
 **Date:** 2026-11-23
 **Method:** read-only inspection of `docs/product/*`, `docs/design/*`, `GLOSSARY.md`, `src/renderer/src/**` and the relevant main-process modules. No file was modified, the packaged app was not launched, and no test suite was run.
 **Labels:** **Fact**, **Inference**, **Hypothesis**, **Unknown**.
