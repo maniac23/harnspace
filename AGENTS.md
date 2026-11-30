@@ -14,7 +14,7 @@ Single-context: `GLOSSARY.md` at the root, decisions in `docs/adr/`. See `docs/a
 
 ### Architecture contracts
 
-`docs/architecture/*.md` are normative over issue summaries. Before touching a table, channel, log event, or launch step, read its owner doc and that doc's "tests this document requires" list.
+`docs/architecture/*.md` are normative over issue summaries. Before touching a table, channel, log event, or launch step, read its owner doc and that doc's "tests this document requires" list. When a change alters behavior the owner doc describes, update the doc and that list in the same change.
 
 ### Verification
 

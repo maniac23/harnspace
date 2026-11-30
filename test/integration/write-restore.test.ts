@@ -14,6 +14,7 @@ import { dirname, join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { afterEach, describe, expect, it } from 'vitest'
 
+import { adapters as registry } from '../../src/main/adapters/registry'
 import { readIndex } from '../../src/main/db/importer'
 import { treeHash } from '../../src/main/scan/tree-hash'
 import { listBackups, readBackupManifest, verifyBackup } from '../../src/main/write/backup'
@@ -85,7 +86,8 @@ const planRemoveFor = (home: FixtureHome, scan: ScanResult | null): WritePlan =>
           installation.agentId === 'opencode' && installation.resolvedPath === home.home.resolve(TARGET),
       )?.status ?? 'detected',
     otherReaders: readersOf({
-      scan,
+      adapters: registry.map((adapter) => adapter.descriptor),
+      home: home.home,
       agentId: 'opencode',
       sourceId: 'skills-native',
       targetPath: home.home.resolve(TARGET),

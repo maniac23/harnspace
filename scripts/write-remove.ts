@@ -109,7 +109,13 @@ const run = async (): Promise<number> => {
 
     const scan = readIndex(db)
     const status = statusOf(scan, targetPath, args.agent, sourceId)
-    const readers = readersOf({ scan, agentId: args.agent, sourceId, targetPath })
+    const readers = readersOf({
+      adapters: adapters.map((adapter) => adapter.descriptor),
+      home: args.home,
+      agentId: args.agent,
+      sourceId,
+      targetPath,
+    })
 
     const plan = planRemove({
       home: args.home,

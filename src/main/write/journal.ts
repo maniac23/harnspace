@@ -4,6 +4,7 @@ import type { AgentId } from '../../shared/agents'
 import {
   JOURNAL_STATES,
   WRITE_OPERATIONS,
+  WriteReaderSchema,
   type JournalState,
   type WriteOperation,
   type WriteReader,
@@ -92,12 +93,24 @@ interface JournalRow {
  * A reader list is a convenience for diagnosis, not a fact any write depends on,
  * so an unreadable value reads as "no readers recorded" rather than stopping the
  * launch that reconciles the journal.
+ *
+ * Rows written before `availability` was recorded came from scan installations,
+ * which only listed agents whose root existed; they read back as available.
  */
 const readReaders = (value: string | null): readonly WriteReader[] => {
   if (value === null) return []
   try {
     const parsed: unknown = JSON.parse(value)
-    return Array.isArray(parsed) ? (parsed as WriteReader[]) : []
+    if (!Array.isArray(parsed)) return []
+    return parsed.flatMap((entry) => {
+      if (typeof entry !== 'object' || entry === null) return []
+      const record = entry as Record<string, unknown>
+      const reader = WriteReaderSchema.safeParse({
+        ...record,
+        availability: record.availability ?? 'available',
+      })
+      return reader.success ? [reader.data] : []
+    })
   } catch {
     return []
   }

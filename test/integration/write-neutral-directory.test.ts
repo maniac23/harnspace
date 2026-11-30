@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { afterEach, describe, expect, it } from 'vitest'
 
+import { adapters as registry } from '../../src/main/adapters/registry'
 import { readIndex } from '../../src/main/db/importer'
 import { listBackups } from '../../src/main/write/backup'
 import { readJournal } from '../../src/main/write/journal'
@@ -33,9 +34,9 @@ const OPENCODE_NATIVE = '.config/opencode/skills/other'
 
 /** The three compatibility sources that resolve to `~/.agents/skills`. */
 const NEUTRAL_READERS = [
-  { agentId: 'copilot-vscode', sourceId: 'skills-compat-agents' },
-  { agentId: 'cursor', sourceId: 'skills-compat-agents' },
-  { agentId: 'opencode', sourceId: 'skills-compat-agents' },
+  { agentId: 'copilot-vscode', sourceId: 'skills-compat-agents', availability: 'available' },
+  { agentId: 'cursor', sourceId: 'skills-compat-agents', availability: 'available' },
+  { agentId: 'opencode', sourceId: 'skills-compat-agents', availability: 'available' },
 ] as const
 
 const fixtures: FixtureHome[] = []
@@ -126,7 +127,13 @@ const removePlanFor = (home: FixtureHome, db: Database, target: string, agentId:
     resourceName: row?.name ?? 'deploy',
     targetPath,
     targetStatus: row?.status ?? 'detected',
-    otherReaders: readersOf({ scan, agentId, sourceId, targetPath }),
+    otherReaders: readersOf({
+      adapters: registry.map((adapter) => adapter.descriptor),
+      home: home.home,
+      agentId,
+      sourceId,
+      targetPath,
+    }),
   })
 }
 
@@ -169,7 +176,9 @@ describe('one install into the neutral directory', () => {
     expect(rows).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ agentId: 'codex', sourceId: 'skills-native', role: 'native', status: 'managed' }),
-        ...NEUTRAL_READERS.map((reader) => expect.objectContaining({ ...reader, role: 'compat', status: 'detected' })),
+        ...NEUTRAL_READERS.map(({ agentId, sourceId }) =>
+          expect.objectContaining({ agentId, sourceId, role: 'compat', status: 'detected' }),
+        ),
       ]),
     )
     expect(rows.find((row) => row.agentId === 'codex')?.managed).toMatchObject({ origin: `~/${SOURCE}` })
@@ -186,6 +195,44 @@ describe('one install into the neutral directory', () => {
 
     expect(managedCount(harness.db)).toEqual({ count: 1 })
     expect(backupsOf(harness.composition)).toHaveLength(1)
+  })
+
+  it('still names a reader the selection excludes but whose agent is installed', async () => {
+    const home = fixtureHome()
+    const harness = harnessFor(home)
+
+    await harness.invoke('settings:set', { agentSelection: ['codex'] }, TRUSTED_SENDER)
+    const install = plannedOf(await preview(harness))
+
+    expect(install.plan.otherReaders).toEqual(NEUTRAL_READERS)
+  })
+
+  it('names the same readers before install, remove and restore of the neutral path', async () => {
+    const home = fixtureHome()
+    const harness = harnessFor(home)
+
+    const install = plannedOf(await preview(harness))
+    expect(install.plan.otherReaders).toEqual(NEUTRAL_READERS)
+    await expect(execute(harness, install.planId)).resolves.toEqual({
+      ok: true,
+      data: { status: 'committed', pruned: 0 },
+    })
+
+    const removeReply = await harness.invoke(
+      'writes:previewRemove',
+      { agentId: 'codex', sourceId: 'skills-native', resourceName: 'deploy' },
+      TRUSTED_SENDER,
+    )
+    if (!removeReply.ok) throw new Error(`remove preview refused: ${removeReply.error.code}`)
+    const remove = plannedOf(removeReply.data)
+    expect(remove.plan.otherReaders).toEqual(NEUTRAL_READERS)
+
+    const installBackup = backupsOf(harness.composition).find((backup) => backup.operation === 'install')
+    if (installBackup === undefined) throw new Error('the install retained no backup')
+    const restoreReply = await harness.invoke('writes:previewRestore', { backupId: installBackup.id }, TRUSTED_SENDER)
+    if (!restoreReply.ok) throw new Error(`restore preview refused: ${restoreReply.error.code}`)
+    const restore = plannedOf(restoreReply.data)
+    expect(restore.plan.otherReaders).toEqual(NEUTRAL_READERS)
   })
 
   it('removes the Managed Installation, records every other reader and keeps the backup', async () => {

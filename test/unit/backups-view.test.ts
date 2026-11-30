@@ -248,6 +248,19 @@ describe('the Backups screen', () => {
 
   it('previews a restore with its recreated and drifted paths in the same sheet', async () => {
     const { wrapper } = await mountBackups()
+    bridgeNow().writes.previewRestore.mockResolvedValueOnce({
+      ok: true,
+      data: {
+        kind: 'planned',
+        planId: 'plan_1',
+        plan: restorePlan({
+          otherReaders: [
+            { agentId: 'claude-code', sourceId: 'skills-native', availability: 'available' },
+            { agentId: 'codex', sourceId: 'skills-native', availability: 'potential' },
+          ],
+        }),
+      },
+    })
 
     await wrapper.get('[data-testid="backup-restore-bkp_1"]').trigger('click')
     await flushPromises()
@@ -261,6 +274,10 @@ describe('the Backups screen', () => {
       'scripts/run.sh',
     ])
     expect(wrapper.findAll('[data-testid="restore-drifted-path"]').map((path) => path.text())).toEqual(['reference.md'])
+    const readers = wrapper.get('[data-testid="restore-readers"]').text()
+    expect(readers).toContain('Claude Code also reads this folder')
+    expect(readers).toContain('the restored skill will show up for it')
+    expect(readers).toContain('Codex would read this folder once it is set up')
     expect(wrapper.get('[data-testid="restore-confirm"]').text()).toBe('Restore')
 
     await wrapper.get('[data-testid="restore-confirm"]').trigger('click')
@@ -268,7 +285,40 @@ describe('the Backups screen', () => {
 
     expect(bridgeNow().writes.execute).toHaveBeenCalledWith({ planId: 'plan_1' })
     expect(wrapper.get('[data-testid="restore-committed"]').text()).toContain('Managed for OpenCode again')
+    expect(wrapper.get('[data-testid="restore-committed-readers"]').text()).toBe(readers)
     expect(wrapper.get('[data-testid="restore-pruned"]').text()).toContain('1 older backup was pruned')
+  })
+
+  it('warns that a delete-only restore also deletes what a reader loads', async () => {
+    const { wrapper } = await mountBackups()
+    bridgeNow().writes.previewRestore.mockResolvedValueOnce({
+      ok: true,
+      data: {
+        kind: 'planned',
+        planId: 'plan_1',
+        plan: restorePlan({
+          restore: { writesTarget: false, recreatedPaths: [], driftedFiles: [], targetBytes: 0 },
+          otherReaders: [
+            { agentId: 'claude-code', sourceId: 'skills-native', availability: 'available' },
+            { agentId: 'codex', sourceId: 'skills-native', availability: 'potential' },
+          ],
+        }),
+      },
+    })
+
+    await wrapper.get('[data-testid="backup-restore-bkp_1"]').trigger('click')
+    await flushPromises()
+
+    const readers = wrapper.get('[data-testid="restore-readers"]').text()
+    expect(readers).toContain('Claude Code also reads this folder')
+    expect(readers).toContain('Restoring this backup deletes the files it loads as well')
+    expect(readers).toContain('Codex would read this folder once it is set up')
+    expect(readers).not.toContain('the restored skill will show up')
+
+    await wrapper.get('[data-testid="restore-confirm"]').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.get('[data-testid="restore-committed-readers"]').text()).toBe(readers)
   })
 
   it('blocks a corrupt backup and offers Reveal, with no Restore button', async () => {

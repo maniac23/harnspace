@@ -259,9 +259,9 @@ describe('removing an Installation', () => {
           sourceId: 'skills-native',
           targetPath: '/fixture/.agents/skills/deploy',
           otherReaders: [
-            { agentId: 'copilot-vscode', sourceId: 'skills-compat-agents' },
-            { agentId: 'cursor', sourceId: 'skills-compat-agents' },
-            { agentId: 'opencode', sourceId: 'skills-compat-agents' },
+            { agentId: 'copilot-vscode', sourceId: 'skills-compat-agents', availability: 'available' },
+            { agentId: 'cursor', sourceId: 'skills-compat-agents', availability: 'available' },
+            { agentId: 'opencode', sourceId: 'skills-compat-agents', availability: 'available' },
           ],
         }),
       },
@@ -274,6 +274,31 @@ describe('removing an Installation', () => {
     expect(sentence).toContain('Copilot in VS Code, Cursor and OpenCode')
     expect(sentence).toContain('Agent Hub cannot remove a copy for one agent and keep it for another')
     expect(wrapper.get('[data-testid="remove-confirm"]').text()).toBe('Remove anyway')
+  })
+
+  it('names a potential reader but keeps the confirm as Remove', async () => {
+    const bridge = bridgeNow()
+    bridge.writes.previewRemove.mockResolvedValueOnce({
+      ok: true,
+      data: {
+        kind: 'planned',
+        planId: 'plan_1',
+        plan: removePlan({
+          agentId: 'codex',
+          sourceId: 'skills-native',
+          targetPath: '/fixture/.agents/skills/deploy',
+          otherReaders: [{ agentId: 'opencode', sourceId: 'skills-compat-agents', availability: 'potential' }],
+        }),
+      },
+    })
+    const { wrapper } = await mountSkills()
+
+    await openRemove(wrapper)
+
+    const sentence = wrapper.get('[data-testid="remove-readers"]').text()
+    expect(sentence).toContain('OpenCode would read this folder once it is set up')
+    expect(sentence).toContain('but nothing is installed for it now')
+    expect(wrapper.get('[data-testid="remove-confirm"]').text()).toBe('Remove')
   })
 
   it('says another tool or a person created a Detected Installation', async () => {

@@ -5,6 +5,7 @@ import { dirname, join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { afterEach, describe, expect, it } from 'vitest'
 
+import { adapters as registry } from '../../src/main/adapters/registry'
 import { readIndex } from '../../src/main/db/importer'
 import { treeHash } from '../../src/main/scan/tree-hash'
 import { listBackups, readBackupManifest, rollbackFromBackup } from '../../src/main/write/backup'
@@ -87,7 +88,8 @@ const planRemoveFor = (home: FixtureHome, scan: ScanResult | null, installation:
     targetPath: home.home.resolve(installation.targetPath),
     targetStatus: row?.status ?? 'detected',
     otherReaders: readersOf({
-      scan,
+      adapters: registry.map((adapter) => adapter.descriptor),
+      home: home.home,
       agentId: installation.agentId,
       sourceId: installation.sourceId,
       targetPath: home.home.resolve(installation.targetPath),
@@ -150,6 +152,15 @@ describe('removing a skill from OpenCode', () => {
     // that reconciles the journal; it reads as "no readers recorded".
     db.prepare('UPDATE journal SET readers = ? WHERE id = ?').run('not json', removed.outcome.journalId)
     expect(readJournal(db, removed.outcome.journalId)?.readers).toEqual([])
+    // Rows written before availability existed came from scan installations,
+    // which only listed agents whose root existed.
+    db.prepare('UPDATE journal SET readers = ? WHERE id = ?').run(
+      JSON.stringify([{ agentId: 'cursor', sourceId: 'skills-compat-agents' }]),
+      removed.outcome.journalId,
+    )
+    expect(readJournal(db, removed.outcome.journalId)?.readers).toEqual([
+      { agentId: 'cursor', sourceId: 'skills-compat-agents', availability: 'available' },
+    ])
     expect(pathExists(home.home.resolve(TARGET))).toBe(false)
     expect(managedCount(db)).toEqual({ count: 0 })
     expect(artefacts(home, '.config/opencode/skills')).toEqual([])
@@ -289,9 +300,9 @@ describe('removing a skill from OpenCode', () => {
     })
 
     const readers = [
-      { agentId: 'codex', sourceId: 'skills-native' },
-      { agentId: 'copilot-vscode', sourceId: 'skills-compat-agents' },
-      { agentId: 'cursor', sourceId: 'skills-compat-agents' },
+      { agentId: 'codex', sourceId: 'skills-native', availability: 'available' },
+      { agentId: 'copilot-vscode', sourceId: 'skills-compat-agents', availability: 'available' },
+      { agentId: 'cursor', sourceId: 'skills-compat-agents', availability: 'available' },
     ]
     expect(plan.otherReaders).toEqual(readers)
 
@@ -323,9 +334,16 @@ describe('removing a skill from OpenCode', () => {
     })
 
     const readers = [
-      { agentId: 'claude-code', sourceId: 'skills-native' },
+      { agentId: 'claude-code', sourceId: 'skills-native', availability: 'available' },
+      // The agents that are not set up still point at the neutral directory:
+      // they read it once their own root exists, so they are potential readers.
+      { agentId: 'codex', sourceId: 'skills-native', availability: 'potential' },
+      { agentId: 'copilot-vscode', sourceId: 'skills-compat-agents', availability: 'potential' },
+      { agentId: 'copilot-vscode', sourceId: 'skills-compat-claude', availability: 'potential' },
+      { agentId: 'cursor', sourceId: 'skills-compat-agents', availability: 'potential' },
+      { agentId: 'cursor', sourceId: 'skills-compat-claude', availability: 'potential' },
       // The same agent reads the link through its Claude compatibility source.
-      { agentId: 'opencode', sourceId: 'skills-compat-claude' },
+      { agentId: 'opencode', sourceId: 'skills-compat-claude', availability: 'available' },
     ]
     expect(plan.otherReaders).toEqual(readers)
 

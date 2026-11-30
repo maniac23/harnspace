@@ -194,9 +194,9 @@ describe('the install flow', () => {
           sourceId: 'skills-native',
           targetPath: '/fixture/.agents/skills/deploy',
           otherReaders: [
-            { agentId: 'copilot-vscode', sourceId: 'skills-compat-agents' },
-            { agentId: 'cursor', sourceId: 'skills-compat-agents' },
-            { agentId: 'opencode', sourceId: 'skills-compat-agents' },
+            { agentId: 'copilot-vscode', sourceId: 'skills-compat-agents', availability: 'available' },
+            { agentId: 'cursor', sourceId: 'skills-compat-agents', availability: 'available' },
+            { agentId: 'opencode', sourceId: 'skills-compat-agents', availability: 'available' },
           ],
         }),
       },
@@ -211,6 +211,32 @@ describe('the install flow', () => {
     const sentence = wrapper.get('[data-testid="install-readers"]').text()
     expect(sentence).toContain('Copilot in VS Code, Cursor and OpenCode')
     expect(sentence).toContain('each of them')
+  })
+
+  it('names a potential reader separately from the agents that read the folder now', async () => {
+    const bridge = bridgeNow()
+    bridge.writes.previewInstall.mockResolvedValueOnce({
+      ok: true,
+      data: {
+        kind: 'planned',
+        planId: 'plan_1',
+        plan: plan({
+          agentId: 'codex',
+          sourceId: 'skills-native',
+          targetPath: '/fixture/.agents/skills/deploy',
+          otherReaders: [{ agentId: 'cursor', sourceId: 'skills-compat-agents', availability: 'potential' }],
+        }),
+      },
+    })
+    const { wrapper } = await mountSkills()
+
+    await openTargets(wrapper)
+    await wrapper.get('[data-testid="install-target"][data-agent-id="codex"]').trigger('click')
+    await flushPromises()
+
+    const sentence = wrapper.get('[data-testid="install-readers"]').text()
+    expect(sentence).toContain('Cursor would read this folder once it is set up')
+    expect(sentence).toContain('the new skill will show up for it then')
   })
 
   it('closes the agent picker with Esc and leaves the selection alone', async () => {

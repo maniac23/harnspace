@@ -1,4 +1,3 @@
-import { existsSync } from 'node:fs'
 import { basename, join } from 'node:path'
 
 import { admits } from '../../shared/adapters/admits'
@@ -14,6 +13,7 @@ import type {
   PreviewRemoveInput,
   PreviewRestoreInput,
 } from '../../shared/write'
+import { isAgentAvailable } from '../adapters/availability'
 import { resolveHomePath } from '../adapters/home-path'
 import { IpcRefusal } from '../ipc/refusal'
 import type { HomeRoot } from '../paths'
@@ -22,7 +22,7 @@ import { readBackupManifest, resolveBackupDirectory } from './backup'
 import { planInstall, planRemove, planRestore } from './plan'
 import type { PlanStore } from './plan-store'
 import { resolveStoredPath } from './paths'
-import { readersOf, readersOfFolder } from './readers'
+import { readersOf } from './readers'
 
 /**
  * Building the plan a preview shows (`write-path.md`, The write plan). Main
@@ -130,14 +130,14 @@ export const createPreviewService = (options: PreviewServiceOptions): PreviewSer
       sourcePath,
       targetPath,
       targetStatus: targetStatusOf(scan, targetPath),
-      otherReaders: readersOfFolder({
+      otherReaders: readersOf({
         adapters: options.adapters,
         home: options.home,
         agentId: adapter.agentId,
         sourceId: source.id,
-        folderPath: targetFolder,
+        targetPath,
       }),
-      isAgentAvailable: adapter.rootPath.some((path) => existsSync(resolveHomePath(options.home, path))),
+      isAgentAvailable: isAgentAvailable(adapter, options.home),
       ...(options.caps === undefined ? {} : { caps: options.caps }),
     })
 
@@ -170,7 +170,8 @@ export const createPreviewService = (options: PreviewServiceOptions): PreviewSer
       targetPath: installation.resolvedPath,
       targetStatus: installation.status,
       otherReaders: readersOf({
-        scan,
+        adapters: options.adapters,
+        home: options.home,
         agentId: installation.agentId,
         sourceId: installation.sourceId,
         targetPath: installation.resolvedPath,
@@ -203,7 +204,8 @@ export const createPreviewService = (options: PreviewServiceOptions): PreviewSer
       backupId: input.backupId,
       targetStatus: targetStatusOf(scan, targetPath),
       otherReaders: readersOf({
-        scan,
+        adapters: options.adapters,
+        home: options.home,
         agentId: manifest.agentId,
         sourceId: manifest.sourceId,
         targetPath,

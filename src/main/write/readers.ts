@@ -1,28 +1,34 @@
 import { lstatSync, realpathSync } from 'node:fs'
+import { basename, dirname, join, sep } from 'node:path'
 
 import type { AdapterDescriptor } from '../../shared/adapters/types'
 import type { AgentId } from '../../shared/agents'
-import type { ScanResult } from '../../shared/scan'
 import type { WriteReader } from '../../shared/write'
+import { isAgentAvailable } from '../adapters/availability'
 import { resolveHomePath } from '../adapters/home-path'
+import { MAX_SKILL_NESTING } from '../adapters/skill-source'
 import { compareBytes } from '../fs/naming'
 import type { HomeRoot } from '../paths'
 
 /**
- * Who else reads the path a write is about to touch (`write-path.md`,
- * `otherReaders`). The scan is the only place that knows a neutral directory
- * fans out: the same resolved path yields an Installation per (agent, source),
- * so the pairs are read from there rather than re-derived from descriptors.
+ * Who else reads the path a write is about to touch (`write-path.md`, Other
+ * readers). This is one model for install, remove and restore: it walks every
+ * descriptor's skill sources, never a scan, so a reader whose agent is
+ * deselected still appears.
  *
- * The pair being removed is not a reader of its own deletion; every other pair
- * over the same path is, including one shadowed copy. A source that reaches the
- * path through a symlink counts too — its link is another reader of the
- * directory being deleted. Removing a symlink itself is the mirror case: only
- * pairs that read that exact link are readers, because its referent survives.
+ * A source reads a skill directory when that directory is its own direct child
+ * (or anywhere below a `flat-or-nested` source). Comparing real paths keeps a
+ * source that reaches the path through a symlink counted. Removing a symlink
+ * itself is the mirror case: only pairs that read that exact link are readers,
+ * because its referent survives.
+ *
+ * Availability is a filesystem fact, not a scan fact: a pair whose agent has no
+ * root directory is a potential reader, named but not presented as current.
  */
 
 export interface ReaderQuery {
-  readonly scan: ScanResult | null
+  readonly adapters: readonly AdapterDescriptor[]
+  readonly home: HomeRoot
   readonly agentId: AgentId
   readonly sourceId: string
   readonly targetPath: string
@@ -44,68 +50,56 @@ const isSymlink = (path: string): boolean => {
   }
 }
 
-export const readersOf = (query: ReaderQuery): WriteReader[] => {
-  // Following the target's own link would list the referent's readers, who are
-  // not affected when only the link is deleted.
-  const targetRealPath = isSymlink(query.targetPath) ? null : realPathOf(query.targetPath)
-
-  const seen = new Set<string>()
-  const readers: WriteReader[] = []
-
-  for (const installation of query.scan?.installations ?? []) {
-    if (installation.agentId === query.agentId && installation.sourceId === query.sourceId) continue
-    if (installation.resolvedPath !== query.targetPath) {
-      const installationRealPath = realPathOf(installation.resolvedPath)
-      if (targetRealPath === null || installationRealPath !== targetRealPath) continue
-    }
-
-    const key = `${installation.agentId}\0${installation.sourceId}`
-    if (seen.has(key)) continue
-    seen.add(key)
-    readers.push({ agentId: installation.agentId, sourceId: installation.sourceId })
-  }
-
-  return readers.sort(
-    (left, right) => compareBytes(left.agentId, right.agentId) || compareBytes(left.sourceId, right.sourceId),
-  )
+/** A path's parent resolved, with its own name kept literal. */
+const resolveParent = (path: string): string => {
+  const parent = realPathOf(dirname(path))
+  return parent === null ? path : join(parent, basename(path))
 }
 
 /**
- * Who else reads the folder an install is about to create its target in. A new
- * path has no Installation of its own yet, so the scan cannot answer this; the
- * descriptors can, because a compatibility source is exactly a second pair
- * pointing at one agent's native skills folder.
- *
- * This is the install preview's "one install, several readers" sentence. A
- * symlinked folder counts when both paths resolve to the same directory.
+ * A path for comparison. An install target does not exist yet, so a failed
+ * real path falls back to resolving the parent and keeping the new name. A
+ * target that is itself a symlink is never followed: its readers are the pairs
+ * that read the link, not the pairs that read its referent.
  */
-export interface FolderReaderQuery {
-  readonly adapters: readonly AdapterDescriptor[]
-  readonly home: HomeRoot
-  readonly agentId: AgentId
-  readonly sourceId: string
-  readonly folderPath: string
+const comparablePath = (path: string, isLink: boolean): string => {
+  if (isLink) return resolveParent(path)
+  return realPathOf(path) ?? resolveParent(path)
 }
 
-export const readersOfFolder = (query: FolderReaderQuery): WriteReader[] => {
-  const folderRealPath = realPathOf(query.folderPath)
+/** How many directory levels below the root a path sits, or -1 when outside. */
+const depthBelow = (path: string, root: string): number => {
+  if (path === root) return 0
+  if (!path.startsWith(`${root}${sep}`)) return -1
+  return path.slice(root.length + 1).split(sep).length
+}
+
+export const readersOf = (query: ReaderQuery): WriteReader[] => {
+  const isTargetLink = isSymlink(query.targetPath)
+  const target = comparablePath(query.targetPath, isTargetLink)
+
   const seen = new Set<string>()
   const readers: WriteReader[] = []
 
   for (const descriptor of query.adapters) {
+    const availability = isAgentAvailable(descriptor, query.home) ? 'available' : 'potential'
+
     for (const source of descriptor.sources) {
       if (source.kind !== 'skill') continue
       if (descriptor.agentId === query.agentId && source.id === query.sourceId) continue
 
-      const resolved = resolveHomePath(query.home, source.path)
-      const isSame =
-        resolved === query.folderPath || (folderRealPath !== null && realPathOf(resolved) === folderRealPath)
-      if (!isSame) continue
+      const sourceRoot = resolveHomePath(query.home, source.path)
+      const depth = source.layout === 'flat-or-nested' ? depthBelow(target, comparablePath(sourceRoot, false)) : -1
+      const isRead =
+        source.layout === 'flat-or-nested'
+          ? depth >= 1 && depth <= MAX_SKILL_NESTING
+          : comparablePath(join(sourceRoot, basename(query.targetPath)), isTargetLink) === target
+      if (!isRead) continue
 
       const key = `${descriptor.agentId}\0${source.id}`
       if (seen.has(key)) continue
       seen.add(key)
-      readers.push({ agentId: descriptor.agentId, sourceId: source.id })
+      readers.push({ agentId: descriptor.agentId, sourceId: source.id, availability })
     }
   }
 

@@ -3,6 +3,7 @@ import { join } from 'node:path'
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { adapters as registry } from '../../src/main/adapters/registry'
 import { listBackups } from '../../src/main/write/backup'
 import { planRemove } from '../../src/main/write/plan'
 import { readersOf } from '../../src/main/write/readers'
@@ -182,7 +183,8 @@ describe('installing from another agent’s Installation', () => {
         targetPath: source.resolvedPath,
         targetStatus: source.status,
         otherReaders: readersOf({
-          scan: sourceScan,
+          adapters: registry.map((adapter) => adapter.descriptor),
+          home: home.home,
           agentId: source.agentId,
           sourceId: source.sourceId,
           targetPath: source.resolvedPath,

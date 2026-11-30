@@ -40,7 +40,11 @@ type WritePlan = {
   fileCount: number
   totalBytes: number
   targetStatus: InstallationStatus | 'absent' // as of the last scan
-  otherReaders: readonly { agentId: AgentId; sourceId: string }[]
+  otherReaders: readonly {
+    agentId: AgentId
+    sourceId: string
+    availability: 'available' | 'potential'
+  }[]
   conflicts: readonly Conflict[]
   warnings: readonly Warning[]
   expectedSourceHash?: string // install
@@ -68,7 +72,7 @@ A plan is deterministic and side-effect free: same inputs, same plan. Producing 
 - **`targetStatus` is labelled as of the last scan** and the UI must say so, because a scan can be minutes old.
 - **`conflicts` block.** A skill of the same name already in the target, a source whose `SKILL.md` the target agent's rules reject, an unstaged source, an escaping symlink, an unavailable agent, or a target that is not a writable agent's install source. A blocked plan has no execute step at all — cancel and Reveal in Finder are the only actions.
 - **The target agent validates the source before it is hashed.** Once a picked folder or an Installation is known to be a directory, the plan reads its `SKILL.md` with that adapter's exported `SkillRules` — the same rules the scan uses. A missing or unreadable manifest, malformed YAML, a missing required field, or a folder-name mismatch where the agent requires one is one blocking `source-invalid` conflict, naming the agent and the rule. Nothing is copied: no backup, journal, stage directory or managed record.
-- **`otherReaders` is the neutral-directory story.** It lists every other (agent, source) pair that resolves to the same path, which is what makes a remove preview honest. A source that reaches the path through a symlink counts, because deleting the directory strands that link; removing the link itself counts only pairs that read that exact link, because its referent survives.
+- **`otherReaders` is one reader model for all three operations.** It is computed from descriptors, never from the scan's selection, so a deselected but installed agent still appears and an agent that was never scanned can still be named. It lists every other (agent, source) pair whose skill source reaches the path: directly, through a symlink, or because a `flat-or-nested` source reads every skill within its six-level nesting limit. Each reader is `available` when the agent's root directory exists, or `potential` when the descriptor points at the path but the root is absent; potential readers are named as such, never as current readers. A source that reaches the path through a symlink counts, because deleting the directory strands that link; removing the link itself counts only pairs that read that exact link, because its referent survives.
 - **Caps apply at plan time**, using #4's limits: a tree over 5,000 files, or an individual file over the metadata cap, produces a warning or a conflict before anything is written.
 - **An absent target directory is a warning, not a conflict.** When an agent's native skill source does not exist yet — `~/.config/opencode/skills` on a machine that has never had one — the plan carries `source-parent-absent` and the install creates the directory before staging. The preview says so, and the install proceeds; a target that exists is still `target-exists` and blocks.
 
@@ -113,7 +117,7 @@ A symlinked Installation is the same sequence on the link: the plan names one `s
 Restore is an install whose source is a backup, plus a backup of what it replaces.
 
 1. Verify the chosen backup: every entry's hash against its manifest. A corrupt backup aborts here, before the target is touched.
-2. Plan against the current target, including paths that no longer exist (they are created) and paths that have drifted since the backup (they are named in `warnings`).
+2. Plan against the current target, including paths that no longer exist (they are created), paths that have drifted since the backup (they are named in `warnings`), and the same available and potential readers the other operations report.
 3. Journal → `planned`; free-space check; **back up the current state** with `phase: before`; `backed-up`.
 4. Stage from the backup, `staged`; re-check the target hash; `rename(stage, target)`.
 5. Verify as for install, then **rewrite the managed record from the backup's manifest** — tree hash, origin, timestamps — so the Installation returns to Managed rather than immediately Drifted.
@@ -159,7 +163,11 @@ type JournalEntry = {
   backupId?: string
   expectedSourceHash?: string
   expectedTargetHash?: string
-  readers?: readonly { agentId: AgentId; sourceId: string }[] // remove: every other reader of targetPath; absent reads as none
+  readers?: readonly {
+    agentId: AgentId
+    sourceId: string
+    availability: 'available' | 'potential'
+  }[] // remove: every other reader of targetPath; absent reads as none
   state: 'planned' | 'backed-up' | 'staged' | 'swapped' | 'verified' | 'committed' | 'failed' | 'unresolved'
   createdAt: string
   updatedAt: string
@@ -219,7 +227,10 @@ Against a fixture home, no real agent directory reachable:
 - a remove of a symlinked skill deletes the link and leaves the target directory intact;
 - a remove of a Detected Installation retains a backup that restores the tree, and deletes no record;
 - a remove deletes every managed record over the deleted path, not only the removing pair's;
-- a remove's journal names every other (agent, source) pair that reads the deleted path;
+- a remove's journal names every other (agent, source) pair that reads the deleted path, with whether each is available or potential;
+- install, remove and restore previews name the same readers for the same path, including a deselected but installed agent and an absent agent labelled potential;
+- a shared directory and a symlinked source resolve to one reader pair each, not two;
+- the restore preview and the committed restore sheet both render the readers sentence, and a delete-only restore warns that it deletes what readers load;
 - staging directories never appear in a scan result;
 - a second concurrent write is rejected, not queued;
 - pruning never removes a journal-referenced or last-known-good backup.

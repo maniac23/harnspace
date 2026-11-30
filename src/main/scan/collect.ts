@@ -1,12 +1,10 @@
-import { existsSync } from 'node:fs'
-
 import type { SourceDescriptor, SourceReadResult } from '../../shared/adapters/types'
 import type { AgentId } from '../../shared/agents'
 import type { ScanProgress } from '../../shared/ipc/events'
 import type { AgentObservation, KindState, Problem, ResourceKind } from '../../shared/scan'
+import { isAgentAvailable } from '../adapters/availability'
 import { createReadCache } from '../adapters/read-cache'
 import { adapters } from '../adapters/registry'
-import { resolveHomePath } from '../adapters/home-path'
 import type { HomeRoot } from '../paths'
 import { DEFAULT_CAPS, type Caps } from './caps'
 
@@ -100,7 +98,7 @@ export const collectSources = function* (options: CollectOptions): Generator<Sca
   for (const adapter of adapters) {
     if (!selected.has(adapter.descriptor.agentId)) continue
 
-    const isAvailable = adapter.descriptor.rootPath.some((path) => existsSync(resolveHomePath(options.home, path)))
+    const isAvailable = isAgentAvailable(adapter.descriptor, options.home)
     plans.push({
       agentId: adapter.descriptor.agentId,
       adapter,

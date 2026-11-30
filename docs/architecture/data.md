@@ -72,7 +72,7 @@ CREATE TABLE journal (
   backup_id            TEXT,
   expected_source_hash TEXT,
   expected_target_hash TEXT,
-  readers              TEXT,                          -- JSON: [{ agentId, sourceId }], every other reader of target_path
+  readers              TEXT,                          -- JSON: [{ agentId, sourceId, availability }], every other reader of target_path
   state                TEXT NOT NULL CHECK (state IN (
                          'planned', 'backed-up', 'staged', 'swapped',
                          'verified', 'committed', 'failed', 'unresolved')),
@@ -101,7 +101,7 @@ Five notes carry the shape:
 - **`path` is home-relative** for the same reason a manifest's `targetPath` is: the record is durable, so a home directory that moves must not orphan it. Resolution happens against the scan's home root, which tests override.
 - **`kind` exists although only skills are writable.** The record describes a Resource, and a row that cannot say what it is would read as skill-only by accident — one column now, against a migration on a durable table later.
 - **`backup_id` on both durable tables may name a pruned backup.** There is no relation to enforce, because there is no backup table; a stale id is a Reveal that reports `not-found`, which is already the bridge's rule.
-- **`readers` is the remove's honesty, made durable.** A remove records every other (agent, source) pair whose source resolves to the deleted path — the neutral-directory fan-out, including a source that reaches it through a symlink — as JSON, so who else lost the path is a fact in the journal rather than a line a preview remembered. An install or restore leaves it null; a null or unreadable value reads as no readers.
+- **`readers` is the remove's honesty, made durable.** A remove records every other (agent, source) pair whose source resolves to the deleted path — the neutral-directory fan-out, including a source that reaches it through a symlink — as JSON, so who else reads the path — or would read it once its agent is set up — is a fact in the journal rather than a line a preview remembered. Each reader also records `availability: 'available' | 'potential'`, the same descriptor-root fact the preview showed. An install or restore leaves it null; a null or unreadable value reads as no readers.
 - **No secondary indexes.** Every table is read whole: the baseline once per scan, the journal once at launch, `app_meta` for a handful of keys, `last_scan` for the boot state. There is no query to index.
 
 Timestamps are ISO-8601 UTC text, enums are text with `CHECK`, and every primary key is the natural one — no surrogate ids, because nothing addresses a row by id except `journal.id` and the backup's own id, which are already the app's identities.

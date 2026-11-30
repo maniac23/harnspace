@@ -207,9 +207,9 @@ describe('the remove preview', () => {
     )
 
     expect(outcome.plan.otherReaders).toEqual([
-      { agentId: 'codex', sourceId: 'skills-native' },
-      { agentId: 'copilot-vscode', sourceId: 'skills-compat-agents' },
-      { agentId: 'cursor', sourceId: 'skills-compat-agents' },
+      { agentId: 'codex', sourceId: 'skills-native', availability: 'available' },
+      { agentId: 'copilot-vscode', sourceId: 'skills-compat-agents', availability: 'available' },
+      { agentId: 'cursor', sourceId: 'skills-compat-agents', availability: 'available' },
     ])
   })
 

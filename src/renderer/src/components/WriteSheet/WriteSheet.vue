@@ -88,7 +88,7 @@
             @click="emit('reveal')"
           />
           <Button v-else variant="destructive" size="md" data-testid="remove-confirm" @click="emit('execute')">{{
-            readerAgentNames.length > 0 ? 'Remove anyway' : 'Remove'
+            availableReaderAgentNames.length > 0 ? 'Remove anyway' : 'Remove'
           }}</Button>
         </footer>
       </template>
@@ -150,6 +150,10 @@
           >
             <Info :size="14" :stroke-width="1.5" class="mt-px shrink-0 text-ink-subtle" aria-hidden="true" />
             <span class="text-small text-ink-muted">{{ copy }}</span>
+          </p>
+
+          <p v-if="restoreReadersSentence !== ''" class="mb-3 text-small text-ink-subtle" data-testid="restore-readers">
+            {{ restoreReadersSentence }}
           </p>
 
           <p class="text-small text-ink-subtle">
@@ -254,6 +258,13 @@
 
         <PlanRows :rows="committedRows" class="mb-4" />
 
+        <p
+          v-if="restoreReadersSentence !== ''"
+          class="mb-3 text-small text-ink-subtle"
+          data-testid="restore-committed-readers"
+        >
+          {{ restoreReadersSentence }}
+        </p>
         <p class="text-small text-ink-subtle">
           The backup taken before the restore is in Settings → Backups, so the restore itself is reversible.
         </p>
@@ -393,7 +404,7 @@ import { computed, onMounted, ref } from 'vue'
 
 import type { AgentId } from '../../../../shared/agents'
 import { BACKUP_LIMIT } from '../../../../shared/backups'
-import type { WriteOperation, WritePlan } from '../../../../shared/write'
+import type { ReaderAvailability, WriteOperation, WritePlan } from '../../../../shared/write'
 import type { WriteSheetState } from '../../composables/useWriteFlow'
 import { agentDisplayName } from '../../derive/agents'
 import { formatBytes } from '../../derive/format'
@@ -620,30 +631,79 @@ const joinNames = (names: readonly string[]): string =>
   names.length === 1 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
 
 /** The agents that read the same folder, once each, in the plan's order. */
-const readerAgentNames = computed(() => [
+const readerAgentNames = (availability: ReaderAvailability): string[] => [
   ...new Set(
-    (planOf.value?.otherReaders ?? []).map((reader) => agentDisplayName(store.state?.adapters ?? [], reader.agentId)),
+    (planOf.value?.otherReaders ?? [])
+      .filter((reader) => reader.availability === availability)
+      .map((reader) => agentDisplayName(store.state?.adapters ?? [], reader.agentId)),
   ),
-])
+]
+
+const availableReaderAgentNames = computed(() => readerAgentNames('available'))
+const potentialReaderAgentNames = computed(() => readerAgentNames('potential'))
+
+/** A potential reader has no agent directory yet, so it reads nothing today. */
+const potentialReaderClause = (names: readonly string[], outcome: string): string => {
+  if (names.length === 0) return ''
+  const pronoun = names.length === 1 ? 'it' : 'them'
+  const setup = names.length === 1 ? 'it is set up' : 'they are set up'
+  return `${joinNames(names)} would read this folder once ${setup}, so ${outcome} for ${pronoun} then.`
+}
+
+/** "Other agents read this folder", for an install or a restore. */
+const readerSentence = (outcome: string): string => {
+  const available = availableReaderAgentNames.value
+  const potential = potentialReaderAgentNames.value
+  const parts: string[] = []
+  if (available.length > 0) {
+    const pronoun = available.length === 1 ? 'it' : 'each of them'
+    parts.push(
+      `${joinNames(available)} also ${available.length === 1 ? 'reads' : 'read'} this folder, so ${outcome} for ${pronoun}.`,
+    )
+  }
+  const potentialClause = potentialReaderClause(potential, outcome)
+  if (potentialClause !== '') parts.push(potentialClause)
+  return parts.join(' ')
+}
 
 /** The install preview's "other agents read this folder" sentence. */
-const readersSentence = computed(() => {
-  const names = readerAgentNames.value
-  if (names.length === 0) return ''
-  const pronoun = names.length === 1 ? 'it' : 'each of them'
-  return `${joinNames(names)} also ${names.length === 1 ? 'reads' : 'read'} this folder, so the new skill will show up for ${pronoun}.`
-})
+const readersSentence = computed(() => readerSentence('the new skill will show up'))
 
 /**
- * The remove preview's warning names every other agent that reads the folder.
- * It is a warning, not a conflict: deleting a shared copy is the user's call,
- * and hiding the fact would make the removal a surprise.
+ * The warning for an operation that deletes a folder other agents read: a
+ * remove, or a restore of a backup taken before the target existed. It is a
+ * warning, not a conflict: deleting a shared copy is the user's call, and
+ * hiding the fact would make it a surprise. A potential reader is named too,
+ * but it does not turn the confirm into "Remove anyway": nothing is installed
+ * for that agent yet.
  */
-const removeReadersSentence = computed(() => {
-  const names = readerAgentNames.value
-  if (names.length === 0) return ''
-  return `${joinNames(names)} also ${names.length === 1 ? 'reads' : 'read'} this folder. Removing it deletes the files ${names.length === 1 ? 'it loads' : 'they load'} as well, and Agent Hub cannot remove a copy for one agent and keep it for another.`
-})
+const deletionReadersSentence = (verb: string): string => {
+  const available = availableReaderAgentNames.value
+  const potential = potentialReaderAgentNames.value
+  const parts: string[] = []
+  if (available.length > 0) {
+    parts.push(
+      `${joinNames(available)} also ${available.length === 1 ? 'reads' : 'read'} this folder. ${verb} deletes the files ${available.length === 1 ? 'it loads' : 'they load'} as well, and Agent Hub cannot remove a copy for one agent and keep it for another.`,
+    )
+  }
+  if (potential.length > 0) {
+    const pronoun = potential.length === 1 ? 'it' : 'them'
+    const setup = potential.length === 1 ? 'it is set up' : 'they are set up'
+    parts.push(
+      `${joinNames(potential)} would read this folder once ${setup}, but nothing is installed for ${pronoun} now.`,
+    )
+  }
+  return parts.join(' ')
+}
+
+const removeReadersSentence = computed(() => deletionReadersSentence('Removing it'))
+
+/** The readers fact on a restore: a write-back, or the undo of a create. */
+const restoreReadersSentence = computed(() =>
+  planOf.value?.restore?.writesTarget === false
+    ? deletionReadersSentence('Restoring this backup')
+    : readerSentence('the restored skill will show up'),
+)
 
 const steps = computed<readonly WriteStepLabel[]>(() => stepsFor(operation.value))
 

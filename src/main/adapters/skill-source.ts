@@ -27,7 +27,7 @@ import type { CodecEnvironment } from './types'
 
 export const SKILL_MANIFEST = 'SKILL.md'
 const FLAT = '.md'
-const MAX_NESTING = 6
+export const MAX_SKILL_NESTING = 6
 const MAX_COPILOT_NAME_LENGTH = 64
 
 /** What each agent requires of a manifest and a directory name (`adapters.md`). */
@@ -573,7 +573,7 @@ const readFlatOrNestedSkillSource = (context: SkillContext): SourceReadResult =>
       return
     }
 
-    if (depth >= MAX_NESTING) return
+    if (depth >= MAX_SKILL_NESTING) return
 
     const listing = readListing(directory, environment)
     if (listing.kind !== 'entries') {

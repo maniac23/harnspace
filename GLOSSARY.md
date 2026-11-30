@@ -88,6 +88,14 @@ _Avoid_: log (that is a **Log**), transaction log, WAL, audit trail
 Another (agent, source) pair whose source resolves to a path a write touches. A remove journals every other reader of the path it deletes, so a shared directory is never a surprise.
 _Avoid_: consumer, dependent, sharer
 
+**Available reader**:
+A reader whose agent root directory exists, so it reads the touched path now. Availability is a filesystem fact, independent of whether the scan selected that agent.
+_Avoid_: installed reader, current agent
+
+**Potential reader**:
+A reader whose descriptor points at the touched path but whose agent root directory is absent. It would read the path once the agent is set up; it reads nothing today.
+_Avoid_: missing reader, future agent, not-installed
+
 **Log**:
 The app's own record of what it did and what failed, kept on this Mac for diagnosis. Disposable: deleting it costs history and nothing else.
 _Avoid_: journal, transaction log, audit trail, activity feed, telemetry

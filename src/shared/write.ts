@@ -70,11 +70,21 @@ export const WRITE_STEPS = ['plan', 'backup', 'stage', 'swap', 'verify', 'commit
 
 export type WriteStep = (typeof WRITE_STEPS)[number]
 
-/** One other (agent, source) pair that resolves to a path a write touches. */
+/** Whether a reader's agent has its own directory on this machine. */
+export const READER_AVAILABILITIES = ['available', 'potential'] as const
+
+export type ReaderAvailability = (typeof READER_AVAILABILITIES)[number]
+
+/**
+ * One other (agent, source) pair that resolves to a path a write touches. A
+ * potential reader is named, but its agent has no directory yet; the copy says
+ * so rather than silently calling it a reader.
+ */
 export const WriteReaderSchema = z
   .object({
     agentId: z.enum(AGENT_IDS),
     sourceId: z.string().min(1),
+    availability: z.enum(READER_AVAILABILITIES),
   })
   .strict()
 

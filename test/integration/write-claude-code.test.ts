@@ -5,6 +5,7 @@ import { dirname, join } from 'node:path'
 import type { Database } from 'better-sqlite3'
 import { afterEach, describe, expect, it } from 'vitest'
 
+import { adapters as registry } from '../../src/main/adapters/registry'
 import { listBackups } from '../../src/main/write/backup'
 import { readJournal } from '../../src/main/write/journal'
 import { planRemove, type WritePlan } from '../../src/main/write/plan'
@@ -128,7 +129,13 @@ const removePlanFor = (home: FixtureHome, scan: ScanResult | null): WritePlan =>
     resourceName: 'deploy',
     targetPath,
     targetStatus: row?.status ?? 'detected',
-    otherReaders: readersOf({ scan, agentId: 'claude-code', sourceId: 'skills-native', targetPath }),
+    otherReaders: readersOf({
+      adapters: registry.map((adapter) => adapter.descriptor),
+      home: home.home,
+      agentId: 'claude-code',
+      sourceId: 'skills-native',
+      targetPath,
+    }),
   })
 }
 
@@ -157,9 +164,9 @@ describe('Claude Code as a second writer', () => {
       conflicts: [],
     })
     expect(outcome.plan.otherReaders).toEqual([
-      { agentId: 'copilot-vscode', sourceId: 'skills-compat-claude' },
-      { agentId: 'cursor', sourceId: 'skills-compat-claude' },
-      { agentId: 'opencode', sourceId: 'skills-compat-claude' },
+      { agentId: 'copilot-vscode', sourceId: 'skills-compat-claude', availability: 'potential' },
+      { agentId: 'cursor', sourceId: 'skills-compat-claude', availability: 'potential' },
+      { agentId: 'opencode', sourceId: 'skills-compat-claude', availability: 'potential' },
     ])
     // `~/.claude/skills` itself does not exist yet; the install creates it.
     expect(outcome.plan.warnings.map((warning) => warning.code)).toEqual(['source-parent-absent'])
@@ -214,9 +221,9 @@ describe('Claude Code as a second writer', () => {
     const plan = removePlanFor(home, scan)
     expect(plan.conflicts).toEqual([])
     expect(plan.otherReaders).toEqual([
-      { agentId: 'copilot-vscode', sourceId: 'skills-compat-claude' },
-      { agentId: 'cursor', sourceId: 'skills-compat-claude' },
-      { agentId: 'opencode', sourceId: 'skills-compat-claude' },
+      { agentId: 'copilot-vscode', sourceId: 'skills-compat-claude', availability: 'available' },
+      { agentId: 'cursor', sourceId: 'skills-compat-claude', availability: 'available' },
+      { agentId: 'opencode', sourceId: 'skills-compat-claude', availability: 'available' },
     ])
 
     const { outcome, scan: after } = await harness.writes.remove(plan)
@@ -294,9 +301,9 @@ describe('Claude Code as a second writer', () => {
     expect(output.target).toBe(`~/${TARGET}`)
     expect(output.targetStatus).toBe('detected')
     expect(output.readers).toEqual([
-      { agentId: 'copilot-vscode', sourceId: 'skills-compat-claude' },
-      { agentId: 'cursor', sourceId: 'skills-compat-claude' },
-      { agentId: 'opencode', sourceId: 'skills-compat-claude' },
+      { agentId: 'copilot-vscode', sourceId: 'skills-compat-claude', availability: 'available' },
+      { agentId: 'cursor', sourceId: 'skills-compat-claude', availability: 'available' },
+      { agentId: 'opencode', sourceId: 'skills-compat-claude', availability: 'available' },
     ])
     expect(output.installation).toBeNull()
     expect(existsSync(home.home.resolve(TARGET))).toBe(false)
