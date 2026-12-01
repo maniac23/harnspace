@@ -11,6 +11,7 @@ import type { LogSink } from '../diagnostics/log'
 import { IpcRefusal } from '../ipc/refusal'
 import type { HomeRoot } from '../paths'
 import type { Caps } from './caps'
+import type { SourceRead } from './collect'
 import { scan, scanCancellable, type ManagedBaseline } from './scan'
 
 /**
@@ -34,6 +35,62 @@ import { scan, scanCancellable, type ManagedBaseline } from './scan'
 
 /** A pass has no channel of its own; `main` names the boot's source the same way. */
 const SCAN_LOG_SOURCE = 'scan'
+
+/** `diagnostics.md` caps per-problem detail at twenty lines per pass. */
+const MAX_PROBLEM_LINES = 20
+
+interface ScanTelemetry {
+  readonly onSourceRead: (read: SourceRead) => void
+  /** One `scan-problems-truncated` when the cap dropped detail, otherwise nothing. */
+  readonly finish: () => void
+}
+
+/**
+ * The per-problem detail a pass is allowed to write. A source error is one
+ * line; every problem, including the one the error carries, is a `scan-problem`
+ * until the cap, and the omission is reported once with its real count.
+ */
+const createScanTelemetry = (log: LogSink, generation: number): ScanTelemetry => {
+  let seen = 0
+  let emitted = 0
+  let hasFinished = false
+
+  return {
+    onSourceRead: ({ agentId, source, result }) => {
+      if (result.status === 'unreadable') {
+        const code =
+          result.problems.find((problem) => problem.code === 'source-unreadable')?.code ??
+          result.problems[0]?.code ??
+          'source-unreadable'
+        log.emit('scan-source-error', {
+          generation,
+          agent: agentId,
+          source: source.id,
+          code,
+        })
+      }
+
+      for (const problem of result.problems) {
+        seen += 1
+        if (emitted >= MAX_PROBLEM_LINES) continue
+        emitted += 1
+        log.emit('scan-problem', {
+          code: problem.code,
+          agent: agentId,
+          source: source.id,
+          path: problem.path,
+        })
+      }
+    },
+    // A cancelled or thrown pass has already written up to the cap, so the
+    // omission still has to be named once, on every exit path.
+    finish: () => {
+      if (hasFinished) return
+      hasFinished = true
+      if (seen > MAX_PROBLEM_LINES) log.emit('scan-problems-truncated', { omitted: seen - MAX_PROBLEM_LINES })
+    },
+  }
+}
 
 export interface ScanRunOutcome {
   readonly result: ScanResult
@@ -134,6 +191,7 @@ export const createScanService = (options: ScanServiceOptions): ScanService => {
 
   const runNow = (): ScanRunOutcome => {
     const { generation, baseline } = begin()
+    const telemetry = createScanTelemetry(options.log, generation)
     let code: ScanFailureCode = 'scan-failed'
     try {
       const result = scan({
@@ -143,13 +201,16 @@ export const createScanService = (options: ScanServiceOptions): ScanService => {
         generation,
         now: options.now,
         caps: options.caps,
+        onSourceRead: telemetry.onSourceRead,
       })
+      telemetry.finish()
       complete(result)
       code = 'import-failed'
       // No window exists at launch, so the caller counts the revision instead
       // of receiving a push (`composition.ts`).
       return { result, imported: store(result) }
     } catch (error) {
+      telemetry.finish()
       recordFailure(generation, code, error)
       throw error
     }
@@ -164,6 +225,7 @@ export const createScanService = (options: ScanServiceOptions): ScanService => {
     }
 
     const { generation, baseline } = begin()
+    const telemetry = createScanTelemetry(options.log, generation)
     const controller = new AbortController()
     let settle: () => void = () => {}
     const promise = new Promise<void>((resolve) => {
@@ -184,20 +246,24 @@ export const createScanService = (options: ScanServiceOptions): ScanService => {
           caps: options.caps,
           isCancelled: () => controller.signal.aborted,
           onProgress: options.onProgress,
+          onSourceRead: telemetry.onSourceRead,
           turn: options.turn,
         })
 
         // A cancel that arrived during assembly still wins: the import is the
         // last checkpoint, so a cancelled pass writes nothing.
         if (result === null || controller.signal.aborted) {
+          telemetry.finish()
           options.log.emit('scan-cancel', { generation })
           return
         }
 
+        telemetry.finish()
         complete(result)
         code = 'import-failed'
         if (store(result)) options.onImported()
       } catch (error) {
+        telemetry.finish()
         recordFailure(generation, code, error)
       } finally {
         current = null

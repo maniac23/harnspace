@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path'
 
 import type { Database } from 'better-sqlite3'
 
-import type { JournalState } from '../../shared/write'
+import type { JournalState, WriteStep } from '../../shared/write'
 import type { HomeRoot } from '../paths'
 import { treeHash } from '../scan/tree-hash'
 import type { WriteAbortHook } from './abort'
@@ -37,6 +37,8 @@ export interface ExecuteWriteOptions {
    * executor directly; the service supplies the bridge's progress push.
    */
   readonly onState?: (state: JournalState) => void
+  /** The step about to run, written before the action it describes. */
+  readonly onStep?: (journalId: string, step: WriteStep) => void
   readonly now?: () => Date
   /** A test seam for the free-space estimate; null means "unknown, let it try". */
   readonly availableBytes?: () => number | null
@@ -128,6 +130,7 @@ export const executeInstall = (options: ExecuteWriteOptions): JournalOutcome => 
       createdAt: stamp(),
     })
     options.onState?.('planned')
+    options.onStep?.(journalId, 'plan')
     options.abort.freezeAt('planned', journalId)
 
     // The backup lives under the data directory and the stage beside the
@@ -150,6 +153,7 @@ export const executeInstall = (options: ExecuteWriteOptions): JournalOutcome => 
     // the Managed tree back. It is taken before the rename, so the target is
     // untouched; a failed copy aborts with nothing written.
     const record: RestorableRecord = { origin, installedAt, treeHash: expectedHash }
+    options.onStep?.(journalId, 'backup')
     const backup = captureBackup({
       backupsRoot: options.backupsRoot,
       home,
@@ -166,6 +170,7 @@ export const executeInstall = (options: ExecuteWriteOptions): JournalOutcome => 
     // An absent native skill source is a plan warning, and this is what makes
     // it true; staging is already a sibling of the target, so it needs the same
     // parent anyway.
+    options.onStep?.(journalId, 'stage')
     mkdirSync(dirname(plan.targetPath), { recursive: true })
     copyTree(sourcePath, stagePath)
     advanceJournal(db, journalId, 'staged', { now: stamp() })
@@ -183,11 +188,13 @@ export const executeInstall = (options: ExecuteWriteOptions): JournalOutcome => 
       return failWrite(options, journalId, 'targetAppeared', 'the target appeared between plan and commit')
     }
 
+    options.onStep?.(journalId, 'swap')
     renameSync(stagePath, plan.targetPath)
     advanceJournal(db, journalId, 'swapped', { now: stamp() })
     options.onState?.('swapped')
     options.abort.freezeAt('swapped', journalId)
 
+    options.onStep?.(journalId, 'verify')
     if (treeHash(plan.targetPath) !== expectedHash) {
       return rollbackAfterFailedVerification(options, journalId, backup, stagePath)
     }
@@ -201,6 +208,7 @@ export const executeInstall = (options: ExecuteWriteOptions): JournalOutcome => 
     options.onState?.('verified')
     options.abort.freezeAt('verified', journalId)
 
+    options.onStep?.(journalId, 'commit')
     advanceJournal(db, journalId, 'committed', { now: stamp() })
     options.onState?.('committed')
     options.abort.freezeAt('committed', journalId)
@@ -217,6 +225,7 @@ const rollbackAfterFailedVerification = (
   backup: BackupManifest,
   stagePath: string,
 ): JournalOutcome => {
+  options.onStep?.(journalId, 'rollback')
   try {
     if (backup.targetExisted) {
       rollbackFromBackup({ backupsRoot: options.backupsRoot, id: backup.id, targetPath: options.plan.targetPath })

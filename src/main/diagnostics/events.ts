@@ -1,7 +1,8 @@
 import type { AgentId } from '../../shared/agents'
 import type { DiagnosticKind } from '../../shared/diagnostics'
 import type { ScanFailureCode } from '../../shared/ipc/state'
-import type { InstallationStatus, ResourceKind } from '../../shared/scan'
+import type { InstallationStatus, ProblemCode, ResourceKind } from '../../shared/scan'
+import type { ConflictCode, JournalState, WriteFailureCode, WriteOperation, WriteStep } from '../../shared/write'
 
 /**
  * The closed event catalogue from `docs/architecture/diagnostics.md`, limited
@@ -56,7 +57,47 @@ export interface EventFields {
   }
   'scan-cancel': { readonly generation: number }
   'scan-failed': { readonly generation: number; readonly code: ScanFailureCode }
+  'scan-source-error': {
+    readonly generation: number
+    readonly agent: AgentId
+    readonly source: string
+    readonly code: ProblemCode
+  }
+  'scan-problem': {
+    readonly code: ProblemCode
+    readonly agent: AgentId
+    readonly source: string
+    readonly path: string
+  }
+  'scan-problems-truncated': { readonly omitted: number }
   'import-stale-generation': { readonly generation: number; readonly stored: number }
+
+  'write-previewed': {
+    readonly planId: string
+    readonly operation: WriteOperation
+    readonly agent: AgentId
+    readonly source: string
+    readonly resourceName: string
+    readonly fileCount: number
+    readonly bytes: number
+    readonly conflicts: readonly ConflictCode[]
+  }
+  'write-step': { readonly journalId: string; readonly step: WriteStep }
+  'write-committed': { readonly journalId: string; readonly durationMs: number }
+  'write-failed': {
+    readonly journalId: string
+    readonly step: WriteStep
+    readonly code: WriteFailureCode
+    readonly backupId?: string
+  }
+  'write-unresolved': { readonly journalId: string; readonly backupId?: string }
+  'journal-recovery': {
+    readonly journalId: string
+    readonly from: JournalState
+    readonly to: JournalState
+  }
+  'plan-stale': { readonly planId: string; readonly reason: 'expired' | 'unknown' }
+  'backup-pruned': { readonly backupId: string }
 
   'untrusted-sender': { readonly channel: string; readonly origin: string; readonly senderId: number }
   'invalid-request': { readonly channel: string; readonly issues: readonly string[] }
@@ -103,7 +144,19 @@ export const EVENT_LEVELS: Readonly<Record<LogEventName, LogLevel>> = {
   'scan-complete': 'info',
   'scan-cancel': 'info',
   'scan-failed': 'error',
+  'scan-source-error': 'error',
+  'scan-problem': 'info',
+  'scan-problems-truncated': 'warn',
   'import-stale-generation': 'warn',
+
+  'write-previewed': 'info',
+  'write-step': 'info',
+  'write-committed': 'info',
+  'write-failed': 'error',
+  'write-unresolved': 'error',
+  'journal-recovery': 'info',
+  'plan-stale': 'warn',
+  'backup-pruned': 'info',
 
   'untrusted-sender': 'warn',
   'invalid-request': 'warn',

@@ -6,7 +6,7 @@ import { resolveHomePath } from '../adapters/home-path'
 import { compareBytes } from '../fs/naming'
 import type { HomeRoot } from '../paths'
 import type { Caps } from './caps'
-import { collectSources, type SourceCollection } from './collect'
+import { collectSources, type SourceCollection, type SourceRead } from './collect'
 import { treeHash } from './tree-hash'
 
 /**
@@ -40,6 +40,8 @@ export interface ScanOptions {
   readonly now?: () => Date
   /** The starting values are `discovery.md`'s; a test injects a smaller set. */
   readonly caps?: Caps
+  /** Per-source facts for the scan log; the pass itself stays filesystem-only. */
+  readonly onSourceRead?: (read: SourceRead) => void
 }
 
 export interface CancellableScanOptions extends ScanOptions {

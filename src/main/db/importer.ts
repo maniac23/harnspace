@@ -2,6 +2,7 @@ import type { Database } from 'better-sqlite3'
 
 import type { ScanResult } from '../../shared/scan'
 import { ScanResultSchema } from '../../shared/scan'
+import { issuePaths } from '../issue-paths'
 
 /**
  * The only writer of `last_scan`'s payload (`data.md`). The whole result
@@ -61,13 +62,36 @@ export const clearIndex = (db: Database): void => {
   }).immediate()
 }
 
+export interface ReadIndexOptions {
+  /** Called with the schema's issue paths after the bad row has been cleared. */
+  readonly onInvalid?: (issues: readonly string[]) => void
+}
+
 /**
- * The stored result, or null before the first import. An unparseable payload is
- * a corrupt index rather than a partial one (`data.md`); the launch's corrupt
- * path owns that decision, so this throws rather than inventing an empty scan.
+ * The stored result, or null before the first import. An unparseable or
+ * schema-invalid payload cannot be rendered as a partial scan (`data.md`), so
+ * it is cleared and reads as no scan: the next pass rebuilds it. The caller
+ * logs the issue paths; this module never invents an empty result.
  */
-export const readIndex = (db: Database): ScanResult | null => {
+export const readIndex = (db: Database, options: ReadIndexOptions = {}): ScanResult | null => {
   const row = db.prepare('SELECT payload FROM last_scan WHERE id = 1').get() as { payload: string } | undefined
   if (row === undefined) return null
-  return ScanResultSchema.parse(JSON.parse(row.payload))
+
+  let value: unknown
+  try {
+    value = JSON.parse(row.payload)
+  } catch {
+    db.prepare('DELETE FROM last_scan WHERE id = 1').run()
+    options.onInvalid?.(['payload'])
+    return null
+  }
+
+  const parsed = ScanResultSchema.safeParse(value)
+  if (!parsed.success) {
+    db.prepare('DELETE FROM last_scan WHERE id = 1').run()
+    options.onInvalid?.(issuePaths(parsed.error))
+    return null
+  }
+
+  return parsed.data
 }

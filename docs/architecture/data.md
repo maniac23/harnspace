@@ -114,7 +114,7 @@ Timestamps are ISO-8601 UTC text, enums are text with `CHECK`, and every primary
 - **The generation guard rejects an older result.** A stale import writes nothing and pushes nothing; it is logged. It cannot occur while scans are serialised, which is why the guard is a cheap assertion rather than a mechanism.
 - **Import is idempotent.** Two scans of an unchanged home differ only in generation, timestamps and counters ([`discovery.md`](discovery.md)), so importing either produces the same row — which is what lets fixture tests assert the stored value.
 - **A committed write is followed by a scan.** The write's own verification proves the files; only a scan can produce the four Installations a neutral directory now yields, recompute shadowing and status, and reconcile the record it just wrote. The user sees the result when that import pushes state, a second or two later.
-- **An unparseable payload is a corrupt index**, not a partial one: there is no way to show some of a scan result. It takes the corrupt-file path below.
+- **A payload that no longer parses or no longer matches `ScanResultSchema` is not a partial scan.** Reading it clears row `id = 1` and names the issue paths in `state-invalid`; the state reads as no scan until the next import, and the next pass rebuilds it. A hand-edited row cannot poison the first paint. The whole-file corruption path below still owns an index that will not open.
 
 ## Reset
 
@@ -169,7 +169,7 @@ Version 1 ships a generated `0000` built from an empty database, so the first re
 - Reset renames the file (with its `-wal` and `-shm` siblings) to `index-v<N>.sqlite`, starts a fresh one and rescans. The copy says what it costs: every Managed Installation becomes Detected, backed-up files are unaffected, and the renamed file is the way back to a newer app.
 - The quarantined path is logged, never deleted.
 
-**A corrupt index** — `SQLITE_CORRUPT`, an unparseable payload, a file that will not open. Same treatment and same disclosure: quarantine to `index-corrupt-<timestamp>.sqlite`, start fresh, rescan, name the path. The index is disposable; the honest part is telling the user their statuses went with it.
+**A corrupt index file** — `SQLITE_CORRUPT` or a file that will not open. Same treatment and same disclosure: quarantine to `index-corrupt-<timestamp>.sqlite`, start fresh, rescan, name the path. The index is disposable; the honest part is telling the user their statuses went with it. A payload that parses but fails its schema never reaches this path: it is cleared row-by-row above.
 
 **A migration that throws**, a read-only `userData`, a full disk at migrate time: the app does not start, and the screen names the failure. There is no degraded mode, because every screen reads from this file.
 
@@ -185,6 +185,7 @@ Against a fixture home and a fixture database, never a real agent directory:
 - `resetIndex` preserves statuses, and the same fixture without a reset shows them as Managed;
 - a committed write lands a scan, and no code path other than the importer writes `last_scan`;
 - an import with a generation at or below the stored one is rejected and leaves the row byte-identical;
+- a hand-corrupted `last_scan.payload` is cleared, logged as `state-invalid` with its issue paths, and reads as no scan rather than a crash or an empty result;
 - `SCHEMA_VERSION` equals the number of `meta/_journal.json` entries;
 - a migration added with an earlier timestamp is skipped, proving the append-only rule rather than trusting it;
 - a `user_version` above `SCHEMA_VERSION` blocks every write, migrates nothing, and quarantines on reset;

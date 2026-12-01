@@ -70,6 +70,24 @@ export const WRITE_STEPS = ['plan', 'backup', 'stage', 'swap', 'verify', 'commit
 
 export type WriteStep = (typeof WRITE_STEPS)[number]
 
+/**
+ * The closed failure codes a write records. `unknown` is the honest answer
+ * when a journal row's failure is missing or unreadable; it is not a step.
+ * Kept here so the log's typed fields and the executor read one vocabulary.
+ */
+export const WRITE_FAILURE_CODES = [
+  'source-changed',
+  'target-exists',
+  'target-absent',
+  'verification-mismatch',
+  'rollback-failed',
+  'insufficient-space',
+  'interrupted',
+  'unknown',
+] as const
+
+export type WriteFailureCode = (typeof WRITE_FAILURE_CODES)[number]
+
 /** Whether a reader's agent has its own directory on this machine. */
 export const READER_AVAILABILITIES = ['available', 'potential'] as const
 

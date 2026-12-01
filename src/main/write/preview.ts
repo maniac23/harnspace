@@ -12,9 +12,11 @@ import type {
   PreviewOutcome,
   PreviewRemoveInput,
   PreviewRestoreInput,
+  WritePlan,
 } from '../../shared/write'
 import { isAgentAvailable } from '../adapters/availability'
 import { resolveHomePath } from '../adapters/home-path'
+import type { LogSink } from '../diagnostics/log'
 import { IpcRefusal } from '../ipc/refusal'
 import type { HomeRoot } from '../paths'
 import type { Caps } from '../scan/caps'
@@ -42,6 +44,8 @@ export interface PreviewServiceOptions {
   readonly adapters: readonly AdapterDescriptor[]
   readonly readScan: () => ScanResult | null
   readonly plans: PlanStore
+  /** Counts and conflict codes only; the plan's paths never reach the log. */
+  readonly log: LogSink
   /** `dialog.showOpenDialog` in the app; a spy or a fixed path in a test. */
   readonly pickDirectory: () => Promise<string | null>
   /** The scan's limits, so a plan over one warns before anything is written. */
@@ -89,6 +93,21 @@ const targetStatusOf = (scan: ScanResult | null, targetPath: string) =>
 const isUsableName = (name: string): boolean => name !== '' && name !== '.' && name !== '..'
 
 export const createPreviewService = (options: PreviewServiceOptions): PreviewService => {
+  const keep = (plan: WritePlan): PreviewOutcome => {
+    const stored = options.plans.keep(plan)
+    options.log.emit('write-previewed', {
+      planId: stored.planId,
+      operation: plan.kind,
+      agent: plan.agentId,
+      source: plan.sourceId,
+      resourceName: plan.resourceName,
+      fileCount: plan.fileCount,
+      bytes: plan.totalBytes,
+      conflicts: plan.conflicts.map((conflict) => conflict.code),
+    })
+    return { kind: 'planned', ...stored }
+  }
+
   const install = async (input: PreviewInstallInput): Promise<PreviewOutcome> => {
     const adapter = adapterOf(options.adapters, input.agentId)
     if (adapter === undefined || !admits(adapter.capabilities, 'install-skill')) {
@@ -141,7 +160,7 @@ export const createPreviewService = (options: PreviewServiceOptions): PreviewSer
       ...(options.caps === undefined ? {} : { caps: options.caps }),
     })
 
-    return { kind: 'planned', ...options.plans.keep(plan) }
+    return keep(plan)
   }
 
   /**
@@ -179,7 +198,7 @@ export const createPreviewService = (options: PreviewServiceOptions): PreviewSer
       ...(origin === undefined ? {} : { origin }),
     })
 
-    return { kind: 'planned', ...options.plans.keep(plan) }
+    return keep(plan)
   }
 
   /**
@@ -213,7 +232,7 @@ export const createPreviewService = (options: PreviewServiceOptions): PreviewSer
     })
     if (planned.kind === 'unusable') throw new IpcRefusal('not-permitted')
 
-    return { kind: 'planned', ...options.plans.keep(planned.plan) }
+    return keep(planned.plan)
   }
 
   return { install, remove, restore }

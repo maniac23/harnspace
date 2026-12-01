@@ -1,4 +1,4 @@
-import type { WriteStep } from '../../shared/write'
+import type { WriteFailureCode, WriteStep } from '../../shared/write'
 import type { JournalFailure } from './journal'
 
 /**
@@ -20,9 +20,28 @@ export const WRITE_FAILURE = {
   insufficientSpace: { step: 'plan', code: 'insufficient-space' },
   interrupted: { step: 'rollback', code: 'interrupted' },
   recoveryRollbackFailed: { step: 'rollback', code: 'rollback-failed' },
-} as const satisfies Record<string, Omit<JournalFailure, 'message'> & { readonly step: WriteStep }>
+} as const satisfies Record<
+  string,
+  Omit<JournalFailure, 'message'> & {
+    readonly step: WriteStep
+    readonly code: WriteFailureCode
+  }
+>
 
 export type WriteFailureKey = keyof typeof WRITE_FAILURE
+
+/**
+ * `unknown` is the honest answer when a journal row's failure is missing or
+ * unreadable. `handler-error` remains the only free string in the log
+ * (`diagnostics.md`).
+ */
+export const UNKNOWN_WRITE_FAILURE_STEP = 'commit' as const
+export const UNKNOWN_WRITE_FAILURE_CODE = 'unknown' as const satisfies WriteFailureCode
+
+const KNOWN_FAILURE_CODES: ReadonlySet<string> = new Set(Object.values(WRITE_FAILURE).map((failure) => failure.code))
+
+export const isWriteFailureCode = (value: string | undefined): value is WriteFailureCode =>
+  value !== undefined && (value === UNKNOWN_WRITE_FAILURE_CODE || KNOWN_FAILURE_CODES.has(value))
 
 export const failureOf = (key: WriteFailureKey, message: string): JournalFailure => ({
   ...WRITE_FAILURE[key],

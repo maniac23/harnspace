@@ -2,12 +2,14 @@ import type { Database } from 'better-sqlite3'
 
 import type { ScanResult } from '../../shared/scan'
 import type { WriteProgress } from '../../shared/write'
+import type { LogSink } from '../diagnostics/log'
 import { IpcRefusal } from '../ipc/refusal'
 import type { HomeRoot } from '../paths'
 import type { ScanService } from '../scan/run'
 import type { WriteAbortHook } from './abort'
+import { isWriteFailureCode, UNKNOWN_WRITE_FAILURE_CODE, UNKNOWN_WRITE_FAILURE_STEP } from './failures'
 import { executeInstall, type ExecuteWriteOptions } from './install'
-import type { JournalOutcome } from './journal'
+import { readJournal, type JournalOutcome } from './journal'
 import { WriteInProgressError } from './mutex'
 import { BlockedPlanError, type WritePlan } from './plan'
 import { executeRemove } from './remove'
@@ -49,6 +51,8 @@ export interface WriteServiceOptions {
   readonly abort: WriteAbortHook
   /** `writes:progress`; one event per journal state, before the action it describes. */
   readonly onProgress?: (progress: WriteProgress) => void
+  /** Journal steps, terminal state and pruned backups; no plan path ever reaches it. */
+  readonly log: LogSink
   readonly now?: () => Date
 }
 
@@ -71,6 +75,9 @@ export const createWriteService = (options: WriteServiceOptions): WriteService =
   ): Promise<WriteRun> => {
     if (options.scans.isRunning()) throw new IpcRefusal('conflict')
 
+    const now = options.now ?? (() => new Date())
+    const startedAt = now().getTime()
+
     let outcome: JournalOutcome
     try {
       outcome = execute({
@@ -79,6 +86,7 @@ export const createWriteService = (options: WriteServiceOptions): WriteService =
         backupsRoot: options.backupsRoot,
         plan,
         abort: options.abort,
+        onStep: (journalId, step) => options.log.emit('write-step', { journalId, step }),
         ...(planId === undefined || options.onProgress === undefined
           ? {}
           : {
@@ -93,6 +101,27 @@ export const createWriteService = (options: WriteServiceOptions): WriteService =
       if (error instanceof BlockedPlanError) throw new IpcRefusal('not-permitted')
       if (error instanceof WriteInProgressError) throw new IpcRefusal('conflict')
       throw error
+    }
+
+    const journal = readJournal(options.db, outcome.journalId)
+
+    if (outcome.state === 'committed') {
+      options.log.emit('write-committed', {
+        journalId: outcome.journalId,
+        durationMs: Math.max(0, now().getTime() - startedAt),
+      })
+    } else if (outcome.state === 'unresolved') {
+      options.log.emit('write-unresolved', {
+        journalId: outcome.journalId,
+        ...(journal?.backupId === undefined ? {} : { backupId: journal.backupId }),
+      })
+    } else {
+      options.log.emit('write-failed', {
+        journalId: outcome.journalId,
+        step: journal?.failure?.step ?? UNKNOWN_WRITE_FAILURE_STEP,
+        code: isWriteFailureCode(journal?.failure?.code) ? journal.failure.code : UNKNOWN_WRITE_FAILURE_CODE,
+        ...(journal?.backupId === undefined ? {} : { backupId: journal.backupId }),
+      })
     }
 
     if (outcome.state !== 'committed') return { outcome, scan: null, pruned: [] }
@@ -112,6 +141,8 @@ export const createWriteService = (options: WriteServiceOptions): WriteService =
     } catch {
       pruned = []
     }
+
+    for (const backupId of pruned) options.log.emit('backup-pruned', { backupId })
 
     return { outcome, scan, pruned }
   }

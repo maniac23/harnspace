@@ -68,6 +68,7 @@ export const executeRemove = (options: ExecuteWriteOptions): JournalOutcome => {
       createdAt: stamp(),
     })
     options.onState?.('planned')
+    options.onStep?.(journalId, 'plan')
     options.abort.freezeAt('planned', journalId)
 
     // A remove copies the whole target into its backup, so it consumes space
@@ -77,6 +78,7 @@ export const executeRemove = (options: ExecuteWriteOptions): JournalOutcome => {
       return failWrite(options, journalId, 'insufficientSpace', `the target volume has ${available} bytes free`)
     }
 
+    options.onStep?.(journalId, 'backup')
     const backup = captureBackup({
       backupsRoot: options.backupsRoot,
       home,
@@ -100,11 +102,13 @@ export const executeRemove = (options: ExecuteWriteOptions): JournalOutcome => {
       return failWrite(options, journalId, 'targetVanished', 'the target vanished between plan and commit')
     }
 
+    options.onStep?.(journalId, 'swap')
     renameSync(plan.targetPath, stagePath)
     advanceJournal(db, journalId, 'swapped', { now: stamp() })
     options.onState?.('swapped')
     options.abort.freezeAt('swapped', journalId)
 
+    options.onStep?.(journalId, 'verify')
     if (pathExists(plan.targetPath)) {
       return rollback(options, journalId, backup.id, stagePath, 'targetAppeared')
     }
@@ -118,6 +122,7 @@ export const executeRemove = (options: ExecuteWriteOptions): JournalOutcome => {
 
     // The old tree is deleted before the terminal state, so `committed` means
     // the stage is gone too; a crash in between rolls forward from `verified`.
+    options.onStep?.(journalId, 'commit')
     removeTree(stagePath)
     advanceJournal(db, journalId, 'committed', { now: stamp() })
     options.onState?.('committed')
@@ -135,6 +140,7 @@ const rollback = (
   stagePath: string,
   key: WriteFailureKey,
 ): JournalOutcome => {
+  options.onStep?.(journalId, 'rollback')
   try {
     rollbackFromBackup({ backupsRoot: options.backupsRoot, id: backupId, targetPath: options.plan.targetPath })
     removeTree(stagePath)

@@ -161,6 +161,7 @@ Two layers, in this order.
 - **The console mirror is development-only**, for every level, in main only. The renderer never writes a file and never gets a second transport; it reports through `ipc.md`'s channel.
 - **No level setting and no environment override.** `AGENT_HUB_LOG_LEVEL` is not read in a packaged app — a debug switch that survives packaging is the same mistake production ignoring `ELECTRON_RENDERER_URL` already avoids.
 - **At most 20 `scan-problem` lines per scan**, then one `scan-problems-truncated` with the omitted count. The real count still reaches `scan-complete` and the snapshot, so only the per-problem detail is dropped. Without the cap, one unreadable external tree is thousands of lines and a rotation per scan.
+- **A stored scan that fails its schema is not rendered.** `last_scan.payload` is validated on read; an invalid row is cleared, `state-invalid` names its issue paths (`payload` when it does not parse), and the state reports no scan until the next import. No partial scan and no invented empty result.
 - **Suppression is reported once.** `ipc.md`'s rate limiter (100 reports per kind per window per 10 seconds) writes a single `diagnostic-suppressed {kind, count}` when it next accepts a report for that kind, so a violation storm fills no file. A window starts at that kind's first report and rolls over on the next report after ten seconds; there is no timer.
 
 ## Rotation and retention
@@ -240,6 +241,8 @@ Written when application code exists; #13 owns when.
 8. **Sink isolation** — the diagnostics module imports only `node:fs`, `node:path` and its own types; no `net`, `http`, `https`, `dns` or `shell`.
 9. **Refused composition** — a handler throwing the composer's error resolves `internal` and writes exactly one `state-invalid` carrying the same path strings `invalid-request` writes, with no `handler-error`; any other throw writes one `handler-error` and no `state-invalid`.
 10. **A failed scan** — a pass that throws writes one `scan-failed` with the attempted generation and closed code, alongside one `handler-error`; the `scan-failed` line carries those fields and no message, path or content.
+11. **A corrupt stored scan** — an unparseable or schema-invalid `last_scan.payload` is cleared, writes one `state-invalid` carrying its issue paths, and reads as no scan; no crash and no partial or empty result.
+12. **Scan and write detail** — a broken source, a truncated listing and a source error write one `scan-source-error`, at most twenty `scan-problem` lines and one `scan-problems-truncated`; a preview, each journal step, a commit, a failure and a recovery write their event, and none carries a plan path or file content.
 
 ## Deferrals
 

@@ -21,11 +21,20 @@ export interface StoredPlan {
   readonly plan: WritePlan
 }
 
+/**
+ * A claim names why an id is unusable, because `plan-stale` records the reason.
+ * A used or invalidated id is indistinguishable from one that never existed,
+ * so both are `unknown`.
+ */
+export type PlanClaim =
+  | { readonly kind: 'plan'; readonly plan: WritePlan }
+  | { readonly kind: 'stale'; readonly reason: 'expired' | 'unknown' }
+
 export interface PlanStore {
   /** Store a plan and manufacture the id the renderer will hold. */
   keep(plan: WritePlan): StoredPlan
-  /** Claim a plan; null means unknown, used, expired or invalidated. */
-  take(planId: string): WritePlan | null
+  /** Claim a plan; a stale claim says whether it expired or was never usable. */
+  take(planId: string): PlanClaim
   /** Any import or any write starting invalidates every outstanding preview. */
   invalidateAll(): void
 }
@@ -55,11 +64,19 @@ export const createPlanStore = (options: PlanStoreOptions = {}): PlanStore => {
       return { planId, plan }
     },
     take: (planId) => {
-      dropExpired()
+      // Expiry is judged on the entry that is actually claimed, so a stale id
+      // can say "expired" rather than being swept into "unknown". Other expired
+      // ids are still swept here, keeping the store from growing between keeps.
       const entry = plans.get(planId)
-      if (entry === undefined) return null
-      plans.delete(planId)
-      return entry.plan
+      if (entry !== undefined) plans.delete(planId)
+      const claim: PlanClaim =
+        entry === undefined
+          ? { kind: 'stale', reason: 'unknown' }
+          : now() - entry.createdAt >= ttl
+            ? { kind: 'stale', reason: 'expired' }
+            : { kind: 'plan', plan: entry.plan }
+      dropExpired()
+      return claim
     },
     invalidateAll: () => plans.clear(),
   }

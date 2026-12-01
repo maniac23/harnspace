@@ -26,7 +26,7 @@ interface AgentPlan {
   readonly observation: AgentObservation
 }
 
-interface SourceRead {
+export interface SourceRead {
   readonly agentId: AgentId
   readonly source: SourceDescriptor
   readonly result: SourceReadResult
@@ -49,6 +49,12 @@ export interface CollectOptions {
   readonly generation: number
   readonly now?: () => Date
   readonly caps?: Caps
+  /**
+   * One call per source, before its progress step. The scan service turns these
+   * facts into `scan-source-error` and `scan-problem` lines without the reader
+   * knowing a log exists.
+   */
+  readonly onSourceRead?: (read: SourceRead) => void
 }
 
 const kindStates = (state: KindState): Record<ResourceKind, KindState> => ({
@@ -158,6 +164,8 @@ export const collectSources = function* (options: CollectOptions): Generator<Sca
           reads.push({ agentId: plan.agentId, source, result })
           break
       }
+
+      options.onSourceRead?.({ agentId: plan.agentId, source, result })
 
       index += 1
       yield { generation: options.generation, agentId: plan.agentId, sourceId: source.id, index, total }

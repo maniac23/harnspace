@@ -195,6 +195,8 @@ States advance monotonically and are written **before** the action they describe
 
 `verified` is the one state that rolls **forward**, and deliberately: the files have already been read back and hashed, so the only missing step is bookkeeping that can be derived from the journal. Rolling it back would discard a write that demonstrably succeeded. Every other non-terminal state rolls back.
 
+Every action above writes `journal-recovery {journalId, from, to}` when it changes a row, so a launch's reconciliation is reconstructable from the log without the journal.
+
 `unresolved` means the rollback itself failed — a disk error, permission revoked mid-write. It is not retried automatically: the write is surfaced as failed, with the backup named and Reveal in Finder as the escape hatch, and the scan on the next launch reports whatever is actually on disk.
 
 ## Failure surfaces
@@ -205,7 +207,7 @@ An unreadable or unwritable path (TCC, `EACCES`) fails at the backup or the rena
 
 ## Retention
 
-Twenty backups, global, oldest pruned first, with the pruned count shown — `scope.md`'s rule. The count is `WriteOutcome`'s `pruned` and `AppState.backupsPruned`, because the follow-up scan's push normally closes the write sheet before that reply lands (`ipc.md`). Two exemptions keep the promise honest:
+Twenty backups, global, oldest pruned first, with the pruned count shown — `scope.md`'s rule. The count is `WriteOutcome`'s `pruned` and `AppState.backupsPruned`, because the follow-up scan's push normally closes the write sheet before that reply lands (`ipc.md`). Each deleted id is written once as `backup-pruned {backupId}`. Two exemptions keep the promise honest:
 
 - **never prune an entry the journal references** — otherwise a crash could remove the backup its own rollback needs. A reference counts while the entry is still being settled, or is `unresolved`; a `committed` write's rollback is done.
 - **never prune the newest backup of a path that is currently Drifted or Broken** — otherwise the UI offers a restore it cannot perform.
@@ -217,6 +219,8 @@ Deleting a backup by hand is permanent, confirmed, and allowed even when it is t
 Against a fixture home, no real agent directory reachable:
 
 - a committed install is followed by a scan, and the target appears as Managed with its `after` backup listed;
+- a preview, each journal step, a commit, a failure and a recovery write their catalogue event, and no event carries a plan path or file content;
+- a launch recovery writes one `journal-recovery` per row it settles, and a prune writes one `backup-pruned` per deleted id;
 - a hand-edited Managed Installation is Drifted at the next scan, and restoring the install's own backup names the changed file and returns it to Managed;
 - `kill -9` simulated at every journal state leaves either the old tree or the verified new tree, and the next launch reconciles to one of them. The harness names a state in `AGENT_HUB_ABORT_AT`; the write writes a marker and stops itself there, and the test kills it with `SIGKILL`. Nothing in a shipped launch sets the variable.
 - a source modified between plan and commit aborts with the target untouched;

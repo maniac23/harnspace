@@ -140,6 +140,7 @@ export const executeRestore = (options: ExecuteWriteOptions): JournalOutcome => 
       createdAt: stamp(),
     })
     options.onState?.('planned')
+    options.onStep?.(journalId, 'plan')
     options.abort.freezeAt('planned', journalId)
 
     // The undo backup copies the current target, and a content restore also
@@ -156,6 +157,7 @@ export const executeRestore = (options: ExecuteWriteOptions): JournalOutcome => 
 
     // The restore is reversible: the state it replaces is itself a backup, with
     // the record it belonged to so undoing the restore puts that identity back.
+    options.onStep?.(journalId, 'backup')
     const backup = captureBackup({
       backupsRoot: options.backupsRoot,
       home,
@@ -167,6 +169,7 @@ export const executeRestore = (options: ExecuteWriteOptions): JournalOutcome => 
     options.onState?.('backed-up')
     options.abort.freezeAt('backed-up', journalId)
 
+    options.onStep?.(journalId, 'stage')
     if (isBackupWritingTarget(manifest)) {
       mkdirSync(dirname(plan.targetPath), { recursive: true })
       copyTree(backupFilesPath(options.backupsRoot, backupId), stagePath)
@@ -185,6 +188,7 @@ export const executeRestore = (options: ExecuteWriteOptions): JournalOutcome => 
     // Two renames, so the old target is parked until the new tree lands. If the
     // second fails the first is undone here: a throw at this point must not
     // leave the target missing until the next launch.
+    options.onStep?.(journalId, 'swap')
     try {
       if (pathExists(plan.targetPath)) renameSync(plan.targetPath, replacedPath)
       if (isBackupWritingTarget(manifest)) renameSync(stagePath, plan.targetPath)
@@ -197,6 +201,7 @@ export const executeRestore = (options: ExecuteWriteOptions): JournalOutcome => 
     options.onState?.('swapped')
     options.abort.freezeAt('swapped', journalId)
 
+    options.onStep?.(journalId, 'verify')
     const isVerified = isBackupWritingTarget(manifest)
       ? treeHash(plan.targetPath) === manifest.treeHash
       : !pathExists(plan.targetPath)
@@ -214,6 +219,7 @@ export const executeRestore = (options: ExecuteWriteOptions): JournalOutcome => 
     options.onState?.('verified')
     options.abort.freezeAt('verified', journalId)
 
+    options.onStep?.(journalId, 'commit')
     removeTree(replacedPath)
     removeTree(stagePath)
     advanceJournal(db, journalId, 'committed', { now: stamp() })
@@ -231,6 +237,7 @@ const rollbackAfterFailedVerification = (
   backupId: string,
   replacedPath: string,
 ): JournalOutcome => {
+  options.onStep?.(journalId, 'rollback')
   try {
     rollbackFromBackup({ backupsRoot: options.backupsRoot, id: backupId, targetPath: options.plan.targetPath })
     removeTree(replacedPath)

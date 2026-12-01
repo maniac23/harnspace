@@ -94,7 +94,17 @@ export interface Composition {
 export const createComposition = (options: CompositionOptions): Composition => {
   // Before anything is scanned: an interrupted write is reconciled from the
   // journal first, so the first pass sees the tree recovery left behind.
-  recoverJournals({ db: options.db, home: options.home, backupsRoot: options.backupsRoot })
+  for (const recovered of recoverJournals({
+    db: options.db,
+    home: options.home,
+    backupsRoot: options.backupsRoot,
+  })) {
+    options.log.emit('journal-recovery', {
+      journalId: recovered.journalId,
+      from: recovered.from,
+      to: recovered.to,
+    })
+  }
 
   const settings = createSettingsStore({
     db: options.db,
@@ -147,11 +157,19 @@ export const createComposition = (options: CompositionOptions): Composition => {
    */
   let scanFailure: { readonly generation: number; readonly code: ScanFailureCode } | null = null
 
+  /**
+   * Every read of the durable index crosses here. A payload that fails its
+   * schema is cleared by the importer and named by issue path; it is never
+   * rendered as a partial or empty scan (`data.md`, `diagnostics.md`).
+   */
+  const readStoredScan = (): ScanResult | null =>
+    readIndex(options.db, { onInvalid: (issues) => options.log.emit('state-invalid', { issues }) })
+
   const readScanOutcome = (): LastScanOutcome | null => {
     if (scanFailure !== null) {
       return { kind: 'failed', generation: scanFailure.generation, code: scanFailure.code }
     }
-    const scan = readIndex(options.db)
+    const scan = readStoredScan()
     return scan === null ? null : { kind: 'ok', generation: scan.generation }
   }
 
@@ -164,7 +182,7 @@ export const createComposition = (options: CompositionOptions): Composition => {
         agentId: adapter.descriptor.agentId,
         isAvailable: isAgentAvailable(adapter.descriptor, options.home),
       })),
-    readScan: () => readIndex(options.db),
+    readScan: () => readStoredScan(),
     readScanOutcome,
     readBackups: () => listBackupSummaries(options.backupsRoot),
     readBackupsPruned: () => backupsPruned,
@@ -181,8 +199,9 @@ export const createComposition = (options: CompositionOptions): Composition => {
     home: options.home,
     backupsRoot: options.backupsRoot,
     adapters: adapters.map((adapter) => adapter.descriptor),
-    readScan: () => readIndex(options.db),
+    readScan: () => readStoredScan(),
     plans,
+    log: options.log,
     pickDirectory: options.pickDirectory,
     readManagedOrigin: (agentId, targetPath) =>
       readManagedRecordAtPath(options.db, options.home, agentId, targetPath)?.origin,
@@ -207,6 +226,10 @@ export const createComposition = (options: CompositionOptions): Composition => {
     turn: options.turn,
     caps: options.caps,
   })
+
+  // Read the stored payload before the launch pass can overwrite it, so a
+  // hand-corrupted row is named and cleared even on a launch that rescans.
+  readStoredScan()
 
   // Setup is disclosure first: before it has completed, nothing may read a
   // source file. The state still carries the live availability probe, so Setup
@@ -243,12 +266,14 @@ export const createComposition = (options: CompositionOptions): Composition => {
   // launch pass because the two exemptions need current statuses; a prune that
   // cannot finish is not a reason to fail the launch.
   try {
-    backupsPruned += pruneBackupsForWrite({
+    const pruned = pruneBackupsForWrite({
       backupsRoot: options.backupsRoot,
       db: options.db,
       home: options.home,
-      scan: readIndex(options.db),
-    }).length
+      scan: readStoredScan(),
+    })
+    for (const backupId of pruned) options.log.emit('backup-pruned', { backupId })
+    backupsPruned += pruned.length
   } catch {
     // Left for the next committed write, which prunes after its own pass.
   }
@@ -258,9 +283,10 @@ export const createComposition = (options: CompositionOptions): Composition => {
     home: options.home,
     backupsRoot: options.backupsRoot,
     scans,
-    readScan: () => readIndex(options.db),
+    readScan: () => readStoredScan(),
     abort: createEnvAbortHook(),
     onProgress: options.pushWriteProgress,
+    log: options.log,
     ...(options.now === undefined ? {} : { now: options.now }),
   })
 
@@ -274,8 +300,12 @@ export const createComposition = (options: CompositionOptions): Composition => {
     // leaves a valid preview usable once the scan finishes.
     if (scans.isRunning()) throw new IpcRefusal('conflict')
 
-    const plan = plans.take(planId)
-    if (plan === null) throw new IpcRefusal('plan-stale')
+    const claim = plans.take(planId)
+    if (claim.kind === 'stale') {
+      options.log.emit('plan-stale', { planId, reason: claim.reason })
+      throw new IpcRefusal('plan-stale')
+    }
+    const plan = claim.plan
     if (plan.conflicts.length > 0) throw new IpcRefusal('not-permitted')
 
     plans.invalidateAll()
@@ -329,7 +359,7 @@ export const createComposition = (options: CompositionOptions): Composition => {
       // running (that fourth step) settle before deciding, so Finish after Start
       // scan does not cancel and immediately restart the same work.
       await scans.whenSettled()
-      const scan = readIndex(options.db)
+      const scan = readStoredScan()
       const selection = settings.read().settings.agentSelection
       if (scan === null || !scanCoversSelection(scan, selection)) startScheduledScan()
       return null
@@ -392,7 +422,7 @@ export const createComposition = (options: CompositionOptions): Composition => {
     'system:reveal': (target) => {
       const path = resolveRevealPath(target, {
         home: options.home,
-        scan: () => readIndex(options.db),
+        scan: () => readStoredScan(),
         backupsRoot: options.backupsRoot,
       })
       if (path === null) throw new IpcRefusal('not-found')
@@ -406,7 +436,7 @@ export const createComposition = (options: CompositionOptions): Composition => {
       const adapter = adapters.find((candidate) => candidate.descriptor.agentId === request.agentId)
       if (adapter?.descriptor.capabilities.mcpView !== 'snippet') throw new IpcRefusal('not-permitted')
 
-      const entry = findMcpEntry(readIndex(options.db), request.agentId, request.name)
+      const entry = findMcpEntry(readStoredScan(), request.agentId, request.name)
       if (entry === null) throw new IpcRefusal('not-found')
       options.writeClipboard(mcpClipboardJson(entry))
       return null
