@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { claudeCodeDescriptor } from '../../src/main/adapters/claude-code/descriptor'
 import { codexDescriptor } from '../../src/main/adapters/codex/descriptor'
 import type { AdapterDescriptor } from '../../src/shared/adapters/types'
+import type { RecoverySummary } from '../../src/shared/journal'
 import type { ScanResult } from '../../src/shared/scan'
 import { deriveAttentionSurface } from '../../src/renderer/src/derive/attention'
 import { PENDING_ROUTE_PATHS, SHIPPED_ROUTE_PATHS } from '../../src/renderer/src/routes'
@@ -204,5 +205,68 @@ describe('the attention list', () => {
       const isOwned = routePatterns.some((pattern) => matchesRoute(pattern, path))
       expect(isOwned, `${row.href} matches no route in renderer-host.md`).toBe(true)
     }
+  })
+})
+
+describe('a failed rollback in the attention list', () => {
+  const recovery = (overrides: Partial<RecoverySummary> = {}): RecoverySummary => ({
+    journalId: 'jrn_unresolved',
+    operation: 'install',
+    action: 'unresolved',
+    from: 'swapped',
+    to: 'unresolved',
+    backupId: 'bkp_kept',
+    ...overrides,
+  })
+
+  it('needs attention before the first scan, with no Installation row invented', () => {
+    expect(deriveAttentionSurface(null, adapters, [recovery()])).toEqual({
+      kind: 'conditions',
+      rows: [],
+      recoveryRows: [
+        {
+          key: 'recovery\0jrn_unresolved',
+          journalId: 'jrn_unresolved',
+          operation: 'install',
+          operationLabel: 'Install',
+          backupId: 'bkp_kept',
+        },
+      ],
+    })
+  })
+
+  it('does not make a rolled-back or committed write a condition', () => {
+    const settled: RecoverySummary[] = [
+      recovery({ action: 'failed', from: 'staged', to: 'failed', backupId: undefined }),
+      recovery({
+        journalId: 'jrn_committed',
+        action: 'committed',
+        from: 'verified',
+        to: 'committed',
+        backupId: undefined,
+      }),
+    ]
+
+    expect(deriveAttentionSurface(null, adapters, settled)).toEqual({ kind: 'no-scan' })
+    expect(deriveAttentionSurface(scanOf([]), adapters, settled)).toEqual({ kind: 'clear' })
+  })
+
+  it('keeps the recovery row beside the live Broken and Drifted conditions', () => {
+    const scan = scanOf([installation({ status: 'drifted' })])
+
+    const surface = deriveAttentionSurface(scan, adapters, [recovery()])
+    expect(surface.kind).toBe('conditions')
+    if (surface.kind !== 'conditions') return
+
+    expect(surface.rows.map((row) => row.status)).toEqual(['drifted'])
+    expect(surface.recoveryRows?.map((row) => row.journalId)).toEqual(['jrn_unresolved'])
+  })
+
+  it('names an unresolved recovery with no recorded backup without inventing one', () => {
+    const surface = deriveAttentionSurface(null, adapters, [recovery({ backupId: undefined })])
+    expect(surface.kind).toBe('conditions')
+    if (surface.kind !== 'conditions') return
+
+    expect(surface.recoveryRows?.[0]).not.toHaveProperty('backupId')
   })
 })

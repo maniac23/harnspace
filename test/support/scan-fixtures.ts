@@ -88,4 +88,5 @@ export const appState = (
   lastScanOutcome: scan === null ? null : { kind: 'ok', generation: scan.generation },
   backups: [],
   backupsPruned: 0,
+  recoveries: [],
 })

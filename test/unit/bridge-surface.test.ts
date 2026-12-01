@@ -18,6 +18,7 @@ const state: AppState = {
   lastScanOutcome: null,
   backups: [],
   backupsPruned: 0,
+  recoveries: [],
 }
 
 const transport = (

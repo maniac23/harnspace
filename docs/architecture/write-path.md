@@ -197,7 +197,9 @@ States advance monotonically and are written **before** the action they describe
 
 Every action above writes `journal-recovery {journalId, from, to}` when it changes a row, so a launch's reconciliation is reconstructable from the log without the journal.
 
-`unresolved` means the rollback itself failed — a disk error, permission revoked mid-write. It is not retried automatically: the write is surfaced as failed, with the backup named and Reveal in Finder as the escape hatch, and the scan on the next launch reports whatever is actually on disk.
+Recovery is also a surface, not only a log line. The launch keeps its results in `AppState.recoveries` and the Dashboard renders one neutral, dismissible notice per distinct action: rolled back, rolled forward, or unresolved. The notice is session-only — recovery has already advanced the journal, so a later launch finds nothing and shows nothing, and dismissing it silences it only for this launch. An empty array renders no notice; the app never claims a recovery that did not happen.
+
+`unresolved` means the rollback itself failed — a disk error, permission revoked mid-write. It is not retried automatically: the Dashboard notice says the backup was kept, and a "needs attention" row names the backup with Reveal in Finder, alongside the other attention rows rather than replacing them. The scan on the next launch reports whatever is actually on disk.
 
 ## Failure surfaces
 
@@ -221,6 +223,7 @@ Against a fixture home, no real agent directory reachable:
 - a committed install is followed by a scan, and the target appears as Managed with its `after` backup listed;
 - a preview, each journal step, a commit, a failure and a recovery write their catalogue event, and no event carries a plan path or file content;
 - a launch recovery writes one `journal-recovery` per row it settles, and a prune writes one `backup-pruned` per deleted id;
+- a launch exposes one recovery summary per settled journal, renders one notice per distinct action with that action's copy, reports no summary on the next launch, and an unresolved result also adds an attention row naming its kept backup;
 - a hand-edited Managed Installation is Drifted at the next scan, and restoring the install's own backup names the changed file and returns it to Managed;
 - `kill -9` simulated at every journal state leaves either the old tree or the verified new tree, and the next launch reconciles to one of them. The harness names a state in `AGENT_HUB_ABORT_AT`; the write writes a marker and stops itself there, and the test kills it with `SIGKILL`. Nothing in a shipped launch sets the variable.
 - a source modified between plan and commit aborts with the target untouched;

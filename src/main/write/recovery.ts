@@ -3,6 +3,7 @@ import { join } from 'node:path'
 
 import type { Database } from 'better-sqlite3'
 
+import type { RecoveryAction } from '../../shared/journal'
 import type { HomeRoot } from '../paths'
 import { treeHash } from '../scan/tree-hash'
 import { rollbackFromBackup } from './backup'
@@ -17,7 +18,7 @@ import { pathExists, replacedStagePath, resolveStoredPath } from './paths'
  * only the bookkeeping is missing. Every other non-terminal state rolls back.
  */
 
-export type RecoveryAction = 'failed' | 'committed' | 'unresolved'
+export type { RecoveryAction } from '../../shared/journal'
 
 export interface RecoveryResult {
   readonly journalId: string
@@ -25,6 +26,8 @@ export interface RecoveryResult {
   readonly from: JournalState
   readonly to: JournalState
   readonly action: RecoveryAction
+  /** Only an unresolved recovery names the backup the person must restore. */
+  readonly backupId?: string
 }
 
 export interface RecoverJournalsOptions {
@@ -125,6 +128,7 @@ export const recoverJournals = (options: RecoverJournalsOptions): RecoveryResult
         from,
         to: 'unresolved',
         action: 'unresolved',
+        ...(journal.backupId === undefined ? {} : { backupId: journal.backupId }),
       })
     }
   }

@@ -90,6 +90,7 @@ const appState = (scan: ScanResult): AppState => ({
   lastScanOutcome: scan === null ? null : { kind: 'ok', generation: scan.generation },
   backups: [],
   backupsPruned: 0,
+  recoveries: [],
 })
 
 /** Claude and Codex with a manifest each, OpenCode with a module and a package. */

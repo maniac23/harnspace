@@ -20,6 +20,7 @@ import type { Caps } from './scan/caps'
 import { createScanService } from './scan/run'
 import { createSettingsStore } from './settings/store'
 import { createAppStateSource } from './state/app-state'
+import { toRecoverySummaries } from './state/recoveries'
 import { createEnvAbortHook } from './write/abort'
 import { listBackupSummaries, resolveBackupDirectory } from './write/backup'
 import { removeTree } from './write/copy-tree'
@@ -93,16 +94,20 @@ export interface Composition {
 
 export const createComposition = (options: CompositionOptions): Composition => {
   // Before anything is scanned: an interrupted write is reconciled from the
-  // journal first, so the first pass sees the tree recovery left behind.
-  for (const recovered of recoverJournals({
+  // journal first, so the first pass sees the tree recovery left behind. The
+  // results are kept for this launch's state; the renderer decides how to say
+  // what happened (`docs/architecture/write-path.md`, Recovery at launch).
+  const recovered = recoverJournals({
     db: options.db,
     home: options.home,
     backupsRoot: options.backupsRoot,
-  })) {
+  })
+  const recoveries = toRecoverySummaries(recovered)
+  for (const recovery of recoveries) {
     options.log.emit('journal-recovery', {
-      journalId: recovered.journalId,
-      from: recovered.from,
-      to: recovered.to,
+      journalId: recovery.journalId,
+      from: recovery.from,
+      to: recovery.to,
     })
   }
 
@@ -186,6 +191,7 @@ export const createComposition = (options: CompositionOptions): Composition => {
     readScanOutcome,
     readBackups: () => listBackupSummaries(options.backupsRoot),
     readBackupsPruned: () => backupsPruned,
+    readRecoveries: () => recoveries,
   })
 
   // Previews are main's, not the renderer's: a plan lives here under an id that

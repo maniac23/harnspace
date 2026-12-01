@@ -56,6 +56,17 @@ were found` are four different facts. Showing `0` without the notice makes absen
   Broken first, with the problem message on a Broken row.
 - **Every row names the Installation.** A row is not a status chip on a screen with no next
   step: it links to the screen that explains that Installation (below).
+- **A launch recovery is a Dashboard notice, not a shell band.** When `AppState.recoveries` is
+  non-empty, the Dashboard renders one neutral `Notice` per distinct action: rolled back
+  (`Agent Hub restored the previous state from its backup.`), rolled forward
+  (`Agent Hub finished it; the files were already verified.`), or unresolved (`Its backup is
+kept; open Backups to restore it.`). The notice is dismissible and session-only; the same
+  launch's later state pushes never bring it back, and a clean launch renders nothing.
+- **An unresolved recovery also joins "needs attention".** The row says `Unresolved`, names the
+  operation, shows the kept backup and offers `Reveal backup`; it sits above scan conditions and
+  is not suppressed by a no-scan, empty-selection or empty-inventory state. It is not a link to
+  an Installation, because there is no Installation to explain, and recovery is not retried from
+  here — `Open Backups` in the notice is the restore path.
 
 ## The Agents screen
 
@@ -111,6 +122,8 @@ The first matching row is the state; a later one never overrides an earlier one.
   the part that is known.
 - **A failed pass changes no row above.** It is not a sixth state and it never empties a count:
   the shell banner names the failure, while these rows still describe the last successful scan.
+- **A recovery row survives every state above.** It describes this launch, not the scan, so it
+  renders beside the state's notice and above the installation rows; none suppresses the other.
 
 ## The attention list's link contract
 
@@ -164,3 +177,9 @@ Dashboard's own rendering is `test/unit/dashboard-view.test.ts`.
   path.
 - Every attention href matches a route in `renderer-host.md`'s table or a pending entry in
   `routes.ts`.
+- A launch with a rolled-back, rolled-forward or unresolved recovery renders one neutral notice
+  with that action's copy; a clean launch renders none.
+- Dismissing a recovery notice leaves it dismissed across state pushes in the same launch, and a
+  route remount does not resurrect it.
+- An unresolved recovery adds its "needs attention" row before any scan, and its Reveal targets
+  the backup id the state named.

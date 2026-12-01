@@ -8,6 +8,7 @@ import { claudeCodeDescriptor } from '../../src/main/adapters/claude-code/descri
 import { codexDescriptor } from '../../src/main/adapters/codex/descriptor'
 import type { AgentId } from '../../src/shared/agents'
 import type { AppState } from '../../src/shared/ipc/state'
+import type { RecoverySummary } from '../../src/shared/journal'
 import { RESOURCE_KINDS, type AgentObservation, type ScanResult } from '../../src/shared/scan'
 import App from '../../src/renderer/src/App.vue'
 import { routes } from '../../src/renderer/src/router'
@@ -65,6 +66,17 @@ const appState = (
   lastScanOutcome: scan === null ? null : { kind: 'ok', generation: scan.generation },
   backups: [],
   backupsPruned: 0,
+  recoveries: [],
+})
+
+const recovery = (overrides: Partial<RecoverySummary> = {}): RecoverySummary => ({
+  journalId: 'jrn_unresolved',
+  operation: 'install',
+  action: 'unresolved',
+  from: 'swapped',
+  to: 'unresolved',
+  backupId: 'bkp_kept',
+  ...overrides,
 })
 
 const calls = { reveal: vi.fn() }
@@ -353,5 +365,73 @@ describe('the Dashboard', () => {
     expect(wrapper.find('[data-testid="dashboard-kind-error"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="dashboard-notice"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="dashboard-attention"]').exists()).toBe(true)
+  })
+
+  it('says what launch recovery did, one neutral notice per action', async () => {
+    const state = {
+      ...appState(scanOf()),
+      recoveries: [
+        recovery({ journalId: 'jrn_failed', action: 'failed', from: 'staged', to: 'failed', backupId: undefined }),
+        recovery({
+          journalId: 'jrn_committed',
+          action: 'committed',
+          from: 'verified',
+          to: 'committed',
+          backupId: undefined,
+        }),
+        recovery(),
+      ],
+    }
+    const { wrapper } = await mountDashboard(state)
+    const notices = wrapper.findAll('[data-testid="dashboard-recovery-notice"]')
+
+    expect(notices.map((notice) => notice.attributes('data-action'))).toEqual(['unresolved', 'failed', 'committed'])
+    expect(notices.map((notice) => notice.text())).toEqual([
+      'An interrupted write could not be rolled back. Its backup is kept; open Backups to restore it. Open Backups',
+      'An interrupted write was found. Agent Hub restored the previous state from its backup.',
+      'An interrupted write was found. Agent Hub finished it; the files were already verified.',
+    ])
+  })
+
+  it('renders no recovery notice on a clean launch', async () => {
+    const { wrapper } = await mountDashboard(appState(scanOf()))
+
+    expect(wrapper.find('[data-testid="dashboard-recovery-notice"]').exists()).toBe(false)
+  })
+
+  it('keeps a dismissed notice dismissed when the state refreshes', async () => {
+    const state = { ...appState(scanOf()), recoveries: [recovery()] }
+    const { wrapper, router } = await mountDashboard(state)
+    const store = useAppStateStore()
+
+    await wrapper
+      .get('[data-testid="dashboard-recovery-notice"][data-action="unresolved"] [data-testid="notice-dismiss"]')
+      .trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="dashboard-recovery-notice"][data-action="unresolved"]').exists()).toBe(false)
+
+    expect(store.ingest({ ...state, revision: 2 })).toBe(true)
+    await flushPromises()
+    expect(wrapper.find('[data-testid="dashboard-recovery-notice"][data-action="unresolved"]').exists()).toBe(false)
+
+    await router.push('/skills')
+    await flushPromises()
+    await router.push('/dashboard')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="dashboard-recovery-notice"][data-action="unresolved"]').exists()).toBe(false)
+  })
+
+  it('shows an unresolved recovery in needs attention and reveals its backup', async () => {
+    const { wrapper } = await mountDashboard({ ...appState(null), recoveries: [recovery()] })
+
+    const row = wrapper.get('[data-testid="attention-recovery-row"]')
+    expect(row.text()).toContain('Unresolved')
+    expect(row.text()).toContain('Install interrupted')
+    expect(row.text()).toContain('bkp_kept')
+    expect(wrapper.get('[data-testid="dashboard-attention-count"]').text()).toBe('1 condition')
+
+    await row.get('[data-testid="attention-recovery-reveal"]').trigger('click')
+    await flushPromises()
+    expect(calls.reveal).toHaveBeenCalledWith({ kind: 'backup', backupId: 'bkp_kept' })
   })
 })

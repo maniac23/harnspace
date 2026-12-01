@@ -52,6 +52,7 @@ const appState = (backups: readonly BackupSummary[], revision = 1): AppState => 
   lastScanOutcome: null,
   backups,
   backupsPruned: 0,
+  recoveries: [],
 })
 
 const fileEntry = (path: string, size = 40): PlanEntry => ({

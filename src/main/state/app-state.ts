@@ -2,6 +2,7 @@ import { z } from 'zod'
 
 import type { AdapterDescriptor } from '../../shared/adapters/types'
 import type { BackupSummary } from '../../shared/backups'
+import type { RecoverySummary } from '../../shared/journal'
 import {
   AppStateSchema,
   type AgentAvailability,
@@ -39,6 +40,8 @@ export interface AppStateSourceOptions {
   readonly readBackups: () => readonly BackupSummary[]
   /** How many backups this launch pruned, so a screen can still say it after the sheet closes. */
   readonly readBackupsPruned: () => number
+  /** What this launch's journal reconciliation did; fixed for the launch. */
+  readonly readRecoveries: () => readonly RecoverySummary[]
 }
 
 /**
@@ -85,6 +88,7 @@ export const createAppStateSource = (options: AppStateSourceOptions): AppStateSo
       lastScanOutcome: options.readScanOutcome(),
       backups: options.readBackups(),
       backupsPruned: options.readBackupsPruned(),
+      recoveries: options.readRecoveries(),
     }
 
     const parsed = AppStateSchema.safeParse(composed)

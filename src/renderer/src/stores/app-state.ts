@@ -6,6 +6,7 @@ import type { Result } from '../../../shared/ipc/envelope'
 import { ScanProgressSchema, type ScanProgress } from '../../../shared/ipc/events'
 import type { IpcChannel } from '../../../shared/ipc/names'
 import type { AppState, Theme } from '../../../shared/ipc/state'
+import type { RecoveryAction } from '../../../shared/journal'
 import { RESOURCE_KINDS, type ResourceKind } from '../../../shared/scan'
 import { WriteProgressSchema, type WriteProgress } from '../../../shared/write'
 import {
@@ -22,6 +23,7 @@ import { deriveAgentsSurface, type AgentsSurface } from '../derive/agents'
 import { deriveBackupsSurface, type BackupsSurface } from '../derive/backups'
 import { deriveMcpSurface, type McpSurface } from '../derive/mcp'
 import { derivePluginsSurface, type PluginsSurface } from '../derive/plugins'
+import { deriveRecoveryNotices, type RecoveryNotice } from '../derive/recovery'
 import { deriveSkillsSurface, type SkillsSurface } from '../derive/skills'
 import { issuesOf, reportContractViolation } from '../diagnostics/report'
 
@@ -43,6 +45,12 @@ export const useAppStateStore = defineStore('appState', () => {
   const state = ref<AppState | null>(null)
   const scanProgress = ref<ScanProgress | null>(null)
   const writeProgress = ref<WriteProgress | null>(null)
+  /**
+   * Session-only dismissal: it lives in this store, never in the pushed state,
+   * so a refresh cannot resurrect a notice the person closed and a relaunch
+   * starts with none (`docs/product/dashboard-ux.md`).
+   */
+  const dismissedRecoveryActions = ref<RecoveryAction[]>([])
   let isStarted = false
 
   /** Applies a state that has already crossed the wire schema: revision rule and assignment only. */
@@ -159,10 +167,19 @@ export const useAppStateStore = defineStore('appState', () => {
     withEmptySelection(deriveSkillsSurface(state.value?.scan ?? null, state.value?.adapters ?? [])),
   )
 
-  /** Broken and Drifted live Installations, for the Dashboard's attention list. */
+  /** Broken and Drifted live Installations, plus any failed rollback, for the Dashboard. */
   const attention = computed<AttentionSurface>(() =>
-    deriveAttentionSurface(state.value?.scan ?? null, state.value?.adapters ?? []),
+    deriveAttentionSurface(state.value?.scan ?? null, state.value?.adapters ?? [], state.value?.recoveries ?? []),
   )
+
+  /** One Dashboard notice per distinct recovery action, minus this launch's dismissals. */
+  const recoveryNotices = computed<readonly RecoveryNotice[]>(() =>
+    deriveRecoveryNotices(state.value?.recoveries ?? [], dismissedRecoveryActions.value),
+  )
+
+  const dismissRecovery = (action: RecoveryAction): void => {
+    if (!dismissedRecoveryActions.value.includes(action)) dismissedRecoveryActions.value.push(action)
+  }
 
   /** The read-only plugin inventory, one row per Installation, from the same one scan. */
   const plugins = computed<PluginsSurface>(() =>
@@ -223,6 +240,8 @@ export const useAppStateStore = defineStore('appState', () => {
     plugins,
     mcp,
     attention,
+    recoveryNotices,
+    dismissRecovery,
     agents,
     backups,
     backupsPruned,

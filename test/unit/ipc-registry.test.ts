@@ -31,6 +31,7 @@ const BOOT_STATE: AppState = {
   lastScanOutcome: null,
   backups: [],
   backupsPruned: 0,
+  recoveries: [],
 }
 
 /**

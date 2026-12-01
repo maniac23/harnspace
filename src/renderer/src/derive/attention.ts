@@ -1,5 +1,6 @@
 import type { AdapterDescriptor } from '../../../shared/adapters/types'
 import { agentRank, type AgentId } from '../../../shared/agents'
+import type { RecoverySummary } from '../../../shared/journal'
 import {
   installationStatusRank,
   normaliseResourceName,
@@ -10,6 +11,7 @@ import {
   type ScanResult,
 } from '../../../shared/scan'
 import { agentDisplayName } from './agents'
+import { OPERATION_LABELS } from './backups'
 import { problemCopy } from './problem-copy'
 import { RESOURCE_KIND_LABELS } from './resource-kinds'
 
@@ -81,10 +83,29 @@ const hrefOf = (installation: Installation, resources: ScanResult['resources']):
   }
 }
 
+/**
+ * A failed rollback has no Installation to link to: the write never produced a
+ * live row. It is its own row shape so the installation rows keep their link
+ * contract unchanged.
+ */
+export interface RecoveryAttentionRow {
+  readonly key: string
+  readonly journalId: string
+  readonly operation: RecoverySummary['operation']
+  readonly operationLabel: string
+  /** The backup a rollback could not restore; absent only if none was recorded. */
+  readonly backupId?: string
+}
+
 export type AttentionSurface =
   | { readonly kind: 'no-scan' }
   | { readonly kind: 'clear' }
-  | { readonly kind: 'conditions'; readonly rows: readonly AttentionRow[] }
+  | {
+      readonly kind: 'conditions'
+      readonly rows: readonly AttentionRow[]
+      /** Present only when an unresolved recovery needs a person. */
+      readonly recoveryRows?: readonly RecoveryAttentionRow[]
+    }
 
 const isAttentionStatus = (status: InstallationStatus): status is AttentionStatus =>
   status === 'broken' || status === 'drifted'
@@ -116,11 +137,24 @@ const rowOf = (
     : { ...row, problemMessage: problemCopy(installation.problem, installation.kind) }
 }
 
+const recoveryRowOf = (recovery: RecoverySummary): RecoveryAttentionRow => ({
+  key: `recovery\0${recovery.journalId}`,
+  journalId: recovery.journalId,
+  operation: recovery.operation,
+  operationLabel: OPERATION_LABELS[recovery.operation],
+  ...(recovery.backupId === undefined ? {} : { backupId: recovery.backupId }),
+})
+
 export const deriveAttentionSurface = (
   scan: ScanResult | null,
   adapters: readonly AdapterDescriptor[],
+  recoveries: readonly RecoverySummary[] = [],
 ): AttentionSurface => {
-  if (scan === null) return { kind: 'no-scan' }
+  const recoveryRows = recoveries.filter((recovery) => recovery.action === 'unresolved').map(recoveryRowOf)
+
+  if (scan === null) {
+    return recoveryRows.length === 0 ? { kind: 'no-scan' } : { kind: 'conditions', rows: [], recoveryRows }
+  }
 
   const rows = scan.installations
     .filter(isAttentionInstallation)
@@ -133,5 +167,6 @@ export const deriveAttentionSurface = (
         (left.kind < right.kind ? -1 : left.kind > right.kind ? 1 : 0),
     )
 
-  return rows.length === 0 ? { kind: 'clear' } : { kind: 'conditions', rows }
+  if (rows.length === 0 && recoveryRows.length === 0) return { kind: 'clear' }
+  return { kind: 'conditions', rows, ...(recoveryRows.length === 0 ? {} : { recoveryRows }) }
 }

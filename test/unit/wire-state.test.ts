@@ -63,6 +63,7 @@ const fixture: AppState = {
   lastScanOutcome: { kind: 'ok', generation: 3 },
   backups: [],
   backupsPruned: 0,
+  recoveries: [],
 }
 
 describe('the wire app state', () => {

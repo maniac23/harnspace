@@ -322,6 +322,21 @@ describe('state surfaces', () => {
     expect(wrapper.get('svg').classes()).toContain('text-status-drifted')
   })
 
+  it('gives a dismissible Notice a named control and emits dismiss', async () => {
+    const plain = mountWith(Notice, { slots: { default: 'Nothing to dismiss.' } })
+    expect(plain.find('[data-testid="notice-dismiss"]').exists()).toBe(false)
+
+    const wrapper = mountWith(Notice, {
+      props: { tone: 'neutral', isDismissible: true },
+      slots: { default: 'An interrupted write was found.' },
+    })
+    const dismiss = wrapper.get('[data-testid="notice-dismiss"]')
+
+    expect(dismiss.attributes('aria-label')).toBe('Dismiss notice')
+    await dismiss.trigger('click')
+    expect(wrapper.emitted('dismiss')).toHaveLength(1)
+  })
+
   it('ProgressBar is decorative: the caller’s status text carries the state', () => {
     const wrapper = mountWith(ProgressBar)
 

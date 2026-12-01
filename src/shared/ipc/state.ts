@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { AdapterDescriptorSchema } from '../adapters/schema'
 import { AGENT_IDS } from '../agents'
 import { BackupIdSchema, BackupSummarySchema } from '../backups'
+import { RecoverySummarySchema } from '../journal'
 import { ScanResultSchema } from '../scan'
 
 export const THEMES = ['light', 'dark', 'system'] as const
@@ -123,6 +124,11 @@ export type LastScanOutcome = z.infer<typeof LastScanOutcomeSchema>
  * the last good `scan` and still advances this field's generation, so the shell
  * can say the refresh failed while every screen keeps its rows.
  *
+ * `recoveries` is what this launch's journal reconciliation did. It is
+ * session-only: an empty array on a clean launch, and the same launch's answer
+ * on every later composition. The renderer derives the notice and attention
+ * row from it; main carries only the facts it already wrote to the journal.
+ *
  * `appVersion` is in the state rather than behind a channel of its own:
  * ADR-0006.
  */
@@ -140,6 +146,8 @@ export const AppStateSchema = z
     backups: z.array(BackupSummarySchema).readonly(),
     /** Backups retention pruned during this launch, so the count stays visible. */
     backupsPruned: z.number().int().nonnegative(),
+    /** This launch's journal recoveries; empty when nothing was interrupted. */
+    recoveries: z.array(RecoverySummarySchema).readonly(),
   })
   .strict()
 

@@ -3,9 +3,12 @@ import { z } from 'zod'
 import { AGENT_IDS } from './agents'
 import { BackupRefSchema, type BackupPhase } from './backups'
 import { InstallationRefSchema } from './ipc/state'
+import { JOURNAL_STATES } from './journal'
 import { INSTALLATION_STATUSES } from './scan'
 import { WRITE_OPERATIONS } from './write-operations'
 
+export { JOURNAL_STATES } from './journal'
+export type { JournalState } from './journal'
 export { WRITE_OPERATIONS } from './write-operations'
 export type { WriteOperation } from './write-operations'
 
@@ -46,24 +49,6 @@ export const WARNING_CODES = [
 ] as const
 
 export type WarningCode = (typeof WARNING_CODES)[number]
-
-/**
- * The journal's durable states (`write-path.md`). States advance monotonically
- * and every transition is written before the action it describes, so a crash
- * never claims more progress than happened.
- */
-export const JOURNAL_STATES = [
-  'planned',
-  'backed-up',
-  'staged',
-  'swapped',
-  'verified',
-  'committed',
-  'failed',
-  'unresolved',
-] as const
-
-export type JournalState = (typeof JOURNAL_STATES)[number]
 
 /** The steps a failed execute names, in the write path's own order. */
 export const WRITE_STEPS = ['plan', 'backup', 'stage', 'swap', 'verify', 'commit', 'rollback'] as const

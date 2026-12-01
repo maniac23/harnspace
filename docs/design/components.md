@@ -22,6 +22,7 @@ A component added straight from the registry breaks the build or lands in review
 - **One focus ring.** [`base.css`](../../src/renderer/public/base.css) draws it on `accent-strong`, which is the pair the design measures. A component that strips `outline-none` or carries its own `focus-visible:ring-*` removes the ring for keyboard users the moment that class is dropped.
 - **`cn` is a seam, not a place for logic.** [`lib/cn.ts`](../../src/renderer/src/lib/cn.ts) is the only `cn`: it registers this repo's colour roles, type steps and control sizes with the merge engine, so their utilities merge as what they are. Conditions and per-call-site tuning stay out of it.
 - **Tones are semantic.** A `Notice` warning is the drifted attention pair; `broken` adds the broken tint, the triangle and `role="alert"`, so severity is never carried by colour alone. A new tone brings its measured pair.
+- **Dismissal is opt-in and caller-owned.** `Notice` renders no close control unless `is-dismissible` is set; then it exposes a named `Dismiss notice` button and one `dismiss` event. The component holds no hidden state, so the caller decides whether dismissal lasts a launch or a route.
 - **The one infinite animation is `ProgressBar`.** It is decorative (`aria-hidden`) because the caller's status text says what is happening; its pulse uses `motion.indeterminate` and reduced motion paints the full rule without movement.
 
 ## Shell surfaces

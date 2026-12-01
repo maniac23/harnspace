@@ -76,6 +76,23 @@
           <ProgressBar class="w-40" />
         </div>
 
+        <Notice
+          v-for="notice in store.recoveryNotices"
+          :key="notice.action"
+          tone="neutral"
+          is-dismissible
+          :data-action="notice.action"
+          data-testid="dashboard-recovery-notice"
+          @dismiss="store.dismissRecovery(notice.action)"
+        >
+          {{ notice.message }}
+          <template v-if="notice.action === 'unresolved'" #action>
+            <Button as-child variant="secondary" size="sm">
+              <RouterLink :to="SHIPPED_ROUTE_PATHS.settingsBackups">Open Backups</RouterLink>
+            </Button>
+          </template>
+        </Notice>
+
         <Notice v-if="panel?.kind === 'notice'" tone="neutral" data-testid="dashboard-notice">
           {{ panel.message }}
         </Notice>
@@ -106,7 +123,7 @@
         </EmptyState>
 
         <section
-          v-if="panel === undefined || panel.kind === 'notice'"
+          v-if="panel === undefined || panel.kind === 'notice' || recoveryAttentionCount > 0"
           class="flex flex-col gap-3"
           data-testid="dashboard-attention"
         >
@@ -386,5 +403,13 @@ const rescan = (): void => {
   void store.startScan()
 }
 
-const attentionCount = computed(() => (store.attention.kind === 'conditions' ? store.attention.rows.length : 0))
+const recoveryAttentionCount = computed(() =>
+  store.attention.kind === 'conditions' ? (store.attention.recoveryRows?.length ?? 0) : 0,
+)
+
+// A failed rollback must not be hidden by an empty-inventory state: the two
+// surfaces answer different questions and neither suppresses the other.
+const attentionCount = computed(() =>
+  store.attention.kind === 'conditions' ? store.attention.rows.length + recoveryAttentionCount.value : 0,
+)
 </script>

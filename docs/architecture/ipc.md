@@ -199,6 +199,14 @@ type AppState = {
   lastScanOutcome: LastScanOutcome | null // the last pass, import or failure
   backups: readonly BackupSummary[]
   backupsPruned: number // this launch's retention count, so the count outlives the sheet
+  recoveries: readonly {
+    journalId: string
+    operation: 'install' | 'remove' | 'restore'
+    action: 'failed' | 'committed' | 'unresolved'
+    from: JournalState
+    to: JournalState
+    backupId?: string // only an unresolved rollback names the kept backup
+  }[] // journals reconciled by this launch's recovery pass
 }
 
 type LastScanOutcome =
@@ -242,6 +250,7 @@ type SettingsPatch = { theme?: Settings['theme']; agentSelection?: readonly Agen
 - **`adapters` is the registry**, so `Settings → Agents` renders without a scan and a deselected agent still appears there, per `discovery.md`.
 - **`backups` is the manifest without its file entries**, plus `usable`: whether the manifest parses and `formatVersion` is understood. A usable summary carries every field above; an unusable one carries its id and nothing else, because there is nothing to state. It is listed rather than hidden: a backup the list omits is one the user can neither restore nor delete (`backup-format.md`). Entries, sizes and hashes are verified when a restore is previewed, not when a list is drawn.
 - **`backupsPruned` is this launch's retention count.** Retention runs after a write's follow-up scan, which is also what pushes the state that closes the write sheet, so the count would otherwise be set and discarded in one tick. It is a session fact, not durable: a relaunch starts at zero, and the list itself is the durable truth.
+- **`recoveries` is this launch's reconciliation, not a history.** It carries one summary per journal the launch settled, with the action and the states moved between; an empty array means nothing was interrupted, and the Dashboard renders no notice. It is a session fact: recovery has already advanced the journal, so the next launch starts empty whether or not the notice was dismissed. No path or file content crosses the bridge; `backupId` appears only for an `unresolved` rollback, because that is the one the user can act on.
 
 ## Events
 
@@ -365,6 +374,7 @@ src/shared/ipc/names.ts          // channel names and groups; zero imports
 src/shared/ipc/channels.ts       // the registry: channel → { request, success }
 src/shared/ipc/envelope.ts       // Result, IpcError, IpcErrorCode
 src/shared/backups.ts            // BackupSummary and BackupRef, the list's wire shape
+src/shared/journal.ts            // journal states and the recovery summary; a leaf both write.ts and ipc/state.ts read
 src/shared/ipc/state.ts          // AppState, Settings, InstallationRef
 src/shared/ipc/events.ts         // ScanProgress and the advisory event shapes
 src/shared/ipc/derive.ts         // group, method, arguments and reply derived from one channel
@@ -381,6 +391,7 @@ src/main/ipc/channels.ts         // registration per contract row, and the state
 src/main/ipc/handlers/<group>.ts
 src/main/composition.ts          // settings, state source, handlers and the invoker; the launch's only entry
 src/main/state/app-state.ts      // revision and the whole-state composer
+src/main/state/recoveries.ts     // the launch's RecoveryResult → wire recovery summary
 src/main/diagnostics/log.ts      // the sink: serialise, scrub, rotate, append
 src/main/diagnostics/snapshot.ts // the copied text
 src/renderer/src/bridge/client.ts // invoke, never reject, parse the reply
@@ -414,3 +425,4 @@ Written when application code exists; #13 owns when.
 12. **Disclosure before the scan** — a fresh install's first `AppState` carries live availability and `scan: null`, no `scan-start` is logged before Setup completes, and completion starts exactly one scoped pass.
 13. **A failed pass keeps the last scan** — a pass that throws pushes `{ kind: 'failed', generation, code }` while `scan` still names the last imported generation; the index and outstanding plans are unchanged; the next import clears the failure and advances the generation.
 14. **The committed sheet waits for scan evidence** — a newer failed pass or an unchanged generation leaves it open; a newer successful scan that confirms the plan closes it, and one that reports another status keeps it open with that status.
+15. **Recovery is a session fact** — the launch's `recoveries` carries one summary per settled journal with no paths, is empty on the next composition, and its `backupId` appears only for an unresolved rollback.

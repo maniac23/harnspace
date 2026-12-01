@@ -26,6 +26,7 @@ const sourceOver = (settings: SettingsStore): ReturnType<typeof createAppStateSo
     readScanOutcome: () => null,
     readBackups: () => [],
     readBackupsPruned: () => 0,
+    readRecoveries: () => [],
   })
 
 /** A store whose reads are the test's; the composer never writes, so the writes are unreachable. */
@@ -70,6 +71,7 @@ const openSource = (): { db: Database; source: ReturnType<typeof createAppStateS
       readScanOutcome: () => null,
       readBackups: () => [],
       readBackupsPruned: () => 0,
+      readRecoveries: () => [],
     }),
   }
 }
@@ -96,6 +98,7 @@ describe('the app state main composes', () => {
       lastScanOutcome: null,
       backups: [],
       backupsPruned: 0,
+      recoveries: [],
     })
     db.close()
   })
@@ -117,6 +120,7 @@ describe('the app state main composes', () => {
       readScanOutcome: () => null,
       readBackups: () => [],
       readBackupsPruned: () => 0,
+      readRecoveries: () => [],
     })
 
     const before = source.current()
@@ -142,6 +146,7 @@ describe('the app state main composes', () => {
       readScanOutcome: () => outcome,
       readBackups: () => [],
       readBackupsPruned: () => 0,
+      readRecoveries: () => [],
     })
 
     const before = source.current()
@@ -200,6 +205,7 @@ describe('the app state main composes', () => {
       'backups',
       'backupsPruned',
       'lastScanOutcome',
+      'recoveries',
       'revision',
       'scan',
       'settings',

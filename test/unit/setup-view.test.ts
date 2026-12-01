@@ -68,6 +68,7 @@ const appState = (overrides: Partial<AppState> = {}): AppState => {
     lastScanOutcome: effectiveScan === null ? null : { kind: 'ok', generation: effectiveScan.generation },
     backups: [],
     backupsPruned: 0,
+    recoveries: [],
     ...overrides,
   }
 }

@@ -64,6 +64,7 @@ const appState = (overrides: Partial<AppState> = {}): AppState => ({
   lastScanOutcome: scan === null ? null : { kind: 'ok', generation: scan.generation },
   backups: [],
   backupsPruned: 0,
+  recoveries: [],
   ...overrides,
 })
 

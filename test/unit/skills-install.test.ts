@@ -93,6 +93,7 @@ const appState = (scan: ScanResult, revision = 1): AppState => ({
   lastScanOutcome: scan === null ? null : { kind: 'ok', generation: scan.generation },
   backups: [],
   backupsPruned: 0,
+  recoveries: [],
 })
 
 const deferred = <T>() => {
