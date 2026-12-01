@@ -242,6 +242,39 @@ describe('a skill detail', () => {
     })
   })
 
+  it('names the copy that takes precedence on a shadowed Installation when the scan holds it', () => {
+    const scan = scanOf({
+      resources: [
+        resource({
+          agentId: 'codex',
+          sourceId: 'skills-native',
+          path: '~/.agents/skills/deploy',
+          files: [{ path: '~/.agents/skills/deploy/SKILL.md', size: 320 }],
+        }),
+      ],
+      installations: [
+        installation({
+          agentId: 'codex',
+          sourceId: 'skills-native',
+          resourcePath: '~/.agents/skills/deploy',
+          resolvedPath: '/fixture/.agents/skills/deploy',
+        }),
+        installation({
+          agentId: 'codex',
+          sourceId: 'skills-compat-claude',
+          role: 'compat',
+          shadowedBy: 'skills-native',
+        }),
+      ],
+    })
+
+    const detail = deriveSkillDetail(scan, 'deploy', adapters)
+
+    expect(detail?.installations.map((installation) => installation.isShadowed)).toEqual([false, true])
+    expect(detail?.installations[1]?.precedencePath).toBe('~/.agents/skills/deploy')
+    expect(detail?.installations[0]?.precedencePath).toBeUndefined()
+  })
+
   it('carries the Broken problem from a live Installation and never the body', () => {
     const scan = scanOf({
       installations: [

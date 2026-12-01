@@ -86,6 +86,15 @@
           @dismiss="store.dismissRecovery(notice.action)"
         >
           {{ notice.message }}
+          <StatusLabel
+            v-if="notice.action === 'committed'"
+            tone="neutral"
+            icon="check"
+            class="ml-1"
+            data-testid="dashboard-recovery-verified"
+          >
+            {{ VERIFIED_LABEL }}
+          </StatusLabel>
           <template v-if="notice.action === 'unresolved'" #action>
             <Button as-child variant="secondary" size="sm">
               <RouterLink :to="SHIPPED_ROUTE_PATHS.settingsBackups">Open Backups</RouterLink>
@@ -164,6 +173,7 @@ import {
 } from '../derive/agents'
 import { problemCodeCopy } from '../derive/problem-copy'
 import { RESOURCE_KIND_NOUNS } from '../derive/resource-kinds'
+import { VERIFIED_LABEL } from '../derive/write-copy'
 import { SHIPPED_ROUTE_PATHS } from '../routes'
 import { useAppStateStore } from '../stores/app-state'
 

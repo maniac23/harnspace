@@ -253,6 +253,8 @@
           {{ restoreCommittedSentence }}
         </p>
 
+        <WriteVerification :plan="sheet.plan" class="mb-3" />
+
         <CommittedScanNotice :refresh="refresh" @rescan="emit('rescan')" />
 
         <PlanRows :rows="committedRows" class="mb-4" />
@@ -282,6 +284,8 @@
           {{ sheet.plan.resourceName }} is no longer installed for {{ agentName }}.
         </p>
 
+        <WriteVerification :plan="sheet.plan" class="mb-3" />
+
         <CommittedScanNotice :refresh="refresh" @rescan="emit('rescan')" />
 
         <PlanRows :rows="removedRows" class="mb-4" />
@@ -301,6 +305,8 @@
         <p class="mt-1 mb-3 text-small text-ink-muted" data-testid="install-committed">
           {{ sheet.plan.resourceName }} is now Managed for {{ agentName }}.
         </p>
+
+        <WriteVerification :plan="sheet.plan" class="mb-3" />
 
         <CommittedScanNotice :refresh="refresh" @rescan="emit('rescan')" />
 
@@ -432,6 +438,7 @@ import CommittedScanNotice from '../CommittedScanNotice/CommittedScanNotice.vue'
 import PlanConflicts from '../PlanConflicts/PlanConflicts.vue'
 import PlanRows from '../PlanRows/PlanRows.vue'
 import RevealButton from '../RevealButton/RevealButton.vue'
+import WriteVerification from '../WriteVerification/WriteVerification.vue'
 import Button from '../ui/Button/Button.vue'
 import ProgressBar from '../ui/ProgressBar/ProgressBar.vue'
 

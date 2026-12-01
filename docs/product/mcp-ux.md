@@ -59,7 +59,7 @@ Columns: `Server`, then one column per **selected** agent in registry order, the
 
 - **Row identity is the normalised name.** `GitHub`, `github` and `github ` collapse into one row because that is `discovery.md`'s grouping key. The display spelling is the first agent's in registry order, so the winning spelling is stable between scans.
 - **Unmatched entries stand alone.** A name only one agent holds is a row; it is never paired with a different name by a guess.
-- **At most one entry per agent per row.** An agent with the same name in two sources shows the higher-precedence source's entry; the shadowed copy is not drawn, because there is nothing to remove on a read-only kind and a second mark would only puzzle.
+- **At most one entry per agent per row.** An agent with the same name in two sources shows the higher-precedence source's entry; the shadowed copy is not a second cell, because there is nothing to remove on a read-only kind and a second mark would only puzzle. The drill-down names the hidden copy and both paths on the panel that hides it.
 - **Three presence states are drawn differently.** `—` is absent; `Unknown` is an agent whose MCP kind is `unavailable`, `unreadable` or `partial`, where "no entry" would be a claim the app cannot make; a transport is present. The column header and the one strip name the unread condition, not every cell. A dash must never stand where the app simply did not look.
 - **Transport is the cell, not a decoration.** It is the comparison the screen exists for: `linear` with `ws` in Claude Code and `http` in Copilot is a visible disagreement, not an error.
 - **Status is a summary, never a verdict.** `Healthy` says every entry in the row was read and valid, not that the server answers. While any selected agent's MCP kind is `unavailable`, `unreadable` or `partial` (the cells that read `Unknown`), an otherwise-clean row leaves the cell empty with an `sr-only` explanation, because "Healthy" would overclaim; a row holding a Broken entry still says `Broken`.
@@ -87,7 +87,7 @@ A panel is:
 - **`Copy as JSON`** — per agent, in the panel header, when the adapter reports `mcpView: 'snippet'`. There is no copy-all and no copy-per-row: a row can span agents whose entries disagree, and one button that merged them would invent the identity the view refuses to have.
 - **`Reveal`** — per panel, in the header. The source file is the only route to a real value (`mcp.md`), so the drill-down offers it rather than making the user find the config by hand.
 
-An absent agent gets no panel. A Shadowed entry gets no panel: it is not the entry its agent loads, and the read-only screen has no action to offer for it.
+An absent agent gets no panel. A Shadowed entry gets no panel of its own: it is not the entry its agent loads, and the read-only screen has no action to offer for it. The panel that hides it names it instead — `Not loaded — the copy at <path> takes precedence over <this copy's path>` — so the precedence is visible without inventing a second control surface. When the scan does not hold the source that takes precedence, the caption falls back to `Not loaded — a later source holds this name`, followed by `This copy is at <path>`. Skills and plugins use the same fallback without the extra path sentence.
 
 **Copy as JSON** calls `mcp:copyJson({ agentId, name })`; main resolves the entry from the index and writes the clipboard. The text is one entry, two-space indented and newline-terminated, with every masked value as `<hidden>` (the clipboard gets the screen's mask, never the digest and never the literal) and references verbatim. On success the button's panel shows `Copied — values masked` until the next copy, a route change, or a short pause; `not-found` or a clipboard failure reports `Copy failed — nothing was written to the clipboard` inline in that panel and changes nothing, never a fake success. Main owns the clipboard because the renderer cannot reach it and no literal secret exists anywhere in the renderer.
 
@@ -168,7 +168,7 @@ Written against the renderer store and a fixture `AppState`, never by asserting 
 - A name one agent holds produces a row with one present cell and four absent ones.
 - An agent whose MCP kind is `unreadable` renders `Unknown` in its cells, never `—`; the column header says `Unreadable`, and one strip names the agent and offers Reveal.
 - A Broken entry's cell reads `Broken`, the row carries the problem, and the row still opens its drill-down.
-- The drill-down renders one panel per present agent, in registry order, with the agent's own field labels and no panel for an absent or shadowed entry.
+- The drill-down renders one panel per present agent, in registry order, with the agent's own field labels and no panel for an absent entry; a shadowed same-agent copy is named inside the winning panel with both paths.
 - The JSON snippet is two-space indented, in the fixed field order, and a masked value is `{ kind: 'masked', digest }`.
 - The `Status` column says `Healthy` for a clean row, `Broken` when any entry has a problem, and leaves `—` with an explanation while a selected source is unread.
 - `Copy as JSON` sends `{ agentId, name }`, and the text main writes is a one-entry map keyed by that agent's name, two-space indented, newline-terminated, with `<hidden>` for every masked value and references verbatim.

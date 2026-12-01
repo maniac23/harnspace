@@ -14,6 +14,7 @@ import {
   type SourceRole,
 } from '../../../shared/scan'
 import { agentDisplayName } from './agents'
+import { precedencePathOf } from './shadowed'
 
 /**
  * The Skills list's own derivation, kept out of the store and the view so it
@@ -224,6 +225,8 @@ export interface SkillInstallationView {
   readonly path: HomePath
   readonly status: InstallationStatus
   readonly isShadowed: boolean
+  /** The path of the copy that takes precedence, for a Shadowed Installation. */
+  readonly precedencePath?: HomePath
   /** The first earlier copy with equal content and a different path. */
   readonly identicalTo?: string
   readonly managed?: ManagedInstallation
@@ -295,6 +298,7 @@ export const deriveSkillDetail = (
         candidateHash === hash
       )
     })
+    const precedencePath = precedencePathOf(installation, installations)
 
     const managed =
       installation.managed === undefined || (installation.status !== 'managed' && installation.status !== 'drifted')
@@ -310,6 +314,7 @@ export const deriveSkillDetail = (
       path: installation.resourcePath,
       status: installation.status,
       isShadowed: installation.shadowedBy !== undefined,
+      ...(precedencePath === undefined ? {} : { precedencePath }),
       ...(identicalTo === undefined ? {} : { identicalTo: agentDisplayName(adapters, identicalTo.agentId) }),
       ...(managed === undefined ? {} : { managed }),
     }

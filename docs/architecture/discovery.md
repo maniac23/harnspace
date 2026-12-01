@@ -65,12 +65,12 @@ Attribution is also why the read memo cannot be a result cache: the same parsed 
 
 "Duplicate" hides four different questions. They are answered separately and only one of them merges anything.
 
-| Relation         | Test                                         | Consequence                                                                                                   |
-| ---------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| **Same files**   | resolved path equality                       | One resource, many Installations. The compatibility fan-out above. Nothing merges                             |
-| **Same skill**   | normalised name, within one (agent, kind)    | Precedence: the later source wins, the earlier copy is shadowed                                               |
-| **Same content** | equal tree hash                              | Evidence only — a hint in the detail pane ("identical to the Claude Code copy"). Never merges, never reorders |
-| **Shadowed**     | a recorded Installation that lost precedence | Described in the skill's detail, excluded from rows and counts                                                |
+| Relation         | Test                                         | Consequence                                                                                                                                            |
+| ---------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Same files**   | resolved path equality                       | One resource, many Installations. The compatibility fan-out above. Nothing merges                                                                      |
+| **Same skill**   | normalised name, within one (agent, kind)    | Precedence: the later source wins, the earlier copy is shadowed                                                                                        |
+| **Same content** | equal tree hash                              | Evidence only — a hint in the detail pane ("identical to the Claude Code copy"). Never merges, never reorders                                          |
+| **Shadowed**     | a recorded Installation that lost precedence | Described in its owning detail; excluded from skill and MCP counts, while a plugin list keeps it as its own row because each bundle is a separate path |
 
 **Name normalisation** is the grouping key used by Skills and by the install preview: the name is NFC-normalised, trimmed, and casefolded before comparison, because macOS stores decomposed Unicode and agents disagree about case. The display spelling is the winner's, per agent, and the first agent in registry order wins across agents. Adapter-specific ids — OpenCode's path-derived ones — are never keys.
 
@@ -174,7 +174,8 @@ Against a fixture home, `HOME` overridden (`AGENT_HUB_HOME`; [ADR-0007](../adr/0
 - one install in `~/.agents/skills` yields exactly the installations expected for each selected agent, with the right roles and statuses, and one parsed resource;
 - deselecting an agent removes its installations and changes no other agent's rows;
 - precedence follows descriptor order, not read-completion order (asserted by a fixture where the lower-precedence source is read later);
-- the shadowed copy is recorded with `shadowedBy`, excluded from counts, and still removable;
+- the shadowed copy is recorded with `shadowedBy`, excluded from skill and MCP counts, still removable when it is a skill, and its owning detail names the path of the copy that takes precedence;
+- a plugin list keeps a shadowed bundle as its own counted row, captioned with the path of the copy that takes precedence;
 - a managed install whose file changes is Drifted; whose `SKILL.md` breaks is Broken; whose directory is deleted produces no installation;
 - a plugin bundle's contents come from the folders and MCP declaration on disk, not from its manifest; a bundle over the file cap carries no `bundle`, and two scans of an unchanged bundle report the same counts and modified time;
 - resetting the index preserves statuses; deleting the database degrades them to Detected;

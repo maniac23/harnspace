@@ -84,6 +84,10 @@ _Avoid_: snapshot, archive, checkpoint
 The durable record of a write in flight, holding its paths, expected hashes and — for a remove — every other reader of the deleted path, so that a crash leaves either the old state or the new one.
 _Avoid_: log (that is a **Log**), transaction log, WAL, audit trail
 
+**Verified**:
+The write reached the `verified` journal state: the executor matched its result against the plan's expected outcome — a SHA-256 tree hash for an install or a writing restore, absence for a remove or the undo of a create. The sheet shows the hash truncated with the full digest one reveal away; a write that recovery rolls forward from `verified` carries the same badge and claim.
+_Avoid_: succeeded, complete, done
+
 **Reader**:
 Another (agent, source) pair whose source resolves to a path a write touches. A remove journals every other reader of the path it deletes, so a shared directory is never a surprise.
 _Avoid_: consumer, dependent, sharer

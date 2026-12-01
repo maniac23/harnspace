@@ -47,8 +47,8 @@ type WritePlan = {
   }[]
   conflicts: readonly Conflict[]
   warnings: readonly Warning[]
-  expectedSourceHash?: string // install
-  expectedTargetHash?: string // remove, restore
+  expectedSourceHash?: string // install, restore: the tree the write verifies
+  expectedTargetHash?: string // remove, restore: the tree being replaced or deleted
   backupId?: string // restore: the backup being restored
   // install: where the copy came from; remove: the managed record's Origin,
   // present only when Agent Hub created the files
@@ -68,7 +68,7 @@ type PlanEntry = {
 
 A plan is deterministic and side-effect free: same inputs, same plan. Producing one reads the filesystem and nothing else — no staging, no backup, no journal. Rules:
 
-- **Hashes are the authority.** `expectedSourceHash` is the tree hash of what will be copied; `expectedTargetHash` is the tree hash of what will be replaced or deleted. Execution re-checks them at the last moment ([Q3](#concurrency)).
+- **Hashes are the authority.** `expectedSourceHash` is the tree hash of what will be copied or written back; `expectedTargetHash` is the tree hash of what will be replaced or deleted. Execution re-checks them at the last moment ([Q3](#concurrency)).
 - **`targetStatus` is labelled as of the last scan** and the UI must say so, because a scan can be minutes old.
 - **`conflicts` block.** A skill of the same name already in the target, a source whose `SKILL.md` the target agent's rules reject, an unstaged source, an escaping symlink, an unavailable agent, or a target that is not a writable agent's install source. A blocked plan has no execute step at all — cancel and Reveal in Finder are the only actions.
 - **The target agent validates the source before it is hashed.** Once a picked folder or an Installation is known to be a directory, the plan reads its `SKILL.md` with that adapter's exported `SkillRules` — the same rules the scan uses. A missing or unreadable manifest, malformed YAML, a missing required field, or a folder-name mismatch where the agent requires one is one blocking `source-invalid` conflict, naming the agent and the rule. Nothing is copied: no backup, journal, stage directory or managed record.
@@ -221,6 +221,7 @@ Deleting a backup by hand is permanent, confirmed, and allowed even when it is t
 Against a fixture home, no real agent directory reachable:
 
 - a committed install is followed by a scan, and the target appears as Managed with its `after` backup listed;
+- the sheet's committed state shows `Verified` with the truncated tree hash and a reveal for the full digest after an install or a writing restore; a remove or the undo of a create shows verified absence instead;
 - a preview, each journal step, a commit, a failure and a recovery write their catalogue event, and no event carries a plan path or file content;
 - a launch recovery writes one `journal-recovery` per row it settles, and a prune writes one `backup-pruned` per deleted id;
 - a launch exposes one recovery summary per settled journal, renders one notice per distinct action with that action's copy, reports no summary on the next launch, and an unresolved result also adds an attention row naming its kept backup;

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { CONFLICT_CODES } from '../../src/shared/write'
-import { CONFLICT_COPY } from '../../src/renderer/src/derive/write-copy'
+import { CONFLICT_COPY, shortTreeHash } from '../../src/renderer/src/derive/write-copy'
 
 /**
  * `ipc.md`'s conflict table: the sheet renders the code's sentence, so every
@@ -11,5 +11,12 @@ import { CONFLICT_COPY } from '../../src/renderer/src/derive/write-copy'
 describe('the preview’s conflict copy', () => {
   it.each(CONFLICT_CODES)('labels %s', (code) => {
     expect(CONFLICT_COPY[code].trim()).not.toBe('')
+  })
+})
+
+describe('the verified tree hash', () => {
+  it('keeps the prefix and shortens only a digest longer than the preview', () => {
+    expect(shortTreeHash(`sha256:${'a'.repeat(64)}`)).toBe(`sha256:${'a'.repeat(12)}…`)
+    expect(shortTreeHash('sha256:short')).toBe('sha256:short')
   })
 })

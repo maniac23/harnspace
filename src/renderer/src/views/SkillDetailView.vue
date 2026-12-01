@@ -89,7 +89,9 @@
               :data-testid="`installation-caption-${captionKind(installation)}`"
             >
               <span class="size-1.5 shrink-0 rounded-full" :class="captionDot(installation)" aria-hidden="true" />
-              <span v-if="installation.isShadowed">Not loaded — a later source holds this name</span>
+              <span v-if="installation.isShadowed">
+                <ShadowedCaption :precedence-path="installation.precedencePath" />
+              </span>
               <span v-else-if="installation.identicalTo !== undefined">
                 Identical to the {{ installation.identicalTo }} copy
               </span>
@@ -250,6 +252,7 @@ import { revealInFinder } from '../bridge/client'
 import AgentMark from '../components/AgentMark/AgentMark.vue'
 import InstallTargetList from '../components/InstallTargetList/InstallTargetList.vue'
 import RevealButton from '../components/RevealButton/RevealButton.vue'
+import ShadowedCaption from '../components/ShadowedCaption/ShadowedCaption.vue'
 import SkillStatus from '../components/SkillStatus/SkillStatus.vue'
 import Button from '../components/ui/Button/Button.vue'
 import IconTile from '../components/ui/IconTile/IconTile.vue'

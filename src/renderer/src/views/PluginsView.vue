@@ -165,7 +165,7 @@
               >
                 <div class="flex items-start gap-3 p-3">
                   <RouterLink
-                    :to="{ name: 'plugin-detail', params: paramsFor(row) }"
+                    :to="{ name: 'plugin-detail', params: paramsFor(row), query: queryFor(row) }"
                     class="flex min-w-0 flex-1 items-start gap-3 rounded-row"
                     data-testid="plugin-row-link"
                   >
@@ -182,9 +182,12 @@
                         <SkillStatus v-if="row.status === 'broken' || row.status === 'drifted'" :status="row.status" />
                       </span>
 
-                      <span v-if="row.isShadowed" class="mt-0.5 text-small text-ink-subtle">
-                        Not loaded — a later source holds this name
-                      </span>
+                      <ShadowedCaption
+                        v-if="row.isShadowed"
+                        class="mt-0.5 block text-small text-ink-subtle"
+                        :precedence-path="row.precedencePath"
+                        data-testid="plugin-row-shadowed"
+                      />
 
                       <span
                         v-if="row.description !== undefined"
@@ -249,6 +252,7 @@ import { revealInFinder } from '../bridge/client'
 import PluginContents from '../components/PluginContents/PluginContents.vue'
 import PluginSourceWarnings from '../components/PluginSourceWarnings/PluginSourceWarnings.vue'
 import RevealButton from '../components/RevealButton/RevealButton.vue'
+import ShadowedCaption from '../components/ShadowedCaption/ShadowedCaption.vue'
 import SkillStatus from '../components/SkillStatus/SkillStatus.vue'
 import Button from '../components/ui/Button/Button.vue'
 import EmptyState from '../components/ui/EmptyState/EmptyState.vue'
@@ -342,10 +346,12 @@ const progressLabel = computed(() => {
 const isSelected = (row: PluginRow): boolean => {
   if (route.name !== 'plugin-detail') return false
   const version = route.params.version
+  const source = route.query.source
   return (
     route.params.agent === row.agentId &&
     normaliseResourceName(String(route.params.name)) === normaliseResourceName(row.name) &&
-    (typeof version !== 'string' || version === row.version)
+    (typeof version !== 'string' || version === row.version) &&
+    (typeof source !== 'string' || source === row.sourceId)
   )
 }
 
@@ -354,6 +360,17 @@ const paramsFor = (row: PluginRow) => ({
   name: row.name,
   ...(row.version === undefined ? {} : { version: row.version }),
 })
+
+const queryFor = (row: PluginRow) => {
+  if (surface.value.kind !== 'rows') return undefined
+  const hasSharedRoute = surface.value.rows.some(
+    (other) =>
+      other.key !== row.key &&
+      other.agentId === row.agentId &&
+      normaliseResourceName(other.name) === normaliseResourceName(row.name),
+  )
+  return hasSharedRoute ? { source: row.sourceId } : undefined
+}
 
 const searchInput = (): HTMLInputElement | null => searchInputIn(filterWrap.value)
 

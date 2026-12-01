@@ -14,9 +14,12 @@
           <div class="min-w-0">
             <h2 class="truncate text-title-1 text-ink" data-testid="plugin-detail-name">{{ plugin.name }}</h2>
             <p v-if="plugin.version !== undefined" class="mt-0.5 text-small text-ink-subtle">{{ plugin.version }}</p>
-            <p v-if="plugin.isShadowed" class="mt-1 text-small text-ink-subtle">
-              Not loaded — a later source holds this name
-            </p>
+            <ShadowedCaption
+              v-if="plugin.isShadowed"
+              class="mt-1 block text-small text-ink-subtle"
+              :precedence-path="plugin.precedencePath"
+              data-testid="plugin-shadowed-caption"
+            />
           </div>
           <SkillStatus v-if="plugin.status === 'broken' || plugin.status === 'drifted'" :status="plugin.status" />
         </div>
@@ -160,6 +163,7 @@ import { revealInFinder } from '../bridge/client'
 import AgentMark from '../components/AgentMark/AgentMark.vue'
 import PluginContents from '../components/PluginContents/PluginContents.vue'
 import RevealButton from '../components/RevealButton/RevealButton.vue'
+import ShadowedCaption from '../components/ShadowedCaption/ShadowedCaption.vue'
 import SkillStatus from '../components/SkillStatus/SkillStatus.vue'
 import Button from '../components/ui/Button/Button.vue'
 import IconTile from '../components/ui/IconTile/IconTile.vue'
@@ -190,6 +194,7 @@ const previewTab = ref<PreviewTab>('overview')
 const agentId = computed(() => (typeof route.params.agent === 'string' ? route.params.agent : null))
 const pluginName = computed(() => (typeof route.params.name === 'string' ? route.params.name : null))
 const requestedVersion = computed(() => (typeof route.params.version === 'string' ? route.params.version : undefined))
+const requestedSource = computed(() => (typeof route.query.source === 'string' ? route.query.source : undefined))
 
 const plugin = computed<PluginRow | undefined>(() => {
   if (route.name !== 'plugin-detail' || agentId.value === null || pluginName.value === null) return undefined
@@ -200,7 +205,8 @@ const plugin = computed<PluginRow | undefined>(() => {
     (row) =>
       row.agentId === agentId.value &&
       normaliseResourceName(row.name) === name &&
-      (requestedVersion.value === undefined || row.version === requestedVersion.value),
+      (requestedVersion.value === undefined || row.version === requestedVersion.value) &&
+      (requestedSource.value === undefined || row.sourceId === requestedSource.value),
   )
 })
 

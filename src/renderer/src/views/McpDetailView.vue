@@ -73,6 +73,18 @@
           <span data-testid="mcp-copy-failed">Copy failed — nothing was written to the clipboard.</span>
         </div>
 
+        <div v-if="entry.shadowedCopies.length > 0" class="px-5 pt-4" data-testid="mcp-shadowed-copies">
+          <ShadowedCaption
+            v-for="shadowed in entry.shadowedCopies"
+            :key="`${shadowed.sourceId}:${shadowed.path}`"
+            class="mb-2 block border border-border border-l-2 border-l-border-strong bg-surface p-2 px-3 text-small text-ink-muted"
+            :precedence-path="shadowed.precedencePath"
+            :copy-path="shadowed.path"
+            data-testid="mcp-shadowed-copy"
+            :data-source="shadowed.sourceId"
+          />
+        </div>
+
         <div v-if="entry.problem !== undefined" class="px-5 pt-4">
           <Notice tone="broken" data-testid="mcp-entry-problem">
             <span class="font-medium text-ink">Broken.</span>
@@ -164,6 +176,7 @@ import { normaliseResourceName } from '../../../shared/scan'
 import { copyMcpJson, revealInFinder } from '../bridge/client'
 import AgentMark from '../components/AgentMark/AgentMark.vue'
 import RevealButton from '../components/RevealButton/RevealButton.vue'
+import ShadowedCaption from '../components/ShadowedCaption/ShadowedCaption.vue'
 import Button from '../components/ui/Button/Button.vue'
 import EmptyState from '../components/ui/EmptyState/EmptyState.vue'
 import Notice from '../components/ui/Notice/Notice.vue'

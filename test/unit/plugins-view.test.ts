@@ -306,7 +306,33 @@ describe('the Plugins screen', () => {
 
     expect(wrapper.get('[data-testid="plugins-count"]').text()).toBe('2 plugins')
     expect(wrapper.findAll('[data-testid="plugin-row"]')).toHaveLength(2)
-    expect(wrapper.text()).toContain('Not loaded — a later source holds this name')
+    expect(wrapper.get('[data-testid="plugin-row-shadowed"]').text()).toContain(
+      'the copy at ~/.claude/plugins/build-tools takes precedence',
+    )
+    expect(wrapper.findAll('[data-testid="plugin-row-link"]')[1]?.attributes('href')).toBe(
+      '/plugins/claude-code/build-tools?source=plugins-compat',
+    )
+  })
+
+  it('names the copy that takes precedence when a shadowed row opens its own detail', async () => {
+    const scan = scanOf({
+      installations: [
+        installation(),
+        installation({
+          sourceId: 'plugins-compat',
+          resourcePath: '~/.claude/plugins/compat/build-tools',
+          resolvedPath: '/fixture/.claude/plugins/compat/build-tools',
+          shadowedBy: 'plugins-root',
+        }),
+      ],
+    })
+
+    const { wrapper } = await mountPlugins(scan, '/plugins/claude-code/build-tools?source=plugins-compat')
+
+    expect(wrapper.get('[data-testid="plugin-detail-path"]').text()).toBe('~/.claude/plugins/compat/build-tools')
+    expect(wrapper.get('[data-testid="plugin-shadowed-caption"]').text()).toContain(
+      'the copy at ~/.claude/plugins/build-tools takes precedence',
+    )
   })
 
   it('shows Broken and its problem, and says the contents are unknown rather than empty', async () => {

@@ -238,6 +238,7 @@ describe('the Plugins surface', () => {
       ['plugins-config', false],
       ['plugins-root', true],
     ])
+    expect(surface.rows.find((row) => row.isShadowed)?.precedencePath).toBe('~/.config/opencode/opencode.json')
   })
 
   it('warns once for an unreadable plugin source and keeps a readable sibling’s rows', () => {

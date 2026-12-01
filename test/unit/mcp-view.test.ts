@@ -354,6 +354,31 @@ describe('the MCP drill-down', () => {
     expect(codex.get('[data-testid="mcp-fields"]').text()).toContain('http_headers')
   })
 
+  it('names a same-agent shadowed copy on the panel it is hidden behind', async () => {
+    const base = scanOf({})
+    const scan: ScanResult = {
+      ...base,
+      installations: [
+        ...base.installations,
+        installation({
+          agentId: 'opencode',
+          sourceId: 'mcp-native-jsonc',
+          name: 'linear',
+          resourcePath: '~/.config/opencode/opencode.jsonc',
+          resolvedPath: '/fixture/.config/opencode/opencode.jsonc',
+          shadowedBy: 'mcp-native-json',
+        }),
+      ],
+    }
+
+    const { wrapper } = await mountMcp(scan, '/mcp/linear')
+
+    const caption = wrapper.get('[data-mcp-entry="opencode"] [data-testid="mcp-shadowed-copy"]')
+    expect(caption.text()).toContain('Not loaded')
+    expect(caption.text()).toContain('the copy at ~/.config/opencode/opencode.json takes precedence')
+    expect(caption.text()).toContain('~/.config/opencode/opencode.jsonc')
+  })
+
   it('copies one agent’s entry by identity and reports the mask', async () => {
     ;(globalThis as { agentHub?: unknown }).agentHub = { mcp: { copyJson } }
     const { wrapper } = await mountMcp(scanOf({}), '/mcp/github')

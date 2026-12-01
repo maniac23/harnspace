@@ -11,6 +11,7 @@ import {
   type ScanResult,
 } from '../../../shared/scan'
 import { isPathOwnedBySource } from './source-path'
+import { precedencePathOf } from './shadowed'
 
 /**
  * The Plugins section's own derivation (`docs/product/plugins-ux.md`): a flat,
@@ -37,6 +38,8 @@ export interface PluginRow {
   readonly path: HomePath
   readonly status: InstallationStatus
   readonly isShadowed: boolean
+  /** The path of the copy that takes precedence, for a Shadowed Installation. */
+  readonly precedencePath?: HomePath
   readonly problem?: Problem
   readonly detail: PluginDetail
   /** Bundle facts, only where the adapter reports `full` detail and read one. */
@@ -93,6 +96,7 @@ const rowOf = (
   installation: Installation,
   descriptor: AdapterDescriptor,
   resources: ReadonlyMap<string, ParsedResource>,
+  precedencePath: HomePath | undefined,
 ): PluginRow => {
   const key = identityOf(installation.agentId, installation.sourceId, installation.name, installation.resourcePath)
   const resource = resources.get(key)
@@ -111,6 +115,7 @@ const rowOf = (
     path: installation.resourcePath,
     status: installation.status,
     isShadowed: installation.shadowedBy !== undefined,
+    ...(precedencePath === undefined ? {} : { precedencePath }),
     ...(installation.problem === undefined ? {} : { problem: installation.problem }),
     detail,
     ...(bundle === undefined ? {} : { contents: bundle.contents, modifiedAt: bundle.modifiedAt }),
@@ -126,6 +131,35 @@ const compareRows = (left: PluginRow, right: PluginRow): number =>
       : 0) ||
   (left.path < right.path ? -1 : left.path > right.path ? 1 : 0) ||
   (left.key < right.key ? -1 : left.key > right.key ? 1 : 0)
+
+/**
+ * A shadowed row names the copy that takes precedence, so the caption can point
+ * at the path the user would otherwise have to hunt for. `shadowedBy` names a
+ * source within the same agent, kind and normalised name, so the lookup narrows
+ * to that group first.
+ */
+const precedencePaths = (installations: readonly Installation[]): ReadonlyMap<string, HomePath> => {
+  const paths = new Map<string, HomePath>()
+  const plugins = installations.filter((installation) => installation.kind === 'plugin')
+
+  for (const installation of plugins) {
+    if (installation.shadowedBy === undefined) continue
+    const group = plugins.filter(
+      (candidate) =>
+        candidate.agentId === installation.agentId &&
+        normaliseResourceName(candidate.name) === normaliseResourceName(installation.name),
+    )
+    const precedencePath = precedencePathOf(installation, group)
+    if (precedencePath !== undefined) {
+      paths.set(
+        identityOf(installation.agentId, installation.sourceId, installation.name, installation.resourcePath),
+        precedencePath,
+      )
+    }
+  }
+
+  return paths
+}
 
 const warn = (
   descriptor: AdapterDescriptor,
@@ -159,6 +193,7 @@ export const derivePluginsSurface = (
 
   const descriptors = new Map(adapters.map((descriptor) => [descriptor.agentId, descriptor]))
   const resources = pluginResources(scan)
+  const precedences = precedencePaths(scan.installations)
 
   const rows: PluginRow[] = []
   const warnings: PluginWarning[] = []
@@ -187,7 +222,16 @@ export const derivePluginsSurface = (
 
     for (const installation of scan.installations) {
       if (installation.kind !== 'plugin' || installation.agentId !== observation.agentId) continue
-      rows.push(rowOf(installation, descriptor, resources))
+      rows.push(
+        rowOf(
+          installation,
+          descriptor,
+          resources,
+          precedences.get(
+            identityOf(installation.agentId, installation.sourceId, installation.name, installation.resourcePath),
+          ),
+        ),
+      )
     }
   }
 

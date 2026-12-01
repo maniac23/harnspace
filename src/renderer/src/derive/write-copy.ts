@@ -6,6 +6,7 @@ import type {
   RestoreOutcome,
   WarningCode,
   WriteOperation,
+  WritePlan,
   WriteStep,
 } from '../../../shared/write'
 import type { CommittedScanState } from './committed-scan'
@@ -20,6 +21,32 @@ import { STATUS_LABELS } from './skills'
 
 export const targetStatusLabel = (status: InstallationStatusOrAbsent): string =>
   status === 'absent' ? 'Not installed' : STATUS_LABELS[status]
+
+/**
+ * The result the executor's `verified` journal state accepted. Install and a
+ * writing restore carry the tree hash the plan expected and execution matched;
+ * a remove or the undo of a create carries absence, which is a result too and
+ * never a tree hash to show.
+ */
+export type VerifiedResult = { readonly kind: 'tree'; readonly hash: string } | { readonly kind: 'absent' }
+
+export const VERIFIED_LABEL = 'Verified'
+
+export const verifiedResult = (plan: WritePlan): VerifiedResult | undefined => {
+  if (plan.kind === 'remove' || (plan.kind === 'restore' && plan.restore?.writesTarget === false)) {
+    return { kind: 'absent' }
+  }
+  if (plan.expectedSourceHash === undefined) return undefined
+  return { kind: 'tree', hash: plan.expectedSourceHash }
+}
+
+/** A tree hash shown inline; the full digest stays one reveal away. */
+export const shortTreeHash = (hash: string): string => {
+  const prefix = 'sha256:'
+  if (!hash.startsWith(prefix)) return hash.length <= 12 ? hash : `${hash.slice(0, 12)}…`
+  const digest = hash.slice(prefix.length)
+  return digest.length <= 12 ? hash : `${prefix}${digest.slice(0, 12)}…`
+}
 
 /** The committed sheet's one persistent line when the follow-up scan did not agree. */
 export const committedScanNotice = (state: CommittedScanState): string => {

@@ -3,9 +3,9 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import type { AppState } from '../../src/shared/ipc/state'
 import type { RestoreDetail, WritePlan } from '../../src/shared/write'
-import type { WriteSheetState } from '../../src/renderer/src/composables/useWriteFlow'
+import type { WriteSheetState, WriteRequest } from '../../src/renderer/src/composables/useWriteFlow'
 import { installation, scanOf } from '../support/scan-fixtures'
-import { mountWriteSheet, restorePlan, writeSheetState } from '../support/write-sheet'
+import { mountWriteSheet, installPlan, removePlan, restorePlan, writeSheetState } from '../support/write-sheet'
 
 /**
  * The restore sheet's plan-derived copy: four category lists, each capped with
@@ -31,9 +31,11 @@ const preview = (plan: WritePlan): WriteSheetState => ({
   plan,
 })
 
-const committed = (plan: WritePlan): WriteSheetState => ({
+const restoreRequest: WriteRequest = { operation: 'restore', backupId: 'bkp_1' }
+
+const committed = (plan: WritePlan, request: WriteRequest = restoreRequest): WriteSheetState => ({
   kind: 'committed',
-  request: { operation: 'restore', backupId: 'bkp_1' },
+  request,
   plan,
   scanGeneration: 1,
   pruned: 0,
@@ -216,5 +218,99 @@ describe('the committed restore', () => {
     expect(wrapper.get('[data-testid="write-sheet-title"]').text()).toBe('Restored as Managed')
     expect(wrapper.get('[data-testid="committed-scan-disagrees"]').text()).toContain('found this Installation Broken')
     expect(wrapper.find('[data-testid="committed-rescan"]').exists()).toBe(false)
+  })
+})
+
+describe('the write ceremony', () => {
+  it('draws every install journal step and marks the current one', async () => {
+    const { wrapper, store } = mountWriteSheet({
+      kind: 'running',
+      request: { operation: 'install', agentId: 'claude-code' },
+      planId: 'plan_1',
+      plan: installPlan(),
+      scanGeneration: 0,
+    })
+    mounted.push(wrapper)
+
+    store.ingestWriteProgress({ planId: 'plan_1', operation: 'install', state: 'swapped' })
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.findAll('[data-testid="write-step"]').map((step) => step.text())).toEqual([
+      'Preparing',
+      'Backing up',
+      'Writing files',
+      'Moving into place',
+      'Verifying',
+    ])
+    expect(wrapper.get('[data-testid="write-step"][data-current="true"]').text()).toContain('Moving into place')
+  })
+
+  it('draws every remove journal step and marks the current one', async () => {
+    const { wrapper, store } = mountWriteSheet({
+      kind: 'running',
+      request: {
+        operation: 'remove',
+        installation: { agentId: 'claude-code', sourceId: 'skills-native', resourceName: 'deploy' },
+      },
+      planId: 'plan_2',
+      plan: removePlan(),
+      scanGeneration: 0,
+    })
+    mounted.push(wrapper)
+
+    store.ingestWriteProgress({ planId: 'plan_2', operation: 'remove', state: 'swapped' })
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.findAll('[data-testid="write-step"]').map((step) => step.text())).toEqual([
+      'Backing up',
+      'Moving aside',
+      'Verifying',
+    ])
+    expect(wrapper.get('[data-testid="write-step"][data-current="true"]').text()).toContain('Moving aside')
+  })
+})
+
+describe('the committed write’s verification', () => {
+  it('shows Verified with the truncated SHA-256 tree hash an install matched and reveals the full value', async () => {
+    const hash = `sha256:${'a'.repeat(64)}`
+    const wrapper = mountSheet(
+      committed(installPlan({ expectedSourceHash: hash }), { operation: 'install', agentId: 'claude-code' }),
+    )
+
+    const verified = wrapper.get('[data-testid="write-verified"]')
+    expect(verified.text()).toContain('Verified')
+    expect(wrapper.get('[data-testid="write-verified-hash"]').text()).toBe(`sha256:${'a'.repeat(12)}…`)
+    expect(verified.text()).toContain('The written tree matched')
+    expect(verified.text()).not.toContain(hash)
+
+    await wrapper.get('[data-testid="write-verified-reveal"]').trigger('click')
+
+    expect(wrapper.get('[data-testid="write-verified-hash"]').text()).toBe(hash)
+    expect(wrapper.get('[data-testid="write-verified-reveal"]').attributes('aria-expanded')).toBe('true')
+  })
+
+  it('shows Verified absence for a remove rather than the deleted tree’s hash', () => {
+    const wrapper = mountSheet(
+      committed(removePlan(), {
+        operation: 'remove',
+        installation: { agentId: 'claude-code', sourceId: 'skills-native', resourceName: 'deploy' },
+      }),
+    )
+
+    expect(wrapper.get('[data-testid="write-verified"]').text()).toContain('Verified')
+    expect(wrapper.get('[data-testid="write-verified-absence"]').text()).toBe(
+      'Target absent — nothing from this write remains.',
+    )
+    expect(wrapper.find('[data-testid="write-verified-hash"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="write-verified"]').text()).not.toContain('sha256:target')
+  })
+
+  it('shows the tree hash for a writing restore and absence for the undo of a create', () => {
+    const writing = mountSheet(committed(restorePlan()))
+    expect(writing.get('[data-testid="write-verified-hash"]').text()).toBe('sha256:backup')
+
+    const absent = mountSheet(committed(restorePlan({ restore: detail({ writesTarget: false, outcome: 'removed' }) })))
+    expect(absent.get('[data-testid="write-verified-absence"]').text()).toContain('nothing from this write remains')
+    expect(absent.find('[data-testid="write-verified-hash"]').exists()).toBe(false)
   })
 })

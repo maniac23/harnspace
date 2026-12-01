@@ -448,6 +448,73 @@ describe('the Skills split view', () => {
     expect(wrapper.find('[data-testid="skill-frontmatter"]').exists()).toBe(false)
   })
 
+  it('shows one source read by several agents as one Skill with several Installations', async () => {
+    const scan = baseScan()
+    const sharedPath = '~/.agents/skills/deploy'
+    scan.resources.push(
+      resource({
+        agentId: 'opencode',
+        sourceId: 'skills-shared',
+        name: 'deploy',
+        path: sharedPath,
+        description: 'Ship a release.',
+        files: [{ path: `${sharedPath}/SKILL.md`, size: 320 }],
+      }),
+    )
+    scan.installations = [
+      installation({
+        sourceId: 'skills-shared',
+        resourcePath: sharedPath,
+        resolvedPath: '/fixture/.agents/skills/deploy',
+      }),
+      installation({
+        agentId: 'opencode',
+        sourceId: 'skills-shared',
+        resourcePath: sharedPath,
+        resolvedPath: '/fixture/.agents/skills/deploy',
+      }),
+    ]
+
+    const { wrapper } = await mountSkills(scan, '/skills/deploy')
+
+    expect(wrapper.get('[data-testid="skill-detail-name"]').text()).toBe('deploy')
+    expect(wrapper.findAll('[data-testid="installation"]')).toHaveLength(2)
+    expect(wrapper.get('[data-testid="skill-installation-count"]').text()).toBe('2 installations')
+    expect(wrapper.get('[data-testid="skill-installed-in"]').text()).toBe('2 agents')
+  })
+
+  it('names the copy that takes precedence on a shadowed Installation card', async () => {
+    const scan = baseScan()
+    scan.resources.push(
+      resource({
+        agentId: 'codex',
+        sourceId: 'skills-native',
+        path: '~/.agents/skills/deploy',
+        files: [{ path: '~/.agents/skills/deploy/SKILL.md', size: 320 }],
+      }),
+    )
+    scan.installations.push(
+      installation({
+        agentId: 'codex',
+        sourceId: 'skills-native',
+        resourcePath: '~/.agents/skills/deploy',
+        resolvedPath: '/fixture/.agents/skills/deploy',
+      }),
+      installation({
+        agentId: 'codex',
+        sourceId: 'skills-compat-claude',
+        role: 'compat',
+        shadowedBy: 'skills-native',
+      }),
+    )
+
+    const { wrapper } = await mountSkills(scan, '/skills/deploy')
+
+    expect(wrapper.get('[data-testid="installation-caption-shadowed"]').text()).toContain(
+      'the copy at ~/.agents/skills/deploy takes precedence',
+    )
+  })
+
   it('keeps Remove on the Installation card and Install on the skill menu', async () => {
     const { wrapper } = await mountSkills(baseScan(), '/skills/deploy')
 

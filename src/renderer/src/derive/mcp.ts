@@ -25,6 +25,7 @@ import {
 } from '../../../shared/scan'
 import { agentDisplayName } from './agents'
 import { problemCopy } from './problem-copy'
+import { precedencePathOf } from './shadowed'
 
 /**
  * The MCP section's own derivation (`docs/product/mcp-ux.md`): one row per
@@ -35,7 +36,8 @@ import { problemCopy } from './problem-copy'
  * A row is a name, not a server: no identity is persisted, and the display
  * spelling is the first agent's in registry order (`docs/architecture/mcp.md`).
  * An entry the agent would skip is a live row with a Broken cell; a shadowed
- * copy is not drawn, because it is not the entry its agent loads.
+ * copy does not become a second row, because it is not the entry its agent
+ * loads, but its drill-down panel names the copy that takes precedence.
  */
 
 export type McpPresence = 'present' | 'absent' | 'unknown'
@@ -116,6 +118,14 @@ export interface McpField {
   readonly isMasked: boolean
 }
 
+export interface McpShadowedCopy {
+  /** The source that loses precedence. */
+  readonly sourceId: string
+  readonly path: HomePath
+  /** The path of the copy that takes precedence, when the scan holds it. */
+  readonly precedencePath?: HomePath
+}
+
 export interface McpEntryView {
   readonly agentId: AgentId
   readonly agentName: string
@@ -131,6 +141,8 @@ export interface McpEntryView {
   readonly fields: readonly McpField[]
   /** The normalised entry as JSON, fixed field order, masked values intact. */
   readonly snippet: string
+  /** Same-agent copies this entry hides; they have no panel or action of their own. */
+  readonly shadowedCopies: readonly McpShadowedCopy[]
 }
 
 export interface McpDetail {
@@ -402,8 +414,9 @@ const fieldsOf = (entry: McpServerEntry, labels: McpFieldLabels): McpField[] =>
 
 /**
  * One name's drill-down: the same non-shadowed Installations the row counts, in
- * registry order. An absent agent has nothing to show and a shadowed copy is not
- * the entry its agent loads, so neither gets a panel.
+ * registry order. An absent agent has nothing to show, so it gets no panel; a
+ * shadowed copy belongs to the panel that hides it and is named there, because
+ * the copy is real on disk even though the read-only screen cannot act on it.
  */
 export const deriveMcpDetail = (
   scan: ScanResult | null,
@@ -412,15 +425,27 @@ export const deriveMcpDetail = (
 ): McpDetail | undefined => {
   if (scan === null) return undefined
 
-  const installations = scan.installations
-    .filter(
-      (installation) =>
-        installation.kind === 'mcp' &&
-        installation.shadowedBy === undefined &&
-        normaliseResourceName(installation.name) === key,
-    )
+  const matching = scan.installations.filter(
+    (installation) => installation.kind === 'mcp' && normaliseResourceName(installation.name) === key,
+  )
+  const installations = matching
+    .filter((installation) => installation.shadowedBy === undefined)
     .sort((left, right) => agentRank(left.agentId) - agentRank(right.agentId))
   if (installations.length === 0) return undefined
+
+  const shadowedCopiesOf = (installation: Installation): McpShadowedCopy[] =>
+    matching
+      .filter(
+        (candidate) => candidate.agentId === installation.agentId && candidate.shadowedBy === installation.sourceId,
+      )
+      .map((candidate) => {
+        const precedencePath = precedencePathOf(candidate, matching)
+        return {
+          sourceId: candidate.sourceId,
+          path: candidate.resourcePath,
+          ...(precedencePath === undefined ? {} : { precedencePath }),
+        }
+      })
 
   const resources = mcpResources(scan)
   const entries: McpEntryView[] = []
@@ -446,6 +471,7 @@ export const deriveMcpDetail = (
       ...(installation.problem === undefined ? {} : { problem: installation.problem }),
       fields: fieldsOf(entry, labelsFor(adapters, installation.agentId, installation.sourceId)),
       snippet: mcpSnippetJson(entry),
+      shadowedCopies: shadowedCopiesOf(installation),
     })
   }
 

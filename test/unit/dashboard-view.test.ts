@@ -386,11 +386,14 @@ describe('the Dashboard', () => {
     const notices = wrapper.findAll('[data-testid="dashboard-recovery-notice"]')
 
     expect(notices.map((notice) => notice.attributes('data-action'))).toEqual(['unresolved', 'failed', 'committed'])
-    expect(notices.map((notice) => notice.text())).toEqual([
+    expect(notices.map((notice) => notice.text().replace(/\s+/g, ' ').trim())).toEqual([
       'An interrupted write could not be rolled back. Its backup is kept; open Backups to restore it. Open Backups',
       'An interrupted write was found. Agent Hub restored the previous state from its backup.',
-      'An interrupted write was found. Agent Hub finished it; the files were already verified.',
+      'An interrupted write was found. Agent Hub finished it; the files were already verified. Verified',
     ])
+    expect(notices[2]?.find('[data-testid="dashboard-recovery-verified"]').exists()).toBe(true)
+    expect(notices[0]?.find('[data-testid="dashboard-recovery-verified"]').exists()).toBe(false)
+    expect(notices[1]?.find('[data-testid="dashboard-recovery-verified"]').exists()).toBe(false)
   })
 
   it('renders no recovery notice on a clean launch', async () => {

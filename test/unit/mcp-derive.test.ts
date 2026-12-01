@@ -389,6 +389,45 @@ describe('the MCP drill-down', () => {
     expect(panel?.isBroken).toBe(true)
   })
 
+  it('names a same-agent shadowed copy on the panel that hides it', () => {
+    const scan = scanOf({
+      resources: [
+        resource({
+          agentId: 'opencode',
+          sourceId: 'mcp-native-jsonc',
+          path: '~/.config/opencode/opencode.jsonc',
+          mcp: entry({ command: 'current' }),
+        }),
+      ],
+      installations: [
+        installation({
+          agentId: 'opencode',
+          sourceId: 'mcp-native-jsonc',
+          resourcePath: '~/.config/opencode/opencode.jsonc',
+          resolvedPath: '/fixture/.config/opencode/opencode.jsonc',
+        }),
+        installation({
+          agentId: 'opencode',
+          sourceId: 'mcp-native-legacy-json',
+          resourcePath: '~/.config/opencode/opencode.json',
+          resolvedPath: '/fixture/.config/opencode/opencode.json',
+          shadowedBy: 'mcp-native-jsonc',
+        }),
+      ],
+    })
+
+    const detail = deriveMcpDetail(scan, 'github', adapters)
+
+    expect(detail?.entries).toHaveLength(1)
+    expect(detail?.entries[0]?.shadowedCopies).toEqual([
+      {
+        sourceId: 'mcp-native-legacy-json',
+        path: '~/.config/opencode/opencode.json',
+        precedencePath: '~/.config/opencode/opencode.jsonc',
+      },
+    ])
+  })
+
   it('has no detail for a name no agent holds, and no panel for a shadowed copy', () => {
     expect(deriveMcpDetail(scanOf({}), 'missing', adapters)).toBeUndefined()
 

@@ -21,6 +21,42 @@ export const writeSheetState = (overrides: Partial<AppState> = {}): AppState => 
   ...overrides,
 })
 
+export const installPlan = (overrides: Partial<WritePlan> = {}): WritePlan => ({
+  kind: 'install',
+  agentId: 'claude-code',
+  sourceId: 'skills-native',
+  resourceName: 'deploy',
+  targetPath: '/fixture/.claude/skills/deploy',
+  sourcePath: '/fixture/src/deploy',
+  entries: [],
+  fileCount: 2,
+  totalBytes: 400,
+  targetStatus: 'absent',
+  otherReaders: [],
+  conflicts: [],
+  warnings: [],
+  expectedSourceHash: 'sha256:written',
+  ...overrides,
+})
+
+export const removePlan = (overrides: Partial<WritePlan> = {}): WritePlan => ({
+  kind: 'remove',
+  agentId: 'claude-code',
+  sourceId: 'skills-native',
+  resourceName: 'deploy',
+  targetPath: '/fixture/.claude/skills/deploy',
+  entries: [],
+  fileCount: 2,
+  totalBytes: 400,
+  targetStatus: 'managed',
+  otherReaders: [],
+  conflicts: [],
+  warnings: [],
+  expectedTargetHash: 'sha256:target',
+  backupId: 'bkp_1',
+  ...overrides,
+})
+
 export const restorePlan = (overrides: Partial<WritePlan> = {}): WritePlan => ({
   kind: 'restore',
   agentId: 'opencode',

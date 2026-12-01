@@ -61,7 +61,7 @@ A row is a card: a square neutral glyph tile; the bundle's name in `base-medium`
 - **The icon and the text are the link; Reveal is its sibling.** A link cannot contain a second control. The link opens the detail; the `Reveal` button opens the bundle's folder in Finder and never changes the route.
 - **There is no chevron.** The row is the destination, and a chevron beside a second action would suggest two ways in.
 - **A status chip appears only when something is wrong.** Detected is the ordinary state and shows no chip; Broken shows `Broken` with the warning triangle. Drifted cannot arise for a plugin, because no managed baseline exists for a kind Agent Hub never writes. Healthy is not a plugin status and is never drawn.
-- **A Shadowed bundle is a row with a caption.** `Not loaded — a later source holds this name` sits under the name. It keeps its status and stays revealable: the cache really holds it, and its path is real.
+- **A Shadowed bundle is a row with a caption.** `Not loaded — the copy at <path> takes precedence` sits under the name when the scan holds the source that takes precedence; otherwise the caption falls back to `Not loaded — a later source holds this name`. It keeps its status and stays revealable: the cache really holds it, and its path is real.
 - **The description is what the search also searches**, so it belongs in the row. A bundle with no description shows no description line — no placeholder, no dash.
 - **Long descriptions clamp in the row and wrap whole in the detail.** The row keeps a stable height; the detail never truncates what the user opened it to read.
 - **Long names truncate with an ellipsis and keep the chip.** Names are not ours to shorten, so the row never abbreviates one.
@@ -83,7 +83,7 @@ A row is a card: a square neutral glyph tile; the bundle's name in `base-medium`
 
 Order, top to bottom:
 
-1. **Header** — a large neutral glyph tile; the name at `title-1`; the version in `small`/subtle when the manifest has one; a Broken chip at the top right; and the Shadowed caption when the copy is not loaded. Then the description at `body`/muted, wrapped to a readable measure.
+1. **Header** — a large neutral glyph tile; the name at `title-1`; the version in `small`/subtle when the manifest has one; a Broken chip at the top right; and, when the copy is not loaded, the `Not loaded — the copy at <path> takes precedence` caption (or the generic `a later source holds this name` when the scan does not hold that source). Then the description at `body`/muted, wrapped to a readable measure.
 2. **Contents** — filled chips for the non-zero kinds, or the one sentence that explains why there are no counts. The detail spells the absence out where the row abbreviated it.
 3. **A hairline**, then a Broken notice when the manifest could not be read: the problem's message in a left-bordered block, above the details. The chip says something is wrong; this says what.
 4. **Plugin details** — a two-column block: `Source` (the agent's mark and name), `Path` (the whole path in `mono`, with a Reveal icon button beside it), `Last modified`, and `Version` when the manifest has one. The version is the same fact as the header's meta line; the block is where a reader looks for fields.
@@ -93,13 +93,13 @@ Order, top to bottom:
 - **No `⋯` menu.** Reveal is the one action and it is on the pane; a menu with one item would hide it.
 - **No install, remove, enable or disable.** The read-only fact is stated in the section's sentence, not through disabled-looking controls.
 - **`Source` is the agent's mark and name, not the source id.** The real app draws the vendored trademark; the prototype stands in one Lucide glyph per agent. A mark is measured by its ink, never recoloured, and carries the agent's name in its accessible label ([`icons.md`](../design/icons.md)).
-- **The path is never in the URL.** A path in a route is an invitation to deep-link to something that has moved; the route names the bundle, and the path row names the copy.
+- **The path is never in the URL.** A path in a route is an invitation to deep-link to something that has moved; the route names the bundle, the path row names the copy, and a `source` query distinguishes two same-name copies from different sources.
 - **`Last modified` is the newest file time in the bundle**, not the folder's own mtime, which does not move when a nested file changes. The renderer formats the scan's ISO value; it does not invent a relative time ([ADR-0015](../adr/0015-plugin-detail-reads-the-bundle.md)).
 - **The preview is a projection, not the file's bytes.** The scan carries the manifest's name, version and description, never the manifest text. The `plugin.json` tab is those three fields rendered as JSON; it is not a claim to show every key the file holds. Carrying the file itself would put a manifest into every state push, and [`diagnostics.md`](../architecture/diagnostics.md) already refuses to log one.
 - **The preview is raw, never rendered.** There is no Markdown renderer for content the app does not trust, and a plugin's manifest is written for an agent, not for this screen.
 - **An empty bundle is not a broken one.** `noop` has a readable manifest and zero contents: the chips become `Nothing inside — no skills, commands, subagents, hooks or MCP servers.` and the manifest still previews. A Broken bundle says `Contents unknown — the manifest could not be read.` and has no preview. A summary-only source says `Contents not read — this agent's plugins have no bundle manifest.` and has no preview either.
 - **A summary-only detail still has a path and a Reveal.** OpenCode's JS/TS modules are resources with a name and a location; the detail says so rather than showing empty fields.
-- **A selected Shadowed copy reads its own detail**, with the caption that it is not loaded. It is still a bundle on disk, and Reveal still opens it.
+- **A selected Shadowed copy reads its own detail**, with the caption naming the copy that takes precedence (or the generic caption when the scan does not hold that source). It is still a bundle on disk, and Reveal still opens it.
 - **Long descriptions wrap whole.** The detail is the place the row's clamp is lifted; a description that runs past the fold scrolls with the pane.
 
 ## States
@@ -188,7 +188,7 @@ The browse half lives in `test/unit/plugins-view.test.ts` once the split ships; 
 - The count beside the title is the scan's row count, including a Shadowed row, and does not change with the filter.
 - A row's chip appears for Broken and for nothing else; a Detected bundle has no chip, and no plugin ever reads `Healthy`.
 - `noop`, `store` and `notifier.ts` produce three different contents sentences, and only `noop` previews a manifest.
-- A Shadowed row stays in the list, keeps its status, and its detail says it is not loaded.
+- A Shadowed row stays in the list, keeps its status, names the copy that takes precedence, and its detail says which copy is not loaded.
 - A description long enough to clamp in the row wraps whole in the detail.
 - Reveal is a button beside the row link, does not navigate, and names the bundle's own path.
 - The preview tab resets to `Overview` when a different bundle is selected.

@@ -173,7 +173,7 @@ No field-level diff is computed: no "args differ", no "2 env keys only in Claude
 
 A row is a name, not a server: [`scope.md`](../product/scope.md) settles that entries are compared by trimmed, case-normalised name and that no identity is persisted, and [`discovery.md`](discovery.md) owns the normalisation itself.
 
-- **At most one entry per agent per row.** OpenCode declares four sources and Copilot two, so one agent can name the same server twice; the higher-precedence source wins and the loser is recorded as shadowed and is not drawn. There is nothing to remove on a read-only kind, so a second column for it would only confuse.
+- **At most one entry per agent per row.** OpenCode declares four sources and Copilot two, so one agent can name the same server twice; the higher-precedence source wins and the loser is recorded as shadowed. It does not get a cell or a panel of its own — there is nothing to remove on a read-only kind — but the panel that hides it names it and both paths.
 - **Three presence states, not two.** Present, absent, and unknown — unknown being an agent whose MCP kind is `unavailable`, `unreadable` or `partial`, where "no entry" would be a claim the app cannot make.
 - **Unmatched entries stand alone**, and a row whose only entry is `Broken` still appears, with the problem attached.
 
@@ -208,4 +208,4 @@ Against a fixture home, `HOME` overridden (`AGENT_HUB_HOME`; [ADR-0007](../adr/0
 - a schema test asserts no `string` can appear where a `McpValue` is expected, so nothing unmasked can cross the bridge;
 - Copy as JSON produces a one-entry map, two-space indented, newline-terminated, with `<hidden>` for every masked value and references verbatim;
 - a zero-byte config file and a whitespace-only one each yield no entries and no problem, while a truncated file yields `kind-unavailable` with `parse-error` — the same fixture, one character apart;
-- two sources naming one server produce one entry per agent, the higher-precedence source's, and a shadowed record.
+- two sources naming one server produce one entry per agent, the higher-precedence source's, and a shadowed record; the drill-down names the hidden copy with both paths.
