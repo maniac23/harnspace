@@ -161,7 +161,7 @@ Two layers, in this order.
 - **The console mirror is development-only**, for every level, in main only. The renderer never writes a file and never gets a second transport; it reports through `ipc.md`'s channel.
 - **No level setting and no environment override.** `AGENT_HUB_LOG_LEVEL` is not read in a packaged app — a debug switch that survives packaging is the same mistake production ignoring `ELECTRON_RENDERER_URL` already avoids.
 - **At most 20 `scan-problem` lines per scan**, then one `scan-problems-truncated` with the omitted count. The real count still reaches `scan-complete` and the snapshot, so only the per-problem detail is dropped. Without the cap, one unreadable external tree is thousands of lines and a rotation per scan.
-- **Suppression is reported once.** `ipc.md`'s rate limiter (100 reports per kind per window per 10 seconds) writes a single `diagnostic-suppressed {kind, count}` when it next accepts a report for that kind, so a violation storm fills no file.
+- **Suppression is reported once.** `ipc.md`'s rate limiter (100 reports per kind per window per 10 seconds) writes a single `diagnostic-suppressed {kind, count}` when it next accepts a report for that kind, so a violation storm fills no file. A window starts at that kind's first report and rolls over on the next report after ten seconds; there is no timer.
 
 ## Rotation and retention
 
@@ -235,7 +235,7 @@ Written when application code exists; #13 owns when.
 3. **Paths** — a home path becomes `~/…` with its name; a path outside the home becomes `<outside-home>` plus its role with no basename; no line contains the home root.
 4. **Rotation** — a file at the cap rotates, three files are kept, the fourth is deleted, a failed rename keeps appending, and a write failure changes no operation's outcome.
 5. **Unclean shutdown** — a tail whose newest `session-start` has no `session-end` yields exactly one `unclean-shutdown`; a clean pair yields none; a tail with neither yields none.
-6. **Suppression** — 101 reports in 10 seconds write one `diagnostic-suppressed` with the count and nothing further for that kind.
+6. **Suppression** — 101 reports of one kind in one 10-second window write 100 lines; the 101st is dropped, and the next report that kind accepts after the window writes exactly one `diagnostic-suppressed` with the count and nothing further for the dropped window.
 7. **Snapshot** — it contains an injected secret nowhere, includes no `committed` journal row, trims to 512 KB at a line boundary, and resolves `internal` when the clipboard rejects.
 8. **Sink isolation** — the diagnostics module imports only `node:fs`, `node:path` and its own types; no `net`, `http`, `https`, `dns` or `shell`.
 9. **Refused composition** — a handler throwing the composer's error resolves `internal` and writes exactly one `state-invalid` carrying the same path strings `invalid-request` writes, with no `handler-error`; any other throw writes one `handler-error` and no `state-invalid`.

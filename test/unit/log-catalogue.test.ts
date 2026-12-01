@@ -22,10 +22,6 @@ const DEFERRED_EVENTS = [
   'journal-recovery',
   'plan-stale',
   'backup-pruned',
-  'contract-violation',
-  'csp-violation',
-  'renderer-error',
-  'diagnostic-suppressed',
 ] as const
 
 const documentedEvents = (): Map<string, LogLevel> => {

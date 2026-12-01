@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 
 import { codexDescriptor } from '../../src/main/adapters/codex/descriptor'
+import type { DiagnosticRecord } from '../../src/shared/diagnostics'
 import type { AppState } from '../../src/shared/ipc/state'
 import type { Installation } from '../../src/shared/scan'
 import { useAppStateStore } from '../../src/renderer/src/stores/app-state'
@@ -61,7 +62,10 @@ const withInstallations = (revision: number, installations: Installation[]): App
 describe('the renderer store', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
-    vi.spyOn(console, 'error').mockImplementation(() => {})
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
   })
 
   it('applies a push whose revision is greater', () => {
@@ -83,13 +87,19 @@ describe('the renderer store', () => {
 
   it('reports a contract violation and leaves the store untouched', () => {
     const store = useAppStateStore()
+    const report = vi.fn<(record: DiagnosticRecord) => void>()
+    vi.stubGlobal('agentHub', { diagnostics: { report } })
     store.ingest(stateAt(1))
 
     expect(store.ingest({ revision: 2, appVersion: '1.2.3' })).toBe(false)
     expect(store.state).toEqual(stateAt(1))
-    expect(console.error).toHaveBeenCalledWith(
-      expect.stringContaining('app:state-changed'),
-      expect.arrayContaining([expect.objectContaining({ path: 'settings' })]),
+    expect(report).toHaveBeenCalledTimes(1)
+    expect(report).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: 'contract-violation',
+        channel: 'app:state-changed',
+        issues: expect.arrayContaining([expect.objectContaining({ path: 'settings' })]),
+      }),
     )
   })
 
@@ -160,6 +170,7 @@ describe('the renderer store', () => {
   it('subscribes once, reads the boot state, then follows pushes', async () => {
     const store = useAppStateStore()
     const listeners: ((state: AppState) => void)[] = []
+    const report = vi.fn<(record: DiagnosticRecord) => void>()
     let stateReads = 0
 
     vi.stubGlobal('agentHub', {
@@ -170,6 +181,7 @@ describe('the renderer store', () => {
         },
       },
       settings: { set: async () => ({ ok: true, data: null }) },
+      diagnostics: { report },
       onStateChanged: (listener: (state: AppState) => void) => {
         listeners.push(listener)
         return () => {}
@@ -186,16 +198,17 @@ describe('the renderer store', () => {
     expect(stateReads).toBe(1)
     expect(listeners).toHaveLength(1)
     expect(store.state?.revision).toBe(2)
-    expect(console.error).not.toHaveBeenCalled()
-    vi.unstubAllGlobals()
+    expect(report).not.toHaveBeenCalled()
   })
 
   it('refuses a malformed boot reply, reports it, and leaves the store empty', async () => {
     const store = useAppStateStore()
+    const report = vi.fn<(record: DiagnosticRecord) => void>()
 
     vi.stubGlobal('agentHub', {
       app: { state: async () => ({ ok: true, data: { revision: 2, appVersion: '1.2.3' } }) },
       settings: { set: async () => ({ ok: true, data: null }) },
+      diagnostics: { report },
       onStateChanged: () => () => {},
       onScanProgress: () => () => {},
       onWriteProgress: () => () => {},
@@ -204,18 +217,19 @@ describe('the renderer store', () => {
     await store.start()
 
     expect(store.state).toBeNull()
-    expect(console.error).toHaveBeenCalledWith(
-      expect.stringContaining('app:state'),
-      expect.arrayContaining([expect.objectContaining({ path: 'settings' })]),
+    expect(report).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: 'contract-violation',
+        channel: 'app:state',
+        issues: expect.arrayContaining([expect.objectContaining({ path: 'settings' })]),
+      }),
     )
-    vi.unstubAllGlobals()
   })
 })
 
 describe('the renderer store’s write progress', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
-    vi.spyOn(console, 'error').mockImplementation(() => {})
   })
 
   afterEach(() => {
@@ -245,12 +259,17 @@ describe('the renderer store’s write progress', () => {
 
   it('refuses a malformed event and reports it', () => {
     const store = useAppStateStore()
+    const report = vi.fn<(record: DiagnosticRecord) => void>()
+    vi.stubGlobal('agentHub', { diagnostics: { report } })
 
     expect(store.ingestWriteProgress({ planId: 'plan_1', operation: 'install', state: 'halfway' })).toBe(false)
     expect(store.writeProgress).toBeNull()
-    expect(console.error).toHaveBeenCalledWith(
-      expect.stringContaining('writes:progress'),
-      expect.arrayContaining([expect.objectContaining({ path: 'state' })]),
+    expect(report).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: 'contract-violation',
+        channel: 'writes:progress',
+        issues: expect.arrayContaining([expect.objectContaining({ path: 'state' })]),
+      }),
     )
   })
 })
@@ -258,7 +277,6 @@ describe('the renderer store’s write progress', () => {
 describe('the renderer store’s scan progress', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
-    vi.spyOn(console, 'error').mockImplementation(() => {})
   })
 
   afterEach(() => {
@@ -306,12 +324,17 @@ describe('the renderer store’s scan progress', () => {
 
   it('refuses malformed progress and reports it', () => {
     const store = useAppStateStore()
+    const report = vi.fn<(record: DiagnosticRecord) => void>()
+    vi.stubGlobal('agentHub', { diagnostics: { report } })
 
     expect(store.ingestProgress({ generation: 2, agentId: 'codex' })).toBe(false)
     expect(store.scanProgress).toBeNull()
-    expect(console.error).toHaveBeenCalledWith(
-      expect.stringContaining('scan:progress'),
-      expect.arrayContaining([expect.objectContaining({ path: 'sourceId' })]),
+    expect(report).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: 'contract-violation',
+        channel: 'scan:progress',
+        issues: expect.arrayContaining([expect.objectContaining({ path: 'sourceId' })]),
+      }),
     )
   })
 

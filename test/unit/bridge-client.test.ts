@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
   cancelScan,
@@ -9,6 +9,7 @@ import {
   writeSettings,
 } from '../../src/renderer/src/bridge/client'
 import type { Bridge } from '../../src/shared/ipc/bridge'
+import type { DiagnosticRecord } from '../../src/shared/diagnostics'
 import type { AppState } from '../../src/shared/ipc/state'
 
 const state: AppState = {
@@ -37,16 +38,13 @@ const bridgeWith = (overrides: Record<string, unknown> = {}): Bridge =>
     },
     settings: { set: async () => ({ ok: true, data: null }) },
     system: { reveal: async () => ({ ok: true, data: null }) },
+    diagnostics: { report: () => {} },
     onStateChanged: () => () => {},
     onScanProgress: () => () => {},
     ...overrides,
   }) as unknown as Bridge
 
 describe('the renderer’s bridge client', () => {
-  beforeEach(() => {
-    vi.spyOn(console, 'error').mockImplementation(() => {})
-  })
-
   afterEach(() => {
     vi.unstubAllGlobals()
   })
@@ -58,12 +56,19 @@ describe('the renderer’s bridge client', () => {
   })
 
   it('reports a contract violation and returns it when the response does not parse', async () => {
-    vi.stubGlobal('agentHub', bridgeWith({ app: { state: async () => ({ ok: true, data: { revision: 'zero' } }) } }))
+    const report = vi.fn<(record: DiagnosticRecord) => void>()
+    vi.stubGlobal(
+      'agentHub',
+      bridgeWith({ app: { state: async () => ({ ok: true, data: { revision: 'zero' } }) }, diagnostics: { report } }),
+    )
 
     await expect(readAppState()).resolves.toEqual({ ok: false, error: { code: 'contract-violation' } })
-    expect(console.error).toHaveBeenCalledWith(
-      expect.stringContaining('app:state'),
-      expect.arrayContaining([expect.objectContaining({ path: 'revision' })]),
+    expect(report).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: 'contract-violation',
+        channel: 'app:state',
+        issues: expect.arrayContaining([expect.objectContaining({ path: 'revision' })]),
+      }),
     )
   })
 
@@ -73,18 +78,23 @@ describe('the renderer’s bridge client', () => {
     await expect(readAppState()).resolves.toEqual({ ok: false, error: { code: 'conflict' } })
   })
 
-  it('resolves internal and reports it when the call rejects, so nothing reaches the store', async () => {
-    vi.stubGlobal('agentHub', bridgeWith({ app: { state: () => Promise.reject(new Error('no handler')) } }))
+  it('resolves internal and reports a renderer error when the call rejects, so nothing reaches the store', async () => {
+    const report = vi.fn<(record: DiagnosticRecord) => void>()
+    vi.stubGlobal(
+      'agentHub',
+      bridgeWith({ app: { state: () => Promise.reject(new Error('no handler')) }, diagnostics: { report } }),
+    )
 
     await expect(readAppState()).resolves.toEqual({ ok: false, error: { code: 'internal' } })
-    expect(console.error).toHaveBeenCalledWith(expect.stringContaining('no handler'))
+    expect(report).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'renderer-error', message: expect.stringContaining('no handler') }),
+    )
   })
 
   it('resolves internal when the bridge was never exposed', async () => {
     vi.stubGlobal('agentHub', undefined)
 
     await expect(readAppState()).resolves.toEqual({ ok: false, error: { code: 'internal' } })
-    expect(console.error).toHaveBeenCalledWith(expect.stringContaining('not exposed'))
   })
 
   it('sends a Reveal as an identity and parses its null success', async () => {

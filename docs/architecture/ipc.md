@@ -336,6 +336,7 @@ type DiagnosticRecord =
 
 - **Structured, never a pre-formatted line**, so [`diagnostics.md`](diagnostics.md) can change the format without touching the renderer.
 - **Guarded and dropped silently** when the sender is not trusted: an `on`-style message cannot return a code.
+- **Parsed strictly before it is written.** The payload is the closed `DiagnosticRecord` union in `src/shared/`, so a report whose `kind` is outside the four is `invalid-request` and never names a log event.
 - **Rate-limited in main** — a fixed budget per kind per window, 100 reports per 10 seconds, with the suppressed count logged once. A violation storm must not fill a log file.
 - **The sink, format, redaction and retention are [`diagnostics.md`](diagnostics.md)'s.** The obligation to report is [`renderer-host.md`](renderer-host.md)'s; the transport is this document's.
 
@@ -368,12 +369,14 @@ src/shared/ipc/state.ts          // AppState, Settings, InstallationRef
 src/shared/ipc/events.ts         // ScanProgress and the advisory event shapes
 src/shared/ipc/derive.ts         // group, method, arguments and reply derived from one channel
 src/shared/ipc/bridge.ts         // the Bridge type, computed from the registry
+src/shared/diagnostics.ts        // DiagnosticRecord and its closed union schema
 src/shared/scan.ts               // ScanResult and its counts-bearing entities
 src/shared/write.ts              // WritePlan, preview outcome, write outcome and progress
 src/preload/bridge.ts            // the frozen object, built by walking the invoke list
 src/preload/index.ts             // the three subscriptions, wired to ipcRenderer
 src/main/ipc/guard.ts            // the trusted-sender check
 src/main/ipc/registry.ts         // guard → parse → wrap → handle; one path for every channel
+src/main/ipc/diagnostics-report.ts // the one fire-and-forget channel, guarded and rate-limited
 src/main/ipc/channels.ts         // registration per contract row, and the state push
 src/main/ipc/handlers/<group>.ts
 src/main/composition.ts          // settings, state source, handlers and the invoker; the launch's only entry
@@ -397,7 +400,7 @@ src/renderer/src/stores/app-state.ts // the one read model
 
 Written when application code exists; #13 owns when.
 
-1. **Registry completeness** — every bridge function has a channel, a request schema, a success schema and a handler; no handler names a channel outside the registry; every name matches `domain:verb` and its group prefix.
+1. **Registry completeness** — every invoke bridge function has a channel, a request schema, a success schema and a handler; the one report direction has a channel and a record schema but no reply; no handler names a channel outside the registry; every name matches `domain:verb` and its group prefix.
 2. **Nothing rejects** — for every channel, a malformed request resolves `{ ok: false }`; a handler that throws yields `internal` with no stack on the wire.
 3. **Strictness** — a request carrying an unknown key is `invalid-request`, and a request missing a required key never reaches a handler.
 4. **Guard first** — an invoke from a non-allowlisted frame returns `untrusted-sender` and touches no disk; a report from one is dropped and logged.

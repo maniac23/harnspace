@@ -8,8 +8,7 @@ import type { AppState, InstallationRef, RevealTarget, SettingsPatch } from '../
 import type { PreviewInstallInput, PreviewOutcome, WriteOutcome } from '../../../shared/write'
 import type { McpCopyRequest } from '../../../shared/mcp'
 import { issuesOf, reportBridgeFailure, reportContractViolation } from '../diagnostics/report'
-
-const bridgeOf = (): Bridge | undefined => (globalThis as { agentHub?: Bridge }).agentHub
+import { bridgeOf } from './global'
 
 /**
  * One path for every call: invoke, never reject, parse the response through the

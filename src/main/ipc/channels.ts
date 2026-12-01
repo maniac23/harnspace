@@ -4,6 +4,8 @@ import type { ScanProgress } from '../../shared/ipc/events'
 import type { AppState } from '../../shared/ipc/state'
 import type { WriteProgress } from '../../shared/write'
 import { eventChannels, invokeChannels, type EventChannel } from '../../shared/ipc/names'
+import type { LogSink } from '../diagnostics/log'
+import { registerDiagnosticReports } from './diagnostics-report'
 import { checkTrustedSender, guardEventOf } from './guard'
 import type { Invoker } from './registry'
 
@@ -19,6 +21,7 @@ export const isRegisteredWindow = (id: number): boolean => windows.has(id)
 export interface RegisterChannelsOptions {
   readonly ipcMain: IpcMain
   readonly invoker: Invoker
+  readonly log: LogSink
   readonly allowedOrigins: readonly string[]
 }
 
@@ -30,6 +33,14 @@ export const registerChannels = (options: RegisterChannelsOptions): void => {
       return options.invoker.invoke(channel, request, sender)
     })
   }
+
+  // The one fire-and-forget direction: no reply, and the same guard first.
+  registerDiagnosticReports({
+    ipcMain: options.ipcMain,
+    log: options.log,
+    allowedOrigins: options.allowedOrigins,
+    isRegisteredWindow,
+  })
 }
 
 /** One send per registered window; nothing ever reaches `webContents.getAllWebContents()`. */

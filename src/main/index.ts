@@ -169,6 +169,7 @@ const startApplication = (paths: AppPaths, log: LogSink): void => {
   registerChannels({
     ipcMain,
     invoker: composition.invoker,
+    log,
     allowedOrigins: devUrl === undefined ? [RENDERER_ORIGIN] : [new URL(devUrl).origin, RENDERER_ORIGIN],
   })
 

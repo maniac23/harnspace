@@ -1,4 +1,5 @@
 import type { AgentId } from '../../shared/agents'
+import type { DiagnosticKind } from '../../shared/diagnostics'
 import type { ScanFailureCode } from '../../shared/ipc/state'
 import type { InstallationStatus, ResourceKind } from '../../shared/scan'
 
@@ -66,6 +67,17 @@ export interface EventFields {
     readonly message: string
     readonly stack?: string
   }
+  'contract-violation': { readonly channel: string; readonly issues: readonly string[] }
+  'csp-violation': {
+    readonly directive: string
+    readonly blockedURI: string
+    readonly sourceFile?: string
+    readonly line?: number
+    readonly column?: number
+    readonly disposition: string
+  }
+  'renderer-error': { readonly name: string; readonly message: string; readonly stack?: string }
+  'diagnostic-suppressed': { readonly kind: DiagnosticKind; readonly count: number }
   'unhandled-rejection': { readonly message: string }
   'renderer-gone': { readonly reason: string; readonly exitCode: number }
   'did-fail-load': {
@@ -97,6 +109,10 @@ export const EVENT_LEVELS: Readonly<Record<LogEventName, LogLevel>> = {
   'invalid-request': 'warn',
   'state-invalid': 'error',
   'handler-error': 'error',
+  'contract-violation': 'error',
+  'csp-violation': 'error',
+  'renderer-error': 'error',
+  'diagnostic-suppressed': 'warn',
   'unhandled-rejection': 'error',
   'renderer-gone': 'error',
   'did-fail-load': 'error',

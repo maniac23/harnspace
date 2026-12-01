@@ -1,7 +1,7 @@
 import type { Bridge } from '../shared/ipc/bridge'
 import type { Result } from '../shared/ipc/envelope'
 import type { ScanProgress } from '../shared/ipc/events'
-import { eventChannels, invokeChannels } from '../shared/ipc/names'
+import { eventChannels, invokeChannels, reportChannels } from '../shared/ipc/names'
 import type { AppState } from '../shared/ipc/state'
 import type { WriteProgress } from '../shared/write'
 
@@ -9,13 +9,17 @@ import type { WriteProgress } from '../shared/write'
  * The transport is `ipcRenderer`, injected so the surface and the fan-out can
  * be tested without Electron. `ipcRenderer.invoke` is the untyped end of the
  * wire: it cannot know the request or reply types the registry promises.
+ * `send` is the fire-and-forget direction: no reply, no envelope.
  */
 export interface BridgeTransport {
   invoke(channel: string, request?: unknown): Promise<Result<unknown>>
+  send(channel: string, payload: unknown): void
   on(channel: string, listener: (payload: unknown) => void): void
 }
 
 type Member = (request?: unknown) => Promise<Result<unknown>>
+type ReportMember = (payload: unknown) => void
+type GroupMember = Member | ReportMember
 type Unsubscribe = () => void
 
 /** `'settings:set'` splits into its group and its verb; `domain:verb` is the naming rule. */
@@ -53,12 +57,26 @@ export const createBridge = (transport: BridgeTransport): Bridge => {
   const subscribeToScanProgress = fanOut<ScanProgress>(transport, eventChannels['scan:progress'])
   const subscribeToWriteProgress = fanOut<WriteProgress>(transport, eventChannels['writes:progress'])
 
-  const groups = new Map<string, Record<string, Member>>()
-  for (const channel of invokeChannels) {
+  const groups = new Map<string, Record<string, GroupMember>>()
+  const members: readonly (readonly [string, GroupMember])[] = [
+    ...invokeChannels.map((channel): readonly [string, GroupMember] => [
+      channel,
+      (request?: unknown) => transport.invoke(channel, request),
+    ]),
+    // The report direction has no reply, so its member forwards and returns
+    // nothing. It joins the same walk as the invoke channels: a listed channel
+    // cannot be forgotten here.
+    ...reportChannels.map((channel): readonly [string, GroupMember] => [
+      channel,
+      (payload?: unknown) => transport.send(channel, payload),
+    ]),
+  ]
+
+  for (const [channel, member] of members) {
     const [group, method] = splitChannel(channel)
-    const members = groups.get(group) ?? {}
-    members[method] = (request?: unknown) => transport.invoke(channel, request)
-    groups.set(group, members)
+    const groupMembers = groups.get(group) ?? {}
+    groupMembers[method] = member
+    groups.set(group, groupMembers)
   }
 
   const frozenGroups = Object.fromEntries([...groups].map(([group, members]) => [group, Object.freeze(members)]))

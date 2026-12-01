@@ -4,7 +4,7 @@ import { createBridge, type BridgeTransport } from '../../src/preload/bridge'
 import type { Bridge } from '../../src/shared/ipc/bridge'
 import { channelContracts } from '../../src/shared/ipc/channels'
 import type { Result } from '../../src/shared/ipc/envelope'
-import { eventChannels, invokeChannels, type InvokeChannel } from '../../src/shared/ipc/names'
+import { eventChannels, invokeChannels, reportChannels, type InvokeChannel } from '../../src/shared/ipc/names'
 import type { AppState } from '../../src/shared/ipc/state'
 
 const state: AppState = {
@@ -22,11 +22,19 @@ const state: AppState = {
 
 const transport = (
   reply: Result<unknown> = { ok: true, data: null },
-): BridgeTransport & { readonly listeners: Map<string, (payload: unknown) => void> } => {
+): BridgeTransport & {
+  readonly listeners: Map<string, (payload: unknown) => void>
+  readonly sent: Map<string, unknown>
+} => {
   const listeners = new Map<string, (payload: unknown) => void>()
+  const sent = new Map<string, unknown>()
   return {
     listeners,
+    sent,
     invoke: vi.fn(async () => reply),
+    send: vi.fn((channel: string, payload: unknown) => {
+      sent.set(channel, payload)
+    }),
     on: vi.fn((channel: string, listener: (payload: unknown) => void) => {
       listeners.set(channel, listener)
     }),
@@ -101,7 +109,7 @@ describe('the exposed bridge', () => {
 
   it('exposes no member without a channel behind it, and freezes each group and the root', () => {
     const bridge = createBridge(transport())
-    const listed = new Set<string>(invokeChannels)
+    const listed = new Set<string>([...invokeChannels, ...reportChannels])
     const tableGroups = new Set(invokeChannels.map((channel) => splitName(channel)[0]))
 
     for (const [group, value] of Object.entries(bridge)) {
@@ -163,6 +171,15 @@ describe('the exposed bridge', () => {
     fake.listeners.get(eventChannels['writes:progress'])?.(progress)
 
     expect(listener).toHaveBeenCalledWith(progress)
+  })
+
+  it('sends a diagnostic report as a message and returns nothing', () => {
+    const fake = transport()
+    const bridge = createBridge(fake)
+    const record = { kind: 'unhandled-rejection' as const, message: 'boom' }
+
+    expect(bridge.diagnostics.report(record)).toBeUndefined()
+    expect(fake.send).toHaveBeenCalledWith('diagnostics:report', record)
   })
 
   it('stops calling a listener once it unsubscribes', () => {

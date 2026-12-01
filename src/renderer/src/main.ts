@@ -4,6 +4,7 @@ import { createWebHistory } from 'vue-router'
 
 import type { Theme } from '../../shared/ipc/state'
 import App from './App.vue'
+import { installDiagnosticListeners } from './diagnostics/listeners'
 import { createAppRouter } from './router'
 import { useAppStateStore } from './stores/app-state'
 import './styles/app.css'
@@ -23,11 +24,9 @@ const applyTheme = (theme: Theme): void => {
 }
 
 // The policy is observed rather than reported: an offline app has nowhere to
-// send a report. #45 routes this to the log sink; until then it is an error in
-// the console, which is where a violation would be looked for.
-document.addEventListener('securitypolicyviolation', (event) => {
-  console.error(`content security policy violation: ${event.violatedDirective} ${event.blockedURI}`)
-})
+// send a report. Every violation, error and unhandled rejection goes through
+// the one `diagnostics:report` channel, which main guards and rate-limits.
+installDiagnosticListeners(window)
 
 const app = createApp(App).use(createPinia()).use(createAppRouter(createWebHistory()))
 

@@ -90,7 +90,7 @@ frame-ancestors 'none'
 Two rules sit outside the string:
 
 - **No `'unsafe-eval'`, ever.** It also means no runtime template compilation: every template is compiled by the SFC pipeline.
-- **No `report-uri`.** An offline app has nowhere to send a report, so the policy is observed instead: the renderer listens for `securitypolicyviolation` and logs each one as an error. The sink, format, redaction and retention are [`diagnostics.md`](diagnostics.md)'s; the obligation to report is this document's.
+- **No `report-uri`.** An offline app has nowhere to send a report, so the policy is observed instead: the renderer listens for `securitypolicyviolation` and sends each one as a `csp-violation` record over `diagnostics:report` ([`ipc.md`](ipc.md)). The sink, format, redaction and retention are [`diagnostics.md`](diagnostics.md)'s; the obligation to report is this document's.
 
 Development adds exactly two sources, for Vite and nothing else: `style-src 'unsafe-inline'` because the dev server injects CSS as `<style>` tags, and `connect-src ws://localhost:*` for the HMR socket. The dev policy is otherwise identical, so a violation in development is a violation in production.
 
@@ -209,3 +209,4 @@ Written when application code exists; #13 owns when.
 3. **Packaged load** — one Playwright `_electron` test that the built app reaches `/dashboard` from inside `app.asar` over `app://`. This is the only environment where rule 5's asar read and the scheme registration can be wrong.
 4. **Derived links resolve** — every href the renderer's derive layer emits matches a path in this table or a pending entry in `src/renderer/src/routes.ts`. A dead link fails a test instead of waiting for a review opinion.
 5. **Navigation column** — a mounted test asserts the six links, their order and the current section on every section route, and that Setup and NotFound render without it. The packaged boot suite proves Tab reaches the column and Enter opens each section.
+6. **Violation report** — a synthetic `securitypolicyviolation` event yields exactly one `csp-violation` record over `diagnostics:report`, carrying the directive, blocked URI, source, line, column and disposition, and no page URL.

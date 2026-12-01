@@ -1,4 +1,4 @@
-import type { IpcMainInvokeEvent } from 'electron'
+import type { IpcMainEvent, IpcMainInvokeEvent } from 'electron'
 
 export interface SenderFacts {
   readonly isTrusted: boolean
@@ -48,8 +48,8 @@ export const checkTrustedSender = (
   return { isTrusted, origin, senderId }
 }
 
-/** Electron's invoke event is structurally wider than `GuardEvent`. */
-export const guardEventOf = (event: IpcMainInvokeEvent): GuardEvent => {
+/** Electron's invoke and message events are both structurally wider than `GuardEvent`. */
+export const guardEventOf = (event: IpcMainInvokeEvent | IpcMainEvent): GuardEvent => {
   const frame = event.senderFrame
   const mainFrame = event.sender.mainFrame
   return {

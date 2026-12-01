@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { Bridge } from '../../src/shared/ipc/bridge'
+import type { DiagnosticRecord } from '../../src/shared/diagnostics'
 import type { RequestOf, SuccessOf } from '../../src/shared/ipc/channels'
 import type { GroupOf, MethodOf, SplitChannel } from '../../src/shared/ipc/derive'
 import type { Result } from '../../src/shared/ipc/envelope'
@@ -64,6 +65,13 @@ type BridgeGroupKeys = Exclude<keyof Bridge, `on${string}`>
 
 const isGroupSetDerived: Assert<Equal<BridgeGroupKeys, TableGroupSet>> = true
 
+/** The fire-and-forget member is not derived: it takes a record and returns nothing. */
+const isReportADiagnosticRecord: Assert<
+  Equal<Parameters<Bridge['diagnostics']['report']>, [record: DiagnosticRecord]>
+> = true
+
+const isReportFireAndForget: Assert<Equal<ReturnType<Bridge['diagnostics']['report']>, void>> = true
+
 describe('the bridge type', () => {
   it('derives every channel’s arguments and reply from its schema pair', () => {
     expect(isEveryChannelArgTupleDerived).toBe(true)
@@ -78,5 +86,10 @@ describe('the bridge type', () => {
 
   it('derives the bridge’s group set from the table', () => {
     expect(isGroupSetDerived).toBe(true)
+  })
+
+  it('types the report member as a fire-and-forget record', () => {
+    expect(isReportADiagnosticRecord).toBe(true)
+    expect(isReportFireAndForget).toBe(true)
   })
 })

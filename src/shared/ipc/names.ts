@@ -33,5 +33,13 @@ export const eventChannels = {
 
 export type EventChannel = (typeof eventChannels)[keyof typeof eventChannels]
 
-/** Both directions, for the one consumer that names a channel without knowing its direction. */
-export type IpcChannel = InvokeChannel | EventChannel
+/**
+ * Renderer → main, fire-and-forget: no reply, therefore no schema pair. Main
+ * parses the payload with the shared record schema before the sink sees it.
+ */
+export const reportChannels = ['diagnostics:report'] as const
+
+export type ReportChannel = (typeof reportChannels)[number]
+
+/** Every direction, for the one consumer that names a channel without knowing its direction. */
+export type IpcChannel = InvokeChannel | EventChannel | ReportChannel
