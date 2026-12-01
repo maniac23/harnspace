@@ -13,6 +13,7 @@ import type { AdapterDescriptor } from '../../../shared/adapters/types'
 export const opencodeDescriptor: AdapterDescriptor = {
   agentId: 'opencode',
   displayName: 'OpenCode',
+  verification: { status: 'verified' },
   rootPath: ['~/.config/opencode'],
   capabilities: {
     skill: 'read+write',

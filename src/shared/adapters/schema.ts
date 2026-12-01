@@ -10,6 +10,11 @@ import { CAPABILITY_READ, SKILL_LAYOUTS, SOURCE_FORMATS, SOURCE_SHAPES } from '.
  * (`adapters.md`).
  */
 
+const AdapterVerificationSchema = z.union([
+  z.object({ status: z.literal('verified') }).strict(),
+  z.object({ status: z.literal('unverified'), note: z.string().min(1) }).strict(),
+])
+
 const CapabilitiesSchema = z
   .object({
     skill: z.enum(CAPABILITY_READ),
@@ -136,6 +141,7 @@ export const AdapterDescriptorSchema = z
   .object({
     agentId: z.enum(AGENT_IDS),
     displayName: z.string().min(1),
+    verification: AdapterVerificationSchema,
     rootPath: z.array(HomePathSchema).min(1).readonly(),
     capabilities: CapabilitiesSchema,
     sources: z.array(SourceDescriptorSchema).readonly(),

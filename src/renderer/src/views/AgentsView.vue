@@ -107,11 +107,57 @@
                     <CircleHelp v-if="display === 'unknown'" :size="14" :stroke-width="1.5" aria-hidden="true" />
                     {{ AGENT_AVAILABILITY_LABELS[display] }}
                   </Pill>
+                  <!-- Verified is the silent default; only an unverified adapter
+                       carries a label, so Cursor never reads as a proven peer. -->
+                  <Pill
+                    v-if="agent.verification.status === 'unverified'"
+                    variant="neutral"
+                    size="md"
+                    data-testid="agent-verification"
+                    :data-verification="agent.verification.status"
+                  >
+                    {{ AGENT_VERIFICATION_LABELS[agent.verification.status] }}
+                  </Pill>
                 </div>
               </div>
             </header>
 
+            <p
+              v-if="agentVerificationNote(agent.verification) !== undefined"
+              class="text-caption text-ink-muted"
+              data-testid="agent-verification-note"
+            >
+              {{ agentVerificationNote(agent.verification) }}
+            </p>
+
             <div class="flex flex-col gap-3">
+              <!-- The capability matrix states, per kind, what Agent Hub may do,
+                   including a kind the adapter does not read. -->
+              <dl
+                class="grid grid-cols-3 gap-px overflow-hidden rounded-md border border-border bg-border"
+                data-testid="agent-capability-matrix"
+              >
+                <div
+                  v-for="kind in RESOURCE_KINDS"
+                  :key="kind"
+                  class="flex flex-col gap-0.5 bg-surface px-3 py-2"
+                  :data-kind="kind"
+                  :data-capability="agent.capabilities[kind]"
+                >
+                  <dt class="text-caption text-ink-subtle">{{ RESOURCE_KIND_PLURALS[kind] }}</dt>
+                  <dd class="text-small text-ink">{{ AGENT_CAPABILITY_LABELS[agent.capabilities[kind]] }}</dd>
+                </div>
+              </dl>
+
+              <!-- The read-only skills sentence sits with the matrix, where the
+                   install target and Remove absences it explains are stated. -->
+              <p
+                v-if="readOnlySkillReason(agent) !== undefined"
+                class="text-caption text-ink-subtle"
+                data-testid="agent-install-capability"
+              >
+                {{ readOnlySkillReason(agent) }}
+              </p>
               <section
                 v-for="group in agent.groups"
                 :key="group.kind"
@@ -135,15 +181,14 @@
                   <StatusLabel v-if="group.broken !== undefined" tone="broken" icon="warning">
                     {{ group.broken.count }} Broken
                   </StatusLabel>
-                  <span class="ml-auto text-caption text-ink-subtle">
-                    Agent Hub may:
-                    <span class="text-ink">{{ AGENT_CAPABILITY_LABELS[group.capability] }}</span>
-                  </span>
                 </div>
 
-                <!-- Read-only is a capability, not a disability: the reason sits at
-                     full strength here and the paths and Reveal below stay ordinary. -->
-                <p v-if="group.readOnlyReason !== undefined" class="mt-1 text-caption text-ink-subtle">
+                <!-- Read-only plugins and MCP stay explained in place; the
+                     skills sentence is above, with the install/Remove absences. -->
+                <p
+                  v-if="group.kind !== 'skill' && group.readOnlyReason !== undefined"
+                  class="mt-1 text-caption text-ink-subtle"
+                >
                   {{ group.readOnlyReason }}
                 </p>
 
@@ -224,6 +269,7 @@ import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 
 import type { AgentId } from '../../../shared/agents'
+import { RESOURCE_KINDS } from '../../../shared/scan'
 import { revealInFinder } from '../bridge/client'
 import AgentMark from '../components/AgentMark/AgentMark.vue'
 import RevealButton from '../components/RevealButton/RevealButton.vue'
@@ -243,10 +289,13 @@ import {
   type AgentSourcePath,
   agentDisplayName,
   agentDisplayStateOf,
+  agentVerificationNote,
   AGENT_AVAILABILITY_LABELS,
   AGENT_CAPABILITY_LABELS,
+  AGENT_VERIFICATION_LABELS,
   selectedAgentRootFolders,
 } from '../derive/agents'
+import { RESOURCE_KIND_PLURALS } from '../derive/resource-kinds'
 import { SHIPPED_ROUTE_PATHS } from '../routes'
 import { useAppStateStore } from '../stores/app-state'
 
@@ -353,6 +402,9 @@ const progressLabel = computed(() => {
 })
 
 const isUnknownCount = (agent: AgentRow): boolean => agent.isAvailable === null
+
+const readOnlySkillReason = (agent: AgentRow): string | undefined =>
+  agent.groups.find((group) => group.kind === 'skill')?.readOnlyReason
 
 const countText = (agent: AgentRow, group: AgentKindGroup): string =>
   isUnknownCount(agent) ? '—' : String(group.count)

@@ -10,6 +10,17 @@ import type { HomePath, ParsedResource, Problem, ResourceKind, SourceRole } from
 export const CAPABILITY_READ = ['none', 'read', 'read+write'] as const
 
 export type SkillCapability = (typeof CAPABILITY_READ)[number]
+
+/**
+ * Whether what an adapter reads has been confirmed against the real agent.
+ * Closed on purpose: `unverified` is a fact the UI states, not a synonym for
+ * "beta". The variant carries the note, so an unverified adapter cannot exist
+ * without saying what is unproven, and proving the read path changes this one
+ * field (`adapters.md`).
+ */
+export type AdapterVerification =
+  { readonly status: 'verified' } | { readonly status: 'unverified'; readonly note: string }
+
 export type ReadCapability = 'none' | 'read'
 export type PluginDetail = 'full' | 'summary'
 export type McpView = 'snippet' | 'none'
@@ -62,6 +73,8 @@ export interface SourceDescriptor {
 export interface AdapterDescriptor {
   readonly agentId: AgentId
   readonly displayName: string
+  /** Whether the adapter's read path is proven against the real agent. */
+  readonly verification: AdapterVerification
   readonly rootPath: readonly HomePath[]
   readonly capabilities: Capabilities
   readonly sources: readonly SourceDescriptor[]

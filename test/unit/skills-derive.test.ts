@@ -17,6 +17,7 @@ import {
 const codexDescriptor: AdapterDescriptor = {
   agentId: 'codex',
   displayName: 'Codex',
+  verification: { status: 'verified' },
   rootPath: ['~/.codex'],
   capabilities: { skill: 'read', plugin: 'none', mcp: 'none' },
   sources: [

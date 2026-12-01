@@ -9,6 +9,7 @@ import type { AdapterDescriptor } from '../../../shared/adapters/types'
 export const copilotVscodeDescriptor: AdapterDescriptor = {
   agentId: 'copilot-vscode',
   displayName: 'Copilot in VS Code',
+  verification: { status: 'verified' },
   rootPath: ['~/.copilot', '~/Library/Application Support/Code'],
   capabilities: {
     skill: 'read',

@@ -66,6 +66,20 @@ were found` are four different facts. Showing `0` without the notice makes absen
   state's live folder probe; the label distinguishes `Not selected`, `Not scanned yet`,
   `Available` and `Not available`. `null` means the state carried no fact, never that a scan has
   not observed the agent. Selection and scan coverage never rewrite the availability fact.
+- **Verification sits beside availability.** A `verified` adapter carries no label, because
+  verified is the default and a badge on every card would be noise; an `unverified` adapter
+  carries an `Unverified` pill and the descriptor's note saying what is unproven. Cursor is the
+  only unverified adapter today: its loaded-skill list and a real `~/.cursor/mcp.json` have not
+  been observed, so the screen must not present it as a proven peer of the other four.
+- **Every card states its capability matrix.** Three entries — skills, plugins, MCP — each with
+  the descriptor's `AGENT_CAPABILITY_LABELS` value (`Not read`, `Read only`, `Read and write`).
+  The matrix is compact and above the per-kind sections; no screen may compute a capability from
+  an agent id or a path.
+- **Read-only is explained where the read-only action is missing.** A read-only kind keeps its
+  paths and `Reveal` and adds the reason in place. For skills the reason names both
+  consequences: the agent is absent from install targets, and its Installation cards have no
+  `Remove…` option. That explanation lives on the card beside the matrix, not only in a
+  Settings notice.
 - **Every descriptor path is listed**, including paths for an agent the scan has never
   observed, with its role (`native` or `compat`) and its own `Reveal`. The screen is where a
   user learns what the app will read before trusting it.
@@ -137,6 +151,10 @@ Dashboard's own rendering is `test/unit/dashboard-view.test.ts`.
   carried no live fact for — never `Not available` and never a `none-available` notice.
 - Changing the selection does not rewrite the counts of an agent the last scan observed.
 - A deselected agent keeps its card, its paths and its last counts, and reads `Not selected`.
+- A verified adapter shows no unverified label, and Cursor shows `Unverified` with the note naming
+  its unobserved loaded-skill list and `~/.cursor/mcp.json`.
+- Every card's matrix states the descriptor's capability for skills, plugins and MCP, and a
+  read-only skills row says the agent is absent from install targets and has no `Remove…` option.
 - The sidebar footer's freshness line advances while the window is open, with no new push.
 - A failed pass leaves the last counts visible, mounts one shell banner with `Rescan`, and the
   next successful push clears the banner without a route change.

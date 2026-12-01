@@ -293,6 +293,17 @@ describe('the Agents surface', () => {
     ])
   })
 
+  it('carries the descriptor verification fact, and Cursor says what is unproven', () => {
+    const claude = surfaceOf(null, adapters, ['claude-code']).agents.find((agent) => agent.agentId === 'claude-code')
+    expect(claude?.verification).toEqual({ status: 'verified' })
+
+    const cursor = surfaceOf(null, [cursorDescriptor], ['cursor']).agents[0]
+    expect(cursor?.verification).toEqual({
+      status: 'unverified',
+      note: expect.stringContaining('~/.cursor/mcp.json'),
+    })
+  })
+
   it('reports the descriptor capability for every kind', () => {
     const claude = surfaceOf(null, adapters, ['claude-code']).agents.find((agent) => agent.agentId === 'claude-code')
     expect(claude?.groups.map((group) => [group.kind, group.capability])).toEqual([
@@ -311,7 +322,7 @@ describe('the Agents surface', () => {
 
   it('explains a read-only kind without making it look disabled', () => {
     expect(agentReadOnlyReason('Cursor', 'skill')).toBe(
-      'Read-only: Agent Hub has no write path for Cursor’s skills, so it lists them and never changes them.',
+      'Read-only: Agent Hub has no write path for Cursor’s skills. It lists them and never changes them, so Cursor is absent from install targets and its Installation cards have no Remove… option.',
     )
     expect(agentReadOnlyReason('Claude Code', 'plugin')).toContain('no write path for plugins')
     expect(agentReadOnlyReason('Claude Code', 'mcp')).toContain('no write path for MCP')

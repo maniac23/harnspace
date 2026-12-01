@@ -105,25 +105,65 @@ describe('the Agents screen', () => {
     expect(opencode.get('[data-testid="agent-count-skill"]').text()).toBe('—')
   })
 
-  it('shows the capability per kind and explains a read-only kind in place', async () => {
+  it('states every kind’s capability in a matrix and explains a read-only kind in place', async () => {
     const { wrapper } = await mountAgents(appState(scanOf()))
 
+    for (const card of wrapper.findAll('[data-testid="agent-row"]')) {
+      const matrix = card.get('[data-testid="agent-capability-matrix"]')
+      expect(matrix.findAll('[data-kind]')).toHaveLength(3)
+    }
+
+    const claudeMatrix = wrapper.get('[data-agent-id="claude-code"] [data-testid="agent-capability-matrix"]')
+    expect(claudeMatrix.get('[data-kind="skill"]').attributes('data-capability')).toBe('read+write')
+    expect(claudeMatrix.get('[data-kind="skill"]').text()).toContain('Read and write')
+    expect(claudeMatrix.get('[data-kind="plugin"]').attributes('data-capability')).toBe('read')
+    expect(claudeMatrix.get('[data-kind="plugin"]').text()).toContain('Read only')
+    expect(claudeMatrix.get('[data-kind="mcp"]').text()).toContain('Read only')
+
     const claudeSkill = wrapper.get('[data-agent-id="claude-code"] [data-testid="agent-kind-skill"]')
-    expect(claudeSkill.text()).toContain('Agent Hub may: Read and write')
     expect(claudeSkill.text()).not.toContain('Read-only:')
 
     const claudePlugin = wrapper.get('[data-agent-id="claude-code"] [data-testid="agent-kind-plugin"]')
-    expect(claudePlugin.text()).toContain('Agent Hub may: Read only')
     expect(claudePlugin.text()).toContain('no write path for plugins')
 
     const claudeMcp = wrapper.get('[data-agent-id="claude-code"] [data-testid="agent-kind-mcp"]')
-    expect(claudeMcp.text()).toContain('Agent Hub may: Read only')
     expect(claudeMcp.text()).toContain('no write path for MCP')
 
+    const cursorMatrix = wrapper.get('[data-agent-id="cursor"] [data-testid="agent-capability-matrix"]')
+    expect(cursorMatrix.get('[data-kind="skill"]').attributes('data-capability')).toBe('read')
+
+    const installCapability = wrapper.get('[data-agent-id="cursor"] [data-testid="agent-install-capability"]')
+    expect(installCapability.text()).toContain('no write path for Cursor’s skills')
+    expect(installCapability.text()).toContain('absent from install targets')
+    expect(installCapability.text()).toContain('no Remove… option')
+
     const cursorSkill = wrapper.get('[data-agent-id="cursor"] [data-testid="agent-kind-skill"]')
-    expect(cursorSkill.text()).toContain('Agent Hub may: Read only')
-    expect(cursorSkill.text()).toContain('no write path for Cursor’s skills')
     expect(cursorSkill.find('[data-testid="agent-reveal"]').exists()).toBe(true)
+  })
+
+  it('marks Cursor unverified with what is unproven, and leaves verified agents unlabelled', async () => {
+    const { wrapper } = await mountAgents(
+      appState(
+        scanOf({
+          agents: [
+            observation('claude-code'),
+            observation('codex'),
+            observation('opencode'),
+            { ...observation('cursor'), available: false },
+          ],
+        }),
+      ),
+    )
+
+    const cursor = wrapper.get('[data-agent-id="cursor"]')
+    expect(cursor.get('[data-testid="agent-availability"]').text()).toBe('Not available')
+    expect(cursor.get('[data-testid="agent-verification"]').text()).toBe('Unverified')
+    expect(cursor.get('[data-testid="agent-verification"]').attributes('data-verification')).toBe('unverified')
+    expect(cursor.get('[data-testid="agent-verification-note"]').text()).toContain('~/.cursor/mcp.json')
+
+    const claude = wrapper.get('[data-agent-id="claude-code"]')
+    expect(claude.find('[data-testid="agent-verification"]').exists()).toBe(false)
+    expect(claude.find('[data-testid="agent-verification-note"]').exists()).toBe(false)
   })
 
   it('lists compatibility sources beside the native one with their roles', async () => {

@@ -39,6 +39,7 @@ type HomePath = `~/${string}`
 type AdapterDescriptor = {
   agentId: AgentId
   displayName: string
+  verification: { status: 'verified' } | { status: 'unverified'; note: string }
   rootPath: readonly HomePath[]
   capabilities: Capabilities
   sources: readonly SourceDescriptor[]
@@ -59,7 +60,7 @@ type SourceDescriptor = {
 }
 ```
 
-Nine rules make this shape load-bearing:
+Ten rules make this shape load-bearing:
 
 1. **Data only.** No functions, dates or class instances; the descriptor survives `structuredClone` and a round trip over IPC unchanged.
 2. **Home-relative always.** No absolute path appears in a descriptor. The main process resolves `~` against the home root of the scan, which tests override, so no test can reach a real agent directory.
@@ -70,6 +71,7 @@ Nine rules make this shape load-bearing:
 7. **No schema version.** Descriptors ship inside the app; there is no third party to negotiate with. A consumer that needs a version is a sign that third-party adapters have arrived, which is out of scope.
 8. **Absence is silent.** A source that does not exist produces neither an Installation nor a problem. An inferred path that turns out to be wrong costs one line of data, not an error state.
 9. **A source is a location the user writes to.** Packs an agent syncs from its own catalogue (`~/.cursor/skills-cursor`, `~/.codex/skills`) are inventory that agent owns, not Sources; a bundle is visible as a Plugin, never as its contents ([ADR-0009](../adr/0009-vendor-managed-packs-are-not-sources.md)).
+10. **Verification is a closed fact, not a quality score.** `{ status: 'verified' }` means the adapter's read path has been confirmed against the real agent; `{ status: 'unverified', note }` means it has not, and the note names what is unproven. Cursor is the only unverified adapter until the release-gate round-trip observes its loaded-skill list and a real `~/.cursor/mcp.json`. Setup and Agents render the fact beside availability, and only `unverified` carries a label, so a verified adapter never looks provisional. The note lives in the `unverified` variant, so an unverified descriptor cannot exist without saying what it does not know; proving the read path replaces that one field.
 
 The descriptor is validated with Zod when the registry module is imported, invariants included. A malformed descriptor is a programming error, so it fails loudly rather than degrading at runtime.
 
@@ -245,7 +247,7 @@ Read from the descriptor; the sources are what the codecs actually open.
 | `claude-code` (`~/.claude`)                                             | **read+write** · native `~/.claude/skills` (`skill-dir`)                                                              | read / **full** · `~/.claude/plugins`, depth 1, `.claude-plugin/plugin.json` ¹     | read / snippet · `~/.claude.json` → `mcpServers` ⁶                                                                             |
 | `codex` (`~/.codex`)                                                    | **read+write** · native `~/.agents/skills` (`skill-dir`)                                                              | read / **full** · `~/.codex/plugins/cache`, depth 3, `.codex-plugin/plugin.json` ³ | read / snippet · `~/.codex/config.toml` → `mcp_servers`                                                                        |
 | `opencode` (`~/.config/opencode`)                                       | **read+write** · native `~/.config/opencode/skills` (`flat-or-nested`); compat `~/.claude/skills`, `~/.agents/skills` | read / **summary** · `~/.config/opencode/plugins` plus the `plugins` array ⁷       | read / snippet · `~/.config/opencode/opencode.json` then `opencode.jsonc` → `mcp.servers`, plus the deprecated `mcp` shape ⁵ ⁹ |
-| `cursor` (`~/.cursor`)                                                  | read · native `~/.cursor/skills`; compat `~/.agents/skills`, `~/.claude/skills` ⁸                                     | read / full · `~/.cursor/plugins/local`, depth 1, `plugin.json` ¹                  | read / snippet · `~/.cursor/mcp.json` → `mcpServers`                                                                           |
+| `cursor` (`~/.cursor`)                                                  | read · native `~/.cursor/skills`; compat `~/.agents/skills`, `~/.claude/skills` ⁸ ¹⁰                                  | read / full · `~/.cursor/plugins/local`, depth 1, `plugin.json` ¹                  | read / snippet · `~/.cursor/mcp.json` → `mcpServers`                                                                           |
 | `copilot-vscode` (`~/.copilot`, `~/Library/Application Support/Code` ⁴) | read · native `~/.copilot/skills`; compat `~/.claude/skills`, `~/.agents/skills`                                      | read / full · `~/.copilot/installed-plugins`, depth 2, `plugin.json`               | read / snippet · `~/.copilot/mcp-config.json` → `mcpServers`; `~/Library/Application Support/Code/User/mcp.json` → `servers` ⁴ |
 
 Footnotes — the places where the matrix is thinner than it looks, each naming what it was inferred from:
@@ -259,6 +261,7 @@ Footnotes — the places where the matrix is thinner than it looks, each naming 
 7. **OpenCode plugins:** modules are JavaScript/TypeScript, not bundles, so `pluginDetail` is `summary` — name and location only, no version or description.
 8. **Cursor skills precedence:** the order between Cursor's native directory and its two compatibility directories is undocumented (research line 44). The listed order is a guess, and it only decides which duplicate is shown first — resolution is #4's. `~/.codex/skills` is _not_ in the list even though Cursor reads it: it holds Codex's vendor-synced pack, and reading it for Cursor alone would inventory a cache the agent that owns it does not treat as a user source ([ADR-0009](../adr/0009-vendor-managed-packs-are-not-sources.md)).
 9. **OpenCode MCP:** two shapes live in one file. `mcp.servers` is current; `mcp` is deprecated but still parsed, and its entries carry `enabled` where the current shape carries `disabled`. That is four sources — legacy before current, `opencode.json` before `opencode.jsonc` — so a current entry outranks a deprecated one of the same name and neither shape has to guess at the other's polarity.
+10. **Cursor verification:** Cursor is `unverified` because its own loaded-skill list and a real `~/.cursor/mcp.json` have not been observed, and the compatibility order in footnote 8 is a guess. The descriptor's `verification.note` says so, Setup and Agents show it beside availability, and its rows are reads to be confirmed rather than facts proven against the agent. The other four descriptors are `verified`; a verified adapter carries no label and no note.
 
 Every path here was verified 2026-11-10 and must be re-verified at implementation. Because paths are data and absence is legal, a wrong path is a one-line correction and never a crash — which is the whole return on the source model.
 
@@ -274,6 +277,8 @@ Unit tests run against a fixture home, with `HOME` overridden (`AGENT_HUB_HOME`;
 - a Codex plugin cache laid out as `<marketplace>/<plugin>/<version>/.codex-plugin/plugin.json` yields one plugin per version directory, found at depth 3, and a plugin without that manifest is Broken rather than absent;
 - a readable plugin bundle reports its own folder counts, its MCP declarations and the newest file time; an absent `skills/` counts zero, a manifest that cannot be read yields no `bundle` at all, and an OpenCode module carries none;
 - every capability in the matrix has a matching hook, and every hook has a matching capability;
+- Cursor is the only `unverified` descriptor and carries a note; every other descriptor is `verified` with no note; the schema rejects `unverified` without a note and `verified` with one;
+- Setup and Agents render the `Unverified` label and its note for Cursor and no unverified label for a verified adapter, and every Agents card states the descriptor's capability for skills, plugins and MCP;
 - a resource-broken problem that names an MCP `entry` makes only that Installation Broken; its siblings in the same config file stay Detected;
 - the affordance function agrees with the matrix for all five agents, so a disabled control can never come from anywhere else.
 

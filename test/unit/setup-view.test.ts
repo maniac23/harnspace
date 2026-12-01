@@ -146,6 +146,28 @@ describe('Setup', () => {
     expect(copilot.get('[data-testid="setup-agent-availability"]').text()).toBe('Not available')
   })
 
+  it('marks Cursor unverified in both agent lists and leaves verified agents unlabelled', async () => {
+    const { wrapper: disclosure } = await mountSetup('/setup/1')
+    const cursor = disclosure.get('[data-agent-id="cursor"]')
+    expect(cursor.get('[data-testid="setup-agent-verification"]').text()).toBe('Unverified')
+    expect(cursor.get('[data-testid="setup-agent-verification"]').attributes('data-verification')).toBe('unverified')
+    expect(cursor.get('[data-testid="setup-agent-verification-note"]').text()).toContain('~/.cursor/mcp.json')
+
+    const claude = disclosure.get('[data-agent-id="claude-code"]')
+    expect(claude.find('[data-testid="setup-agent-verification"]').exists()).toBe(false)
+    expect(claude.find('[data-testid="setup-agent-verification-note"]').exists()).toBe(false)
+
+    const { wrapper: choices } = await mountSetup('/setup/2')
+    const cursorChoice = choices.get('[data-agent-id="cursor"]')
+    expect(cursorChoice.get('[data-testid="setup-agent-choice-verification"]').text()).toBe('Unverified')
+    expect(cursorChoice.get('[data-testid="setup-agent-choice-verification-note"]').text()).toContain(
+      '~/.cursor/mcp.json',
+    )
+
+    const claudeChoice = choices.get('[data-agent-id="claude-code"]')
+    expect(claudeChoice.find('[data-testid="setup-agent-choice-verification"]').exists()).toBe(false)
+  })
+
   it('shows live availability before any scan and checks only the available agents', async () => {
     const beforeScan = appState({
       scan: null,

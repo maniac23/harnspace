@@ -10,6 +10,7 @@ import type { AdapterDescriptor } from '../../../shared/adapters/types'
 export const claudeCodeDescriptor: AdapterDescriptor = {
   agentId: 'claude-code',
   displayName: 'Claude Code',
+  verification: { status: 'verified' },
   rootPath: ['~/.claude'],
   capabilities: {
     skill: 'read+write',

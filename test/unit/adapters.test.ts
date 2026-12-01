@@ -51,6 +51,36 @@ describe('the adapter descriptor', () => {
     }
   })
 
+  it('marks Cursor unverified with what is unproven, and only Cursor', () => {
+    const cursor = adapters.find((adapter) => adapter.descriptor.agentId === 'cursor')
+    expect(cursor?.descriptor.verification).toEqual({
+      status: 'unverified',
+      note: expect.stringContaining('~/.cursor/mcp.json'),
+    })
+
+    const others = adapters.filter((adapter) => adapter.descriptor.agentId !== 'cursor')
+    expect(others).toHaveLength(4)
+    expect(others.every((adapter) => adapter.descriptor.verification.status === 'verified')).toBe(true)
+  })
+
+  it('refuses an unverified descriptor that does not say what is unproven', () => {
+    const parsed = AdapterDescriptorSchema.safeParse({
+      ...descriptor(),
+      verification: { status: 'unverified' },
+    })
+
+    expect(parsed.success).toBe(false)
+  })
+
+  it('refuses a verified descriptor that carries an unproven note', () => {
+    const parsed = AdapterDescriptorSchema.safeParse({
+      ...descriptor(),
+      verification: { status: 'verified', note: 'This should not be here.' },
+    })
+
+    expect(parsed.success).toBe(false)
+  })
+
   it('refuses a capability with no source to read', () => {
     const value = descriptor()
     const parsed = AdapterDescriptorSchema.safeParse({

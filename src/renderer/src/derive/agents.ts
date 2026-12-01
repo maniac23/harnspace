@@ -1,4 +1,9 @@
-import type { AdapterDescriptor, Capabilities, SourceDescriptor } from '../../../shared/adapters/types'
+import type {
+  AdapterDescriptor,
+  AdapterVerification,
+  Capabilities,
+  SourceDescriptor,
+} from '../../../shared/adapters/types'
 import { AGENT_IDS, agentRank, type AgentId } from '../../../shared/agents'
 import type { AgentAvailability as AgentAvailabilityFact } from '../../../shared/ipc/state'
 import {
@@ -76,9 +81,13 @@ export interface AgentKindGroup {
 export interface AgentRow {
   readonly agentId: AgentId
   readonly name: string
+  /** Whether what this adapter reads has been confirmed against the real agent. */
+  readonly verification: AdapterVerification
   readonly isSelected: boolean
   /** `null` only when the state carried no live fact for this agent. */
   readonly isAvailable: boolean | null
+  /** Every kind's descriptor capability, including a kind with no sources. */
+  readonly capabilities: Readonly<Record<ResourceKind, AgentCapability>>
   readonly counts: Readonly<Record<ResourceKind, number>>
   readonly groups: readonly AgentKindGroup[]
 }
@@ -145,9 +154,20 @@ export const AGENT_CAPABILITY_LABELS: Readonly<Record<AgentCapability, string>> 
   'read+write': 'Read and write',
 }
 
+export type AgentVerificationStatus = AdapterVerification['status']
+
+export const AGENT_VERIFICATION_LABELS: Readonly<Record<AgentVerificationStatus, string>> = {
+  verified: 'Verified',
+  unverified: 'Unverified',
+}
+
+/** The note an unverified adapter carries; absent for a verified one. */
+export const agentVerificationNote = (verification: AdapterVerification): string | undefined =>
+  verification.status === 'unverified' ? verification.note : undefined
+
 const READ_ONLY_REASONS: Readonly<Record<ResourceKind, (agentName: string) => string>> = {
   skill: (agentName) =>
-    `Read-only: Agent Hub has no write path for ${agentName}’s skills, so it lists them and never changes them.`,
+    `Read-only: Agent Hub has no write path for ${agentName}’s skills. It lists them and never changes them, so ${agentName} is absent from install targets and its Installation cards have no Remove… option.`,
   plugin: () =>
     'Read-only: Agent Hub has no write path for plugins, so it lists these and never installs, removes or enables one.',
   mcp: () =>
@@ -323,8 +343,10 @@ export const deriveAgentsSurface = (
       return {
         agentId: descriptor.agentId,
         name: descriptor.displayName,
+        verification: descriptor.verification,
         isSelected: selected.has(descriptor.agentId),
         isAvailable: availabilityFacts.get(descriptor.agentId) ?? null,
+        capabilities: descriptor.capabilities,
         counts: observation?.counts ?? ZERO_COUNTS,
         groups,
       }

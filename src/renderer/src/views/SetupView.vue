@@ -82,8 +82,24 @@
                     >
                       {{ AGENT_AVAILABILITY_LABELS[agentAvailabilityOf(agent)] }}
                     </Pill>
+                    <Pill
+                      v-if="agent.verification.status === 'unverified'"
+                      variant="neutral"
+                      size="md"
+                      data-testid="setup-agent-verification"
+                      :data-verification="agent.verification.status"
+                    >
+                      {{ AGENT_VERIFICATION_LABELS[agent.verification.status] }}
+                    </Pill>
                   </div>
                   <p class="mt-1 font-mono text-caption break-all text-ink-subtle">{{ rootPathsOf(agent.agentId) }}</p>
+                  <p
+                    v-if="agentVerificationNote(agent.verification) !== undefined"
+                    class="mt-1 text-caption text-ink-muted"
+                    data-testid="setup-agent-verification-note"
+                  >
+                    {{ agentVerificationNote(agent.verification) }}
+                  </p>
                 </div>
               </header>
 
@@ -173,10 +189,25 @@
                 >
                   {{ AGENT_AVAILABILITY_LABELS[agentAvailabilityOf(agent)] }}
                 </Pill>
+                <Pill
+                  v-if="agent.verification.status === 'unverified'"
+                  variant="neutral"
+                  data-testid="setup-agent-choice-verification"
+                  :data-verification="agent.verification.status"
+                >
+                  {{ AGENT_VERIFICATION_LABELS[agent.verification.status] }}
+                </Pill>
               </span>
               <code class="font-mono text-mono break-all text-ink-subtle" data-testid="setup-agent-choice-path">
                 {{ rootPathsOf(agent.agentId) }}
               </code>
+              <span
+                v-if="agentVerificationNote(agent.verification) !== undefined"
+                class="text-caption text-ink-muted"
+                data-testid="setup-agent-choice-verification-note"
+              >
+                {{ agentVerificationNote(agent.verification) }}
+              </span>
               <span v-if="isUnavailable(agent)" class="text-caption text-ink-subtle">
                 No folder at {{ rootPathsOf(agent.agentId) }}; there is nothing to read.
               </span>
@@ -432,7 +463,9 @@ import StatusLabel from '../components/ui/StatusLabel/StatusLabel.vue'
 import {
   agentAvailabilityOf,
   agentDisplayName,
+  agentVerificationNote,
   AGENT_AVAILABILITY_LABELS,
+  AGENT_VERIFICATION_LABELS,
   hasNoAvailableAgents as surfaceHasNoAvailableAgents,
   kindDegradations,
   type AgentRow,

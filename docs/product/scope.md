@@ -26,7 +26,7 @@ Discovery is wider than writing: all five agents are read, three accept writes.
 
 Not a navigation section. Four steps, one minute, always skippable, re-runnable from `Settings → About`.
 
-- **In**: disclosure step listing every folder that will be read, per agent, with full paths—before any of them is read—plus one sentence that a local log is kept at `~/Library/Logs/Agent Hub` and nothing leaves the Mac ([`diagnostics.md`](../architecture/diagnostics.md)); agent selection (all available pre-checked, unavailable agents greyed with their resolved path); theme choice; initial scan with per-agent progress and cancel. Availability on the selection step comes from checking whether each agent's folder exists, which reads no file.
+- **In**: disclosure step listing every folder that will be read, per agent, with full paths—before any of them is read—plus each agent's verification fact (an unverified adapter says what is unproven) and one sentence that a local log is kept at `~/Library/Logs/Agent Hub` and nothing leaves the Mac ([`diagnostics.md`](../architecture/diagnostics.md)); agent selection (all available pre-checked, unavailable agents greyed with their resolved path); theme choice; initial scan with per-agent progress and cancel. Availability on the selection step comes from checking whether each agent's folder exists, which reads no file.
 - **Out**: any OS permission dialog or Full Disk Access request; onboarding tours, tooltip sequences, sample data; skipping that produces a different end state than finishing; setup ever deleting the index or backups.
 - Completion is recorded in app metadata. Selection is a persisted scan filter — deselected agents are never read, disappear from all counts, and reappear without a restart when re-enabled in `Settings → Agents`. Re-running Setup preserves a completed install's selection, including an agent whose folder is temporarily missing.
 
@@ -56,7 +56,7 @@ Composition, the row and detail, the states this section must have and the facts
 
 ### Agents
 
-- **In**: the five agents, available or not, resolved paths, resource counts per kind, Reveal in Finder.
+- **In**: the five agents, available or not, resolved paths, resource counts per kind, per-agent verification (verified or what is unproven), a skills/plugins/MCP capability matrix, Reveal in Finder.
 - **Out**: enabling/disabling here (that is `Settings → Agents`); editing paths; installing or updating the agents themselves.
 
 ### Settings
