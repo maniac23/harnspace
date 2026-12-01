@@ -83,8 +83,11 @@ const restorePlan = (overrides: Partial<WritePlan> = {}): WritePlan => ({
   backupId: 'bkp_1',
   restore: {
     writesTarget: true,
-    recreatedPaths: ['SKILL.md', 'scripts/run.sh'],
-    driftedFiles: ['reference.md'],
+    outcome: 'managed',
+    createdPaths: ['SKILL.md', 'scripts/run.sh'],
+    replacedPaths: ['reference.md'],
+    deletedPaths: [],
+    unchangedPaths: ['LICENSE'],
     targetBytes: 9000,
   },
   ...overrides,
@@ -246,7 +249,7 @@ describe('the Backups screen', () => {
     expect(wrapper.get('[data-testid="backup-delete-error"]').text()).toContain('already gone')
   })
 
-  it('previews a restore with its recreated and drifted paths in the same sheet', async () => {
+  it('previews a restore with its changed paths in the same sheet', async () => {
     const { wrapper } = await mountBackups()
     bridgeNow().writes.previewRestore.mockResolvedValueOnce({
       ok: true,
@@ -269,11 +272,12 @@ describe('the Backups screen', () => {
     expect(wrapper.get('[data-testid="write-sheet-title"]').text()).toBe('Restore backup')
     expect(wrapper.get('[data-testid="restore-target-path"]').text()).toBe('~/.config/opencode/skills/deploy')
     expect(wrapper.get('[data-testid="restore-target-status"]').text()).toContain('Drifted')
-    expect(wrapper.findAll('[data-testid="restore-recreated-path"]').map((path) => path.text())).toEqual([
+    expect(wrapper.findAll('[data-testid="restore-create-path"]').map((path) => path.text())).toEqual([
       'SKILL.md',
       'scripts/run.sh',
     ])
-    expect(wrapper.findAll('[data-testid="restore-drifted-path"]').map((path) => path.text())).toEqual(['reference.md'])
+    expect(wrapper.findAll('[data-testid="restore-replace-path"]').map((path) => path.text())).toEqual(['reference.md'])
+    expect(wrapper.findAll('[data-testid="restore-unchanged-path"]').map((path) => path.text())).toEqual(['LICENSE'])
     const readers = wrapper.get('[data-testid="restore-readers"]').text()
     expect(readers).toContain('Claude Code also reads this folder')
     expect(readers).toContain('the restored skill will show up for it')
@@ -297,7 +301,15 @@ describe('the Backups screen', () => {
         kind: 'planned',
         planId: 'plan_1',
         plan: restorePlan({
-          restore: { writesTarget: false, recreatedPaths: [], driftedFiles: [], targetBytes: 0 },
+          restore: {
+            writesTarget: false,
+            outcome: 'removed',
+            createdPaths: [],
+            replacedPaths: [],
+            deletedPaths: ['SKILL.md'],
+            unchangedPaths: [],
+            targetBytes: 0,
+          },
           otherReaders: [
             { agentId: 'claude-code', sourceId: 'skills-native', availability: 'available' },
             { agentId: 'codex', sourceId: 'skills-native', availability: 'potential' },

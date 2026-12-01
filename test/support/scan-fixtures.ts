@@ -67,7 +67,7 @@ export const scanOf = (overrides: Partial<ScanResult> = {}): ScanResult => ({
 
 /** The pushed state a view test seeds, with every agent selected by default. */
 export const appState = (
-  scan: ScanResult,
+  scan: ScanResult | null,
   agentSelection: AgentId[] = ['claude-code', 'codex', 'opencode'],
 ): AppState => ({
   revision: 1,

@@ -99,7 +99,7 @@ describe('the drift and restore loop', () => {
 
     const planned = await previewRestore(harness, installBackupOf(drifted).id)
     expect(planned.plan.warnings.map((warning) => warning.code)).toContain('restore-file-drifted')
-    expect(planned.plan.restore?.driftedFiles).toContain('SKILL.md')
+    expect(planned.plan.restore?.replacedPaths).toContain('SKILL.md')
 
     const executed = await harness.invoke('writes:execute', { planId: planned.planId }, TRUSTED_SENDER)
     expect(executed).toMatchObject({ ok: true, data: { status: 'committed' } })
@@ -126,8 +126,8 @@ describe('the drift and restore loop', () => {
     expect(installationOf(broken)?.status).toBe('broken')
 
     const planned = await previewRestore(harness, installBackupOf(broken).id)
-    expect(planned.plan.restore?.driftedFiles).toContain('SKILL.md')
-    expect(planned.plan.restore?.recreatedPaths).toContain('reference.md')
+    expect(planned.plan.restore?.replacedPaths).toContain('SKILL.md')
+    expect(planned.plan.restore?.createdPaths).toContain('reference.md')
 
     const executed = await harness.invoke('writes:execute', { planId: planned.planId }, TRUSTED_SENDER)
     expect(executed).toMatchObject({ ok: true, data: { status: 'committed' } })

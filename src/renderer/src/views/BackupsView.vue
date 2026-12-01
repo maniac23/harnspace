@@ -4,9 +4,10 @@
       <SettingsNav />
       <PageHeader title="Backups" :show-restore="false">
         <template #description>
-          A backup is taken immediately before every write. Restoring one puts its files back, or removes the target
-          when the backup recorded that nothing was there; the state it replaces is backed up too, so a restore is
-          reversible. Deleting a backup here is permanent.
+          A backup is taken immediately before every write. Restoring one puts its files back. A backup that carries the
+          skill's managed record restores it as Managed; one without that record restores the files as Detected, unless
+          the backup was taken before the target existed, in which case the restore removes it. The state it replaces is
+          backed up too, so a restore is reversible. Deleting a backup here is permanent.
         </template>
       </PageHeader>
 

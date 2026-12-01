@@ -1,6 +1,7 @@
 import { mkdirSync, renameSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
+import { restoreOutcome } from '../../shared/write'
 import { treeHash } from '../scan/tree-hash'
 import {
   backupFilesPath,
@@ -75,26 +76,24 @@ const rewriteRestoreRecord = (options: ExecuteWriteOptions, manifest: BackupMani
     )
   }
 
-  if (manifest.phase === 'after') {
+  const outcome = restoreOutcome(manifest.phase, manifest.targetExisted, previous !== undefined)
+
+  if (outcome === 'managed') {
     // An install's backup carries the record it created, so the restored
     // Installation keeps its Origin and installedAt and is Managed at once.
-    if (previous === undefined) throw new Error('an after-phase backup has no record to restore')
+    if (previous === undefined) throw new Error('a managed restore has no record to write')
     upsert(previous)
     return
   }
 
-  if (!manifest.targetExisted) {
+  if (outcome === 'removed') {
     // The path is gone for every agent that read it, exactly as a remove leaves it.
     db.prepare('DELETE FROM managed_installation WHERE path = ?').run(path)
     return
   }
 
-  if (previous === undefined) {
-    db.prepare('DELETE FROM managed_installation WHERE agent_id = ? AND path = ?').run(manifest.agentId, path)
-    return
-  }
-
-  upsert(previous)
+  // Detected: the files return without inventing a managed record.
+  db.prepare('DELETE FROM managed_installation WHERE agent_id = ? AND path = ?').run(manifest.agentId, path)
 }
 
 const currentMatchesPlan = (options: ExecuteWriteOptions): boolean => {

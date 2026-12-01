@@ -3,6 +3,7 @@ import type {
   ConflictCode,
   InstallationStatusOrAbsent,
   JournalState,
+  RestoreOutcome,
   WarningCode,
   WriteOperation,
   WriteStep,
@@ -38,11 +39,42 @@ export const CONFLICT_COPY: Readonly<Record<ConflictCode, string>> = {
   'backup-unknown-format': 'This backup was written by a newer version of Agent Hub.',
 }
 
+/** The committed restore's heading: the outcome the plan's facts imply. */
+export const RESTORE_OUTCOME_TITLES: Readonly<Record<RestoreOutcome, string>> = {
+  managed: 'Restored as Managed',
+  detected: 'Restored as Detected',
+  removed: 'Restored the previous absent state',
+}
+
+/**
+ * The committed restore's sentence. A Detected restore says why it is not
+ * Managed; a removed restore names the Installation it deleted. Only a backup
+ * that carries a managed record may claim Managed.
+ */
+export const restoreOutcomeSentence = (outcome: RestoreOutcome, resourceName: string, agentName: string): string => {
+  if (outcome === 'managed') return `${resourceName} is Managed for ${agentName} again.`
+  if (outcome === 'detected') {
+    return `${resourceName} is Detected for ${agentName}: its files are back, but the backup held no managed record.`
+  }
+  return `The ${resourceName} Installation was removed for ${agentName}.`
+}
+
 export const WARNING_COPY: Readonly<Record<WarningCode, string>> = {
   'source-parent-absent': 'That agent’s skills folder does not exist yet, so it will be created.',
   'restore-recreates-path': 'The restore recreates a path that no longer exists.',
   'restore-file-drifted': 'The restore replaces files that changed since the backup.',
+  'restore-deletes-path': 'The restore deletes paths that are not in the backup.',
   'near-cap': 'This folder is larger than Agent Hub’s write cap, so the install may take a while.',
+}
+
+export type RestoreCategoryKey = 'create' | 'replace' | 'delete' | 'unchanged'
+
+export const RESTORE_CATEGORY_LABELS: Readonly<Record<RestoreCategoryKey, (count: number) => string>> = {
+  create: (count) => (count === 1 ? 'is missing and will be created:' : 'are missing and will be created:'),
+  replace: () => 'changed since the backup and will be replaced:',
+  delete: (count) =>
+    count === 1 ? 'is not in the backup and will be deleted:' : 'are not in the backup and will be deleted:',
+  unchanged: (count) => (count === 1 ? 'is unchanged but will be rewritten:' : 'are unchanged but will be rewritten:'),
 }
 
 export const WRITE_STEP_LABELS: Readonly<Record<WriteStep, string>> = {

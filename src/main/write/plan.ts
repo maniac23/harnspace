@@ -5,6 +5,7 @@ import { AGENT_SHORT_NAMES, type AgentId } from '../../shared/agents'
 import type { InstallationStatus } from '../../shared/scan'
 import {
   CONFLICT_CODES,
+  restoreOutcome,
   WARNING_CODES,
   type ConflictCode,
   type PlanEntry,
@@ -423,14 +424,24 @@ const currentEntriesOf = (targetPath: string): TreeEntry[] | null => {
   }
 }
 
-const compareTrees = (
-  backupEntries: readonly TreeEntry[],
-  currentEntries: readonly TreeEntry[],
-): { readonly recreated: readonly string[]; readonly drifted: readonly string[] } => {
+interface TreeComparison {
+  /** In the backup, absent from the target. */
+  readonly created: readonly string[]
+  /** In both, with different content or type. */
+  readonly replaced: readonly string[]
+  /** In the target, absent from the backup; the swap removes it. */
+  readonly deleted: readonly string[]
+  /** In both with identical content; the swap writes it back byte for byte. */
+  readonly unchanged: readonly string[]
+}
+
+const compareTrees = (backupEntries: readonly TreeEntry[], currentEntries: readonly TreeEntry[]): TreeComparison => {
   const currentByPath = new Map(currentEntries.map((entry) => [entry.path, entry]))
   const backupPaths = new Set(backupEntries.map((entry) => entry.path))
-  const recreated = new Set<string>()
-  const drifted = new Set<string>()
+  const created = new Set<string>()
+  const replaced = new Set<string>()
+  const deleted = new Set<string>()
+  const unchanged = new Set<string>()
 
   for (const entry of backupEntries) {
     // The root is the target itself; only a root symlink has a shape worth
@@ -439,40 +450,53 @@ const compareTrees = (
 
     const current = currentByPath.get(entry.path)
     if (current === undefined) {
-      recreated.add(entry.path)
+      created.add(entry.path)
       continue
     }
     if (current.type !== entry.type) {
-      drifted.add(entry.path)
+      replaced.add(entry.path)
       continue
     }
-    if (entry.type === 'file' && current.hash !== entry.hash) drifted.add(entry.path)
-    if (entry.type === 'symlink' && current.symlinkTarget !== entry.symlinkTarget) drifted.add(entry.path)
+    if (entry.type === 'file' && current.hash !== entry.hash) {
+      replaced.add(entry.path)
+      continue
+    }
+    if (entry.type === 'symlink' && current.symlinkTarget !== entry.symlinkTarget) {
+      replaced.add(entry.path)
+      continue
+    }
+    unchanged.add(entry.path)
   }
 
   // A file the backup never held is undone by the rename that replaces the
   // tree, so the preview names it too rather than letting it disappear silently.
   for (const entry of currentEntries) {
-    if (entry.path === '' || backupPaths.has(entry.path)) continue
-    drifted.add(entry.path)
+    if ((entry.path === '' && entry.type !== 'symlink') || backupPaths.has(entry.path)) continue
+    deleted.add(entry.path)
   }
 
   return {
-    recreated: [...recreated].sort(compareBytes),
-    drifted: [...drifted].sort(compareBytes),
+    created: [...created].sort(compareBytes),
+    replaced: [...replaced].sort(compareBytes),
+    deleted: [...deleted].sort(compareBytes),
+    unchanged: [...unchanged].sort(compareBytes),
   }
 }
 
 const nameOf = (path: string): string => (path === '' ? 'the target itself' : path)
 
-const restoreWarnings = (recreated: readonly string[], drifted: readonly string[]): WriteWarning[] => [
-  ...recreated.map((path) => ({
+const restoreWarnings = (comparison: TreeComparison): WriteWarning[] => [
+  ...comparison.created.map((path) => ({
     code: 'restore-recreates-path' as const,
     message: `the restore recreates ${nameOf(path)}`,
   })),
-  ...drifted.map((path) => ({
+  ...comparison.replaced.map((path) => ({
     code: 'restore-file-drifted' as const,
     message: `the restore replaces ${nameOf(path)}, which differs from the backup`,
+  })),
+  ...comparison.deleted.map((path) => ({
+    code: 'restore-deletes-path' as const,
+    message: `the restore removes ${nameOf(path)}, which is not in the backup`,
   })),
 ]
 
@@ -549,10 +573,11 @@ export const planRestore = (options: RestorePlanOptions): RestorePlan => {
     }
   }
 
-  const { recreated, drifted } = compareTrees(manifest.entries, currentEntries)
-  const warnings = restoreWarnings(recreated, drifted)
+  const comparison = compareTrees(manifest.entries, currentEntries)
+  const warnings = restoreWarnings(comparison)
   const targetFiles = currentEntries.filter((entry) => entry.type === 'file')
   const targetBytes = targetFiles.reduce((total, entry) => total + (entry.size ?? 0), 0)
+  const outcome = restoreOutcome(manifest.phase, manifest.targetExisted, manifest.previousRecord !== undefined)
 
   // An install's backup describes the state the install created, so it is
   // written back even though the target was absent when the backup was taken.
@@ -573,8 +598,11 @@ export const planRestore = (options: RestorePlanOptions): RestorePlan => {
         backupId: options.backupId,
         restore: {
           writesTarget: false,
-          recreatedPaths: recreated,
-          driftedFiles: drifted,
+          outcome,
+          createdPaths: [],
+          replacedPaths: [],
+          deletedPaths: comparison.deleted,
+          unchangedPaths: [],
           targetBytes,
         },
       },
@@ -600,8 +628,11 @@ export const planRestore = (options: RestorePlanOptions): RestorePlan => {
       backupId: options.backupId,
       restore: {
         writesTarget: true,
-        recreatedPaths: recreated,
-        driftedFiles: drifted,
+        outcome,
+        createdPaths: comparison.created,
+        replacedPaths: comparison.replaced,
+        deletedPaths: comparison.deleted,
+        unchangedPaths: comparison.unchanged,
         targetBytes,
       },
     },

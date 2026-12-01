@@ -140,6 +140,8 @@ Order, top to bottom:
 
 **Restore is not this section's flow.** It is entered from `Settings → Backups`, so its preview, its outcomes and F-03's cases belong to that screen (#82), not to an Installation card or this sheet. Its preview and committed outcome use the same available/potential readers sentence as install and remove; a backup taken before the target existed restores by deleting, so that sentence warns readers lose the files they load.
 
+A restore preview names every path the whole-tree swap touches, not only the differences: **created** paths that are missing now, **replaced** paths whose content or type changed, **deleted** paths the backup does not hold, and **unchanged** paths that are identical but are still rewritten byte for byte. Each category shows its true count and draws at most 200 paths, then `and N more`; a healthy unchanged tree still lists its rewritten paths. The committed sheet reads the outcome the plan recorded, so it never claims Managed unconditionally: a backup carrying the managed record says **Restored as Managed**, a backup without one says **Restored as Detected** and explains that no managed record came back, and a `before` backup of an absent target says it **restored the previous absent state; the Installation was removed**. The Backups page states the same three possibilities rather than promising a return to Managed.
+
 ## The command palette
 
 `⌘K` opens a floating overlay — glass over the window with the `scrim` behind it — with a field and a list.

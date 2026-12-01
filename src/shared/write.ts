@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 import { AGENT_IDS } from './agents'
-import { BackupRefSchema } from './backups'
+import { BackupRefSchema, type BackupPhase } from './backups'
 import { InstallationRefSchema } from './ipc/state'
 import { INSTALLATION_STATUSES } from './scan'
 import { WRITE_OPERATIONS } from './write-operations'
@@ -42,6 +42,7 @@ export const WARNING_CODES = [
   'source-parent-absent',
   'restore-recreates-path',
   'restore-file-drifted',
+  'restore-deletes-path',
   'near-cap',
 ] as const
 
@@ -143,16 +144,42 @@ export const InstallationStatusOrAbsentSchema = z.enum([...INSTALLATION_STATUSES
 export type InstallationStatusOrAbsent = z.infer<typeof InstallationStatusOrAbsentSchema>
 
 /**
- * What a restore will change, as a preview must be able to say it: the paths
- * the backup has and the target does not, and the paths whose current content
- * differs from the backup (`write-path.md`, Restore).
+ * What a committed restore leaves behind. A `before` backup of an absent target
+ * is the undo of a create, so it removes the target. Every other restore writes
+ * files; whether they are Managed or Detected follows the record the manifest
+ * carries.
+ */
+export const RESTORE_OUTCOMES = ['managed', 'detected', 'removed'] as const
+
+export type RestoreOutcome = (typeof RESTORE_OUTCOMES)[number]
+
+/**
+ * The plan's outcome, from the backup's own facts. `isTargetPresent` is the
+ * manifest's `targetExisted`, not the current target. Verification rejects an
+ * `after` backup without a record, so the executor never sees that pair; the
+ * selector stays total for the preview schema.
+ */
+export const restoreOutcome = (phase: BackupPhase, isTargetPresent: boolean, hasRecord: boolean): RestoreOutcome => {
+  if (phase === 'before' && !isTargetPresent) return 'removed'
+  return hasRecord ? 'managed' : 'detected'
+}
+
+/**
+ * What a restore will change, as a preview must be able to say it: which paths
+ * are created, replaced, deleted, or left unchanged but rewritten by the
+ * whole-tree swap (`write-path.md`, Restore). The outcome and the four
+ * categories are carried together so the committed sheet can describe the
+ * result without re-reading the backup.
  */
 export const RestoreDetailSchema = z
   .object({
     /** True when the restore writes a tree; false when it restores absence. */
     writesTarget: z.boolean(),
-    recreatedPaths: z.array(z.string()).readonly(),
-    driftedFiles: z.array(z.string()).readonly(),
+    outcome: z.enum(RESTORE_OUTCOMES),
+    createdPaths: z.array(z.string()).readonly(),
+    replacedPaths: z.array(z.string()).readonly(),
+    deletedPaths: z.array(z.string()).readonly(),
+    unchangedPaths: z.array(z.string()).readonly(),
     /** Bytes the current target occupies, which the undo backup must copy. */
     targetBytes: z.number().int().nonnegative(),
   })

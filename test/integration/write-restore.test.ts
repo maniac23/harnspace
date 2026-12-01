@@ -24,10 +24,11 @@ import { planInstall, planRemove, planRestore, type WritePlan } from '../../src/
 import { readersOf } from '../../src/main/write/readers'
 import { recoverJournals } from '../../src/main/write/recovery'
 import { executeRestore } from '../../src/main/write/restore'
+import { RESTORE_OUTCOME_TITLES, restoreOutcomeSentence } from '../../src/renderer/src/derive/write-copy'
 import type { ScanResult } from '../../src/shared/scan'
+import type { RestoreOutcome } from '../../src/shared/write'
 import { createCompositionFixture, type CompositionFixture } from '../support/composition'
 import { createFixtureHome, type FixtureHome } from '../support/fixture-home'
-
 /**
  * `write-path.md`'s restore sequence and `backup-format.md`'s three levels of
  * verification. Every path is inside a fixture home; the writable agent under
@@ -123,6 +124,11 @@ const managedRow = (db: Database): ManagedRow | undefined =>
 const installationOf = (scan: ScanResult | null) =>
   scan?.installations.find((installation) => installation.agentId === 'opencode' && installation.name === 'deploy')
 
+const outcomeOf = (plan: WritePlan): RestoreOutcome => {
+  if (plan.restore === undefined) throw new Error('a usable restore plan has restore detail')
+  return plan.restore.outcome
+}
+
 const restorePlanFor = (
   home: FixtureHome,
   composition: CompositionFixture,
@@ -169,7 +175,16 @@ describe('restoring a backup', () => {
 
     const plan = restorePlanFor(home, composition, removal.id, readIndex(db))
     expect(plan.conflicts).toEqual([])
-    expect(plan.restore).toMatchObject({ writesTarget: true, recreatedPaths: ['SKILL.md', 'reference.md'] })
+    expect(plan.restore).toMatchObject({
+      writesTarget: true,
+      outcome: 'managed',
+      createdPaths: ['SKILL.md', 'reference.md'],
+    })
+    expect(outcomeOf(plan)).toBe('managed')
+    expect(RESTORE_OUTCOME_TITLES[outcomeOf(plan)]).toBe('Restored as Managed')
+    expect(restoreOutcomeSentence(outcomeOf(plan), plan.resourceName, 'OpenCode')).toBe(
+      'deploy is Managed for OpenCode again.',
+    )
 
     const restored = await writes.restore(plan)
 
@@ -204,7 +219,8 @@ describe('restoring a backup', () => {
     home.write(`${TARGET}/SKILL.md`, '---\nname: deploy\ndescription: Edited by hand.\n---\n')
 
     const plan = restorePlanFor(home, composition, removal.id, readIndex(db))
-    expect(plan.restore?.driftedFiles).toEqual(['SKILL.md'])
+    expect(plan.restore?.replacedPaths).toEqual(['SKILL.md'])
+    expect(outcomeOf(plan)).toBe('managed')
     expect(plan.warnings).toEqual([
       expect.objectContaining({
         code: 'restore-file-drifted',
@@ -233,6 +249,67 @@ describe('restoring a backup', () => {
     expect(installationOf(undone.scan)?.status).toBe('managed')
   })
 
+  it('names a target-only path as a deletion, not drift', async () => {
+    const home = fixtureHome()
+    writeSourceSkill(home)
+    home.write('.config/opencode/opencode.json', '{}')
+    const composition = compositionOver(home)
+    const { db, writes } = composition.open()
+
+    await writes.install(planInstallFor(home))
+    await writes.remove(planRemoveFor(home, readIndex(db)))
+    const removal = backupOf(composition, 'remove')
+    await writes.install(planInstallFor(home))
+    home.write(`${TARGET}/notes.local.md`, 'local notes\n')
+
+    const plan = restorePlanFor(home, composition, removal.id, readIndex(db))
+
+    expect(plan.restore?.deletedPaths).toEqual(['notes.local.md'])
+    expect(plan.warnings).toContainEqual({
+      code: 'restore-deletes-path',
+      message: 'the restore removes notes.local.md, which is not in the backup',
+    })
+
+    const restored = await writes.restore(plan)
+
+    expect(restored.outcome.state).toBe('committed')
+    expect(pathExists(home.home.resolve(`${TARGET}/notes.local.md`))).toBe(false)
+  })
+
+  it('restores a Detected tree without inventing a managed record', async () => {
+    const home = fixtureHome()
+    home.write(`${TARGET}/SKILL.md`, SKILL)
+    home.write(`${TARGET}/reference.md`, REFERENCE)
+    const composition = compositionOver(home)
+    const { db, writes } = composition.open()
+
+    // A copy another tool made has no managed record. Removing it captures the
+    // tree as a `before` backup, and restoring that writes the files back.
+    const removed = await writes.remove(planRemoveFor(home, null))
+    expect(removed.outcome.state).toBe('committed')
+    const removal = backupOf(composition, 'remove')
+    expect(removal).toMatchObject({ phase: 'before', targetExisted: true })
+    expect(removal.previousRecord).toBeUndefined()
+
+    const plan = restorePlanFor(home, composition, removal.id, readIndex(db))
+    expect(plan.restore).toMatchObject({
+      writesTarget: true,
+      outcome: 'detected',
+    })
+    expect(outcomeOf(plan)).toBe('detected')
+    expect(RESTORE_OUTCOME_TITLES[outcomeOf(plan)]).toBe('Restored as Detected')
+    expect(restoreOutcomeSentence(outcomeOf(plan), plan.resourceName, 'OpenCode')).toContain(
+      'deploy is Detected for OpenCode',
+    )
+
+    const restored = await writes.restore(plan)
+
+    expect(restored.outcome.state).toBe('committed')
+    expect(managedRow(db)).toBeUndefined()
+    if (restored.scan === null) throw new Error('a committed restore must be followed by a scan')
+    expect(installationOf(restored.scan)?.status).toBe('detected')
+  })
+
   it("restores an install's own backup to Managed after a hand edit", async () => {
     const home = fixtureHome()
     writeSourceSkill(home)
@@ -249,7 +326,9 @@ describe('restoring a backup', () => {
     home.write(`${TARGET}/SKILL.md`, '---\nname: deploy\ndescription: Edited by hand.\n---\n')
     const plan = restorePlanFor(home, composition, installBackup.id, readIndex(db))
     expect(plan.entries.every((entry) => entry.action === 'replace')).toBe(true)
-    expect(plan.restore?.driftedFiles).toEqual(['SKILL.md'])
+    expect(plan.restore?.replacedPaths).toEqual(['SKILL.md'])
+    expect(plan.restore?.unchangedPaths).toEqual(expect.arrayContaining(['reference.md']))
+    expect(outcomeOf(plan)).toBe('managed')
 
     const restored = await writes.restore(plan)
 
@@ -279,6 +358,11 @@ describe('restoring a backup', () => {
 
     const plan = restorePlanFor(home, composition, installBackup.id, readIndex(db))
     expect(plan.entries.every((entry) => entry.action === 'delete')).toBe(true)
+    expect(outcomeOf(plan)).toBe('removed')
+    expect(RESTORE_OUTCOME_TITLES[outcomeOf(plan)]).toBe('Restored the previous absent state')
+    expect(restoreOutcomeSentence(outcomeOf(plan), plan.resourceName, 'OpenCode')).toBe(
+      'The deploy Installation was removed for OpenCode.',
+    )
 
     const restored = await writes.restore(plan)
 
@@ -307,7 +391,8 @@ describe('restoring a backup', () => {
     ])
 
     const plan = restorePlanFor(home, composition, removal.id, readIndex(db))
-    expect(plan.restore?.recreatedPaths).toEqual([''])
+    expect(plan.restore?.createdPaths).toEqual([''])
+    expect(outcomeOf(plan)).toBe('detected')
     expect(plan.warnings).toContainEqual(
       expect.objectContaining({
         code: 'restore-recreates-path',
@@ -545,8 +630,10 @@ describe('restoring a backup', () => {
     const output = JSON.parse(child.stdout) as {
       status: string
       target: string
-      recreated: string[]
-      drifted: string[]
+      created: string[]
+      replaced: string[]
+      deleted: string[]
+      unchanged: string[]
       journal: { state: string } | null
       backups: { operation: string }[]
       pruned: string[]
@@ -555,8 +642,10 @@ describe('restoring a backup', () => {
 
     expect(output.status).toBe('committed')
     expect(output.target).toBe(`~/${TARGET}`)
-    expect(output.recreated).toEqual(['SKILL.md', 'reference.md'])
-    expect(output.drifted).toEqual([])
+    expect(output.created).toEqual(['SKILL.md', 'reference.md'])
+    expect(output.replaced).toEqual([])
+    expect(output.deleted).toEqual([])
+    expect(output.unchanged).toEqual([])
     expect(output.journal?.state).toBe('committed')
     expect(output.backups.map((backup) => backup.operation)).toContain('restore')
     expect(output.pruned).toEqual([])

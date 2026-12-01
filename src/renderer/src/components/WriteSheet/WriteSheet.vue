@@ -116,29 +116,24 @@
           </p>
 
           <div
-            v-if="restoreRecreated.length > 0"
-            class="mb-3 border border-border border-l-2 border-l-status-drifted bg-surface p-2 px-3"
-            data-testid="restore-recreated-block"
+            v-for="category in restoreCategories"
+            :key="category.key"
+            class="mb-3 border border-border border-l-2 bg-surface p-2 px-3"
+            :class="category.attention ? 'border-l-status-drifted' : 'border-l-border-strong'"
+            :data-testid="`restore-${category.key}-block`"
           >
-            <p class="text-small text-ink-muted">These paths no longer exist and will be recreated:</p>
+            <p class="text-small text-ink-muted">
+              <span class="ds-tabular" :data-testid="`restore-${category.key}-count`">
+                {{ category.count }} {{ category.count === 1 ? 'path' : 'paths' }}
+              </span>
+              {{ category.label }}
+            </p>
             <div class="mt-2 max-h-1/2 overflow-y-auto font-mono text-mono text-ink-subtle">
-              <p v-for="path in shownRestoreRecreated" :key="path" data-testid="restore-recreated-path">{{ path }}</p>
-              <p v-if="hiddenRestoreRecreated > 0" class="text-small" data-testid="restore-recreated-more">
-                and {{ hiddenRestoreRecreated }} more
+              <p v-for="path in category.shown" :key="path" :data-testid="`restore-${category.key}-path`">
+                {{ path }}
               </p>
-            </div>
-          </div>
-
-          <div
-            v-if="restoreDrifted.length > 0"
-            class="mb-3 border border-border border-l-2 border-l-status-drifted bg-surface p-2 px-3"
-            data-testid="restore-drifted-block"
-          >
-            <p class="text-small text-ink-muted">These paths changed since the backup and will be replaced:</p>
-            <div class="mt-2 max-h-1/2 overflow-y-auto font-mono text-mono text-ink-subtle">
-              <p v-for="path in shownRestoreDrifted" :key="path" data-testid="restore-drifted-path">{{ path }}</p>
-              <p v-if="hiddenRestoreDrifted > 0" class="text-small" data-testid="restore-drifted-more">
-                and {{ hiddenRestoreDrifted }} more
+              <p v-if="category.hidden > 0" class="text-small" :data-testid="`restore-${category.key}-more`">
+                and {{ category.hidden }} more
               </p>
             </div>
           </div>
@@ -251,9 +246,11 @@
       </template>
 
       <template v-else-if="sheet.kind === 'committed' && isRestore">
-        <h2 id="write-sheet-title" class="text-title-3 text-ink" data-testid="write-sheet-title">Restored</h2>
+        <h2 id="write-sheet-title" class="text-title-3 text-ink" data-testid="write-sheet-title">
+          {{ restoreCommittedTitle }}
+        </h2>
         <p class="mt-1 mb-3 text-small text-ink-muted" data-testid="restore-committed">
-          {{ sheet.plan.resourceName }} is Managed for {{ agentName }} again.
+          {{ restoreCommittedSentence }}
         </p>
 
         <PlanRows :rows="committedRows" class="mb-4" />
@@ -411,12 +408,16 @@ import { formatBytes } from '../../derive/format'
 import {
   PATH_LIST_CAP,
   refusalCopy,
+  RESTORE_CATEGORY_LABELS,
+  RESTORE_OUTCOME_TITLES,
+  restoreOutcomeSentence,
   stepIndex,
   stepLabel,
   stepsFor,
   targetStatusLabel,
   WARNING_COPY,
   type PlanRow,
+  type RestoreCategoryKey,
   type WriteStepLabel,
 } from '../../derive/write-copy'
 import { useAppStateStore } from '../../stores/app-state'
@@ -561,13 +562,60 @@ const removeRows = computed<readonly PlanRow[]>(() => {
 })
 
 const restoreDetail = computed(() => planOf.value?.restore)
-const restoreRecreated = computed(() => restoreDetail.value?.recreatedPaths ?? [])
-const restoreDrifted = computed(() => restoreDetail.value?.driftedFiles ?? [])
 
-const shownRestoreRecreated = computed(() => restoreRecreated.value.slice(0, PATH_LIST_CAP))
-const hiddenRestoreRecreated = computed(() => Math.max(restoreRecreated.value.length - PATH_LIST_CAP, 0))
-const shownRestoreDrifted = computed(() => restoreDrifted.value.slice(0, PATH_LIST_CAP))
-const hiddenRestoreDrifted = computed(() => Math.max(restoreDrifted.value.length - PATH_LIST_CAP, 0))
+interface RestoreCategory {
+  readonly key: RestoreCategoryKey
+  readonly label: string
+  readonly count: number
+  readonly shown: readonly string[]
+  readonly hidden: number
+  readonly attention: boolean
+}
+
+/**
+ * Every category the whole-tree swap touches, complete rather than only the
+ * difference: an unchanged tree is still rewritten, so a healthy restore names
+ * its paths too. Each list is capped, and its count is the true one.
+ */
+const restoreCategories = computed<readonly RestoreCategory[]>(() => {
+  const detail = restoreDetail.value
+  const plan = planOf.value
+  if (detail === undefined || plan === undefined) return []
+
+  const target = displayTargetPath(plan)
+  const displayPath = (path: string): string => (path === '' ? target : path)
+  const categories: readonly { readonly key: RestoreCategoryKey; readonly paths: readonly string[] }[] = [
+    { key: 'create', paths: detail.createdPaths },
+    { key: 'replace', paths: detail.replacedPaths },
+    { key: 'delete', paths: detail.deletedPaths },
+    { key: 'unchanged', paths: detail.unchangedPaths },
+  ]
+
+  return categories
+    .filter((category) => category.paths.length > 0)
+    .map((category) => ({
+      key: category.key,
+      label: RESTORE_CATEGORY_LABELS[category.key](category.paths.length),
+      count: category.paths.length,
+      shown: category.paths.slice(0, PATH_LIST_CAP).map(displayPath),
+      hidden: Math.max(category.paths.length - PATH_LIST_CAP, 0),
+      attention: category.key !== 'unchanged',
+    }))
+})
+
+/** The outcome the executed plan recorded, not a fixed success line. */
+const restoreCommittedOutcome = computed(() => restoreDetail.value?.outcome)
+
+const restoreCommittedTitle = computed(() =>
+  restoreCommittedOutcome.value === undefined ? 'Restored' : RESTORE_OUTCOME_TITLES[restoreCommittedOutcome.value],
+)
+
+const restoreCommittedSentence = computed(() => {
+  const plan = planOf.value
+  const outcome = restoreCommittedOutcome.value
+  if (plan === undefined || outcome === undefined) return ''
+  return restoreOutcomeSentence(outcome, plan.resourceName, agentName.value)
+})
 
 const restoreRows = computed<readonly PlanRow[]>(() => {
   const plan = planOf.value
@@ -623,7 +671,12 @@ const expiredRows = computed<readonly PlanRow[]>(() => {
  */
 const warningCopy = computed(() =>
   (planOf.value?.warnings ?? [])
-    .filter((warning) => warning.code !== 'restore-recreates-path' && warning.code !== 'restore-file-drifted')
+    .filter(
+      (warning) =>
+        warning.code !== 'restore-recreates-path' &&
+        warning.code !== 'restore-file-drifted' &&
+        warning.code !== 'restore-deletes-path',
+    )
     .map((warning) => WARNING_COPY[warning.code]),
 )
 

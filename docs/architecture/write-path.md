@@ -125,6 +125,8 @@ Restore is an install whose source is a backup, plus a backup of what it replace
 
 A backup's `phase` decides what restoring it does. An `after` backup — an install's copy of what it created — writes its files and rewrites the record it carries, so a freshly installed skill can be restored after a hand edit. A `before` backup of an absent target is the undo of a create and removes the target; every other `before` backup writes the tree it replaced.
 
+The plan carries the outcome it derived from those facts rather than leaving the sheet to assume one: `outcome` is **removed** for a plain `before` backup of an absent target; every other restore writes files, and `previousRecord` decides whether the Installation returns as **Managed** or as **Detected**. The same detail carries the four preview categories — `createdPaths`, `replacedPaths`, `deletedPaths` and `unchangedPaths` — because the whole-tree swap rewrites unchanged files too, so a healthy tree is still listed rather than shown as `0 files`.
+
 Restoring a backup taken by a `remove` is an install that keeps the old record's identity, because the manifest carries the record as it was. The same is true of an install's `after` backup, which carries the record the install created.
 
 A target whose files cannot be read cannot be backed up first, so it is a blocked plan (`target-unreadable`) rather than a lossy restore. Failure to parse its content is not the same thing: a Broken-by-invalid Installation restores normally.
@@ -231,6 +233,9 @@ Against a fixture home, no real agent directory reachable:
 - install, remove and restore previews name the same readers for the same path, including a deselected but installed agent and an absent agent labelled potential;
 - a shared directory and a symlinked source resolve to one reader pair each, not two;
 - the restore preview and the committed restore sheet both render the readers sentence, and a delete-only restore warns that it deletes what readers load;
+- a path present only in the target is listed as deleted and warned with `restore-deletes-path`, not `restore-file-drifted`;
+- each executor outcome — Managed with a record, Detected without one, removed for an absent pre-state — drives the same outcome the plan detail derives, and the committed sheet says Managed, Detected or Installation removed accordingly;
+- a restore preview lists created, replaced, deleted and unchanged-but-rewritten paths, caps each list at 200 with its true count, and a healthy unchanged tree still names the paths the swap rewrites;
 - staging directories never appear in a scan result;
 - a second concurrent write is rejected, not queued;
 - pruning never removes a journal-referenced or last-known-good backup.

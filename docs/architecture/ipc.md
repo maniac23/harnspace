@@ -302,6 +302,7 @@ The step names the write path's own sequence, so the moment-of-failure message c
 | `source-parent-absent`   | an install will create its target's absent parent directory |
 | `restore-recreates-path` | a restore will recreate paths that no longer exist          |
 | `restore-file-drifted`   | a restore will replace files that changed since the backup  |
+| `restore-deletes-path`   | a restore will delete paths the backup does not hold        |
 | `near-cap`               | the tree is over the file or size cap                       |
 
 A conflict blocks: the plan has no execute step, and executing it anyway is `not-permitted`.

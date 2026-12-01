@@ -160,7 +160,7 @@ describe('deleting a backup', () => {
 })
 
 describe('restoring from the backups list', () => {
-  it('previews recreate and drift warnings, then returns the Installation to Managed', async () => {
+  it('previews recreate and drift warnings, then restores the Installation as Managed', async () => {
     const home = fixtureHome()
     const harness = harnessFor(home)
 
@@ -186,7 +186,7 @@ describe('restoring from the backups list', () => {
     if (!second.ok) throw new Error(`restore preview refused: ${second.error.code}`)
     const driftedPlan = plannedOf(second.data)
     expect(driftedPlan.plan.warnings.map((warning) => warning.code)).toContain('restore-file-drifted')
-    expect(driftedPlan.plan.restore?.driftedFiles).toContain('SKILL.md')
+    expect(driftedPlan.plan.restore?.replacedPaths).toContain('SKILL.md')
 
     const executed = await harness.invoke('writes:execute', { planId: driftedPlan.planId }, TRUSTED_SENDER)
     expect(executed).toMatchObject({ ok: true, data: { status: 'committed' } })
