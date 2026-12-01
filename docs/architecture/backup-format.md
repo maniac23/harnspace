@@ -12,7 +12,15 @@ The on-disk shape of a Backup: one directory per write, a manifest, and a byte-f
       <target tree mirrored at its relative paths>
 ```
 
-An in-progress backup lives at `backups/.tmp-<backupId>/` and is `rename`d into place when complete, so a crash cannot leave a half-written backup that looks valid. **The manifest is written last**, and its presence is the definition of a complete backup. A `.tmp-` directory found at launch is deleted.
+For a flat skill — OpenCode's one `<id>.md` file — `files` is that file, not a directory:
+
+```
+  <backupId>/
+    manifest.json
+    files                  # the file itself, bytes and mode
+```
+
+`layout` in the manifest says which shape `files` is, so a flat backup is never mistaken for an empty tree. An in-progress backup lives at `backups/.tmp-<backupId>/` and is `rename`d into place when complete, so a crash cannot leave a half-written backup that looks valid. **The manifest is written last**, and its presence is the definition of a complete backup. A `.tmp-` directory found at launch is deleted.
 
 Backups are **copies**, never moves: the target is untouched until the write's own rename.
 
@@ -20,7 +28,7 @@ Backups are **copies**, never moves: the target is untouched until the write's o
 
 ```json
 {
-  "formatVersion": 1,
+  "formatVersion": 2,
   "id": "bkp_01JAXK9W3M8RZ5YQ2N4C7T",
   "createdAt": "2026-11-11T09:41:12Z",
   "operation": "remove",
@@ -31,6 +39,7 @@ Backups are **copies**, never moves: the target is untouched until the write's o
   "targetExisted": true,
   "status": "detected",
   "phase": "before",
+  "layout": "tree",
   "treeHash": "sha256:9f2c…",
   "fileCount": 7,
   "totalBytes": 18422,
@@ -49,6 +58,12 @@ Backups are **copies**, never moves: the target is untouched until the write's o
 }
 ```
 
+A flat skill's backup sets `"layout": "file"`, and `entries` is exactly one file at the root:
+
+```json
+{ "path": "", "type": "file", "size": 1204, "mode": 420, "hash": "sha256:41ab…" }
+```
+
 | Field                                 | Meaning                                                                                                                                                                                            |
 | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `formatVersion`                       | integer; readers accept a version `≤` their own and **refuse** a higher one rather than guessing                                                                                                   |
@@ -59,6 +74,7 @@ Backups are **copies**, never moves: the target is untouched until the write's o
 | `targetExisted`                       | the target's state before the write; false for an install, which always creates one                                                                                                                |
 | `status`                              | the Installation's status the backup represents: `managed` for an install's `after` phase, the pre-write status for a `before` phase                                                               |
 | `phase`                               | `before` for a remove or restore — a copy of what the write replaces; `after` for an install — a copy of what the write creates. Absent in older manifests, which read as `before`                 |
+| `layout`                              | `tree` when `files/` is a mirrored tree; `file` when a flat skill's single file is `files` itself. Absent in version-1 manifests, which read as `tree`                                             |
 | `treeHash`                            | the tree hash of what was copied, canonicalised below                                                                                                                                              |
 | `entries`                             | every file, directory and symlink except `.DS_Store` and `Thumbs.db`, **sorted by `path` in byte order**, with `""` naming the target root                                                         |
 | `previousRecord`                      | the managed record the backup restores: a `remove` or `restore` captures the record it displaces, an `after` install backup the record it creates, so restoring rewrites identity as well as files |
@@ -72,6 +88,8 @@ A `before` backup of an absent target — the undo of an install written by olde
 Preserved: **bytes**, **POSIX permission bits** (executable bits included), and **symlink structure** (the link, never its referent). A restore reproduces the tree as it was, not a re-creation of it — with one stated exception: a `.DS_Store` or `Thumbs.db` was never copied, so a restore does not recreate one.
 
 A target that is itself a symlink — a symlinked Installation — is backed up as that link at the tree root (`entries[0].path === ""`, `type === "symlink"`). No referent is read or copied, so a remove of the link is reversible without ever touching the directory it pointed at. The link text is preserved verbatim, relative links included; inside `files/` it is the recorded text, interpreted against `targetPath` rather than the backup's own directory, so it may dangle there without making the backup unsound.
+
+A flat skill is backed up as the file itself: `layout` is `file`, `files` is a regular file, and the single entry at `""` carries its mode, size and hash. Bytes and mode round-trip exactly, so a restore returns the same `.md` a remove deleted. No directory is created around it, because installs never write the flat form and a restore must not turn one into a tree.
 
 Not preserved, and said so rather than implied: timestamps (`mtime`, `atime`), extended attributes including macOS quarantine flags and resource forks, ACLs beyond the mode bits, hardlink identity (copies become independent files), and owner/group beyond what the restoring user already has.
 
@@ -97,8 +115,8 @@ treeHash = "sha256:" + hex(sha256(
 
 Verification happens **before** anything is written, at three levels:
 
-1. manifest parses, and `formatVersion` is understood;
-2. every entry exists in `files/` with the declared size and type;
+1. manifest parses, `formatVersion` is understood, and `layout` agrees with what the entries describe;
+2. every entry exists in `files/` with the declared size and type — a flat backup's one entry is at `""` and describes `files` itself;
 3. every file's `sha256` matches, and the recomputed tree hash equals `treeHash`.
 
 Any failure marks the backup **unusable**: it is listed as such in `Settings → Backups`, offers only Delete and Reveal, and no restore can be attempted from it. There is no partial restore.
@@ -111,4 +129,6 @@ Twenty backups, global, oldest pruned first, with the count shown. Exemptions li
 
 ## Versioning
 
-`formatVersion` starts at 1. A reader accepts only versions it understands. A format change that is additive does not bump the version; one that changes an existing field's meaning does, and the old reader refuses rather than misinterpreting an old backup. `phase` was added this way: a manifest without it reads as `before`. If version 2 arrives, version 1 backups remain readable by the version 2 code — the file on disk is never rewritten in place, because a backup is written once and read later.
+`formatVersion` starts at 1. A reader accepts only versions it understands. A format change that is additive does not bump the version; one that changes an existing field's meaning does, and the old reader refuses rather than misinterpreting an old backup. `phase` was added this way: a manifest without it reads as `before`.
+
+Version 2 adds `layout` and the possibility that `files` is a file rather than a directory, so a version-1 manifest — which has no marker — reads as `tree`, and a version-2 manifest without a usable `layout` is unreadable rather than guessed. Version-1 tree backups remain readable by the version-2 code. The file on disk is never rewritten in place, because a backup is written once and read later.

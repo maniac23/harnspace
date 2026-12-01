@@ -21,6 +21,16 @@ export const BACKUP_PHASES = ['before', 'after'] as const
 export type BackupPhase = (typeof BACKUP_PHASES)[number]
 
 /**
+ * What a backup's `files/` path holds: a mirrored tree, or one flat file. A
+ * flat skill is a single `<id>.md`, so its backup cannot be a directory; the
+ * marker is what keeps that backup from reading as an empty tree
+ * (`backup-format.md`, The manifest).
+ */
+export const BACKUP_LAYOUTS = ['tree', 'file'] as const
+
+export type BackupLayout = (typeof BACKUP_LAYOUTS)[number]
+
+/**
  * A Backup as `Settings → Backups` lists it (`docs/architecture/ipc.md`,
  * `docs/architecture/backup-format.md`). A usable summary is the manifest minus
  * its `entries` and `previousRecord`; an unusable one is a directory whose
@@ -47,6 +57,7 @@ export const BackupSummarySchema = z.discriminatedUnion('usable', [
       targetPath: z.string(),
       targetExisted: z.boolean(),
       phase: z.enum(BACKUP_PHASES),
+      layout: z.enum(BACKUP_LAYOUTS),
       status: z.enum([...INSTALLATION_STATUSES, 'absent']),
       fileCount: z.number().int().nonnegative(),
       totalBytes: z.number().int().nonnegative(),

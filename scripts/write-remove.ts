@@ -7,7 +7,6 @@ import { displayHomePath, resolveHomePath } from '../src/main/adapters/home-path
 import { readIndex } from '../src/main/db/importer'
 import type { HomeRoot } from '../src/main/paths'
 import type { AgentId } from '../src/shared/agents'
-import type { InstallationStatus, ScanResult } from '../src/shared/scan'
 import { listBackups } from '../src/main/write/backup'
 import { readJournal } from '../src/main/write/journal'
 import { planRemove } from '../src/main/write/plan'
@@ -78,26 +77,9 @@ const removeTarget = (args: HarnessArgs): { sourceId: string; targetPath: string
   return { sourceId: source.id, targetPath: join(resolveHomePath(args.home, source.path), args.name) }
 }
 
-const statusOf = (
-  scan: ScanResult | null,
-  targetPath: string,
-  agentId: AgentId,
-  sourceId: string,
-): InstallationStatus | undefined => {
-  const installation = scan?.installations.find(
-    (candidate) =>
-      candidate.resolvedPath === targetPath &&
-      candidate.agentId === agentId &&
-      candidate.sourceId === sourceId &&
-      candidate.kind === 'skill',
-  )
-  return installation?.status
-}
-
 const run = async (): Promise<number> => {
   const args = parseArgs(process.argv.slice(2))
-  const { sourceId, targetPath } = removeTarget(args)
-  const targetView = args.home.isWithin(targetPath) ? displayHomePath(args.home, targetPath) : targetPath
+  const { sourceId, targetPath: plannedTarget } = removeTarget(args)
 
   const db: Database = openIndex(args.dataDir)
   const backupsRoot = join(args.dataDir, 'backups')
@@ -108,7 +90,21 @@ const run = async (): Promise<number> => {
     const composition = createHeadlessComposition({ db, home: args.home, dataDir: args.dataDir })
 
     const scan = readIndex(db)
-    const status = statusOf(scan, targetPath, args.agent, sourceId)
+    // A flat skill's name has `.md` on the path and nothing named after it
+    // beside the directory, so the scan's resolved path is the target when it
+    // lists this name. A directory skill resolves to the same path either way.
+    // Its status comes from the same row, so the plan and the preview cannot
+    // disagree about which Installation is being removed.
+    const installation = scan?.installations.find(
+      (candidate) =>
+        candidate.agentId === args.agent &&
+        candidate.sourceId === sourceId &&
+        candidate.kind === 'skill' &&
+        candidate.name === args.name,
+    )
+    const targetPath = installation?.resolvedPath ?? plannedTarget
+    const targetView = args.home.isWithin(targetPath) ? displayHomePath(args.home, targetPath) : targetPath
+    const status = installation?.status
     const readers = readersOf({
       adapters: adapters.map((adapter) => adapter.descriptor),
       home: args.home,
@@ -136,7 +132,7 @@ const run = async (): Promise<number> => {
 
     const executed = await composition.writes.remove(plan)
     const journal = readJournal(db, executed.outcome.journalId)
-    const installation =
+    const remaining =
       executed.scan?.installations.find(
         (candidate) =>
           candidate.resolvedPath === targetPath && candidate.agentId === args.agent && candidate.sourceId === sourceId,
@@ -150,7 +146,7 @@ const run = async (): Promise<number> => {
       readers: plan.otherReaders,
       journal,
       backups: listBackups(backupsRoot).map(backupSummary),
-      installation,
+      installation: remaining,
     })
 
     return executed.outcome.state === 'committed' ? 0 : 1

@@ -24,8 +24,6 @@ export const CONFLICT_COPY: Readonly<Record<ConflictCode, string>> = {
   'target-exists': 'A skill with this name already exists in that folder. Agent Hub never overwrites a skill.',
   'target-absent': 'The target folder is gone. Preview again to see what is there now.',
   'target-outside-home': 'The target is outside this Mac’s home folder, which Agent Hub never writes to.',
-  'target-not-directory':
-    'The target is a single file. Agent Hub can read a flat skill, but replacing or removing one is not supported yet.',
   'target-unreadable': 'The target cannot be read. Check its permissions and preview again.',
   'agent-unavailable': 'That agent’s own folder does not exist on this Mac, so there is nowhere to install.',
   'source-absent': 'The chosen folder is gone. Preview again and choose it once more.',

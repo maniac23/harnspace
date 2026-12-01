@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs'
+import { lstatSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -122,6 +122,98 @@ describe('verifying a backup at three levels', () => {
     expect(verifyBackup(root, manifest.id)).toMatchObject({
       isUsable: true,
       manifest: { id: manifest.id, phase: 'before' },
+    })
+  })
+
+  it('captures a flat skill as a file, so it never reads as an empty tree', () => {
+    const home = fixtureHome()
+    const content = '---\nname: changelog\ndescription: Keep a changelog.\n---\n'
+    const targetPath = home.write('.config/opencode/skills/changelog.md', content)
+    const root = backupsRoot()
+
+    const manifest = captureBackup({
+      backupsRoot: root,
+      home: home.home,
+      plan: { ...planFor(home), resourceName: 'changelog', targetPath },
+      now: () => new Date(START),
+    })
+
+    expect(manifest).toMatchObject({ layout: 'file', fileCount: 1, totalBytes: Buffer.byteLength(content) })
+    expect(manifest.entries).toEqual([
+      {
+        path: '',
+        type: 'file',
+        mode: expect.any(Number),
+        size: Buffer.byteLength(content),
+        hash: expect.stringMatching(/^sha256:/),
+      },
+    ])
+
+    const files = join(root, manifest.id, 'files')
+    expect(lstatSync(files).isFile()).toBe(true)
+    expect(readFileSync(files, 'utf8')).toBe(content)
+    expect(verifyBackup(root, manifest.id)).toMatchObject({
+      isUsable: true,
+      manifest: { layout: 'file', entries: manifest.entries },
+    })
+  })
+
+  it('reads a version-1 tree backup whose manifest has no layout marker', () => {
+    const { root, manifest } = captured()
+    const path = join(root, manifest.id, 'manifest.json')
+    const parsed = JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>
+    delete parsed.layout
+    parsed.formatVersion = 1
+    writeFileSync(path, JSON.stringify(parsed))
+
+    expect(verifyBackup(root, manifest.id)).toMatchObject({
+      isUsable: true,
+      manifest: { id: manifest.id, formatVersion: 1, layout: 'tree' },
+    })
+  })
+
+  it('refuses a version-2 manifest that does not say which shape it wrote', () => {
+    const { root, manifest } = captured()
+    const path = join(root, manifest.id, 'manifest.json')
+    const parsed = JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>
+    delete parsed.layout
+    writeFileSync(path, JSON.stringify(parsed))
+
+    expect(verifyBackup(root, manifest.id)).toMatchObject({
+      isUsable: false,
+      problem: 'manifest-unreadable',
+    })
+  })
+
+  it('refuses a file layout whose root entry is not exactly one file', () => {
+    const { root, manifest } = captured()
+    const path = join(root, manifest.id, 'manifest.json')
+    const parsed = JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>
+    writeFileSync(path, JSON.stringify({ ...parsed, layout: 'file' }))
+
+    expect(verifyBackup(root, manifest.id)).toMatchObject({
+      isUsable: false,
+      problem: 'manifest-unreadable',
+    })
+  })
+
+  it('refuses a tree layout whose root entry is a file', () => {
+    const home = fixtureHome()
+    const targetPath = home.write('.config/opencode/skills/changelog.md', '# changelog\n')
+    const root = backupsRoot()
+    const manifest = captureBackup({
+      backupsRoot: root,
+      home: home.home,
+      plan: { ...planFor(home), resourceName: 'changelog', targetPath },
+      now: () => new Date(START),
+    })
+    const path = join(root, manifest.id, 'manifest.json')
+    const parsed = JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>
+    writeFileSync(path, JSON.stringify({ ...parsed, layout: 'tree' }))
+
+    expect(verifyBackup(root, manifest.id)).toMatchObject({
+      isUsable: false,
+      problem: 'manifest-unreadable',
     })
   })
 

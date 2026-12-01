@@ -462,7 +462,7 @@ describe('removing an Installation', () => {
     expect(bridge.writes.execute).not.toHaveBeenCalled()
   })
 
-  it('reveals the flat-file Installation whose removal is deferred, not its folder', async () => {
+  it('previews and confirms a flat-file Installation as that one file', async () => {
     const bridge = bridgeNow()
     bridge.writes.previewRemove.mockResolvedValueOnce({
       ok: true,
@@ -470,10 +470,10 @@ describe('removing an Installation', () => {
         kind: 'planned',
         planId: 'plan_1',
         plan: removePlan({
-          entries: [],
-          fileCount: 0,
-          totalBytes: 0,
-          conflicts: [{ code: 'target-not-directory', message: 'a flat-file installation has no sequence yet' }],
+          targetPath: '/fixture/.claude/skills/deploy.md',
+          entries: [mergeEntry('', 120)],
+          fileCount: 1,
+          totalBytes: 120,
         }),
       },
     })
@@ -481,16 +481,17 @@ describe('removing an Installation', () => {
 
     await openRemove(wrapper)
 
-    expect(wrapper.get('[data-testid="remove-blocked"]').text()).toContain('single file')
-    await wrapper.get('[data-testid="remove-reveal"]').trigger('click')
-    await flushPromises()
+    expect(wrapper.get('[data-testid="remove-target-path"]').text()).toBe('~/.claude/skills/deploy.md')
+    expect(wrapper.get('[data-testid="remove-paths-count"]').text()).toBe('1 path will be deleted')
+    expect(wrapper.findAll('[data-testid="remove-path"]').map((path) => path.text())).toEqual([
+      '~/.claude/skills/deploy.md',
+    ])
+    expect(wrapper.find('[data-testid="remove-confirm"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="remove-blocked"]').exists()).toBe(false)
 
-    expect(bridge.system.reveal).toHaveBeenCalledWith({
-      kind: 'installation',
-      agentId: 'claude-code',
-      sourceId: 'skills-native',
-      resourceName: 'deploy',
-    })
+    await wrapper.get('[data-testid="remove-confirm"]').trigger('click')
+    await flushPromises()
+    expect(bridge.writes.execute).toHaveBeenCalledTimes(1)
   })
 
   it('names the failing remove step and offers its backup', async () => {

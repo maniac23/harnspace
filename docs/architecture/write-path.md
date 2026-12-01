@@ -80,11 +80,11 @@ A plan is deterministic and side-effect free: same inputs, same plan. Producing 
 
 All three operations are the same primitive: **a rename of the target**, plus whatever rename the operation needs around it.
 
-| Operation | Target's old state                | Target's new state                                 |
-| --------- | --------------------------------- | -------------------------------------------------- |
-| Install   | absent (a conflict if not)        | staged copy, verified                              |
-| Remove    | present                           | absent, and the old tree moved aside, then deleted |
-| Restore   | present, absent, or anything else | staged copy of the backup, verified                |
+| Operation | Target's old state                | Target's new state                                   |
+| --------- | --------------------------------- | ---------------------------------------------------- |
+| Install   | absent (a conflict if not)        | staged copy, verified                                |
+| Remove    | present                           | absent, and the old target moved aside, then deleted |
+| Restore   | present, absent, or anything else | staged copy of the backup, verified                  |
 
 ### Install
 
@@ -105,12 +105,14 @@ All three operations are the same primitive: **a rename of the target**, plus wh
 
 1. Plan: hash the target, collect readers, and mark whether Agent Hub created it by carrying the managed record's `origin` when one names the path.
 2. Journal → `planned`; free-space check; backup the target; `backed-up`.
-3. `rename(target, .agent-hub-stage-<id>)` — a directory tree is never deleted in place, so its disappearance is atomic.
+3. `rename(target, .agent-hub-stage-<id>)` — a directory tree or a flat `.md` file is never deleted in place, so its disappearance is one atomic rename.
 4. Journal → `swapped`. Verify the target is absent.
 5. Delete every managed record that names the deleted path — the path is gone for each agent that shared it — and the baseline.
-6. Journal → `verified` → `committed`; delete the stage directory.
+6. Journal → `verified` → `committed`; delete the stage path — a directory, or one file for a flat skill.
 
 A symlinked Installation is the same sequence on the link: the plan names one `symlink` entry at the tree root, the backup holds the link text, and the rename moves and then deletes the link alone. The referent is never copied, renamed or deleted, so removing a link that shares a directory with three other agents leaves their copy exactly where it was.
+
+A flat skill is the same sequence on one file. OpenCode's `<id>.md` has no directory, so the plan names one `file` entry at the tree root, the backup's `files/` is that file carrying its bytes and mode, and the rename moves and then deletes that one path. Nothing is staged inside a directory that never existed, and restore writes the same `.md` back byte for byte.
 
 ### Restore
 
@@ -119,7 +121,7 @@ Restore is an install whose source is a backup, plus a backup of what it replace
 1. Verify the chosen backup: every entry's hash against its manifest. A corrupt backup aborts here, before the target is touched.
 2. Plan against the current target, including paths that no longer exist (they are created), paths that have drifted since the backup (they are named in `warnings`), and the same available and potential readers the other operations report.
 3. Journal → `planned`; free-space check; **back up the current state** with `phase: before`; `backed-up`.
-4. Stage from the backup, `staged`; re-check the target hash; `rename(stage, target)`.
+4. Stage from the backup — copy whatever `files/` holds, a mirrored tree or the one flat file — `staged`; re-check the target hash; `rename(stage, target)`.
 5. Verify as for install, then **rewrite the managed record from the backup's manifest** — tree hash, origin, timestamps — so the Installation returns to Managed rather than immediately Drifted.
 6. `verified` → `committed`.
 
@@ -144,9 +146,9 @@ One write at a time, globally. A second request is **rejected** with "a write is
 
 ## Staging
 
-Staging is a sibling of the target — `<target parent>/.agent-hub-stage-<id>/` — because `rename` is only atomic within a filesystem, and an external or split volume would silently turn the commit into a copy. The cost is a temporary directory inside an agent's own directory, so two rules follow:
+Staging is a sibling of the target — `<target parent>/.agent-hub-stage-<id>` — because `rename` is only atomic within a filesystem, and an external or split volume would silently turn the commit into a copy. The path holds a directory for a tree and is itself the staged file for a flat skill. The cost is a temporary entry inside an agent's own directory, so two rules follow:
 
-- the scan ignores any path containing `.agent-hub-` — staged trees never appear as Installations;
+- the scan ignores any path containing `.agent-hub-` — staged paths never appear as Installations;
 - a backup never includes one, and rollback sweeps leftovers.
 
 ## The journal
@@ -227,6 +229,10 @@ Against a fixture home, no real agent directory reachable:
 - restore over a Drifted Installation names the drifted files in `warnings` and, once confirmed, returns the Installation to Managed;
 - a Broken Installation with a path removed restores from its backup, recreating that path;
 - a remove of a symlinked skill deletes the link and leaves the target directory intact;
+- a remove of a flat OpenCode `.md` skill backs up that one file, and restore returns its exact bytes and mode;
+- `kill -9` at every remove journal state leaves either the flat file or its absence, never a partial file;
+- a restore of an absent-pre-state backup removes a flat file, and re-removing a restored file produces a fresh restorable backup;
+- a format-1 tree backup still lists and restores after the format-version bump;
 - a remove of a Detected Installation retains a backup that restores the tree, and deletes no record;
 - a remove deletes every managed record over the deleted path, not only the removing pair's;
 - a remove's journal names every other (agent, source) pair that reads the deleted path, with whether each is available or potential;

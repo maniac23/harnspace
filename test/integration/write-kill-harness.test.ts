@@ -8,6 +8,7 @@ import type { Database } from 'better-sqlite3'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { openIndexDatabase } from '../../src/main/db/database'
+import { listBackups } from '../../src/main/write/backup'
 import { treeHash } from '../../src/main/scan/tree-hash'
 import { executeInstall } from '../../src/main/write/install'
 import { FREEZE_STATES, readJournal, type FreezeState } from '../../src/main/write/journal'
@@ -36,6 +37,8 @@ const MIGRATIONS = join(process.cwd(), 'drizzle')
 const SOURCE = '.origins/deploy'
 const TARGET = '.config/opencode/skills/deploy'
 const RESOURCE = 'deploy'
+const FLAT_TARGET = '.config/opencode/skills/changelog.md'
+const FLAT_RESOURCE = 'changelog'
 
 /** The install states where the rename has happened, so the new tree is on disk. */
 const INSTALL_TARGET_PRESENT = new Set<FreezeState>(['swapped', 'verified', 'committed'])
@@ -51,6 +54,9 @@ const REMOVE_STATES = [
 
 /** Before the rename a remove's old tree is still at the target. */
 const REMOVE_TARGET_PRESENT = new Set<FreezeState>(['planned', 'backed-up'])
+
+/** A restore of an absent pre-state writes the file at the second rename. */
+const RESTORE_TARGET_PRESENT = new Set<FreezeState>(['swapped', 'verified', 'committed'])
 
 const fixtures: { readonly home: FixtureHome; readonly dataDir: string }[] = []
 const children: ChildProcess[] = []
@@ -105,6 +111,67 @@ const createRemoveFixture = (): KillFixture & { readonly targetHash: string } =>
   return { home, dataDir, target: home.home.resolve(TARGET), targetHash }
 }
 
+const createFlatRemoveFixture = (): KillFixture & { readonly targetHash: string } => {
+  const home = createFixtureHome()
+  const dataDir = mkdtempSync(join(tmpdir(), 'agent-hub-kill-'))
+  fixtures.push({ home, dataDir })
+  home.write(FLAT_TARGET, '---\nname: changelog\ndescription: Keep a changelog.\n---\n\n# changelog\n')
+
+  const targetHash = treeHash(home.home.resolve(FLAT_TARGET))
+  if (targetHash === null) throw new Error('the flat fixture target must hash')
+
+  const db = openFixtureDb(dataDir)
+  try {
+    db.prepare(
+      `INSERT INTO managed_installation
+         (agent_id, kind, path, tree_hash, installed_at, origin_kind, origin_path, backup_id)
+       VALUES ('opencode', 'skill', ?, ?, '2026-11-21T09:00:00.000Z', 'local-path', '~/.origins/changelog', 'bkp_seed')`,
+    ).run(FLAT_TARGET, targetHash)
+  } finally {
+    db.close()
+  }
+
+  return { home, dataDir, target: home.home.resolve(FLAT_TARGET), targetHash }
+}
+
+/**
+ * A flat skill that has already been removed, leaving the backup a restore
+ * stages from. The remove runs in-process so the fixture reaches the kill at a
+ * known, committed state; only the restore under test is child-processed.
+ */
+const createFlatRestoreFixture = (): KillFixture & {
+  readonly targetHash: string
+  readonly backupId: string
+} => {
+  const fixture = createFlatRemoveFixture()
+  const db = openFixtureDb(fixture.dataDir)
+  try {
+    const outcome = executeRemove({
+      db,
+      home: fixture.home.home,
+      backupsRoot: join(fixture.dataDir, 'backups'),
+      abort: { freezeAt: () => {} },
+      plan: planRemove({
+        home: fixture.home.home,
+        agentId: 'opencode',
+        sourceId: 'skills-native',
+        resourceName: FLAT_RESOURCE,
+        targetPath: fixture.target,
+        targetStatus: 'detected',
+        otherReaders: [],
+      }),
+    })
+    if (outcome.state !== 'committed') throw new Error('the fixture remove must commit')
+  } finally {
+    db.close()
+  }
+
+  const backup = listBackups(join(fixture.dataDir, 'backups')).find((candidate) => candidate.operation === 'remove')
+  if (backup === undefined) throw new Error('the fixture remove must keep a backup')
+
+  return { ...fixture, backupId: backup.id }
+}
+
 const openFixtureDb = (dataDir: string): Database => {
   const opened = openIndexDatabase({ file: join(dataDir, 'index.sqlite'), migrationsFolder: MIGRATIONS })
   if (opened.kind !== 'ready') throw new Error(`the fixture index did not open: ${opened.kind}`)
@@ -113,8 +180,11 @@ const openFixtureDb = (dataDir: string): Database => {
 
 const spawnWrite = (
   fixture: KillFixture,
-  mode: 'install' | 'remove',
+  mode: 'install' | 'remove' | 'restore',
   state: FreezeState,
+  target = TARGET,
+  resource = RESOURCE,
+  backup?: string,
 ): { child: ChildProcess; marker: string; stderr: () => string } => {
   const marker = join(fixture.dataDir, `marker-${mode}-${state}.json`)
   const child = spawn(TSX, [CHILD], {
@@ -124,8 +194,9 @@ const spawnWrite = (
       AGENT_HUB_DATA_DIR: fixture.dataDir,
       AGENT_HUB_CHILD_MODE: mode,
       AGENT_HUB_SOURCE: SOURCE,
-      AGENT_HUB_TARGET: TARGET,
-      AGENT_HUB_RESOURCE: RESOURCE,
+      AGENT_HUB_TARGET: target,
+      AGENT_HUB_RESOURCE: resource,
+      ...(backup === undefined ? {} : { AGENT_HUB_BACKUP: backup }),
       AGENT_HUB_ABORT_AT: state,
       AGENT_HUB_ABORT_MARKER: marker,
     },
@@ -142,15 +213,20 @@ const spawnWrite = (
 }
 
 const waitForMarker = async (child: ChildProcess, marker: string, stderr: () => string): Promise<string> => {
+  let journalId = ''
+  // The marker file appears before its bytes are all written, so a reader can
+  // observe an empty or partial file. Retry the parse rather than trusting the
+  // first read; the child is frozen once the write completes.
   await vi.waitFor(
     () => {
       if (!existsSync(marker)) throw new Error(`the child has not frozen yet: ${stderr()}`)
+      const parsed = JSON.parse(readFileSync(marker, 'utf8')) as { state: FreezeState; journalId: string }
+      journalId = parsed.journalId
     },
     { timeout: 20_000, interval: 25 },
   )
 
-  const parsed = JSON.parse(readFileSync(marker, 'utf8')) as { state: FreezeState; journalId: string }
-  return parsed.journalId
+  return journalId
 }
 
 const killAndWait = async (child: ChildProcess): Promise<void> => {
@@ -291,6 +367,126 @@ describe('a write killed at every journal state', () => {
             complete: state === 'planned' ? 0 : 1,
             temporary: 0,
           })
+        } finally {
+          db.close()
+        }
+      })
+    }
+  })
+
+  describe('flat remove', () => {
+    for (const state of REMOVE_STATES) {
+      it(`freezes at ${state} and the next launch leaves the file or its absence`, async () => {
+        const fixture = createFlatRemoveFixture()
+        const { child, marker, stderr } = spawnWrite(fixture, 'remove', state, FLAT_TARGET, FLAT_RESOURCE)
+        const journalId = await waitForMarker(child, marker, stderr)
+        await killAndWait(child)
+
+        const db = openFixtureDb(fixture.dataDir)
+        try {
+          expect(readJournal(db, journalId)?.state).toBe(state)
+          // A file is either whole at the target or gone; a kill can never
+          // leave a half-written `.md`.
+          expect(existsSync(fixture.target)).toBe(REMOVE_TARGET_PRESENT.has(state))
+          if (REMOVE_TARGET_PRESENT.has(state)) expect(treeHash(fixture.target)).toBe(fixture.targetHash)
+
+          const results = recoverJournals({
+            db,
+            home: fixture.home.home,
+            backupsRoot: join(fixture.dataDir, 'backups'),
+          })
+
+          const reconciled = readJournal(db, journalId)
+          if (state === 'verified' || state === 'committed') {
+            expect(reconciled?.state).toBe('committed')
+            expect(existsSync(fixture.target)).toBe(false)
+          } else {
+            expect(reconciled?.state).toBe('failed')
+            expect(treeHash(fixture.target)).toBe(fixture.targetHash)
+          }
+
+          if (state === 'verified') {
+            expect(results).toEqual([
+              { journalId, operation: 'remove', from: 'verified', to: 'committed', action: 'committed' },
+            ])
+          }
+          if (state === 'committed') expect(results).toEqual([])
+
+          expect(artifacts(fixture)).toEqual([])
+          expect(backupCount(fixture.dataDir)).toEqual({
+            complete: state === 'planned' ? 0 : 1,
+            temporary: 0,
+          })
+          if (state !== 'planned') {
+            expect(listBackups(join(fixture.dataDir, 'backups'))).toEqual([
+              expect.objectContaining({ operation: 'remove', layout: 'file', fileCount: 1 }),
+            ])
+          }
+        } finally {
+          db.close()
+        }
+      })
+    }
+  })
+
+  describe('flat restore', () => {
+    for (const state of FREEZE_STATES) {
+      it(`freezes at ${state} and the next launch leaves the file whole or absent`, async () => {
+        const fixture = createFlatRestoreFixture()
+        const { child, marker, stderr } = spawnWrite(
+          fixture,
+          'restore',
+          state,
+          FLAT_TARGET,
+          FLAT_RESOURCE,
+          fixture.backupId,
+        )
+        const journalId = await waitForMarker(child, marker, stderr)
+        await killAndWait(child)
+
+        const db = openFixtureDb(fixture.dataDir)
+        try {
+          expect(readJournal(db, journalId)).toMatchObject({ state, operation: 'restore' })
+          // The restore writes one file, so a kill leaves it whole or not at
+          // all; nothing is ever half-copied at the target.
+          expect(existsSync(fixture.target)).toBe(RESTORE_TARGET_PRESENT.has(state))
+          if (RESTORE_TARGET_PRESENT.has(state)) expect(treeHash(fixture.target)).toBe(fixture.targetHash)
+
+          const results = recoverJournals({
+            db,
+            home: fixture.home.home,
+            backupsRoot: join(fixture.dataDir, 'backups'),
+          })
+
+          const reconciled = readJournal(db, journalId)
+          if (state === 'verified' || state === 'committed') {
+            expect(reconciled?.state).toBe('committed')
+            expect(treeHash(fixture.target)).toBe(fixture.targetHash)
+          } else {
+            expect(reconciled?.state).toBe('failed')
+            expect(existsSync(fixture.target)).toBe(false)
+          }
+
+          if (state === 'verified') {
+            expect(results).toEqual([
+              { journalId, operation: 'restore', from: 'verified', to: 'committed', action: 'committed' },
+            ])
+          }
+          if (state === 'committed') expect(results).toEqual([])
+
+          expect(artifacts(fixture)).toEqual([])
+          expect(backupCount(fixture.dataDir)).toEqual({
+            complete: state === 'planned' ? 1 : 2,
+            temporary: 0,
+          })
+          if (state !== 'planned') {
+            expect(listBackups(join(fixture.dataDir, 'backups'))[0]).toMatchObject({
+              operation: 'restore',
+              layout: 'tree',
+              targetExisted: false,
+              fileCount: 0,
+            })
+          }
         } finally {
           db.close()
         }

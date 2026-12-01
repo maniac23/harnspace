@@ -91,11 +91,15 @@ export const collectTree = (root: string): TreeEntry[] => {
  * Copy `source` into `destination`. The destination is created when absent; an
  * existing empty directory is reused as a backup's `files/` root. A symlink at
  * the root is copied as a link — a remove of a symlinked skill backs up the
- * link, so a restore must reproduce it rather than its referent.
+ * link, so a restore must reproduce it rather than its referent. A regular file
+ * at the root is copied as that file, which is what a flat skill's backup and
+ * staged restore are.
  */
 export const copyTree = (source: string, destination: string): void => {
   const root = lstatSync(source)
-  if (!root.isDirectory() && !root.isSymbolicLink()) throw new Error(`not a directory: ${source}`)
+  if (!root.isDirectory() && !root.isSymbolicLink() && !root.isFile()) {
+    throw new Error(`not a file, directory or symlink: ${source}`)
+  }
 
   const copy = (from: string, to: string): void => {
     const stat = lstatSync(from)

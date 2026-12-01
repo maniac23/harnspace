@@ -290,8 +290,8 @@ export interface RemovePlanOptions {
  * A remove names the tree it will delete and the hash that tree must still have
  * when the rename happens. A symlinked Installation is named by the link alone:
  * its referent is read, hashed and copied like a directory's, but the write
- * deletes the link and never what it points at. A flat-file target is a
- * different sequence and is deferred, so it is named as a conflict.
+ * deletes the link and never what it points at. A flat skill is a regular file
+ * at the tree root, so the same rename-aside sequence removes it.
  */
 export const planRemove = (options: RemovePlanOptions): WritePlan => {
   const base: PlanBase = {
@@ -350,10 +350,14 @@ export const planRemove = (options: RemovePlanOptions): WritePlan => {
     }
   }
 
-  if (!statSync(options.targetPath).isDirectory()) {
+  // A flat skill is a regular file. `collectTree` names it at the tree root,
+  // so the remove renames and verifies that single path exactly as it does a
+  // directory's root; anything else is not a skill this app can remove.
+  const targetStat = statSync(options.targetPath)
+  if (!targetStat.isDirectory() && !targetStat.isFile()) {
     return blocked(base, {
-      code: 'target-not-directory',
-      message: `a flat-file installation needs its own removal sequence: ${options.targetPath}`,
+      code: 'target-unreadable',
+      message: `the target is neither a file nor a directory: ${options.targetPath}`,
     })
   }
 
@@ -417,7 +421,9 @@ const currentEntriesOf = (targetPath: string): TreeEntry[] | null => {
     if (stat.isSymbolicLink()) {
       return [{ path: '', type: 'symlink', mode: stat.mode & 0o7777, symlinkTarget: readlinkSync(targetPath) }]
     }
-    if (!stat.isDirectory()) return null
+    // A flat skill is a regular file; `collectTree` names it at `""` the same
+    // way it names a directory root.
+    if (!stat.isDirectory() && !stat.isFile()) return null
     return collectTree(targetPath)
   } catch {
     return null
@@ -437,16 +443,21 @@ interface TreeComparison {
 
 const compareTrees = (backupEntries: readonly TreeEntry[], currentEntries: readonly TreeEntry[]): TreeComparison => {
   const currentByPath = new Map(currentEntries.map((entry) => [entry.path, entry]))
-  const backupPaths = new Set(backupEntries.map((entry) => entry.path))
+  // A directory root says nothing about what is at `""`; a root file or symlink
+  // does. Excluding the directory root keeps a flat current file from reading as
+  // present in the backup just because both use the empty path.
+  const backupPaths = new Set(
+    backupEntries.filter((entry) => !(entry.path === '' && entry.type === 'dir')).map((entry) => entry.path),
+  )
   const created = new Set<string>()
   const replaced = new Set<string>()
   const deleted = new Set<string>()
   const unchanged = new Set<string>()
 
   for (const entry of backupEntries) {
-    // The root is the target itself; only a root symlink has a shape worth
-    // naming, because a directory root always exists once anything is restored.
-    if (entry.path === '' && entry.type !== 'symlink') continue
+    // A directory root always exists once anything is restored, so it needs no
+    // name. A root file or symlink is the target itself and is compared.
+    if (entry.path === '' && entry.type === 'dir') continue
 
     const current = currentByPath.get(entry.path)
     if (current === undefined) {
@@ -471,7 +482,7 @@ const compareTrees = (backupEntries: readonly TreeEntry[], currentEntries: reado
   // A file the backup never held is undone by the rename that replaces the
   // tree, so the preview names it too rather than letting it disappear silently.
   for (const entry of currentEntries) {
-    if ((entry.path === '' && entry.type !== 'symlink') || backupPaths.has(entry.path)) continue
+    if ((entry.path === '' && entry.type === 'dir') || backupPaths.has(entry.path)) continue
     deleted.add(entry.path)
   }
 

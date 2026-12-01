@@ -4,8 +4,9 @@ import { openIndexDatabase } from '../../src/main/db/database'
 import { createHomeRoot } from '../../src/main/paths'
 import { createEnvAbortHook } from '../../src/main/write/abort'
 import { executeInstall } from '../../src/main/write/install'
-import { planInstall, planRemove } from '../../src/main/write/plan'
+import { planInstall, planRemove, planRestore } from '../../src/main/write/plan'
 import { executeRemove } from '../../src/main/write/remove'
+import { executeRestore } from '../../src/main/write/restore'
 
 /**
  * The kill harness's child process. It is a plain Node entry run through `tsx`
@@ -40,7 +41,16 @@ try {
     abort: createEnvAbortHook(),
   }
 
-  if (mode === 'remove') {
+  if (mode === 'restore') {
+    const restore = planRestore({
+      home,
+      backupsRoot: options.backupsRoot,
+      backupId: required(process.env.AGENT_HUB_BACKUP, 'AGENT_HUB_BACKUP'),
+      targetStatus: 'absent',
+    })
+    if (restore.kind !== 'plan') throw new Error(`the fixture backup was unusable: ${restore.conflicts[0]?.code}`)
+    executeRestore({ ...options, plan: restore.plan })
+  } else if (mode === 'remove') {
     const plan = planRemove({
       home,
       agentId: 'opencode',

@@ -23,7 +23,6 @@ export const CONFLICT_CODES = [
   'target-exists',
   'target-absent',
   'target-outside-home',
-  'target-not-directory',
   'target-unreadable',
   'agent-unavailable',
   'source-absent',

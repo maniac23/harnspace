@@ -135,6 +135,8 @@ Order, top to bottom:
 **Only from an Installation card's `⋯` menu — never from the list or the skill header**, because a skill spans several agents and only the card can name which copy it would delete. A Shadowed Installation is removable on the same terms.
 
 1. **The sheet is the preview.** It shows the target, `N paths will be deleted`, who created the files (`Agent Hub, from <origin>` or `Another tool or a person — not Agent Hub`), the whole path list as a scrollable `mono` list (200 drawn, then `and N more`; the count above it is the true one), and — when `otherReaders` is not empty — a warning naming every other agent that reads the folder and saying that Agent Hub cannot remove a copy for one agent and keep it for another. A potential reader is named too, but as reading the folder once its agent is set up, because nothing is installed for it yet.
+   **A flat skill has one path.** OpenCode's `<id>.md` is removed through the same sheet: the target line names the file, the count reads `1 path will be deleted`, the list shows that path once, and the same backup, confirm and outcome apply. There is no folder row and no folder to reveal, because there is no folder.
+
 2. **The destructive button is the explicit confirm.** `scope.md`'s "backup → explicit confirm → delete" is satisfied by the sheet: it has already listed every path and named every reader, so a second modal or a typed confirmation would be ceremony that teaches nothing. When an available reader exists the label is `Remove anyway`; a potential reader alone keeps `Remove`, because removing the copy strands nothing it can load today.
 3. **Execution and outcome** are the install's, with three steps instead of five, and a `Removed` state whose note points at `Settings → Backups`.
 

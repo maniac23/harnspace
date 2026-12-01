@@ -1,11 +1,14 @@
 import { spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import {
+  chmodSync,
   existsSync,
   lstatSync,
   mkdirSync,
   readdirSync,
   readFileSync,
   renameSync,
+  statSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs'
@@ -17,7 +20,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { adapters as registry } from '../../src/main/adapters/registry'
 import { readIndex } from '../../src/main/db/importer'
 import { treeHash } from '../../src/main/scan/tree-hash'
-import { listBackups, readBackupManifest, verifyBackup } from '../../src/main/write/backup'
+import { backupFilesPath, listBackups, readBackupManifest, verifyBackup } from '../../src/main/write/backup'
 import { readJournal } from '../../src/main/write/journal'
 import { pathExists, replacedStagePath, STAGE_PREFIX } from '../../src/main/write/paths'
 import { planInstall, planRemove, planRestore, type WritePlan } from '../../src/main/write/plan'
@@ -37,6 +40,7 @@ import { createFixtureHome, type FixtureHome } from '../support/fixture-home'
 
 const SOURCE = '.origins/deploy'
 const TARGET = '.config/opencode/skills/deploy'
+const FLAT = '.config/opencode/skills/changelog.md'
 const SKILL = '---\nname: deploy\ndescription: Ship a release.\n---\n\n# deploy\n'
 const REFERENCE = '# Reference\n'
 
@@ -94,6 +98,33 @@ const planRemoveFor = (home: FixtureHome, scan: ScanResult | null): WritePlan =>
       targetPath: home.home.resolve(TARGET),
     }),
   })
+
+const planRemoveFlat = (home: FixtureHome): WritePlan =>
+  planRemove({
+    home: home.home,
+    agentId: 'opencode',
+    sourceId: 'skills-native',
+    resourceName: 'changelog',
+    targetPath: home.home.resolve(FLAT),
+    targetStatus: 'detected',
+    otherReaders: [],
+  })
+
+const planRestoreFlat = (
+  home: FixtureHome,
+  composition: CompositionFixture,
+  backupId: string,
+  targetStatus: 'detected' | 'absent',
+): WritePlan => {
+  const result = planRestore({
+    home: home.home,
+    backupsRoot: backupsDirOf(composition),
+    backupId,
+    targetStatus,
+  })
+  if (result.kind !== 'plan') throw new Error(`the backup was unusable: ${result.conflicts[0]?.code}`)
+  return result.plan
+}
 
 const backupsDirOf = (composition: CompositionFixture): string => join(dirname(composition.file), 'backups')
 const backupsOf = (composition: CompositionFixture) => listBackups(backupsDirOf(composition))
@@ -201,6 +232,103 @@ describe('restoring a backup', () => {
     expect(inverses).toHaveLength(1)
     expect(inverses[0]).toMatchObject({ targetExisted: false })
     expect(restored.pruned).toEqual([])
+  })
+
+  it('lists and restores a version-1 tree backup that has no layout marker', async () => {
+    const home = fixtureHome()
+    writeSourceSkill(home)
+    home.write('.config/opencode/opencode.json', '{}')
+    const composition = compositionOver(home)
+    const { db, writes } = composition.open()
+
+    await writes.install(planInstallFor(home))
+    await writes.remove(planRemoveFor(home, readIndex(db)))
+    const removal = backupOf(composition, 'remove')
+
+    // Version 1 predates `layout`; the backup itself is a tree.
+    const manifestPath = join(backupsDirOf(composition), removal.id, 'manifest.json')
+    const parsed = JSON.parse(readFileSync(manifestPath, 'utf8')) as Record<string, unknown>
+    parsed.formatVersion = 1
+    delete parsed.layout
+    writeFileSync(manifestPath, JSON.stringify(parsed))
+
+    const listed = listBackups(backupsDirOf(composition)).find((backup) => backup.id === removal.id)
+    expect(listed).toMatchObject({ operation: 'remove', layout: 'tree', fileCount: 2 })
+
+    const plan = restorePlanFor(home, composition, removal.id, null)
+    expect(plan.conflicts).toEqual([])
+
+    const restored = await writes.restore(plan)
+    expect(restored.outcome.state).toBe('committed')
+    expect(readFileSync(home.home.resolve(`${TARGET}/SKILL.md`), 'utf8')).toBe(SKILL)
+    expect(readFileSync(home.home.resolve(`${TARGET}/reference.md`), 'utf8')).toBe(REFERENCE)
+  })
+
+  it('removes, restores and re-removes a flat skill, then restores its absence', async () => {
+    const home = fixtureHome()
+    const content = '---\nname: changelog\ndescription: Keep a changelog.\n---\n\n# changelog\n'
+    const flatPath = home.write(FLAT, content)
+    chmodSync(flatPath, 0o640)
+    home.write('.config/opencode/opencode.json', '{}')
+    const composition = compositionOver(home)
+    const { writes } = composition.open()
+
+    const before = treeHash(flatPath)
+    const fileHash = `sha256:${createHash('sha256').update(content).digest('hex')}`
+
+    const removed = await writes.remove(planRemoveFlat(home))
+    expect(removed.outcome.state).toBe('committed')
+    expect(pathExists(flatPath)).toBe(false)
+
+    const removal = backupsOf(composition).find((backup) => backup.operation === 'remove')
+    if (removal === undefined) throw new Error('the remove retained no backup')
+    expect(removal).toMatchObject({ layout: 'file', fileCount: 1, totalBytes: Buffer.byteLength(content) })
+    expect(lstatSync(backupFilesPath(backupsDirOf(composition), removal.id)).isFile()).toBe(true)
+
+    const plan = planRestoreFlat(home, composition, removal.id, 'absent')
+    expect(plan.entries).toEqual([
+      {
+        path: '',
+        type: 'file',
+        mode: 0o640,
+        size: Buffer.byteLength(content),
+        hash: fileHash,
+        action: 'create',
+      },
+    ])
+    expect(plan.restore).toMatchObject({ writesTarget: true, outcome: 'detected', createdPaths: [''] })
+
+    const restored = await writes.restore(plan)
+    expect(restored.outcome.state).toBe('committed')
+    expect(readFileSync(flatPath, 'utf8')).toBe(content)
+    expect(statSync(flatPath).mode & 0o7777).toBe(0o640)
+    expect(treeHash(flatPath)).toBe(before)
+
+    // The same flat file removes again after the restore.
+    const reRemoved = await writes.remove(planRemoveFlat(home))
+    expect(reRemoved.outcome.state).toBe('committed')
+    expect(pathExists(flatPath)).toBe(false)
+
+    const secondRemoval = backupsOf(composition).find(
+      (backup) => backup.operation === 'remove' && backup.id !== removal.id,
+    )
+    if (secondRemoval === undefined) throw new Error('the second remove retained no backup')
+    const secondRestore = await writes.restore(planRestoreFlat(home, composition, secondRemoval.id, 'absent'))
+    expect(secondRestore.outcome.state).toBe('committed')
+    expect(readFileSync(flatPath, 'utf8')).toBe(content)
+
+    // The second restore's own backup records an absent target. Restoring that
+    // backup removes the file: the previous absence is a state worth restoring.
+    const absence = backupsOf(composition).find((backup) => backup.operation === 'restore')
+    if (absence === undefined) throw new Error('the restore retained no backup of what it replaced')
+    expect(absence).toMatchObject({ layout: 'tree', targetExisted: false, fileCount: 0 })
+
+    const undo = planRestoreFlat(home, composition, absence.id, 'detected')
+    expect(undo.restore).toMatchObject({ writesTarget: false, outcome: 'removed', deletedPaths: [''] })
+
+    const undone = await writes.restore(undo)
+    expect(undone.outcome.state).toBe('committed')
+    expect(pathExists(flatPath)).toBe(false)
   })
 
   it('names the files that drifted and returns a Drifted Installation to Managed', async () => {

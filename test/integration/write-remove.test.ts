@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process'
-import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, symlinkSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, statSync, symlinkSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
 import type { Database } from 'better-sqlite3'
@@ -8,7 +9,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { adapters as registry } from '../../src/main/adapters/registry'
 import { readIndex } from '../../src/main/db/importer'
 import { treeHash } from '../../src/main/scan/tree-hash'
-import { listBackups, readBackupManifest, rollbackFromBackup } from '../../src/main/write/backup'
+import { backupFilesPath, listBackups, readBackupManifest, rollbackFromBackup } from '../../src/main/write/backup'
 import { executeRemove } from '../../src/main/write/remove'
 import { readJournal } from '../../src/main/write/journal'
 import { WriteInProgressError } from '../../src/main/write/mutex'
@@ -226,6 +227,78 @@ describe('removing a skill from OpenCode', () => {
     })
     expect(treeHash(home.home.resolve(TARGET))).toBe(before)
     expect(managedCount(db)).toEqual({ count: 0 })
+  })
+
+  it('removes a flat OpenCode skill and backs up that one file', async () => {
+    const home = fixtureHome()
+    const flat = '.config/opencode/skills/changelog.md'
+    const content = '---\nname: changelog\ndescription: Keep a changelog.\n---\n\n# changelog\n'
+    const flatPath = home.write(flat, content)
+    chmodSync(flatPath, 0o640)
+    home.write('.config/opencode/opencode.json', '{}')
+    const composition = compositionOver(home)
+    const { db, writes } = composition.open()
+
+    const before = treeHash(flatPath)
+    const fileHash = `sha256:${createHash('sha256').update(content).digest('hex')}`
+    const plan = planRemoveFor(home, readIndex(db), {
+      agentId: 'opencode',
+      sourceId: 'skills-native',
+      targetPath: flat,
+      targetName: 'changelog',
+    })
+    expect(plan.conflicts).toEqual([])
+    expect(plan.entries).toEqual([
+      {
+        path: '',
+        type: 'file',
+        mode: 0o640,
+        size: Buffer.byteLength(content),
+        hash: fileHash,
+        action: 'delete',
+      },
+    ])
+    expect(plan.fileCount).toBe(1)
+    expect(plan.totalBytes).toBe(Buffer.byteLength(content))
+
+    const removed = await writes.remove(plan)
+
+    expect(removed.outcome.state).toBe('committed')
+    expect(pathExists(flatPath)).toBe(false)
+    expect(artefacts(home, '.config/opencode/skills')).toEqual([])
+    if (removed.scan === null) throw new Error('a committed remove must be followed by a scan')
+    expect(
+      installationsOf(removed.scan).filter(
+        (candidate) => candidate.agentId === 'opencode' && candidate.sourceId === 'skills-native',
+      ),
+    ).toEqual([])
+
+    const backups = backupsOf(composition)
+    expect(backups).toHaveLength(1)
+    const backup = backups[0]
+    if (backup === undefined) throw new Error('the flat remove must keep one backup')
+    expect(backup).toMatchObject({
+      operation: 'remove',
+      layout: 'file',
+      targetExisted: true,
+      fileCount: 1,
+      totalBytes: Buffer.byteLength(content),
+    })
+
+    // A flat backup's `files/` is the file itself, so it can never read as an
+    // empty tree. The manifest carries the bytes' mode and hash.
+    const backupsRoot = backupsDirOf(composition)
+    const manifest = readBackupManifest(backupsRoot, backup.id)
+    expect(manifest?.layout).toBe('file')
+    expect(manifest?.entries).toEqual([
+      { path: '', type: 'file', mode: 0o640, size: Buffer.byteLength(content), hash: fileHash },
+    ])
+    expect(lstatSync(backupFilesPath(backupsRoot, backup.id)).isFile()).toBe(true)
+
+    rollbackFromBackup({ backupsRoot, id: backup.id, targetPath: flatPath })
+    expect(readFileSync(flatPath, 'utf8')).toBe(content)
+    expect(statSync(flatPath).mode & 0o7777).toBe(0o640)
+    expect(treeHash(flatPath)).toBe(before)
   })
 
   it('removes a symlinked skill by deleting the link and leaving its target intact', async () => {
@@ -543,6 +616,47 @@ describe('removing a skill from OpenCode', () => {
     expect(output.backups[0]).toMatchObject({ operation: 'remove', targetExisted: true })
     expect(output.installation).toBeNull()
     expect(pathExists(home.home.resolve(TARGET))).toBe(false)
+  })
+
+  it('runs from the headless harness against a flat skill', () => {
+    const home = fixtureHome()
+    const flat = '.config/opencode/skills/changelog.md'
+    home.write(flat, '---\nname: changelog\ndescription: Keep a changelog.\n---\n\n# changelog\n')
+    home.write('.config/opencode/opencode.json', '{}')
+    const dataDir = join(home.root, 'harness-flat-data')
+
+    const child = spawnSync(
+      join(process.cwd(), 'node_modules', '.bin', 'tsx'),
+      [
+        join(process.cwd(), 'scripts', 'write-remove.ts'),
+        '--agent',
+        'opencode',
+        '--name',
+        'changelog',
+        '--home',
+        home.root,
+        '--data',
+        dataDir,
+      ],
+      { encoding: 'utf8' },
+    )
+
+    expect(child.status).toBe(0)
+    const output = JSON.parse(child.stdout) as {
+      status: string
+      target: string
+      fileCount: number
+      backups: { operation: string; targetExisted: boolean; fileCount: number }[]
+      installation: unknown
+    }
+
+    expect(output.status).toBe('committed')
+    expect(output.target).toBe(`~/${flat}`)
+    expect(output.fileCount).toBe(1)
+    expect(output.backups).toHaveLength(1)
+    expect(output.backups[0]).toMatchObject({ operation: 'remove', targetExisted: true, fileCount: 1 })
+    expect(output.installation).toBeNull()
+    expect(pathExists(home.home.resolve(flat))).toBe(false)
   })
 
   it('reports a missing target as a blocked plan from the harness, touching nothing', () => {

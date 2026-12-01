@@ -34,6 +34,7 @@ const backup = (overrides: Partial<BackupSummary> = {}): BackupSummary => ({
   targetPath: '.config/opencode/skills/deploy',
   targetExisted: true,
   phase: 'before',
+  layout: 'tree',
   status: 'managed',
   fileCount: 7,
   totalBytes: 18422,

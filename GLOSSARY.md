@@ -41,7 +41,7 @@ One location an agent reads one kind of resource from, and whether it is the age
 _Avoid_: directory, path, root
 
 **Skill**:
-A named unit of agent instructions described by frontmatter; usually a directory containing a `SKILL.md`, and in OpenCode's case sometimes a single Markdown file. Agent Hub only ever installs the directory form.
+A named unit of agent instructions described by frontmatter; usually a directory containing a `SKILL.md`, and in OpenCode's case sometimes a single Markdown file. Agent Hub installs only the directory form, and removes and restores either form.
 _Avoid_: capability, prompt, command
 
 **Skill rules**:

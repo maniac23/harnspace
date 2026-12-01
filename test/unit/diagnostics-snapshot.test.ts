@@ -46,6 +46,7 @@ const usableBackup = (id: string): BackupSummary => ({
   targetPath: '~/.claude/skills/deploy',
   targetExisted: false,
   phase: 'before',
+  layout: 'tree',
   status: 'absent',
   fileCount: 1,
   totalBytes: 12,

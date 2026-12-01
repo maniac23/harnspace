@@ -12,7 +12,13 @@ import {
 import { dirname, join, sep } from 'node:path'
 
 import { AGENT_IDS, type AgentId } from '../../shared/agents'
-import { BACKUP_PHASES, type BackupPhase, type BackupSummary } from '../../shared/backups'
+import {
+  BACKUP_LAYOUTS,
+  BACKUP_PHASES,
+  type BackupLayout,
+  type BackupPhase,
+  type BackupSummary,
+} from '../../shared/backups'
 import { INSTALLATION_STATUSES, type InstallationStatus } from '../../shared/scan'
 import { compareBytes } from '../fs/naming'
 import type { HomeRoot } from '../paths'
@@ -30,13 +36,20 @@ import type { WritePlan } from './plan'
  * `.tmp-<id>/` and is renamed into place.
  */
 
-export const BACKUP_FORMAT_VERSION = 1
+export const BACKUP_FORMAT_VERSION = 2
 
 /** A manifest written before the phase existed reads as a pre-write copy. */
 const DEFAULT_PHASE: BackupPhase = 'before'
 
-const isBackupPhase = (value: unknown): value is BackupPhase =>
-  typeof value === 'string' && (BACKUP_PHASES as readonly string[]).includes(value)
+/** A format-1 manifest predates the layout marker, so its `files/` is a tree. */
+const DEFAULT_LAYOUT: BackupLayout = 'tree'
+
+const isOneOf = <T extends string>(values: readonly T[], value: unknown): value is T =>
+  typeof value === 'string' && (values as readonly string[]).includes(value)
+
+const isBackupPhase = (value: unknown): value is BackupPhase => isOneOf(BACKUP_PHASES, value)
+
+const isBackupLayout = (value: unknown): value is BackupLayout => isOneOf(BACKUP_LAYOUTS, value)
 
 export interface RestorableRecord {
   readonly origin: { readonly kind: 'local-path' | 'git-url'; readonly path: string }
@@ -44,8 +57,11 @@ export interface RestorableRecord {
   readonly treeHash: string
 }
 
+/** The manifest versions this build can read; a newer one is unknown. */
+export type BackupFormatVersion = 1 | typeof BACKUP_FORMAT_VERSION
+
 export interface BackupManifest {
-  readonly formatVersion: typeof BACKUP_FORMAT_VERSION
+  readonly formatVersion: BackupFormatVersion
   readonly id: string
   readonly createdAt: string
   readonly operation: WriteOperation
@@ -56,6 +72,11 @@ export interface BackupManifest {
   readonly targetPath: string
   readonly targetExisted: boolean
   readonly status: InstallationStatus | 'absent'
+  /**
+   * What `files/` holds: a mirrored tree, or one flat file. A flat backup's
+   * `files` is a regular file, never a directory (`backup-format.md`).
+   */
+  readonly layout: BackupLayout
   readonly treeHash: string
   readonly fileCount: number
   readonly totalBytes: number
@@ -123,6 +144,11 @@ export const captureBackup = (options: CaptureBackupOptions): BackupManifest => 
   const isTargetPresent = pathExists(options.plan.targetPath)
   const isSourcePresent = pathExists(copyFrom)
   const sourceStat = isSourcePresent ? lstatSync(copyFrom) : null
+  // A flat skill is one regular file. Its `files/` path is that file itself,
+  // so it can never be mistaken for an empty tree; the manifest marker says
+  // which shape a reader may expect (`backup-format.md`).
+  const isFlat = sourceStat !== null && sourceStat.isFile()
+  const layout: BackupLayout = isFlat ? 'file' : 'tree'
   // `collectTree` refuses a symlink that leaves its root, and every root link
   // does. The entry is the link itself, so it is named here and the mirror is
   // still `copyTree`, which copies a root link as a link.
@@ -139,6 +165,8 @@ export const captureBackup = (options: CaptureBackupOptions): BackupManifest => 
   let entries: TreeEntry[]
   if (linkEntry !== null) {
     entries = [linkEntry]
+  } else if (isFlat) {
+    entries = collectTree(copyFrom)
   } else {
     mkdirSync(files, { recursive: true })
     entries = isSourcePresent ? collectTree(copyFrom) : collectTree(files)
@@ -174,6 +202,7 @@ export const captureBackup = (options: CaptureBackupOptions): BackupManifest => 
     targetPath: storedPath(options.home, options.plan.targetPath),
     targetExisted: isTargetPresent,
     status: phase === 'after' ? 'managed' : options.plan.targetStatus,
+    layout,
     treeHash: hash,
     fileCount: filesOnly.length,
     totalBytes: filesOnly.reduce((total, entry) => total + (entry.size ?? 0), 0),
@@ -269,6 +298,13 @@ const parseManifest = (text: string, id: string): ManifestParse => {
     }
   }
 
+  // Format 1 predates the layout marker, and its `files/` is always a tree. A
+  // version-2 manifest says which shape it wrote; a reader that guessed would
+  // turn a flat backup into an empty directory (`backup-format.md`).
+  const layout: BackupLayout | null =
+    version === 1 ? DEFAULT_LAYOUT : isBackupLayout(parsed.layout) ? parsed.layout : null
+  if (layout === null) return unreadable(`the manifest has no usable layout: ${id}`)
+
   if (parsed.id !== id) return unreadable(`the manifest names a different backup: ${id}`)
   if (typeof parsed.createdAt !== 'string') return unreadable(`the manifest has no createdAt: ${id}`)
   if (!WRITE_OPERATIONS.includes(parsed.operation as WriteOperation)) {
@@ -300,8 +336,18 @@ const parseManifest = (text: string, id: string): ManifestParse => {
   if (!Array.isArray(entries) || entries.length === 0 || !entries.every(isTreeEntry)) {
     return unreadable(`the manifest has no usable entries: ${id}`)
   }
-  if (!(entries as TreeEntry[]).some((entry) => entry.path === '')) {
-    return unreadable(`the manifest does not name its tree root: ${id}`)
+  const root = (entries as TreeEntry[]).find((entry) => entry.path === '')
+  if (root === undefined) return unreadable(`the manifest does not name its tree root: ${id}`)
+
+  // The layout and the root entry must agree, so a flat backup is one file at
+  // `""` and a tree backup is a directory or symlink root. Anything else is a
+  // manifest this reader cannot interpret, not one it silently repairs.
+  if (layout === 'file') {
+    if (entries.length !== 1 || root.type !== 'file') {
+      return unreadable(`a flat backup must hold exactly one file: ${id}`)
+    }
+  } else if (root.type === 'file') {
+    return unreadable(`a tree backup cannot have a file at its root: ${id}`)
   }
 
   if (parsed.previousRecord !== undefined && !isRestorableRecord(parsed.previousRecord)) {
@@ -320,7 +366,7 @@ const parseManifest = (text: string, id: string): ManifestParse => {
     if (parsed.previousRecord === undefined) return unreadable(`an after phase has no record: ${id}`)
   }
 
-  return { isOk: true, manifest: { ...(parsed as unknown as BackupManifest), phase } }
+  return { isOk: true, manifest: { ...(parsed as unknown as BackupManifest), phase, layout } }
 }
 
 /** The manifest, or null when it is absent, unparseable or a newer format. */
@@ -388,6 +434,7 @@ export const listBackupSummaries = (backupsRoot: string): BackupSummary[] => {
           targetPath: manifest.targetPath,
           targetExisted: manifest.targetExisted,
           phase: manifest.phase,
+          layout: manifest.layout,
           status: manifest.status,
           fileCount: manifest.fileCount,
           totalBytes: manifest.totalBytes,

@@ -218,6 +218,7 @@ type BackupSummary =
       targetPath: string
       targetExisted: boolean
       phase: 'before' | 'after'
+      layout: 'tree' | 'file'
       status: InstallationStatus | 'absent'
       fileCount: number
       totalBytes: number
@@ -285,7 +286,6 @@ The step names the write path's own sequence, so the moment-of-failure message c
 | `target-exists`         | a skill of the same name is already in the target                     |
 | `target-absent`         | a remove or restore target is gone                                    |
 | `target-outside-home`   | the target is not below the home root                                 |
-| `target-not-directory`  | a remove target is a flat file, which needs its own sequence          |
 | `target-unreadable`     | the target cannot be read or hashed                                   |
 | `agent-unavailable`     | the target agent's own root directory is absent                       |
 | `source-absent`         | the chosen source directory is gone                                   |
