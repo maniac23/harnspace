@@ -32,6 +32,12 @@ export interface CompositionFixtureOptions {
   readonly home?: FixtureHome
   /** A directory the test owns, e.g. one a killed child already opened. */
   readonly dataDir?: string
+  /**
+   * Whether this fixture is an established install. Defaults to true so the
+   * launch scan still runs; Setup's own tests pass false to exercise the fresh
+   * first run, where nothing is read before disclosure.
+   */
+  readonly setupCompleted?: boolean
   /** Where `system:reveal` would send Finder. */
   readonly reveal?: (path: string) => void
   /** Where `mcp:copyJson` would put its text; a spy in a test. */
@@ -112,6 +118,13 @@ export const createCompositionFixture = (
       connections.push(opened.db)
 
       const log = createLogSink({ file: logFile, sessionId: 'ses_test' })
+      if (options.setupCompleted !== false) {
+        opened.db
+          .prepare(
+            'INSERT INTO app_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
+          )
+          .run('setup_completed', JSON.stringify(true))
+      }
       const composition = createComposition({
         db: opened.db,
         log,

@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
 import type { Database } from 'better-sqlite3'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { adapters as registry } from '../../src/main/adapters/registry'
 import { readIndex } from '../../src/main/db/importer'
@@ -202,6 +202,11 @@ describe('one install into the neutral directory', () => {
     const harness = harnessFor(home)
 
     await harness.invoke('settings:set', { agentSelection: ['codex'] }, TRUSTED_SENDER)
+    // The scoped pass is main's follow-up, not part of the reply; let it land so
+    // teardown does not close the index while it is still importing.
+    await vi.waitFor(() => {
+      expect(harness.pushes.at(-1)?.scan?.agents.map((agent) => agent.agentId)).toEqual(['codex'])
+    })
     const install = plannedOf(await preview(harness))
 
     expect(install.plan.otherReaders).toEqual(NEUTRAL_READERS)

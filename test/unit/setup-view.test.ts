@@ -52,17 +52,24 @@ const scan: ScanResult = {
   },
 }
 
-const appState = (overrides: Partial<AppState> = {}): AppState => ({
-  revision: 1,
-  appVersion: '1.2.3',
-  setupCompleted: false,
-  settings: { theme: 'system', agentSelection: [...AGENT_IDS] },
-  adapters,
-  scan,
-  backups: [],
-  backupsPruned: 0,
-  ...overrides,
-})
+const appState = (overrides: Partial<AppState> = {}): AppState => {
+  const effectiveScan = overrides.scan === undefined ? scan : overrides.scan
+  return {
+    revision: 1,
+    appVersion: '1.2.3',
+    setupCompleted: false,
+    settings: { theme: 'system', agentSelection: [...AGENT_IDS] },
+    availability: (effectiveScan?.agents ?? []).map((agent) => ({
+      agentId: agent.agentId,
+      isAvailable: agent.available,
+    })),
+    adapters,
+    scan: effectiveScan,
+    backups: [],
+    backupsPruned: 0,
+    ...overrides,
+  }
+}
 
 interface BridgeCalls {
   readonly completeSetup: ReturnType<typeof vi.fn>
@@ -138,6 +145,41 @@ describe('Setup', () => {
     expect(copilot.get('[data-testid="setup-agent-availability"]').text()).toBe('Not available')
   })
 
+  it('shows live availability before any scan and checks only the available agents', async () => {
+    const beforeScan = appState({
+      scan: null,
+      availability: [
+        { agentId: 'claude-code', isAvailable: true },
+        { agentId: 'codex', isAvailable: false },
+        { agentId: 'copilot-vscode', isAvailable: false },
+      ],
+      settings: { theme: 'system', agentSelection: ['claude-code'] },
+    })
+
+    const { wrapper: disclosure } = await mountSetup('/setup/1', beforeScan)
+    expect(disclosure.get('[data-testid="setup-disclosure-before"]').text()).toContain('Nothing has been read yet')
+    expect(disclosure.get('[data-agent-id="claude-code"] [data-testid="setup-agent-availability"]').text()).toBe(
+      'Available',
+    )
+    expect(disclosure.get('[data-agent-id="codex"] [data-testid="setup-agent-availability"]').text()).toBe(
+      'Not available',
+    )
+    expect(disclosure.get('[data-agent-id="opencode"] [data-testid="setup-agent-availability"]').text()).toBe(
+      'Not scanned yet',
+    )
+
+    const { wrapper } = await mountSetup('/setup/2', beforeScan)
+    const checked = wrapper
+      .findAll('[data-testid="setup-agent-toggle"]')
+      .filter((toggle) => (toggle.element as HTMLInputElement).checked)
+    expect(checked.map((toggle) => toggle.element.closest('[data-agent-id]')?.getAttribute('data-agent-id'))).toEqual([
+      'claude-code',
+    ])
+    expect(
+      wrapper.get('[data-agent-id="codex"] [data-testid="setup-agent-toggle"]').attributes('disabled'),
+    ).toBeDefined()
+  })
+
   it('moves to the next step, focuses its heading, and back without losing the route', async () => {
     const { wrapper, router } = await mountSetup()
 
@@ -166,7 +208,7 @@ describe('Setup', () => {
     await flushPromises()
 
     expect(calls.setSettings).toHaveBeenCalledWith({
-      agentSelection: ['claude-code', 'opencode', 'cursor', 'copilot-vscode'],
+      agentSelection: ['claude-code', 'cursor'],
     })
 
     const copilot = wrapper.get('[data-agent-id="copilot-vscode"]')
@@ -341,33 +383,95 @@ describe('Setup', () => {
     expect(calls.reveal).toHaveBeenCalledWith({ kind: 'source', agentId: 'claude-code', sourceId: 'skills-native' })
   })
 
-  it('lands a zero-agent machine on a Dashboard of zeroes with an explanation', async () => {
+  it('shows a selected agent with no availability fact checked and keeps it', async () => {
+    const unknown = appState({
+      scan: null,
+      availability: [],
+      settings: { theme: 'system', agentSelection: ['opencode'] },
+    })
+    const { wrapper } = await mountSetup('/setup/2', unknown)
+    const toggle = wrapper.get('[data-agent-id="opencode"] [data-testid="setup-agent-toggle"]')
+
+    expect(toggle.attributes('disabled')).toBeUndefined()
+    expect((toggle.element as HTMLInputElement).checked).toBe(true)
+
+    await wrapper.get('[data-testid="setup-skip"]').trigger('click')
+    await flushPromises()
+
+    expect(calls.setSettings).not.toHaveBeenCalled()
+    expect(calls.completeSetup).toHaveBeenCalledOnce()
+  })
+
+  it('never shows a stored unavailable agent checked, and drops it on completion', async () => {
+    const state = appState({
+      settings: { theme: 'system', agentSelection: ['claude-code', 'copilot-vscode'] },
+    })
+    const { wrapper } = await mountSetup('/setup/2', state)
+    const copilot = wrapper.get('[data-agent-id="copilot-vscode"]')
+    const toggle = copilot.get('[data-testid="setup-agent-toggle"]')
+
+    expect(toggle.attributes('disabled')).toBeDefined()
+    expect((toggle.element as HTMLInputElement).checked).toBe(false)
+
+    await wrapper.get('[data-testid="setup-skip"]').trigger('click')
+    await flushPromises()
+
+    expect(calls.setSettings).toHaveBeenCalledWith({ agentSelection: ['claude-code'] })
+  })
+
+  it('keeps a completed install’s stored selection when an agent folder is temporarily missing', async () => {
+    const state = appState({
+      setupCompleted: true,
+      settings: { theme: 'system', agentSelection: ['claude-code', 'copilot-vscode'] },
+    })
+    const { wrapper } = await mountSetup('/setup/2', state)
+    const copilot = wrapper.get('[data-agent-id="copilot-vscode"]')
+    const toggle = copilot.get('[data-testid="setup-agent-toggle"]')
+
+    expect(toggle.attributes('disabled')).toBeDefined()
+    expect((toggle.element as HTMLInputElement).checked).toBe(true)
+
+    await wrapper.get('[data-testid="setup-skip"]').trigger('click')
+    await flushPromises()
+
+    expect(calls.setSettings).not.toHaveBeenCalled()
+    expect(calls.completeSetup).toHaveBeenCalledOnce()
+  })
+
+  it('lands a zero-agent machine on a Dashboard that explains the empty selection', async () => {
     const none: ScanResult = {
       ...scan,
       agents: AGENT_IDS.map((agentId) => observation(agentId, false)),
     }
+    const emptySelection = appState({
+      scan: none,
+      settings: { theme: 'system', agentSelection: [] },
+    })
 
-    const { wrapper, router } = await mountSetup('/setup/2', appState({ scan: none }))
+    const { wrapper, router } = await mountSetup('/setup/2', emptySelection)
 
     expect(
       wrapper
         .findAll('[data-testid="setup-agent-toggle"]')
         .every((toggle) => toggle.attributes('disabled') !== undefined),
     ).toBe(true)
+    expect(
+      wrapper
+        .findAll('[data-testid="setup-agent-toggle"]')
+        .every((toggle) => (toggle.element as HTMLInputElement).checked === false),
+    ).toBe(true)
     expect(wrapper.get('[data-testid="setup-no-agents"]').text()).toContain('None of the five agents were found')
     expect(wrapper.get('[data-testid="setup-next"]').attributes('disabled')).toBeUndefined()
 
-    const { wrapper: scanWrapper } = await mountSetup('/setup/4', appState({ scan: none }))
-    expect(scanWrapper.get('[data-testid="setup-scan-no-agents"]').text()).toContain(
-      'None of the selected agents are readable',
-    )
+    const { wrapper: scanWrapper } = await mountSetup('/setup/4', emptySelection)
+    expect(scanWrapper.get('[data-testid="setup-scan-no-agents"]').text()).toContain('No agents are selected')
 
     await wrapper.get('[data-testid="setup-skip"]').trigger('click')
     await flushPromises()
 
     expect(router.currentRoute.value.fullPath).toBe('/dashboard')
-    expect(wrapper.get('[data-testid="dashboard-notice"]').text()).toContain('None of the selected agents were found')
-    expect(wrapper.get('[data-testid="dashboard-count-skill"]').text()).toBe('0')
+    expect(wrapper.get('[data-testid="dashboard-notice"]').text()).toContain('No agents are selected')
+    expect(wrapper.get('[data-testid="dashboard-count-skill"]').text()).toBe('—')
   })
 
   it('lands on the Dashboard from Skip on every step, with the same completion call as Finish', async () => {

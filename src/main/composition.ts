@@ -7,6 +7,7 @@ import { mcpClipboardJson } from '../shared/mcp'
 import { findMcpEntry } from '../shared/mcp-lookup'
 import type { ScanResult } from '../shared/scan'
 import type { WriteOperation, WriteOutcome, WritePlan, WriteProgress } from '../shared/write'
+import { isAgentAvailable } from './adapters/availability'
 import { adapters } from './adapters/registry'
 import { clearIndex, readIndex } from './db/importer'
 import type { LogSink } from './diagnostics/log'
@@ -67,10 +68,12 @@ export interface CompositionOptions {
  * request crosses, so the launch, a test and the headless harness enter the
  * same interface instead of three copies of it.
  *
- * The launch scan runs here, before the first state is composed, because
- * `discovery.md` starts a scan at launch and the first paint must already carry
- * its rows. A window does not exist yet, so it pushes nothing; `app:state` is
- * the read that delivers it.
+ * Once Setup has completed, the launch scan runs here, before the first state
+ * is composed, because `discovery.md` starts a scan at launch and the first
+ * paint must already carry its rows. On a fresh install no source is read until
+ * Setup's fourth step; the state still carries the live folder probe. A window
+ * does not exist yet, so a launch pass pushes nothing; `app:state` is the read
+ * that delivers it.
  *
  * Main owns the schedule (`ipc.md`): launch, Setup's completion, a selection
  * change after Setup, a reset, and the two scan channels. An on-demand pass
@@ -90,7 +93,16 @@ export const createComposition = (options: CompositionOptions): Composition => {
   // journal first, so the first pass sees the tree recovery left behind.
   recoverJournals({ db: options.db, home: options.home, backupsRoot: options.backupsRoot })
 
-  const settings = createSettingsStore({ db: options.db, log: options.log })
+  const settings = createSettingsStore({
+    db: options.db,
+    log: options.log,
+    // Before Setup completes, the selection follows the directories that exist.
+    // Nothing is stored until the person toggles an agent or finishes Setup.
+    defaultSelection: () =>
+      adapters
+        .filter((adapter) => isAgentAvailable(adapter.descriptor, options.home))
+        .map((adapter) => adapter.descriptor.agentId),
+  })
 
   // Native appearance is part of the saved state, not the OS default: set it
   // before the launch creates its window, so vibrancy and the traffic lights
@@ -129,6 +141,11 @@ export const createComposition = (options: CompositionOptions): Composition => {
     settings,
     appVersion: options.appVersion,
     adapters: adapters.map((adapter) => adapter.descriptor),
+    readAvailability: () =>
+      adapters.map((adapter) => ({
+        agentId: adapter.descriptor.agentId,
+        isAvailable: isAgentAvailable(adapter.descriptor, options.home),
+      })),
     readScan: () => readIndex(options.db),
     readBackups: () => listBackupSummaries(options.backupsRoot),
     readBackupsPruned: () => backupsPruned,
@@ -167,10 +184,15 @@ export const createComposition = (options: CompositionOptions): Composition => {
     turn: options.turn,
   })
 
-  // One import, so the boot state is one revision in (`ipc.md`). No window
-  // exists yet, so the launch pushes nothing; `app:state` delivers it.
-  const launch = scans.runNow()
-  if (launch.imported) state.markChanged()
+  // Setup is disclosure first: before it has completed, nothing may read a
+  // source file. The state still carries the live availability probe, so Setup
+  // can say what exists without a scan result (`scan` stays null until its own
+  // fourth step). From the second launch onward this is the launch scan that
+  // lets the first paint carry the warm index.
+  if (settings.read().setupCompleted) {
+    const launch = scans.runNow()
+    if (launch.imported) state.markChanged()
+  }
 
   /**
    * Main's own schedule — a selection change, Setup's completion — wants the
@@ -273,10 +295,10 @@ export const createComposition = (options: CompositionOptions): Composition => {
       options.push(state.markChanged())
 
       // Setup's own fourth step is the initial scan, and a selection changed on
-      // step 2 starts nothing while Setup is incomplete. Completion therefore
-      // has to read what the selection now names — otherwise skip would land on
-      // the launch scan's counts for a deselected agent, while finishing would
-      // land on a scoped pass (`ipc.md`, `scope.md` Selection).
+      // step 2 starts nothing while Setup is incomplete. Let a pass already
+      // running (that fourth step) settle before deciding, so Finish after Start
+      // scan does not cancel and immediately restart the same work.
+      await scans.whenSettled()
       const scan = readIndex(options.db)
       const selection = settings.read().settings.agentSelection
       if (scan === null || !scanCoversSelection(scan, selection)) startScheduledScan()

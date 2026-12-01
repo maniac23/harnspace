@@ -26,9 +26,9 @@ Discovery is wider than writing: all five agents are read, three accept writes.
 
 Not a navigation section. Four steps, one minute, always skippable, re-runnable from `Settings → About`.
 
-- **In**: disclosure step listing every folder that will be read, per agent, with full paths, plus one sentence that a local log is kept at `~/Library/Logs/Agent Hub` and nothing leaves the Mac ([`diagnostics.md`](../architecture/diagnostics.md)); agent selection (all available pre-checked, unavailable agents greyed with their resolved path); theme choice; initial scan with per-agent progress and cancel.
+- **In**: disclosure step listing every folder that will be read, per agent, with full paths—before any of them is read—plus one sentence that a local log is kept at `~/Library/Logs/Agent Hub` and nothing leaves the Mac ([`diagnostics.md`](../architecture/diagnostics.md)); agent selection (all available pre-checked, unavailable agents greyed with their resolved path); theme choice; initial scan with per-agent progress and cancel. Availability on the selection step comes from checking whether each agent's folder exists, which reads no file.
 - **Out**: any OS permission dialog or Full Disk Access request; onboarding tours, tooltip sequences, sample data; skipping that produces a different end state than finishing; setup ever deleting the index or backups.
-- Completion is recorded in app metadata. Selection is a persisted scan filter — deselected agents are never read, disappear from all counts, and reappear without a restart when re-enabled in `Settings → Agents`.
+- Completion is recorded in app metadata. Selection is a persisted scan filter — deselected agents are never read, disappear from all counts, and reappear without a restart when re-enabled in `Settings → Agents`. Re-running Setup preserves a completed install's selection, including an agent whose folder is temporarily missing.
 
 ### Dashboard
 
@@ -71,7 +71,7 @@ Each workflow names what is true when it starts and what is true when it ends.
 ### 1. First run
 
 **Start**: app launched for the first time, no index.
-**Steps**: Welcome and disclosure → agents → theme → scan with progress → Dashboard.
+**Steps**: Welcome and disclosure (nothing read yet) → agents (folder availability known, available agents pre-checked) → theme → first scan with progress (the first read) → Dashboard.
 **End**: the Dashboard shows real counts; the selection and theme are remembered; no write has occurred anywhere.
 
 ### 2. Find a skill
@@ -123,7 +123,7 @@ Each workflow names what is true when it starts and what is true when it ends.
 - **Index**: `Settings → Reset index` clears only the derived row — the next launch rescans and shows the same Installations, statuses and settings, and nothing on disk is deleted. Deleting the SQLite file is the lossy last resort: it also takes settings and Managed status. The app never deletes the file itself; when it cannot read one, it moves it aside, names the path and says that Managed installations become Detected.
 - **Offline**: no outbound network request anywhere in the app — no telemetry, no update check, no remote assets.
 - **Round-trip**: one skill installed into each of the three writable agents, confirmed visible to the real agent, then removed and restored from a Backup. This is a manual release checklist with exact commands, not an automated test.
-- **First run**: every step is keyboard-reachable, Skip is present on every step and converges on the same state as finishing, a machine with zero agents still lands on a usable Dashboard with zeroes and an explanation, and no OS permission dialog is required — unreadable paths degrade to a per-agent error state with Reveal in Finder.
+- **First run**: no source file is read before the disclosure step is shown; the selection step knows availability before any scan result exists, and an unavailable agent starts unchecked and cannot be checked; every step is keyboard-reachable, Skip is present on every step and converges on the same state as finishing, a machine with zero agents still lands on a usable Dashboard with zeroes and an explanation, and no OS permission dialog is required — unreadable paths degrade to a per-agent error state with Reveal in Finder.
 - **Selection**: a deselected agent is never read, contributes nothing to any count, and reappears without a restart when re-enabled.
 - **Keyboard**: core paths reachable without a mouse; no exhaustive accessibility audit in the MVP.
 - **States**: every section defines an empty state and an error state.

@@ -24,16 +24,16 @@ export const SETUP_STEP_TITLES: Readonly<Record<SetupStep, string>> = {
 }
 
 /**
- * Why each step exists, stated once under the page header. The first reason is
- * truthful about the launch pass: the scan that fills the Dashboard has already
- * run before the window exists, so Setup discloses what it read rather than
- * pretending the folders are untouched.
+ * Why each step exists, stated once under the page header. Disclosure is
+ * truthful: no source has been read before this window exists, so the first
+ * step lists the folders using live availability alone, and the fourth step is
+ * the first pass that reads them.
  */
 export const STEP_REASONS: Readonly<Record<SetupStep, string>> = {
-  1: 'The first pass has already read these folders so the Dashboard has counts. This step lists every folder it read, and the one log Agent Hub keeps; opening it reads nothing.',
+  1: 'Nothing has been read yet. This step lists every folder Agent Hub will read, and the one log it keeps; checking whether an agent’s folder exists reads no file.',
   2: 'Choose which agents are read. A deselected agent is never read and contributes nothing to any count.',
   3: 'Choose how Agent Hub looks. The choice is recorded with the completion flag and remembered.',
-  4: 'Read the selected folders again so the Dashboard has current counts. It reads files and writes nothing.',
+  4: 'Read the selected folders so the Dashboard has counts. This is the first pass that reads files, and it writes nothing.',
 }
 
 /** A count is null while no scan has finished, or when its source was unreadable. */

@@ -9,7 +9,7 @@ A coding agent whose resources Agent Hub can discover and, for some, modify.
 _Avoid_: tool, client, target, integration, provider
 
 **Agent availability**:
-Whether an agent's own directory exists on this Mac: available or not available. An agent may have more than one such directory. An agent no completed scan has observed yet is unknown, not unavailable — no observation is not evidence of absence.
+Whether an agent's own directory exists on this Mac: available or not available. An agent may have more than one such directory. Availability is a live directory probe taken at every state composition, not a result remembered from a scan; a scan that has not observed the agent says nothing about whether its folder exists.
 _Avoid_: detected, present, installed (reserve "Detected" for an installation status)
 
 **Adapter**:

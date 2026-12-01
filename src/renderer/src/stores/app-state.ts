@@ -184,6 +184,7 @@ export const useAppStateStore = defineStore('appState', () => {
       state.value?.scan ?? null,
       state.value?.adapters ?? [],
       state.value?.settings.agentSelection ?? [],
+      state.value?.availability ?? [],
     ),
   )
 

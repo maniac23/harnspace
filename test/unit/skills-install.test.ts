@@ -19,6 +19,7 @@ import {
   rendererBridge as bridgeNow,
   stubRendererBridge as stubBridge,
 } from '../support/renderer-bridge'
+import { availabilityOf } from '../support/scan-fixtures'
 
 /**
  * The install flow `skills-ux.md` defines, mounted against the store and a
@@ -86,6 +87,7 @@ const appState = (scan: ScanResult, revision = 1): AppState => ({
   appVersion: '0.0.0',
   setupCompleted: true,
   settings: { theme: 'system', agentSelection: ['claude-code', 'codex', 'opencode'] },
+  availability: availabilityOf(scan),
   adapters,
   scan,
   backups: [],

@@ -113,7 +113,7 @@ Event channels:
 
 **State is read once and then pushed.** `app:state` exists for boot; every later state arrives on `app:state-changed`. There is no polling channel and no per-screen query channel: the renderer holds the index, and `scope.md`'s filter is deliberately in memory.
 
-**Main owns the schedule.** A scan starts at launch, when Setup completes, when the agent selection changes after Setup, and after an index reset. `scan:start` exists for the Settings button, and starting one while a scan runs is `conflict`. `app:completeSetup` records the flag and starts a scan if none has finished, because skipping every Setup step must converge on the same scanned Dashboard as finishing. `app:resetIndex` clears the derived index, keeps managed records and backups, and starts a scan; it touches no resource on disk. A selection change _before_ Setup completes starts nothing — Setup's own fourth step is the initial scan.
+**Main owns the schedule.** Once Setup has completed, a scan starts at launch, when the agent selection changes, and after an index reset. `scan:start` exists for the Settings button, and starting one while a scan runs is `conflict`. Before Setup completes there is no launch scan: Setup's first step is disclosure, so main probes only whether each agent's descriptor roots exist—a directory check that reads no file—and carries those live facts in the state. Setup's own fourth step is the first full pass. `app:completeSetup` records the flag and starts a scoped scan when the stored result does not cover the selection (or none has finished), because skipping every Setup step must converge on the same scanned Dashboard as finishing. `app:resetIndex` clears the derived index, keeps managed records and backups, and starts a scan; it touches no resource on disk. A selection change _before_ Setup completes starts nothing.
 
 **The two identities.** `InstallationRef` names one Installation the way the routes do, and `RevealTarget` is a discriminated union over the three things a Reveal button can point at.
 
@@ -193,6 +193,7 @@ type AppState = {
   appVersion: string // ADR-0006
   setupCompleted: boolean
   settings: Settings
+  availability: readonly { agentId: AgentId; isAvailable: boolean }[] // live directory probe, not a scan result
   adapters: readonly AdapterDescriptor[]
   scan: ScanResult | null // null until the first import completes
   backups: readonly BackupSummary[]
@@ -401,3 +402,4 @@ Written when application code exists; #13 owns when.
 9. **Surface** — the exposed bridge keys equal the registry's groups, and `ipcRenderer`, `process` and `require` are absent from the renderer's global.
 10. **Boot** — the Playwright `_electron` test's first paint already shows Dashboard counts, which is the only place the pre-mount `app:state` call can be observed.
 11. **Composition refused** — a state that fails its own schema is refused where it is composed: the call resolves `internal`, exactly one `state-invalid` event carrying the offending paths is logged, no stack reaches the wire and nothing is pushed.
+12. **Disclosure before the scan** — a fresh install's first `AppState` carries live availability and `scan: null`, no `scan-start` is logged before Setup completes, and completion starts exactly one scoped pass.

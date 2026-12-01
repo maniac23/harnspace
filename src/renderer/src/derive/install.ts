@@ -2,13 +2,15 @@ import { admits } from '../../../shared/adapters/admits'
 import { nativeSkillSource } from '../../../shared/adapters/source'
 import type { AdapterDescriptor } from '../../../shared/adapters/types'
 import type { AgentId } from '../../../shared/agents'
+import type { AgentAvailability } from '../../../shared/ipc/state'
 import { normaliseResourceName, type HomePath, type ScanResult } from '../../../shared/scan'
 
 /**
  * The agents a skill can be installed into, derived from the registry's
- * capabilities (`adapters.md`, capability → affordance) and the last scan's
- * availability. There is deliberately no default: the first choice is the
- * target agent, because it decides which folder receives the files.
+ * capabilities (`adapters.md`, capability → affordance) and the live folder
+ * facts in `AppState.availability`. There is deliberately no default: the first
+ * choice is the target agent, because it decides which folder receives the
+ * files.
  */
 export interface InstallTarget {
   readonly agentId: AgentId
@@ -17,30 +19,31 @@ export interface InstallTarget {
   readonly sourceId: string
   readonly path: HomePath
   /**
-   * False when the last scan saw the agent's root absent, and also when no
-   * completed scan observed it: no observation is not evidence of availability.
+   * False when the live probe found no root folder, and also when the state
+   * carried no fact for the agent. Installing into a directory that is not
+   * there is never offered.
    */
   readonly isAvailable: boolean
 }
 
 export const deriveInstallTargets = (
   adapters: readonly AdapterDescriptor[],
-  scan: ScanResult | null,
+  availability: readonly AgentAvailability[],
 ): InstallTarget[] => {
   const targets: InstallTarget[] = []
+  const facts = new Map(availability.map((fact) => [fact.agentId, fact.isAvailable]))
 
   for (const descriptor of adapters) {
     if (!admits(descriptor.capabilities, 'install-skill')) continue
     const source = nativeSkillSource(descriptor)
     if (source === undefined) continue
 
-    const observation = scan?.agents.find((agent) => agent.agentId === descriptor.agentId)
     targets.push({
       agentId: descriptor.agentId,
       name: descriptor.displayName,
       sourceId: source.id,
       path: source.path,
-      isAvailable: observation?.available ?? false,
+      isAvailable: facts.get(descriptor.agentId) === true,
     })
   }
 
@@ -56,9 +59,10 @@ export const deriveInstallTargets = (
 export const deriveCopyTargets = (
   adapters: readonly AdapterDescriptor[],
   scan: ScanResult | null,
+  availability: readonly AgentAvailability[],
   skillKey: string,
 ): InstallTarget[] => {
-  const targets = deriveInstallTargets(adapters, scan)
+  const targets = deriveInstallTargets(adapters, availability)
   if (scan === null) return targets
 
   return targets.filter(

@@ -1,5 +1,6 @@
 import type { AdapterDescriptor, Capabilities, SourceDescriptor } from '../../../shared/adapters/types'
 import { AGENT_IDS, agentRank, type AgentId } from '../../../shared/agents'
+import type { AgentAvailability as AgentAvailabilityFact } from '../../../shared/ipc/state'
 import {
   RESOURCE_KINDS,
   type HomePath,
@@ -25,9 +26,10 @@ import { isPathOwnedBySource } from './source-path'
  *
  * Availability is a property of the directory, not of a source
  * (`GLOSSARY.md`): an agent exists when any of its `rootPath` entries does
- * (`adapters.md`, rule 3). The scan is the only observer, so `null` means no
- * completed observation for that agent — never "not available". Selection is a
- * separate filter and never rewrites the availability fact.
+ * (`adapters.md`, rule 3). Main probes that fact on every state composition, so
+ * it is known before the first scan. `null` means this state carried no fact
+ * for that agent — never "not available". Selection is a separate filter and
+ * never rewrites the availability fact.
  */
 
 export interface AgentSourcePath {
@@ -75,7 +77,7 @@ export interface AgentRow {
   readonly agentId: AgentId
   readonly name: string
   readonly isSelected: boolean
-  /** `null` until a completed scan observed this agent. */
+  /** `null` only when the state carried no live fact for this agent. */
   readonly isAvailable: boolean | null
   readonly counts: Readonly<Record<ResourceKind, number>>
   readonly groups: readonly AgentKindGroup[]
@@ -87,7 +89,7 @@ export interface AgentSummary {
   readonly kind: AgentSummaryKind
   readonly total: number
   readonly selected: number
-  /** Selected agents the last scan observed as available. */
+  /** Selected agents whose live folder probe says they are available. */
   readonly available: number
 }
 
@@ -303,9 +305,11 @@ export const deriveAgentsSurface = (
   scan: ScanResult | null,
   adapters: readonly AdapterDescriptor[],
   selection: readonly AgentId[],
+  availability: readonly AgentAvailabilityFact[],
 ): AgentsSurface => {
   const selected = new Set(selection)
   const observations = new Map((scan?.agents ?? []).map((observation) => [observation.agentId, observation]))
+  const availabilityFacts = new Map(availability.map((fact) => [fact.agentId, fact.isAvailable]))
   const problems = scan?.problems ?? []
   const unreadablePaths = unreadablePathsOf(problems)
   const installations = scan?.installations ?? []
@@ -320,7 +324,7 @@ export const deriveAgentsSurface = (
         agentId: descriptor.agentId,
         name: descriptor.displayName,
         isSelected: selected.has(descriptor.agentId),
-        isAvailable: observation === undefined ? null : observation.available,
+        isAvailable: availabilityFacts.get(descriptor.agentId) ?? null,
         counts: observation?.counts ?? ZERO_COUNTS,
         groups,
       }
@@ -338,8 +342,9 @@ export const deriveAgentsSurface = (
   if (selection.length === 0) return { agents, summary: { kind: 'none-selected', ...summary } }
   if (available > 0) return { agents, summary: { kind: 'some', ...summary } }
 
-  // A newly selected agent has no observation until the next scan lands. That
-  // is unknown, not unavailable: the directory may well exist.
+  // A selected agent without a live folder fact is unknown, not unavailable:
+  // the directory may well exist. Main sends all five facts, so this remains a
+  // contract-gap state rather than an expected scan state.
   if (selectedAgents.some((agent) => agent.isAvailable === null)) {
     return { agents, summary: { kind: 'awaiting-scan', ...summary } }
   }

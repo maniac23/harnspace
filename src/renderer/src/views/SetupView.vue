@@ -48,13 +48,13 @@
         data-testid="setup-step-disclosure"
       >
         <Notice tone="neutral" data-testid="setup-disclosure-before">
-          These folders were read once at launch so the Dashboard has counts. This step lists exactly what that pass
-          touched; the last step can read them again.
+          Nothing has been read yet. These are the folders Agent Hub will read; the last step is the first pass that
+          opens them.
         </Notice>
 
         <p class="text-small text-ink-muted">
-          Availability and counts come from that first pass. Every source is listed, including the folders one agent
-          shares with another; opening this screen reads no file.
+          Available means the agent’s own folder exists; checking that reads no file. Every source is listed, including
+          the folders one agent shares with another.
         </p>
 
         <div class="flex flex-col gap-4" data-testid="setup-agent-list">
@@ -157,7 +157,7 @@
             <input
               type="checkbox"
               class="mt-0.5 size-4 accent-accent"
-              :checked="selection.includes(agent.agentId)"
+              :checked="isChecked(agent)"
               :disabled="isUnavailable(agent)"
               data-testid="setup-agent-toggle"
               @change="toggleAgent(agent.agentId, $event)"
@@ -460,11 +460,11 @@ import { useAppStateStore } from '../stores/app-state'
  * the Dashboard as Finish does; nothing here resets the index, deletes a backup
  * or writes an agent directory (`scope.md`, Setup).
  *
- * The launch pass already filled the Dashboard before this window existed, so
- * the first step discloses what that pass read. The fourth step is an explicit
- * read a person can watch and stop; its counts are unknown (a dash) until one
- * scan finishes, and an unreadable source stays unknown rather than becoming
- * zero.
+ * Nothing is read before this window exists. The first step discloses the
+ * folders using the live directory probe alone, and the fourth step is the
+ * first read a person can watch and stop; its counts are unknown (a dash) until
+ * that scan finishes, and an unreadable source stays unknown rather than
+ * becoming zero.
  */
 const store = useAppStateStore()
 const route = useRoute()
@@ -478,10 +478,20 @@ const error = ref<string | undefined>()
 const isFinishing = ref(false)
 
 const selection = ref<AgentId[]>([])
+const isFirstSetup = computed(() => store.state?.setupCompleted !== true)
+
 watch(
   () => store.state?.settings.agentSelection,
   (value) => {
-    selection.value = [...(value ?? [])]
+    if (!isFirstSetup.value) {
+      selection.value = [...(value ?? [])]
+      return
+    }
+
+    const unavailable = new Set(
+      store.agents.agents.filter((agent) => agent.isAvailable === false).map((agent) => agent.agentId),
+    )
+    selection.value = [...(value ?? [])].filter((agentId) => !unavailable.has(agentId))
   },
   { immediate: true },
 )
@@ -507,6 +517,14 @@ const canContinue = computed(() => blockedReason.value === null)
 
 const isAvailable = (agent: AgentRow): boolean => agentAvailabilityOf(agent) === 'available'
 const isUnavailable = (agent: AgentRow): boolean => agentAvailabilityOf(agent) === 'unavailable'
+
+/**
+ * The first Setup never checks an unavailable agent. Re-running Setup on a
+ * completed install shows the stored truth instead, so a temporarily missing
+ * folder cannot silently drop a preference the person already made.
+ */
+const isChecked = (agent: AgentRow): boolean =>
+  selection.value.includes(agent.agentId) && (!isFirstSetup.value || !isUnavailable(agent))
 const availabilityVariant = (agent: AgentRow): 'ok' | 'neutral' => (isAvailable(agent) ? 'ok' : 'neutral')
 
 const roleLabel = (role: SourceRole): string => (role === 'native' ? 'Own folder' : 'Compatibility folder')
@@ -747,6 +765,30 @@ const finish = async (): Promise<void> => {
 
   error.value = undefined
   isFinishing.value = true
+
+  if (isFirstSetup.value) {
+    // A stored selection from an unfinished Setup can name an agent whose
+    // folder has since disappeared. The first completion records only what
+    // Setup showed. Re-running Setup on a completed install keeps the stored
+    // preference, so a temporarily missing folder is not silently removed.
+    const unavailable = new Set(
+      store.agents.agents.filter((agent) => agent.isAvailable === false).map((agent) => agent.agentId),
+    )
+    const nextSelection = selection.value.filter((agentId) => !unavailable.has(agentId))
+    const storedSelection = store.state?.settings.agentSelection ?? []
+    if (
+      nextSelection.length !== storedSelection.length ||
+      nextSelection.some((id, index) => id !== storedSelection[index])
+    ) {
+      const written = await writeSettings({ agentSelection: nextSelection })
+      if (!written.ok) {
+        isFinishing.value = false
+        error.value = 'That selection could not be saved. Try again.'
+        return
+      }
+    }
+  }
+
   const reply = await completeSetup()
   isFinishing.value = false
 

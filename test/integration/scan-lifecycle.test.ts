@@ -27,7 +27,7 @@ const fixtureHome = (): FixtureHome => {
   return home
 }
 
-const compositionOver = (home: FixtureHome, options: { turn?: () => Promise<void> } = {}) => {
+const compositionOver = (home: FixtureHome, options: { turn?: () => Promise<void>; setupCompleted?: boolean } = {}) => {
   const fixture = createCompositionFixture('agent-hub-lifecycle-', {
     home,
     now: () => new Date('2026-11-21T10:00:00.000Z'),
@@ -251,14 +251,13 @@ describe('a scan scoped to the selection, without a restart', () => {
   it('starts nothing on a selection change before Setup completes', async () => {
     const home = twoAgentHome()
     const push = vi.fn<(state: AppState) => void>()
-    const { invoke } = compositionOver(home).open(push)
+    const { invoke } = compositionOver(home, { setupCompleted: false }).open(push)
 
     await invoke('settings:set', { agentSelection: ['codex'] }, TRUSTED_SENDER)
 
-    // The settings push is the only one: Setup's own scan is still the launch's.
+    // The settings push is the only one, and no scan has read anything yet.
     expect(push).toHaveBeenCalledTimes(1)
-    expect(stateOf(push).scan?.generation).toBe(1)
-    expect(stateOf(push).scan?.agents).toHaveLength(5)
+    expect(stateOf(push).scan).toBeNull()
   })
 
   it('discards a pass holding the old selection when the selection changes', async () => {

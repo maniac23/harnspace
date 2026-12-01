@@ -12,6 +12,10 @@ const stateAt = (revision: number): AppState => ({
   appVersion: '1.2.3',
   setupCompleted: false,
   settings: { theme: 'system', agentSelection: ['codex'] },
+  availability: [
+    { agentId: 'codex', isAvailable: true },
+    { agentId: 'opencode', isAvailable: false },
+  ],
   adapters: [codexDescriptor],
   backups: [],
   backupsPruned: 0,

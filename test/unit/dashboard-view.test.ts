@@ -12,6 +12,7 @@ import { RESOURCE_KINDS, type AgentObservation, type ScanResult } from '../../sr
 import App from '../../src/renderer/src/App.vue'
 import { routes } from '../../src/renderer/src/router'
 import { useAppStateStore } from '../../src/renderer/src/stores/app-state'
+import { availabilityOf } from '../support/scan-fixtures'
 
 /**
  * The Dashboard's per-kind error state (`docs/product/dashboard-ux.md`): a kind
@@ -52,11 +53,13 @@ const scanOf = (overrides: Partial<ScanResult> = {}): ScanResult => ({
 const appState = (
   scan: ScanResult | null,
   agentSelection: readonly AgentId[] = ['claude-code', 'codex'],
+  availability: AppState['availability'] = availabilityOf(scan),
 ): AppState => ({
   revision: 1,
   appVersion: '0.0.0',
   setupCompleted: true,
   settings: { theme: 'system', agentSelection: [...agentSelection] },
+  availability,
   adapters,
   scan,
   backups: [],
@@ -211,6 +214,19 @@ describe('the Dashboard', () => {
     expect(wrapper.find('[data-testid="attention-no-scan"]').exists()).toBe(true)
   })
 
+  it('shows live availability before the first scan without pretending it observed counts', async () => {
+    const { wrapper } = await mountDashboard(
+      appState(null, ['claude-code'], [{ agentId: 'claude-code', isAvailable: true }]),
+    )
+
+    expect(wrapper.get('[data-testid="dashboard-agents-available"]').text()).toBe('1')
+    expect(wrapper.get('[data-testid="dashboard-count-skill"]').text()).toBe('—')
+
+    const notice = wrapper.get('[data-testid="dashboard-notice"]')
+    expect(notice.text()).toContain('Counts are unknown')
+    expect(notice.text()).toContain('availability is checked from the agents’ folders')
+  })
+
   it('names Settings → Agents instead of drawing zeros when no agent is selected', async () => {
     const { wrapper } = await mountDashboard(appState(scanOf(), []))
 
@@ -231,12 +247,16 @@ describe('the Dashboard', () => {
 
     expect(wrapper.get('[data-testid="dashboard-count-skill"]').text()).toBe('2')
     expect(wrapper.get('[data-testid="dashboard-count-plugin"]').text()).toBe('1')
-    expect(wrapper.get('[data-testid="dashboard-agents-available"]').text()).toBe('—')
+    expect(wrapper.get('[data-testid="dashboard-agents-available"]').text()).toBe('0')
+    expect(wrapper.get('[data-testid="dashboard-agents-available"]').text()).not.toBe('—')
+    expect(wrapper.text()).toContain('1 of 2 selected checked')
 
     const notice = wrapper.get('[data-testid="dashboard-notice"]')
     expect(notice.attributes('data-variant')).toBe('awaiting-scan')
     expect(notice.text()).toContain('Waiting for the next scan')
     expect(notice.text()).toContain('Counts still stand from the last scan')
+    expect(notice.text()).toContain('availability is checked from the agents’ folders')
+    expect(notice.text()).not.toContain('availability arrives when this one finishes')
     expect(notice.text()).not.toContain('None of the selected agents were found')
   })
 

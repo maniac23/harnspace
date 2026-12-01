@@ -37,9 +37,9 @@ Owned elsewhere, and not restated:
 ## The Dashboard
 
 - **Three kind counts and an availability card.** Skills, plugins and MCP servers count
-  Installations across the selected agents; the fourth card counts selected agents the last scan
-  observed. A count is only shown as a known number — the notice says which absence it is when
-  it is not.
+  Installations across the selected agents; the fourth card counts selected agents whose folders
+  exist, from the live probe on `AppState.availability`, not from the last scan. A count is only
+  shown as a known number — the notice says which absence it is when it is not.
 - **Zeros carry a reason.** `No scan has finished yet`, `No agents are selected`, `The
 selection changed and the next scan has not covered it yet`, and `None of the selected agents
 were found` are four different facts. Showing `0` without the notice makes absence look like
@@ -59,9 +59,10 @@ were found` are four different facts. Showing `0` without the notice makes absen
 - **One card per agent, in registry order.** Order is display order; no sorting control. A
   deselected agent stays on the card list and says `Not selected`, because its paths are still
   what the scanner would read.
-- **Availability is chosen from two facts.** The row carries `isAvailable: boolean | null`;
-  the label distinguishes `Not selected`, `Not scanned yet`, `Available` and `Not available`.
-  Selection and scan coverage never rewrite the availability fact.
+- **Availability is a live fact.** The row carries `isAvailable: boolean | null`, read from the
+  state's live folder probe; the label distinguishes `Not selected`, `Not scanned yet`,
+  `Available` and `Not available`. `null` means the state carried no fact, never that a scan has
+  not observed the agent. Selection and scan coverage never rewrite the availability fact.
 - **Every descriptor path is listed**, including paths for an agent the scan has never
   observed, with its role (`native` or `compat`) and its own `Reveal`. The screen is where a
   user learns what the app will read before trusting it.
@@ -70,26 +71,27 @@ were found` are four different facts. Showing `0` without the notice makes absen
   `Unreadable` is unknown, not empty: the count beside it is what the scan could read, not a
   claim that the agent has none of that kind.
 - **Counts are the last scan's, per kind.** They do not reset when the selection changes; only
-  the availability label carries the `unknown`.
+  a count without a covering scan is unknown.
 
 ## States, in precedence order
 
 The first matching row is the state; a later one never overrides an earlier one.
 
-| #   | State              | When                                                           | Dashboard says                                      | Agents shows                         |
-| --- | ------------------ | -------------------------------------------------------------- | --------------------------------------------------- | ------------------------------------ |
-| 1   | No scan            | `state.scan` is `null`                                         | notice + `availability arrives with the first scan` | zero-state above the cards           |
-| 2   | No agents selected | selection is empty                                             | notice naming Settings → Agents                     | zero-state, `Not selected` labels    |
-| 3   | Some available     | at least one selected agent is observed available              | counts and availability stand; no notice            | cards; `some` is not a zero-state    |
-| 4   | Awaiting scan      | no selected agent is available, and one has no observation yet | notice; availability counts only what was observed  | zero-state, `Not scanned yet` labels |
-| 5   | None available     | every selected agent was observed, none was available          | notice naming the folders and `Rescan`              | zero-state, `Not available` labels   |
+| #   | State              | When                                                             | Dashboard says                                            | Agents shows                         |
+| --- | ------------------ | ---------------------------------------------------------------- | --------------------------------------------------------- | ------------------------------------ |
+| 1   | No scan            | `state.scan` is `null`                                           | notice naming the missing scan; availability still stands | cards; live availability labels      |
+| 2   | No agents selected | selection is empty                                               | notice naming Settings → Agents                           | zero-state, `Not selected` labels    |
+| 3   | Some available     | at least one selected agent's folder exists                      | counts and availability stand; no notice                  | cards; `some` is not a zero-state    |
+| 4   | Awaiting scan      | no selected folder exists, and one has no live availability fact | notice; availability counts only the facts present        | zero-state, `Not scanned yet` labels |
+| 5   | None available     | every selected agent has a live fact, and none is available      | notice naming the folders and `Rescan`                    | zero-state, `Not available` labels   |
 
-- **Unknown is not unavailable.** An agent selected a moment ago has no observation until the
-  next scan lands. Reporting it as `Not available` would state a fact about the directory that
-  nothing has checked (`GLOSSARY.md`).
-- **State 3 wins over state 4.** A scan that covered one selected agent and not another has
-  real counts to show; hiding them behind an "awaiting" notice would throw away the part that
-  is known.
+- **Unknown is not unavailable.** `null` means the state carried no live fact for that agent, not
+  that a scan has yet to observe it. Main probes every registry agent on every composition, so a
+  missing fact is a contract gap; the renderer keeps it unknown rather than asserting a fact
+  about the directory.
+- **State 3 wins over state 4.** A state with one selected folder known and another fact
+  missing has real availability to show; hiding it behind an "awaiting" notice would throw away
+  the part that is known.
 
 ## The attention list's link contract
 
@@ -126,8 +128,8 @@ agent has more than one plugin source.
 Written when the screens existed; the derive matrix is `test/unit/agents-derive.test.ts` and the
 Dashboard's own rendering is `test/unit/dashboard-view.test.ts`.
 
-- Availability is `null`, and the label `Not scanned yet`, for a selected agent with no
-  observation — never `Not available` and never a `none-available` notice.
+- Availability is `null`, and the label `Not scanned yet`, only for a selected agent the state
+  carried no live fact for — never `Not available` and never a `none-available` notice.
 - Changing the selection does not rewrite the counts of an agent the last scan observed.
 - A deselected agent keeps its card, its paths and its last counts, and reads `Not selected`.
 - The sidebar footer's freshness line advances while the window is open, with no new push.

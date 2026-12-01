@@ -12,6 +12,7 @@ const state: AppState = {
   appVersion: '0.0.0',
   setupCompleted: false,
   settings: { theme: 'system', agentSelection: ['codex'] },
+  availability: [],
   adapters: [],
   scan: null,
   backups: [],

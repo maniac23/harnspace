@@ -14,7 +14,7 @@ import type { ScanResult } from '../../src/shared/scan'
 import App from '../../src/renderer/src/App.vue'
 import { routes } from '../../src/renderer/src/router'
 import { useAppStateStore } from '../../src/renderer/src/stores/app-state'
-import { installation, observation, scanOf } from '../support/scan-fixtures'
+import { availabilityOf, installation, observation, scanOf } from '../support/scan-fixtures'
 
 /**
  * The Agents screen against the renderer store: availability never turns
@@ -32,6 +32,7 @@ const appState = (
   appVersion: '0.0.0',
   setupCompleted: true,
   settings: { theme: 'system', agentSelection: [...agentSelection] },
+  availability: availabilityOf(scan),
   adapters,
   scan,
   backups: [],

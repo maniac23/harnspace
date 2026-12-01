@@ -46,6 +46,7 @@ const appState = (backups: readonly BackupSummary[], revision = 1): AppState => 
   appVersion: '0.0.0',
   setupCompleted: true,
   settings: { theme: 'system', agentSelection: ['claude-code', 'codex', 'opencode'] },
+  availability: [],
   adapters,
   scan: null,
   backups,

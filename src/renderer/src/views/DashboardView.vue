@@ -259,19 +259,23 @@ const isInventoryEmpty = computed(
  */
 const presentation = computed<Presentation>(() => {
   switch (store.agents.summary.kind) {
-    case 'no-scan':
+    case 'no-scan': {
+      const { available, selected } = store.agents.summary
+      const isAvailabilityUnknown = store.agents.agents.some((agent) => agent.isSelected && agent.isAvailable === null)
       return {
-        description: 'Nothing has been read yet. The first scan fills these in.',
+        description: 'Nothing has been read yet. The first scan fills the counts in.',
         countsKnown: false,
         countCaption: 'no scan has finished',
-        availability: UNKNOWN_COUNT,
-        availabilityCaption: 'availability arrives with the first scan',
+        availability: isAvailabilityUnknown ? UNKNOWN_COUNT : available,
+        availabilityCaption: isAvailabilityUnknown ? 'not known yet' : `${available} of ${selected} selected`,
         panel: {
           kind: 'notice',
-          message:
-            'No scan has finished yet. Counts and availability are unknown until one does; the first scan fills them in.',
+          message: isAvailabilityUnknown
+            ? 'No scan has finished yet. Counts and availability are unknown until one does; the first scan fills them in.'
+            : 'No scan has finished yet. Counts are unknown until one does; availability is checked from the agents’ folders.',
         },
       }
+    }
     case 'none-selected':
       return {
         description: NO_AGENTS_DESCRIPTION,
@@ -289,24 +293,28 @@ const presentation = computed<Presentation>(() => {
           action: { label: 'Settings → Agents', to: SHIPPED_ROUTE_PATHS.settingsAgents },
         },
       }
-    case 'awaiting-scan':
+    case 'awaiting-scan': {
+      const { available, selected } = store.agents.summary
+      const checked = store.agents.agents.filter((agent) => agent.isSelected && agent.isAvailable !== null).length
       return {
-        description: 'The selection changed after the last scan, so availability is not known yet.',
+        description:
+          'The selection changed after the last scan. Some selected agents have no live folder check, so their availability is unknown.',
         countsKnown: true,
         countCaption: 'from the last scan',
-        availability: UNKNOWN_COUNT,
-        availabilityCaption: 'not observed yet',
+        availability: available,
+        availabilityCaption: `${checked} of ${selected} selected checked`,
         panel: {
           kind: 'empty',
           variant: 'awaiting-scan',
           icon: RefreshCw,
           title: 'Waiting for the next scan',
           message:
-            'The agents you selected have not been observed yet. Counts still stand from the last scan; availability arrives when this one finishes.',
+            'The agents you selected have no live folder check for at least one of them. Counts still stand from the last scan; availability is checked from the agents’ folders, so the unchecked folders stay unknown.',
           folders: [],
           action: { label: 'Rescan' },
         },
       }
+    }
     case 'none-available':
       return {
         description: 'None of the selected agents’ folders were found on this Mac.',

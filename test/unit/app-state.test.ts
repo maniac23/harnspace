@@ -9,7 +9,7 @@ import { openIndexDatabase } from '../../src/main/db/database'
 import { createLogSink } from '../../src/main/diagnostics/log'
 import { createSettingsStore, type SettingsStore, type StoredSettings } from '../../src/main/settings/store'
 import { StateCompositionError, createAppStateSource } from '../../src/main/state/app-state'
-import { AppStateSchema, type Theme } from '../../src/shared/ipc/state'
+import { AppStateSchema, type AgentAvailability, type Theme } from '../../src/shared/ipc/state'
 
 const migrationsFolder = join(process.cwd(), 'drizzle')
 const temporary: string[] = []
@@ -20,6 +20,7 @@ const sourceOver = (settings: SettingsStore): ReturnType<typeof createAppStateSo
     settings,
     appVersion: '1.2.3',
     adapters: [],
+    readAvailability: () => [],
     readScan: () => null,
     readBackups: () => [],
     readBackupsPruned: () => 0,
@@ -62,6 +63,7 @@ const openSource = (): { db: Database; source: ReturnType<typeof createAppStateS
       settings,
       appVersion: '1.2.3',
       adapters: [],
+      readAvailability: () => [],
       readScan: () => null,
       readBackups: () => [],
       readBackupsPruned: () => 0,
@@ -85,12 +87,39 @@ describe('the app state main composes', () => {
         theme: 'system',
         agentSelection: ['claude-code', 'codex', 'opencode', 'cursor', 'copilot-vscode'],
       },
+      availability: [],
       adapters: [],
       scan: null,
       backups: [],
       backupsPruned: 0,
     })
     db.close()
+  })
+
+  it('carries live availability before the first scan, re-probed on every composition', () => {
+    let availability: readonly AgentAvailability[] = [
+      { agentId: 'claude-code', isAvailable: true },
+      { agentId: 'codex', isAvailable: false },
+    ]
+    const source = createAppStateSource({
+      settings: fakeStore(() => ({
+        setupCompleted: false,
+        settings: { theme: 'system', agentSelection: ['claude-code'] },
+      })),
+      appVersion: '1.2.3',
+      adapters: [],
+      readAvailability: () => availability,
+      readScan: () => null,
+      readBackups: () => [],
+      readBackupsPruned: () => 0,
+    })
+
+    const before = source.current()
+    expect(before.scan).toBeNull()
+    expect(before.availability).toEqual(availability)
+
+    availability = [{ agentId: 'codex', isAvailable: true }]
+    expect(source.markChanged().availability).toEqual(availability)
   })
 
   it('bumps the revision for each settings change and returns the whole state', () => {
@@ -129,6 +158,7 @@ describe('the app state main composes', () => {
     expect(Object.keys(state).sort()).toEqual([
       'adapters',
       'appVersion',
+      'availability',
       'backups',
       'backupsPruned',
       'revision',

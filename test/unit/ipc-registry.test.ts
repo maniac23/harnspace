@@ -25,6 +25,7 @@ const BOOT_STATE: AppState = {
   appVersion: '0.0.0',
   setupCompleted: false,
   settings: { theme: 'system', agentSelection: [] },
+  availability: [],
   adapters: [],
   scan: null,
   backups: [],

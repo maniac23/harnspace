@@ -2,7 +2,7 @@ import { z } from 'zod'
 
 import type { AdapterDescriptor } from '../../shared/adapters/types'
 import type { BackupSummary } from '../../shared/backups'
-import { AppStateSchema, type AppState, type SettingsPatch } from '../../shared/ipc/state'
+import { AppStateSchema, type AgentAvailability, type AppState, type SettingsPatch } from '../../shared/ipc/state'
 import type { ScanResult } from '../../shared/scan'
 import { issuePaths } from '../issue-paths'
 import type { SettingsStore } from '../settings/store'
@@ -23,6 +23,8 @@ export interface AppStateSourceOptions {
   readonly appVersion: string
   /** The registry, so a source can be named before it has produced a row. */
   readonly adapters: readonly AdapterDescriptor[]
+  /** Live root-directory facts, read at every composition rather than remembered. */
+  readonly readAvailability: () => readonly AgentAvailability[]
   /** The imported index; null before the first import. */
   readonly readScan: () => ScanResult | null
   /** The backups on disk, newest first, read whole because there are at most twenty. */
@@ -69,6 +71,7 @@ export const createAppStateSource = (options: AppStateSourceOptions): AppStateSo
       appVersion: options.appVersion,
       setupCompleted: stored.setupCompleted,
       settings: stored.settings,
+      availability: options.readAvailability(),
       adapters: options.adapters,
       scan: options.readScan(),
       backups: options.readBackups(),

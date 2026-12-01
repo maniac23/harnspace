@@ -23,6 +23,7 @@ import {
 import App from '../../src/renderer/src/App.vue'
 import { routes } from '../../src/renderer/src/router'
 import { useAppStateStore } from '../../src/renderer/src/stores/app-state'
+import { availabilityOf } from '../support/scan-fixtures'
 
 /**
  * The MCP screens against the renderer store (`docs/product/mcp-ux.md`): the
@@ -157,6 +158,7 @@ const appState = (scan: ScanResult): AppState => ({
     theme: 'system',
     agentSelection: ['claude-code', 'codex', 'opencode', 'cursor', 'copilot-vscode'],
   },
+  availability: availabilityOf(scan),
   adapters,
   scan,
   backups: [],

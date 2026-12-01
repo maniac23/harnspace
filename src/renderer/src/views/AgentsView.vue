@@ -293,15 +293,15 @@ const isFresh = computed(
 const description = computed(() => {
   switch (store.agents.summary.kind) {
     case 'no-scan':
-      return 'The paths come from the app itself. Availability and counts arrive with the first scan.'
+      return 'The paths come from the app itself. Availability is checked from each agent’s folder; counts arrive with the first scan.'
     case 'none-selected':
       return 'No agents are selected, so nothing is being read. Choose agents in Settings → Agents.'
     case 'awaiting-scan':
-      return 'The selected agents have not been observed yet, so their availability is unknown — not unavailable.'
+      return 'The selected agents’ folders have not been checked yet, so their availability is unknown — not unavailable.'
     case 'none-available':
-      return 'The scan finished and found none of the selected agents at their usual folders on this Mac.'
+      return 'None of the selected agents’ folders were found on this Mac.'
     case 'some':
-      return 'One card per agent in registry order. Availability is what the last scan observed; capability is what Agent Hub may read or write.'
+      return 'One card per agent in registry order. Availability is the live folder check; capability is what Agent Hub may read or write.'
   }
 })
 
@@ -311,7 +311,7 @@ const zeroState = computed<ZeroState | undefined>(() => {
       return {
         title: 'No scan has finished yet',
         description:
-          'The paths below come from the app itself, while availability and counts arrive with the first scan and nothing has been read from them.',
+          'The paths below come from the app itself. Availability is the live folder check; counts arrive with the first scan.',
         folders: [],
         action: { label: 'Rescan' },
       }

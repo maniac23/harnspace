@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import type { SenderFacts } from '../../src/main/ipc/guard'
+import type { AppState } from '../../src/shared/ipc/state'
 import { APP_VERSION, TRUSTED_SENDER, createCompositionFixture } from '../support/composition'
 
 const untrusted: SenderFacts = { isTrusted: false, origin: 'https://example.com', senderId: 2 }
@@ -8,11 +9,17 @@ const untrusted: SenderFacts = { isTrusted: false, origin: 'https://example.com'
 describe('the settings bridge', () => {
   it('a setting written through the channel survives a relaunch', async () => {
     const fixture = createCompositionFixture('agent-hub-bridge-')
+    const pushes: AppState[] = []
 
     try {
-      const first = fixture.open()
+      const first = fixture.open((state) => pushes.push(state))
       const written = await first.invoke('settings:set', { theme: 'dark', agentSelection: ['codex'] }, TRUSTED_SENDER)
       expect(written).toEqual({ ok: true, data: null })
+      // The post-Setup selection change scopes a pass; let it land before the
+      // connection closes, or its failure handler composes against a dead DB.
+      await vi.waitFor(() => {
+        expect(pushes.at(-1)?.scan?.agents.map((agent) => agent.agentId)).toEqual(['codex'])
+      })
       first.db.close()
 
       // Relaunch: a new connection, a new composition, the same file.
@@ -24,7 +31,7 @@ describe('the settings bridge', () => {
       expect(state.data).toMatchObject({
         revision: 1,
         appVersion: APP_VERSION,
-        setupCompleted: false,
+        setupCompleted: true,
         settings: { theme: 'dark', agentSelection: ['codex'] },
       })
       // The launch scanned again, so the relaunch reads the newer stored result.
@@ -35,7 +42,7 @@ describe('the settings bridge', () => {
     }
   })
 
-  it('rejects a malformed patch without writing a row', async () => {
+  it('rejects a malformed patch without writing a settings row', async () => {
     const fixture = createCompositionFixture('agent-hub-bridge-')
 
     try {
@@ -48,7 +55,7 @@ describe('the settings bridge', () => {
       expect(badValue).toEqual({ ok: false, error: { code: 'invalid-request' } })
 
       const stored = db.prepare('SELECT COUNT(*) AS count FROM app_meta').get() as { count: number }
-      expect(stored.count).toBe(0)
+      expect(stored.count).toBe(1)
     } finally {
       fixture.dispose()
     }
@@ -64,7 +71,7 @@ describe('the settings bridge', () => {
       expect(refused).toEqual({ ok: false, error: { code: 'untrusted-sender' } })
 
       const stored = db.prepare('SELECT COUNT(*) AS count FROM app_meta').get() as { count: number }
-      expect(stored.count).toBe(0)
+      expect(stored.count).toBe(1)
     } finally {
       fixture.dispose()
     }
@@ -83,7 +90,7 @@ describe('the settings bridge', () => {
       expect(state.data).toMatchObject({
         revision: 1,
         appVersion: APP_VERSION,
-        setupCompleted: false,
+        setupCompleted: true,
         settings: {
           theme: 'system',
           agentSelection: ['claude-code', 'codex', 'opencode', 'cursor', 'copilot-vscode'],

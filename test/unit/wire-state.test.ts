@@ -4,6 +4,7 @@ import { claudeCodeDescriptor } from '../../src/main/adapters/claude-code/descri
 import { AGENT_IDS } from '../../src/shared/agents'
 import { AppStateSchema, RevealTargetSchema, type AppState } from '../../src/shared/ipc/state'
 import type { ScanResult } from '../../src/shared/scan'
+import { availabilityOf } from '../support/scan-fixtures'
 
 /** Every kind's count is non-zero somewhere, so a lost field cannot pass. */
 const scan: ScanResult = {
@@ -56,6 +57,7 @@ const fixture: AppState = {
   appVersion: '0.0.0',
   setupCompleted: true,
   settings: { theme: 'dark', agentSelection: ['codex', 'opencode'] },
+  availability: availabilityOf(scan),
   adapters: [claudeCodeDescriptor],
   scan,
   backups: [],

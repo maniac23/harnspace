@@ -12,6 +12,7 @@ import type { AgentObservation, Installation, ParsedResource, ScanResult } from 
 import App from '../../src/renderer/src/App.vue'
 import { routes } from '../../src/renderer/src/router'
 import { useAppStateStore } from '../../src/renderer/src/stores/app-state'
+import { availabilityOf } from '../support/scan-fixtures'
 
 /**
  * `docs/product/plugins-ux.md`'s interaction list, mounted against the
@@ -83,6 +84,7 @@ const appState = (scan: ScanResult): AppState => ({
   appVersion: '0.0.0',
   setupCompleted: true,
   settings: { theme: 'system', agentSelection: ['claude-code', 'codex', 'opencode'] },
+  availability: availabilityOf(scan),
   adapters,
   scan,
   backups: [],

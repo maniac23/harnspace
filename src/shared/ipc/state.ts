@@ -31,6 +31,21 @@ export type Settings = z.infer<typeof SettingsSchema>
 export type SettingsPatch = z.infer<typeof SettingsPatchSchema>
 
 /**
+ * Whether an agent's own directory exists, read live when state is composed.
+ * This is not a scan observation: it is known before resources are read, so
+ * Setup can disclose an available agent without a completed scan, and a root
+ * that has appeared since the last scan is not hidden by a stale result.
+ */
+export const AgentAvailabilitySchema = z
+  .object({
+    agentId: z.enum(AGENT_IDS),
+    isAvailable: z.boolean(),
+  })
+  .strict()
+
+export type AgentAvailability = z.infer<typeof AgentAvailabilitySchema>
+
+/**
  * One Installation named the way the routes name it: the display name, never a
  * path (`docs/architecture/ipc.md`). A stale name resolves to `not-found`.
  */
@@ -82,6 +97,8 @@ export const AppStateSchema = z
     appVersion: z.string(),
     setupCompleted: z.boolean(),
     settings: SettingsSchema,
+    /** Live filesystem facts, independent of the scan and the selection. */
+    availability: z.array(AgentAvailabilitySchema).readonly(),
     adapters: z.array(AdapterDescriptorSchema).readonly(),
     scan: ScanResultSchema.nullable(),
     backups: z.array(BackupSummarySchema).readonly(),

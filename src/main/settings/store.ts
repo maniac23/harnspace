@@ -33,8 +33,14 @@ export interface SettingsStore {
 export interface SettingsStoreOptions {
   readonly db: Database
   readonly log: LogSink
-  /** Selection default is every agent, resolved by the registry later. */
+  /** The registry's agents; the fallback default and what a completed Setup keeps. */
   readonly agentIds?: readonly AgentId[]
+  /**
+   * The selection shown before Setup finishes and before the person stores one.
+   * Composition supplies the agents whose root directories exist, because an
+   * unavailable agent must never start checked in Setup.
+   */
+  readonly defaultSelection?: () => readonly AgentId[]
 }
 
 /**
@@ -45,35 +51,51 @@ export interface SettingsStoreOptions {
  */
 export const createSettingsStore = (options: SettingsStoreOptions): SettingsStore => {
   const agentIds = options.agentIds ?? AGENT_IDS
-  let stored: StoredSettings = {
-    setupCompleted: readSetupCompleted(options),
-    settings: {
-      theme: readTheme(options),
-      agentSelection: readSelection(options, agentIds),
-    },
+  let isSetupCompleted = readSetupCompleted(options)
+  let theme = readTheme(options)
+  // Null means no row, not "nothing selected": the default is still live until
+  // the person toggles an agent or Setup persists it on completion.
+  let storedSelection = readStoredSelection(options)
+
+  const effectiveSelection = (): AgentId[] => {
+    if (storedSelection !== null) return [...storedSelection]
+    if (isSetupCompleted) return [...agentIds]
+    return [...(options.defaultSelection?.() ?? agentIds)]
   }
 
-  return {
-    read: () => stored,
-    patch: (patch) => {
-      const settings = { ...stored.settings }
+  const read = (): StoredSettings => ({
+    setupCompleted: isSetupCompleted,
+    settings: { theme, agentSelection: effectiveSelection() },
+  })
 
+  return {
+    read,
+    patch: (patch) => {
       if (patch.theme !== undefined) {
         writeValue(options.db, KEYS.theme, patch.theme)
-        settings.theme = patch.theme
+        theme = patch.theme
       }
       if (patch.agentSelection !== undefined) {
         writeValue(options.db, KEYS.agentSelection, patch.agentSelection)
-        settings.agentSelection = [...patch.agentSelection]
+        storedSelection = [...patch.agentSelection]
       }
 
-      stored = { ...stored, settings }
-      return stored
+      return read()
     },
     completeSetup: () => {
-      writeValue(options.db, KEYS.setupCompleted, true)
-      stored = { ...stored, setupCompleted: true }
-      return stored
+      // Completion is idempotent: re-running Setup from About must not write
+      // the index. The first completion is also the moment the live default
+      // becomes durable; a selection the person already chose is never
+      // overwritten by it.
+      if (!isSetupCompleted) {
+        if (storedSelection === null) {
+          storedSelection = effectiveSelection()
+          writeValue(options.db, KEYS.agentSelection, storedSelection)
+        }
+        writeValue(options.db, KEYS.setupCompleted, true)
+        isSetupCompleted = true
+      }
+      return read()
     },
   }
 }
@@ -81,8 +103,9 @@ export const createSettingsStore = (options: SettingsStoreOptions): SettingsStor
 const readTheme = (options: SettingsStoreOptions): Theme =>
   readMeta(options, KEYS.theme, SettingsSchema.shape.theme, 'system')
 
-const readSelection = (options: SettingsStoreOptions, agentIds: readonly AgentId[]): AgentId[] =>
-  readMeta(options, KEYS.agentSelection, SettingsSchema.shape.agentSelection, [...agentIds])
+/** Only a stored row is a selection; absent or unreadable leaves the default live. */
+const readStoredSelection = (options: SettingsStoreOptions): AgentId[] | null =>
+  readMeta<AgentId[] | null>(options, KEYS.agentSelection, SettingsSchema.shape.agentSelection, null)
 
 const readSetupCompleted = (options: SettingsStoreOptions): boolean =>
   readMeta(options, KEYS.setupCompleted, z.boolean(), false)

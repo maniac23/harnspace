@@ -13,6 +13,7 @@ import type { BackupSummary } from '../../src/shared/backups'
 import type { AppState } from '../../src/shared/ipc/state'
 import type { ScanResult } from '../../src/shared/scan'
 import { createFixtureHome, type FixtureHome } from '../support/fixture-home'
+import { availabilityOf } from '../support/scan-fixtures'
 
 /**
  * Copy diagnostics' text, without a clipboard or a database: the sections in
@@ -120,6 +121,7 @@ const state = (overrides: Partial<AppState> = {}): AppState => ({
   appVersion: '1.2.3',
   setupCompleted: true,
   settings: { theme: 'dark', agentSelection: ['claude-code'] },
+  availability: availabilityOf(scan),
   adapters: [claudeCodeDescriptor],
   scan,
   backups: [usableBackup('bkp_ok'), { id: 'bkp_unreadable', usable: false }],

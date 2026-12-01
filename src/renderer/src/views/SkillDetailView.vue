@@ -419,7 +419,12 @@ const MENU_OFFSET_Y = 6
 
 const copyTargets = computed<readonly InstallTarget[]>(() => {
   if (detail.value === undefined) return []
-  return deriveCopyTargets(store.state?.adapters ?? [], store.state?.scan ?? null, detail.value.key)
+  return deriveCopyTargets(
+    store.state?.adapters ?? [],
+    store.state?.scan ?? null,
+    store.state?.availability ?? [],
+    detail.value.key,
+  )
 })
 
 const focusMenu = (): void => {

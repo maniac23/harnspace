@@ -79,7 +79,7 @@ export const useWriteFlow = () => {
 
   const targets = computed(() => {
     const selected = new Set(store.state?.settings.agentSelection ?? [])
-    return deriveInstallTargets(store.state?.adapters ?? [], store.state?.scan ?? null).filter((target) =>
+    return deriveInstallTargets(store.state?.adapters ?? [], store.state?.availability ?? []).filter((target) =>
       selected.has(target.agentId),
     )
   })

@@ -17,6 +17,7 @@ import claudeCodeMark from '../../src/renderer/src/assets/agents/claude-code.svg
 import opencodeMark from '../../src/renderer/src/assets/agents/opencode.svg'
 import { routes } from '../../src/renderer/src/router'
 import { useAppStateStore } from '../../src/renderer/src/stores/app-state'
+import { availabilityOf } from '../support/scan-fixtures'
 
 /**
  * Settings against the renderer store: the theme write, rescan and its
@@ -57,6 +58,7 @@ const appState = (overrides: Partial<AppState> = {}): AppState => ({
   appVersion: '1.2.3',
   setupCompleted: true,
   settings: { theme: 'system', agentSelection: [...AGENT_IDS] },
+  availability: availabilityOf(scan),
   adapters,
   scan,
   backups: [],

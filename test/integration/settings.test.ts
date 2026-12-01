@@ -140,7 +140,7 @@ describe('Settings', () => {
     expect(text).toContain('Agent Hub diagnostics')
     expect(text).toContain('App version: 1.2.3')
     expect(text).toContain('Electron: 45.3.3')
-    expect(text).toContain('Setup completed: no')
+    expect(text).toContain('Setup completed: yes')
     expect(text).toContain('Selected agents: Claude Code, Codex, OpenCode, Cursor, Copilot in VS Code')
     expect(text).toContain('jrn_failed remove claude-code step=verify created=2026-11-23T08:00:00.000Z')
     expect(text).not.toContain('jrn_committed')

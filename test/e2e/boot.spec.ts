@@ -124,14 +124,35 @@ test('boots Setup on a first run from the app scheme', async () => {
   const claude = page.locator('[data-agent-id="claude-code"]')
   await expect(claude.getByTestId('setup-agent-name')).toHaveText('Claude Code')
   await expect(claude.getByTestId('setup-agent-path').first()).toContainText('~/.claude/skills')
+  await expect(claude.getByTestId('setup-agent-availability')).toHaveText('Available')
+  await expect(page.locator('[data-agent-id="copilot-vscode"]').getByTestId('setup-agent-availability')).toHaveText(
+    'Not available',
+  )
   await expect(page.getByTestId('setup-log-disclosure')).toContainText('~/Library/Logs/Agent Hub')
+
+  // Disclosure comes first: the availability above is a live directory probe,
+  // not a scan result, and no agent has read a file yet.
+  expect(logRecords().filter((record) => record.event === 'scan-start')).toEqual([])
 })
 
 test('Skip lands on the same scanned Dashboard as finishing', async () => {
+  await page.getByTestId('setup-next').click()
+  await expect(page.getByTestId('setup-step-agents')).toBeVisible()
+
+  const toggle = (agentId: string): ReturnType<typeof page.locator> =>
+    page.locator(`[data-agent-id="${agentId}"] [data-testid="setup-agent-toggle"]`)
+  await expect(toggle('claude-code')).toBeChecked()
+  for (const agentId of ['codex', 'opencode', 'cursor', 'copilot-vscode']) {
+    await expect(toggle(agentId)).not.toBeChecked()
+    await expect(toggle(agentId)).toBeDisabled()
+  }
+
   await page.getByTestId('setup-skip').click()
 
   await expect(page.getByTestId('dashboard')).toBeVisible()
   expect(page.url()).toBe(DASHBOARD_URL)
+  await expect.poll(() => logRecords().filter((record) => record.event === 'scan-complete')).toHaveLength(1)
+  expect(logRecords().filter((record) => record.event === 'scan-start')).toHaveLength(1)
 })
 
 interface DashboardFirstPaint {
@@ -493,8 +514,10 @@ test('the Agents screen renders every registry agent with paths, counts, availab
   await expect(claude.getByTestId('agent-path').first()).toHaveText('~/.claude/skills')
   await expect(claude.getByTestId('agent-reveal').first()).toBeVisible()
 
+  // Only Claude Code is available, so setup persisted only its selection.
+  // Availability is still live, but an unselected agent reads as such first.
   const copilot = page.locator('[data-agent-id="copilot-vscode"]')
-  await expect(copilot.getByTestId('agent-availability')).toHaveText('Not available')
+  await expect(copilot.getByTestId('agent-availability')).toHaveAttribute('data-availability', 'not-selected')
   await expect(copilot.getByTestId('agent-count-skill')).toHaveText('0')
 })
 

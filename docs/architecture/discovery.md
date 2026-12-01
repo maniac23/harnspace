@@ -26,7 +26,15 @@ Each scan carries a monotonic `generation`; the importer rejects a result older 
 
 **Cancellation discards the result.** A cancelled scan returns nothing rather than a partial set — a half-scan that looked complete would be worse than no scan at all. Checkpoints are between sources and between capped listing batches, never mid-file.
 
-**There is no filesystem watcher in the MVP.** Scans run at launch and on demand; every status is as of the last scan, and the UI says so. Drift is only observable at scan time anyway, so a watcher would buy latency rather than knowledge.
+**There is no filesystem watcher in the MVP.** Scans run at launch once Setup has completed, and on demand; every status is as of the last scan, and the UI says so. Drift is only observable at scan time anyway, so a watcher would buy latency rather than knowledge.
+
+## Availability is not a scan result
+
+Availability answers one question: does any of an agent's `rootPath` entries exist? It is a live filesystem fact, probed at every state composition from the same pure descriptor-root predicate the scan uses ([`availability.ts`](../../src/main/adapters/availability.ts)). It is never remembered from the last scan, because no observation is not evidence of absence.
+
+That distinction is what lets Setup disclose before it reads. Before Setup completes, main runs no launch scan: `scan` stays `null`, while `AppState.availability` already names every registry agent as available or not. Setup's first step can then list the folders and the fourth step performs the first full pass. A root that cannot be inspected is not a permission prompt or an error dialog; the probe answers false, the agent is not available, and the interface says so.
+
+A scan repeats the same predicate for its selected agents before reading their sources. A scan observation is therefore evidence about the resources inside an available root, not the source of the availability label. A selected agent whose resources the last scan did not cover can have unknown counts; its availability is still known from the live probe.
 
 ## The algorithm
 
@@ -172,4 +180,6 @@ Against a fixture home, `HOME` overridden (`AGENT_HUB_HOME`; [ADR-0007](../adr/0
 - resetting the index preserves statuses; deleting the database degrades them to Detected;
 - a `.DS_Store` written into a Managed skill after the scan, and no other change, leaves it Managed on the next scan, and a `.DS_Store` created before the scan never appears in the resource's file list;
 - two scans of an unchanged home are identical apart from generation, timestamps and counters;
+- availability is known from the descriptor roots before a scan exists, and creating or removing a root changes the answer without a scan;
+- an agent with no completed scan observation still reports availability from the live probe, never from the missing observation;
 - a cancelled scan returns no result at all.

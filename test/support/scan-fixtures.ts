@@ -2,7 +2,7 @@ import { claudeCodeDescriptor } from '../../src/main/adapters/claude-code/descri
 import { codexDescriptor } from '../../src/main/adapters/codex/descriptor'
 import { opencodeDescriptor } from '../../src/main/adapters/opencode/descriptor'
 import type { AgentId } from '../../src/shared/agents'
-import type { AppState } from '../../src/shared/ipc/state'
+import type { AgentAvailability, AppState } from '../../src/shared/ipc/state'
 import type { AgentObservation, Installation, ParsedResource, ScanResult } from '../../src/shared/scan'
 
 /**
@@ -65,6 +65,14 @@ export const scanOf = (overrides: Partial<ScanResult> = {}): ScanResult => ({
   ...overrides,
 })
 
+/**
+ * The live probe's facts for a fixture scan. A fixture that gives an agent no
+ * observation also gives it no availability fact, which keeps `Not scanned yet`
+ * distinct from a known absence.
+ */
+export const availabilityOf = (scan: ScanResult | null): AgentAvailability[] =>
+  (scan?.agents ?? []).map((agent) => ({ agentId: agent.agentId, isAvailable: agent.available }))
+
 /** The pushed state a view test seeds, with every agent selected by default. */
 export const appState = (
   scan: ScanResult | null,
@@ -74,6 +82,7 @@ export const appState = (
   appVersion: '0.0.0',
   setupCompleted: true,
   settings: { theme: 'system', agentSelection },
+  availability: availabilityOf(scan),
   adapters,
   scan,
   backups: [],

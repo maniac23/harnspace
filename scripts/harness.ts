@@ -67,21 +67,42 @@ export const createHeadlessComposition = (options: {
   readonly db: Database
   readonly home: HomeRoot
   readonly dataDir: string
-}): Composition =>
-  createComposition({
-    db: options.db,
-    log: createLogSink({ file: join(options.dataDir, 'logs', 'main.log') }),
-    appVersion: '0.0.0-harness',
-    home: options.home,
-    backupsRoot: join(options.dataDir, 'backups'),
-    reveal: () => {},
-    writeClipboard: () => {},
-    pickDirectory: async () => null,
-    applyThemeSource: () => {},
-    push: () => {},
-    pushProgress: () => {},
-    pushWriteProgress: () => {},
-  })
+}): Composition => {
+  // A headless write is not a first run: it needs the launch pass to know the
+  // Installation and readers it is about to touch. The app defers that pass
+  // until Setup completes, so the harness lends it a completed Setup without
+  // keeping the flag: a person's own next launch still sees their real state.
+  const stored = options.db.prepare('SELECT value FROM app_meta WHERE key = ?').get('setup_completed') as
+    { value: string } | undefined
+  options.db
+    .prepare('INSERT INTO app_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value')
+    .run('setup_completed', JSON.stringify(true))
+
+  try {
+    return createComposition({
+      db: options.db,
+      log: createLogSink({ file: join(options.dataDir, 'logs', 'main.log') }),
+      appVersion: '0.0.0-harness',
+      home: options.home,
+      backupsRoot: join(options.dataDir, 'backups'),
+      reveal: () => {},
+      writeClipboard: () => {},
+      pickDirectory: async () => null,
+      applyThemeSource: () => {},
+      push: () => {},
+      pushProgress: () => {},
+      pushWriteProgress: () => {},
+    })
+  } finally {
+    // A crash must not leave a real install marked complete, which would skip
+    // disclosure on the person's next launch.
+    if (stored === undefined) {
+      options.db.prepare('DELETE FROM app_meta WHERE key = ?').run('setup_completed')
+    } else {
+      options.db.prepare('UPDATE app_meta SET value = ? WHERE key = ?').run(stored.value, 'setup_completed')
+    }
+  }
+}
 
 export const writeJson = (value: unknown): void => {
   process.stdout.write(`${JSON.stringify(value, null, 2)}\n`)
