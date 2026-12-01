@@ -23,8 +23,8 @@ import Button from '../ui/Button/Button.vue'
  * `Rescan` stays clickable. It is a shell surface, not a `Notice` — the banner
  * carries the whole-scan state and spans the content column.
  *
- * Passive until the renderer carries a scan-failure outcome: the shell passes
- * the copy and handles `rescan`.
+ * The shell mounts it while `AppState.lastScanOutcome` is a failure, passes the
+ * copy and handles `rescan`; the next successful import removes it.
  */
 interface Props {
   detail?: string

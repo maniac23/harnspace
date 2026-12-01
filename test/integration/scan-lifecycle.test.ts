@@ -3,6 +3,7 @@ import { chmodSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { importScan, readIndex } from '../../src/main/db/importer'
+import { DEFAULT_CAPS, type Caps } from '../../src/main/scan/caps'
 import { scan } from '../../src/main/scan/scan'
 import type { AppState } from '../../src/shared/ipc/state'
 import type { ScanProgress } from '../../src/shared/ipc/events'
@@ -27,7 +28,10 @@ const fixtureHome = (): FixtureHome => {
   return home
 }
 
-const compositionOver = (home: FixtureHome, options: { turn?: () => Promise<void>; setupCompleted?: boolean } = {}) => {
+const compositionOver = (
+  home: FixtureHome,
+  options: { turn?: () => Promise<void>; setupCompleted?: boolean; caps?: Caps } = {},
+) => {
   const fixture = createCompositionFixture('agent-hub-lifecycle-', {
     home,
     now: () => new Date('2026-11-21T10:00:00.000Z'),
@@ -78,6 +82,28 @@ const gate = (): { turn: () => Promise<void>; release: () => void } => {
  * read a source and emit progress before it is held, so a cancel proves it stops
  * a pass in flight rather than one that never started.
  */
+/** A caps object whose first read starts throwing, so a pass fails after passing once. */
+const mutableCaps = (): { caps: Caps; fail: () => void } => {
+  let isFailing = false
+  return {
+    caps: {
+      get maxEntries() {
+        if (isFailing) throw new Error('forced scan failure')
+        return DEFAULT_CAPS.maxEntries
+      },
+      get maxFiles() {
+        return DEFAULT_CAPS.maxFiles
+      },
+      get maxFileBytes() {
+        return DEFAULT_CAPS.maxFileBytes
+      },
+    },
+    fail: () => {
+      isFailing = true
+    },
+  }
+}
+
 const gateAfter = (allowedTurns: number): { turn: () => Promise<void>; release: () => void } => {
   let release: () => void = () => {}
   const held = new Promise<void>((resolve) => {
@@ -124,6 +150,89 @@ describe('a scan that can be watched', () => {
     // Completion is the push, never a final progress event.
     expect(push).toHaveBeenCalledTimes(1)
     expect(stateOf(push).scan?.counters.sourcesRead).toBe(1)
+  })
+
+  it('keeps the last good scan in state when a pass throws', async () => {
+    const home = fixtureHome()
+    writeSkill(home, '.claude', 'deploy')
+
+    const { caps, fail } = mutableCaps()
+    const push = vi.fn<(state: AppState) => void>()
+    const fixture = compositionOver(home, { caps })
+    const { db, invoke } = fixture.open(push)
+    expect(readIndex(db)?.generation).toBe(1)
+
+    fail()
+    await expect(invoke('scan:start', undefined, TRUSTED_SENDER)).resolves.toEqual({ ok: true, data: null })
+
+    await vi.waitFor(() => {
+      expect(stateOf(push).lastScanOutcome).toEqual({ kind: 'failed', generation: 2, code: 'scan-failed' })
+    })
+
+    const failed = stateOf(push)
+    expect(failed.scan?.generation).toBe(1)
+    expect(readIndex(db)?.generation).toBe(1)
+    const events = logEvents(fixture.logFile)
+    expect(events).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ event: 'scan-failed', generation: 2, code: 'scan-failed' }),
+        expect.objectContaining({ event: 'handler-error', channel: 'scan' }),
+      ]),
+    )
+    const failedEvent = events.find((event) => event.event === 'scan-failed')
+    expect(failedEvent).not.toHaveProperty('message')
+    expect(failedEvent).not.toHaveProperty('path')
+  })
+
+  it('keeps an outstanding write plan after a failed pass', async () => {
+    const home = fixtureHome()
+    writeSkill(home, '.claude', 'deploy')
+    home.write('.config/opencode/opencode.json', '{}')
+
+    const { caps, fail } = mutableCaps()
+    const push = vi.fn<(state: AppState) => void>()
+    const { invoke } = compositionOver(home, { caps }).open(push)
+
+    const preview = await invoke(
+      'writes:previewInstall',
+      {
+        agentId: 'opencode',
+        from: { agentId: 'claude-code', sourceId: 'skills-native', resourceName: 'deploy' },
+      },
+      TRUSTED_SENDER,
+    )
+    if (!preview.ok || preview.data.kind !== 'planned') throw new Error('the preview did not hold a plan')
+
+    fail()
+    await invoke('scan:start', undefined, TRUSTED_SENDER)
+    await vi.waitFor(() => {
+      expect(stateOf(push).lastScanOutcome).toEqual({ kind: 'failed', generation: 2, code: 'scan-failed' })
+    })
+
+    await expect(invoke('writes:execute', { planId: preview.data.planId }, TRUSTED_SENDER)).resolves.toMatchObject({
+      ok: true,
+      data: { status: 'committed' },
+    })
+  })
+
+  it('clears a failed outcome before an index reset rebuilds', async () => {
+    const home = fixtureHome()
+    writeSkill(home, '.claude', 'deploy')
+
+    const { caps, fail } = mutableCaps()
+    const push = vi.fn<(state: AppState) => void>()
+    const { invoke } = compositionOver(home, { caps }).open(push)
+
+    fail()
+    await invoke('scan:start', undefined, TRUSTED_SENDER)
+    await vi.waitFor(() => {
+      expect(stateOf(push).lastScanOutcome?.kind).toBe('failed')
+    })
+
+    await invoke('app:resetIndex', undefined, TRUSTED_SENDER)
+
+    const reset = push.mock.calls.map(([state]) => state as AppState).find((state) => state.scan === null)
+    expect(reset?.lastScanOutcome).toBeNull()
   })
 
   it('resolves a cancel when no scan is running', async () => {

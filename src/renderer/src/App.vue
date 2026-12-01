@@ -2,8 +2,11 @@
   <div class="flex h-screen overflow-hidden">
     <AppSidebar v-if="isNavigationShown" />
 
-    <div class="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto bg-canvas">
-      <RouterView />
+    <div class="flex min-h-0 min-w-0 flex-1 flex-col bg-canvas">
+      <ScanFailureBanner v-if="isScanFailed" @rescan="rescan" />
+      <div class="flex min-h-0 flex-1 flex-col overflow-y-auto">
+        <RouterView />
+      </div>
     </div>
 
     <CommandPalette />
@@ -16,6 +19,7 @@
       @preview-again="previewAgain"
       @reveal="revealSource"
       @reveal-backup="revealBackup"
+      @rescan="rescan"
     />
   </div>
 </template>
@@ -26,8 +30,10 @@ import { RouterView, useRoute } from 'vue-router'
 
 import AppSidebar from './components/AppSidebar/AppSidebar.vue'
 import CommandPalette from './components/CommandPalette/CommandPalette.vue'
+import ScanFailureBanner from './components/ScanFailureBanner/ScanFailureBanner.vue'
 import WriteSheet from './components/WriteSheet/WriteSheet.vue'
 import { provideWriteFlow } from './composables/useWriteFlow'
+import { useAppStateStore } from './stores/app-state'
 
 /**
  * The one shell every section route shares: the navigation column, then the
@@ -43,5 +49,10 @@ import { provideWriteFlow } from './composables/useWriteFlow'
  */
 const route = useRoute()
 const isNavigationShown = computed(() => route.meta.hasNavigation === true)
+const store = useAppStateStore()
+const isScanFailed = computed(() => store.state?.lastScanOutcome?.kind === 'failed')
+const rescan = (): void => {
+  void store.startScan()
+}
 const { sheet, execute, previewAgain, close, revealSource, revealBackup } = provideWriteFlow()
 </script>

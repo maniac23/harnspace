@@ -19,6 +19,7 @@ const state: AppState = {
   availability: [],
   adapters: [],
   scan: null,
+  lastScanOutcome: null,
   backups: [],
   backupsPruned: 0,
 }

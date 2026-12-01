@@ -124,6 +124,7 @@ const state = (overrides: Partial<AppState> = {}): AppState => ({
   availability: availabilityOf(scan),
   adapters: [claudeCodeDescriptor],
   scan,
+  lastScanOutcome: { kind: 'ok', generation: scan.generation },
   backups: [usableBackup('bkp_ok'), { id: 'bkp_unreadable', usable: false }],
   backupsPruned: 0,
   ...overrides,

@@ -81,12 +81,47 @@ export const RevealTargetSchema = z.discriminatedUnion('kind', [
 export type RevealTarget = z.infer<typeof RevealTargetSchema>
 
 /**
+ * The closed reasons a scan pass can fail. The renderer needs the class of
+ * failure, not a sentence per code: the banner says the pass failed and the log
+ * carries the code. A free-form message from a handler stays in the log and
+ * never crosses the bridge (`diagnostics.md`).
+ */
+export const SCAN_FAILURE_CODES = ['scan-failed', 'import-failed'] as const
+
+export const ScanFailureCodeSchema = z.enum(SCAN_FAILURE_CODES)
+
+export type ScanFailureCode = (typeof SCAN_FAILURE_CODES)[number]
+
+/**
+ * The last pass's outcome. A successful import advances `generation`; a failed
+ * pass names the generation it tried and leaves `scan` at the last good import.
+ * The pair is what lets a committed write sheet wait for a *newer successful*
+ * scan rather than any newer revision (`skills-ux.md`).
+ */
+export const LastScanOutcomeSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('ok'), generation: z.number().int().nonnegative() }).strict(),
+  z
+    .object({
+      kind: z.literal('failed'),
+      generation: z.number().int().nonnegative(),
+      code: ScanFailureCodeSchema,
+    })
+    .strict(),
+])
+
+export type LastScanOutcome = z.infer<typeof LastScanOutcomeSchema>
+
+/**
  * The state the renderer renders from (`docs/architecture/ipc.md`). `revision`
  * orders pushes, so a screen is stale exactly when its revision is older than
  * main's, and `scan` is null until the first import completes. `adapters` is the
  * registry, so a source's path can be revealed even when it is absent and
  * produced no resource; `backups` is the manifests, newest first, without their
  * file entries.
+ *
+ * `lastScanOutcome` is the last pass, not the last import: a failed pass keeps
+ * the last good `scan` and still advances this field's generation, so the shell
+ * can say the refresh failed while every screen keeps its rows.
  *
  * `appVersion` is in the state rather than behind a channel of its own:
  * ADR-0006.
@@ -101,6 +136,7 @@ export const AppStateSchema = z
     availability: z.array(AgentAvailabilitySchema).readonly(),
     adapters: z.array(AdapterDescriptorSchema).readonly(),
     scan: ScanResultSchema.nullable(),
+    lastScanOutcome: LastScanOutcomeSchema.nullable(),
     backups: z.array(BackupSummarySchema).readonly(),
     /** Backups retention pruned during this launch, so the count stays visible. */
     backupsPruned: z.number().int().nonnegative(),

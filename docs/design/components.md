@@ -28,7 +28,7 @@ A component added straight from the registry breaks the build or lands in review
 
 `components/ScanFailureBanner` is shell-owned, not `ui`: it is the pinned whole-scan failure banner above the content column ([ADR 0014](../adr/0014-shell-chrome-rail-header-drag.md)), so it keeps the flat props, token and `data-testid` contracts but lives outside `ui`. Its `ds-no-drag` root keeps `Rescan` clickable inside the window's drag region.
 
-The renderer does not yet carry a scan-failure outcome (audit F-07 is deferred), so the component is passive: the shell passes the copy and handles `rescan`, and the guide demonstrates it until the shell mounts it.
+The shell mounts it only while `AppState.lastScanOutcome` is a failure; the component passes the copy and its one `rescan` event, and a successful import removes it. Audit F-07's outcome now lives in the state, so the guide demonstrates the same component the shell mounts rather than a passive variant.
 
 ## Adding one
 

@@ -89,6 +89,7 @@ const appState = (scan: ScanResult, revision = 1): AppState => ({
   availability: availabilityOf(scan),
   adapters,
   scan,
+  lastScanOutcome: scan === null ? null : { kind: 'ok', generation: scan.generation },
   backups: [],
   backupsPruned: 0,
 })
@@ -382,7 +383,7 @@ describe('removing an Installation', () => {
     )
     expect(wrapper.get('[data-testid="write-sheet"]').text()).toContain('Settings → Backups')
 
-    expect(store.ingest(appState(scanOf(), 2))).toBe(true)
+    expect(store.ingest(appState(scanOf({ generation: 2 }), 2))).toBe(true)
     await flushPromises()
     expect(wrapper.find('[data-testid="write-sheet"]').exists()).toBe(false)
   })

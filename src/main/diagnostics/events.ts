@@ -1,4 +1,5 @@
 import type { AgentId } from '../../shared/agents'
+import type { ScanFailureCode } from '../../shared/ipc/state'
 import type { InstallationStatus, ResourceKind } from '../../shared/scan'
 
 /**
@@ -53,6 +54,7 @@ export interface EventFields {
     readonly problems: number
   }
   'scan-cancel': { readonly generation: number }
+  'scan-failed': { readonly generation: number; readonly code: ScanFailureCode }
   'import-stale-generation': { readonly generation: number; readonly stored: number }
 
   'untrusted-sender': { readonly channel: string; readonly origin: string; readonly senderId: number }
@@ -88,6 +90,7 @@ export const EVENT_LEVELS: Readonly<Record<LogEventName, LogLevel>> = {
   'scan-start': 'info',
   'scan-complete': 'info',
   'scan-cancel': 'info',
+  'scan-failed': 'error',
   'import-stale-generation': 'warn',
 
   'untrusted-sender': 'warn',

@@ -253,6 +253,8 @@
           {{ restoreCommittedSentence }}
         </p>
 
+        <CommittedScanNotice :refresh="refresh" @rescan="emit('rescan')" />
+
         <PlanRows :rows="committedRows" class="mb-4" />
 
         <p
@@ -280,6 +282,8 @@
           {{ sheet.plan.resourceName }} is no longer installed for {{ agentName }}.
         </p>
 
+        <CommittedScanNotice :refresh="refresh" @rescan="emit('rescan')" />
+
         <PlanRows :rows="removedRows" class="mb-4" />
 
         <p class="text-small text-ink-subtle">The backup taken before the removal is in Settings → Backups.</p>
@@ -297,6 +301,8 @@
         <p class="mt-1 mb-3 text-small text-ink-muted" data-testid="install-committed">
           {{ sheet.plan.resourceName }} is now Managed for {{ agentName }}.
         </p>
+
+        <CommittedScanNotice :refresh="refresh" @rescan="emit('rescan')" />
 
         <PlanRows :rows="committedRows" class="mb-4" />
 
@@ -404,6 +410,7 @@ import { BACKUP_LIMIT } from '../../../../shared/backups'
 import type { ReaderAvailability, WriteOperation, WritePlan } from '../../../../shared/write'
 import type { WriteSheetState } from '../../composables/useWriteFlow'
 import { agentDisplayName } from '../../derive/agents'
+import { committedScanState, type CommittedScanState } from '../../derive/committed-scan'
 import { formatBytes } from '../../derive/format'
 import {
   PATH_LIST_CAP,
@@ -421,6 +428,7 @@ import {
   type WriteStepLabel,
 } from '../../derive/write-copy'
 import { useAppStateStore } from '../../stores/app-state'
+import CommittedScanNotice from '../CommittedScanNotice/CommittedScanNotice.vue'
 import PlanConflicts from '../PlanConflicts/PlanConflicts.vue'
 import PlanRows from '../PlanRows/PlanRows.vue'
 import RevealButton from '../RevealButton/RevealButton.vue'
@@ -446,6 +454,7 @@ const emit = defineEmits<{
   'preview-again': []
   reveal: []
   'reveal-backup': [backupId: string]
+  rescan: []
 }>()
 
 const store = useAppStateStore()
@@ -465,6 +474,14 @@ const isRemove = computed(() => operation.value === 'remove')
 const isRestore = computed(() => operation.value === 'restore')
 
 const planOf = computed<WritePlan | undefined>(() => ('plan' in props.sheet ? props.sheet.plan : undefined))
+
+/** The follow-up scan's verdict on this committed write, shared with the close predicate. */
+const refresh = computed<CommittedScanState>(() => {
+  const sheet = props.sheet
+  return sheet.kind === 'committed'
+    ? committedScanState(sheet.plan, sheet.scanGeneration, store.state)
+    : { kind: 'pending' }
+})
 
 const agentId = computed<AgentId | undefined>(() => {
   const plan = planOf.value

@@ -11,6 +11,7 @@ import {
   previewRestore as requestRestorePreview,
   revealInFinder,
 } from '../bridge/client'
+import { committedScanState } from '../derive/committed-scan'
 import { deriveInstallTargets } from '../derive/install'
 import { useAppStateStore } from '../stores/app-state'
 
@@ -40,13 +41,14 @@ export type WriteSheetState = { readonly request: WriteRequest } & (
       readonly kind: 'running'
       readonly planId: string
       readonly plan: WritePlan
-      /** The revision when the write started; the first push above it closes the sheet. */
-      readonly revision: number
+      /** The last successful scan generation when the write started. */
+      readonly scanGeneration: number
     }
   | {
       readonly kind: 'committed'
       readonly plan: WritePlan
-      readonly revision: number
+      /** Only a later successful scan that confirms the plan closes the sheet. */
+      readonly scanGeneration: number
       /** Backups retention pruned after this write (`write-path.md`). */
       readonly pruned: number
     }
@@ -128,13 +130,13 @@ export const useWriteFlow = () => {
     const current = sheet.value
     if (current?.kind !== 'preview' || current.plan.conflicts.length > 0) return
 
-    const revision = store.state?.revision ?? 0
+    const scanGeneration = store.state?.scan?.generation ?? 0
     sheet.value = {
       kind: 'running',
       request: current.request,
       planId: current.planId,
       plan: current.plan,
-      revision,
+      scanGeneration,
     }
 
     const reply = await executeWrite(current.planId)
@@ -152,12 +154,12 @@ export const useWriteFlow = () => {
         kind: 'committed',
         request: current.request,
         plan: current.plan,
-        revision,
+        scanGeneration,
         pruned: reply.data.pruned,
       }
       // The follow-up scan's push normally arrives before this reply; if it
-      // did, the next push has already happened and the sheet closes now.
-      closeIfPushLanded()
+      // did, the next scan has already landed and the sheet closes now.
+      closeIfScanLanded()
       return
     }
 
@@ -170,16 +172,21 @@ export const useWriteFlow = () => {
     }
   }
 
-  const closeIfPushLanded = (): void => {
+  const closeIfScanLanded = (): void => {
     const current = sheet.value
     if (current?.kind !== 'committed') return
-    if ((store.state?.revision ?? 0) > current.revision) sheet.value = null
+    if (committedScanState(current.plan, current.scanGeneration, store.state).kind === 'confirmed') {
+      sheet.value = null
+    }
   }
 
-  /** A committed write closes on the next push, never on a timer. */
+  /**
+   * A committed write closes on a newer *successful* scan that confirms it,
+   * never on a timer and never on a failure push (`skills-ux.md`).
+   */
   watch(
-    () => store.state?.revision,
-    () => closeIfPushLanded(),
+    () => store.state?.lastScanOutcome,
+    () => closeIfScanLanded(),
   )
 
   /** `Done` is the way out when the scan that follows the write never lands. */

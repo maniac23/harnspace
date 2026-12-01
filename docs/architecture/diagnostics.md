@@ -100,6 +100,7 @@ Closed. An unlisted event does not type-check, and adding one is a deliberate ch
 | `scan-start`              | info  | generation, agent ids                                                               |
 | `scan-complete`           | info  | generation, duration, counts per kind, counts per status, problem count             |
 | `scan-cancel`             | info  | generation                                                                          |
+| `scan-failed`             | error | generation, closed code (`scan-failed`, `import-failed`)                            |
 | `scan-source-error`       | error | generation, agent, source, code                                                     |
 | `scan-problem`            | info  | code, agent, source, path                                                           |
 | `scan-problems-truncated` | warn  | omitted count                                                                       |
@@ -128,6 +129,7 @@ Four rules the table implies:
 
 - **The level is per event, not per call.** `info` is the normal lifecycle, `warn` is degraded but handled (a stale generation, a pruned backup, a rejected sender), `error` is something that failed. `renderer-gone` with reason `clean-exit` — a reload, a quit — is `info`; the other seven reasons are `error`.
 - **`handler-error` is the one place a free string appears**, because a thrown message is the only description of an unexpected bug. It is single-line, capped like every string, and scrubbed; `ipc.md`'s rule that the same text is a log detail and never rendered still holds.
+- **`scan-failed` names the attempt, not the last good scan.** Its generation is the pass main tried; the code is the closed `scan-failed` or `import-failed` phase, so the state push and the log agree without a message or a path. A thrown pass writes it beside `handler-error`, which keeps the technical detail.
 - **`state-invalid` carries issue paths and nothing else.** No channel, because there is one state channel with one producer; no revision, because the state is broken for every revision until a code change lands; no message, because the paths name the bug. They are the same path strings `invalid-request` writes, so a field name greps across both.
 - **The renderer's four record kinds map onto four events.** A `DiagnosticRecord` is structured precisely so this mapping is a rename, not a parse.
 
@@ -237,6 +239,7 @@ Written when application code exists; #13 owns when.
 7. **Snapshot** — it contains an injected secret nowhere, includes no `committed` journal row, trims to 512 KB at a line boundary, and resolves `internal` when the clipboard rejects.
 8. **Sink isolation** — the diagnostics module imports only `node:fs`, `node:path` and its own types; no `net`, `http`, `https`, `dns` or `shell`.
 9. **Refused composition** — a handler throwing the composer's error resolves `internal` and writes exactly one `state-invalid` carrying the same path strings `invalid-request` writes, with no `handler-error`; any other throw writes one `handler-error` and no `state-invalid`.
+10. **A failed scan** — a pass that throws writes one `scan-failed` with the attempted generation and closed code, alongside one `handler-error`; the `scan-failed` line carries those fields and no message, path or content.
 
 ## Deferrals
 

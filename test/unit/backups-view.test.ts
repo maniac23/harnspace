@@ -49,6 +49,7 @@ const appState = (backups: readonly BackupSummary[], revision = 1): AppState => 
   availability: [],
   adapters,
   scan: null,
+  lastScanOutcome: null,
   backups,
   backupsPruned: 0,
 })

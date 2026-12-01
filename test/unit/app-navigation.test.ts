@@ -1,12 +1,15 @@
 // @vitest-environment happy-dom
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
 import App from '../../src/renderer/src/App.vue'
 import { routes } from '../../src/renderer/src/router'
+import { useAppStateStore } from '../../src/renderer/src/stores/app-state'
 import { SIDEBAR_RAIL_STORAGE_KEY } from '../../src/renderer/src/stores/sidebar'
+import { appState } from '../support/scan-fixtures'
+import { rendererBridge, stubRendererBridge } from '../support/renderer-bridge'
 
 /**
  * The shell the design names: one navigation column, present on every section
@@ -54,6 +57,7 @@ beforeEach(() => {
 
 afterEach(() => {
   for (const wrapper of mounted.splice(0)) wrapper.unmount()
+  vi.unstubAllGlobals()
 })
 
 const pressRailShortcut = async (): Promise<void> => {
@@ -155,6 +159,28 @@ describe('the navigation column', () => {
 
     expect(footer.text()).toContain('No scan has finished yet')
     expect(footer.get('button').text()).toBe('Rescan')
+  })
+
+  it('mounts a failed-scan banner in the shell and rescans from it', async () => {
+    const bridge = stubRendererBridge()
+    const wrapper = await mountAt('/dashboard')
+    const store = useAppStateStore()
+
+    store.ingest({
+      ...appState(null),
+      revision: 2,
+      lastScanOutcome: { kind: 'failed', generation: 1, code: 'scan-failed' },
+    })
+    await flushPromises()
+
+    const banner = wrapper.get('[role="alert"]')
+    expect(banner.text()).toContain('The last scan did not finish.')
+    expect(banner.text()).toContain('Counts below are from the scan before it.')
+
+    await banner.get('button').trigger('click')
+    await flushPromises()
+    expect(rendererBridge().scan.start).toHaveBeenCalledTimes(1)
+    expect(bridge.scan.start).toHaveBeenCalledTimes(1)
   })
 
   it.each([

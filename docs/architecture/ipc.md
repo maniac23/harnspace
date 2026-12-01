@@ -196,9 +196,13 @@ type AppState = {
   availability: readonly { agentId: AgentId; isAvailable: boolean }[] // live directory probe, not a scan result
   adapters: readonly AdapterDescriptor[]
   scan: ScanResult | null // null until the first import completes
+  lastScanOutcome: LastScanOutcome | null // the last pass, import or failure
   backups: readonly BackupSummary[]
   backupsPruned: number // this launch's retention count, so the count outlives the sheet
 }
+
+type LastScanOutcome =
+  { kind: 'ok'; generation: number } | { kind: 'failed'; generation: number; code: 'scan-failed' | 'import-failed' }
 
 type Settings = {
   theme: 'light' | 'dark' | 'system'
@@ -232,6 +236,8 @@ type SettingsPatch = { theme?: Settings['theme']; agentSelection?: readonly Agen
 - **`revision` orders the state.** Main bumps it on every mutation — an import, a write, a settings change, a backup deletion — and the store applies a push only when `revision` is greater than the one it holds. Last-writer-wins would let a late push undo a newer one; a scan `generation` cannot order a settings change, which is why there are two numbers and only one meaning each.
 - **A state push carries the whole state**, so there is no patch protocol to get wrong. It is a few megabytes at the stated caps, sent once per scan and once per write.
 - **Every import pushes, even one that changed nothing**, because the bump is what ends the progress display.
+- **`lastScanOutcome` is the last pass, not the last import.** A failed pass leaves `scan` at the last good import, records the attempted generation and a closed `code`, and still pushes: the revision bump ends the busy display while every screen keeps its rows. The next successful import replaces it with `ok` at the imported generation. No failure message crosses the bridge; the log carries `scan-failed` (`diagnostics.md`).
+- **A committed write sheet closes only on a newer successful scan that confirms its plan.** A newer failure keeps the sheet open with a Rescan action; a successful scan whose Installation status disagrees with the plan keeps it open with the observed status. A revision bump from settings or a backup deletion is not scan evidence.
 - **The renderer derives everything else**: counts, the attention list, section order, the filter, the detail panes. Main computes only what needs the filesystem or the database. Two implementations of "needs attention" would be one too many.
 - **`adapters` is the registry**, so `Settings → Agents` renders without a scan and a deselected agent still appears there, per `discovery.md`.
 - **`backups` is the manifest without its file entries**, plus `usable`: whether the manifest parses and `formatVersion` is understood. A usable summary carries every field above; an unusable one carries its id and nothing else, because there is nothing to state. It is listed rather than hidden: a backup the list omits is one the user can neither restore nor delete (`backup-format.md`). Entries, sizes and hashes are verified when a restore is previewed, not when a list is drawn.
@@ -403,3 +409,5 @@ Written when application code exists; #13 owns when.
 10. **Boot** — the Playwright `_electron` test's first paint already shows Dashboard counts, which is the only place the pre-mount `app:state` call can be observed.
 11. **Composition refused** — a state that fails its own schema is refused where it is composed: the call resolves `internal`, exactly one `state-invalid` event carrying the offending paths is logged, no stack reaches the wire and nothing is pushed.
 12. **Disclosure before the scan** — a fresh install's first `AppState` carries live availability and `scan: null`, no `scan-start` is logged before Setup completes, and completion starts exactly one scoped pass.
+13. **A failed pass keeps the last scan** — a pass that throws pushes `{ kind: 'failed', generation, code }` while `scan` still names the last imported generation; the index and outstanding plans are unchanged; the next import clears the failure and advances the generation.
+14. **The committed sheet waits for scan evidence** — a newer failed pass or an unchanged generation leaves it open; a newer successful scan that confirms the plan closes it, and one that reports another status keeps it open with that status.

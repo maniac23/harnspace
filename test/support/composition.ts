@@ -9,6 +9,7 @@ import { openIndexDatabase } from '../../src/main/db/database'
 import { createLogSink } from '../../src/main/diagnostics/log'
 import type { DiagnosticHost } from '../../src/main/diagnostics/snapshot'
 import type { SenderFacts } from '../../src/main/ipc/guard'
+import type { Caps } from '../../src/main/scan/caps'
 import type { Invoker } from '../../src/main/ipc/registry'
 import type { WriteService } from '../../src/main/write/service'
 import type { ScanProgress } from '../../src/shared/ipc/events'
@@ -52,6 +53,8 @@ export interface CompositionFixtureOptions {
   readonly now?: () => Date
   /** The scan's checkpoint await; a test holds it open to cancel mid-run. */
   readonly turn?: () => Promise<void>
+  /** The scan's read caps; a test makes one getter throw to force a failed pass. */
+  readonly caps?: Caps
   /** The version block Copy diagnostics prints. */
   readonly host?: DiagnosticHost
   /** Quarantined database paths the snapshot should name. */
@@ -140,6 +143,7 @@ export const createCompositionFixture = (
         pushWriteProgress: options.pushWriteProgress ?? (() => {}),
         now: options.now,
         turn: options.turn,
+        ...(options.caps === undefined ? {} : { caps: options.caps }),
         ...(options.host === undefined ? {} : { host: options.host }),
         ...(options.quarantinedPaths === undefined ? {} : { quarantinedPaths: options.quarantinedPaths }),
       })

@@ -4,7 +4,10 @@ The Dashboard answers "what do I have" in one push: counts per kind, availabilit
 selected agents, and the conditions a person has to look at. The Agents
 screen answers "what is being read": one card per agent, the paths the scanner will read, and
 what the last scan made of them. Scan freshness is the shell's, in the sidebar footer and the
-Agents header, and is not repeated here. The prototype they were agreed through is
+Agents header, and is not repeated here. A failed pass is the shell's too: a pinned banner above
+the page header says `The last scan did not finish.` and `Counts below are from the scan before
+it.`, with one `Rescan`. The last good rows stay on screen and in `scan`; the next successful
+pass clears the banner and advances them. The prototype they were agreed through is
 [`docs/prototypes/screens/dashboard`](../prototypes/screens/dashboard/index.html), served by
 `pnpm prototypes`.
 
@@ -92,6 +95,8 @@ The first matching row is the state; a later one never overrides an earlier one.
 - **State 3 wins over state 4.** A state with one selected folder known and another fact
   missing has real availability to show; hiding it behind an "awaiting" notice would throw away
   the part that is known.
+- **A failed pass changes no row above.** It is not a sixth state and it never empties a count:
+  the shell banner names the failure, while these rows still describe the last successful scan.
 
 ## The attention list's link contract
 
@@ -133,6 +138,8 @@ Dashboard's own rendering is `test/unit/dashboard-view.test.ts`.
 - Changing the selection does not rewrite the counts of an agent the last scan observed.
 - A deselected agent keeps its card, its paths and its last counts, and reads `Not selected`.
 - The sidebar footer's freshness line advances while the window is open, with no new push.
+- A failed pass leaves the last counts visible, mounts one shell banner with `Rescan`, and the
+  next successful push clears the banner without a route change.
 - A Dashboard kind card keeps the count the scan read, labels the kind `Unreadable` or
   `Partial`, names the failed source and marks no other kind.
 - An unreadable kind's Reveal names the source the scan failed to read, not the group's first

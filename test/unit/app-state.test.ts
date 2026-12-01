@@ -9,7 +9,8 @@ import { openIndexDatabase } from '../../src/main/db/database'
 import { createLogSink } from '../../src/main/diagnostics/log'
 import { createSettingsStore, type SettingsStore, type StoredSettings } from '../../src/main/settings/store'
 import { StateCompositionError, createAppStateSource } from '../../src/main/state/app-state'
-import { AppStateSchema, type AgentAvailability, type Theme } from '../../src/shared/ipc/state'
+import { AppStateSchema, type AgentAvailability, type LastScanOutcome, type Theme } from '../../src/shared/ipc/state'
+import { scanOf } from '../support/scan-fixtures'
 
 const migrationsFolder = join(process.cwd(), 'drizzle')
 const temporary: string[] = []
@@ -22,6 +23,7 @@ const sourceOver = (settings: SettingsStore): ReturnType<typeof createAppStateSo
     adapters: [],
     readAvailability: () => [],
     readScan: () => null,
+    readScanOutcome: () => null,
     readBackups: () => [],
     readBackupsPruned: () => 0,
   })
@@ -65,6 +67,7 @@ const openSource = (): { db: Database; source: ReturnType<typeof createAppStateS
       adapters: [],
       readAvailability: () => [],
       readScan: () => null,
+      readScanOutcome: () => null,
       readBackups: () => [],
       readBackupsPruned: () => 0,
     }),
@@ -90,6 +93,7 @@ describe('the app state main composes', () => {
       availability: [],
       adapters: [],
       scan: null,
+      lastScanOutcome: null,
       backups: [],
       backupsPruned: 0,
     })
@@ -110,6 +114,7 @@ describe('the app state main composes', () => {
       adapters: [],
       readAvailability: () => availability,
       readScan: () => null,
+      readScanOutcome: () => null,
       readBackups: () => [],
       readBackupsPruned: () => 0,
     })
@@ -120,6 +125,39 @@ describe('the app state main composes', () => {
 
     availability = [{ agentId: 'codex', isAvailable: true }]
     expect(source.markChanged().availability).toEqual(availability)
+  })
+
+  it('keeps the last good scan on a failed pass and clears the failure on the next import', () => {
+    let scan = scanOf({ generation: 1 })
+    let outcome: LastScanOutcome | null = { kind: 'ok', generation: 1 }
+    const source = createAppStateSource({
+      settings: fakeStore(() => ({
+        setupCompleted: true,
+        settings: { theme: 'system', agentSelection: ['claude-code'] },
+      })),
+      appVersion: '1.2.3',
+      adapters: [],
+      readAvailability: () => [],
+      readScan: () => scan,
+      readScanOutcome: () => outcome,
+      readBackups: () => [],
+      readBackupsPruned: () => 0,
+    })
+
+    const before = source.current()
+    outcome = { kind: 'failed', generation: 2, code: 'scan-failed' }
+    const failed = source.markChanged()
+
+    expect(failed.scan).toEqual(before.scan)
+    expect(failed.lastScanOutcome).toEqual({ kind: 'failed', generation: 2, code: 'scan-failed' })
+    expect(failed.revision).toBe(before.revision + 1)
+
+    scan = scanOf({ generation: 2 })
+    outcome = { kind: 'ok', generation: 2 }
+    const succeeded = source.markChanged()
+
+    expect(succeeded.scan?.generation).toBe(2)
+    expect(succeeded.lastScanOutcome).toEqual({ kind: 'ok', generation: 2 })
   })
 
   it('bumps the revision for each settings change and returns the whole state', () => {
@@ -161,6 +199,7 @@ describe('the app state main composes', () => {
       'availability',
       'backups',
       'backupsPruned',
+      'lastScanOutcome',
       'revision',
       'scan',
       'settings',

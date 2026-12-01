@@ -2,7 +2,7 @@ import type { Database } from 'better-sqlite3'
 
 import type { AgentId } from '../shared/agents'
 import type { ScanProgress } from '../shared/ipc/events'
-import type { AppState, Theme } from '../shared/ipc/state'
+import type { AppState, LastScanOutcome, ScanFailureCode, Theme } from '../shared/ipc/state'
 import { mcpClipboardJson } from '../shared/mcp'
 import { findMcpEntry } from '../shared/mcp-lookup'
 import type { ScanResult } from '../shared/scan'
@@ -16,6 +16,7 @@ import { IpcRefusal } from './ipc/refusal'
 import { createInvoker, type ChannelHandlers, type Invoker } from './ipc/registry'
 import type { HomeRoot } from './paths'
 import { resolveRevealPath } from './reveal'
+import type { Caps } from './scan/caps'
 import { createScanService } from './scan/run'
 import { createSettingsStore } from './settings/store'
 import { createAppStateSource } from './state/app-state'
@@ -55,6 +56,8 @@ export interface CompositionOptions {
   readonly now?: () => Date
   /** The await between scan checkpoints; a test holds it open to cancel mid-run. */
   readonly turn?: () => Promise<void>
+  /** The scan's read caps; a fixture makes one throw to exercise a failed pass. */
+  readonly caps?: Caps
   /** The version block Copy diagnostics prints; a test fixes it. */
   readonly host?: DiagnosticHost
   /** Database files quarantined by this launch, so the snapshot can name them. */
@@ -137,6 +140,21 @@ export const createComposition = (options: CompositionOptions): Composition => {
     isPackaged: false,
   }
 
+  /**
+   * The failed pass that has not been superseded by an import. A failure never
+   * touches `last_scan`, so the stored index keeps the last good rows; this
+   * field is the only place the attempted generation survives (`ipc.md`).
+   */
+  let scanFailure: { readonly generation: number; readonly code: ScanFailureCode } | null = null
+
+  const readScanOutcome = (): LastScanOutcome | null => {
+    if (scanFailure !== null) {
+      return { kind: 'failed', generation: scanFailure.generation, code: scanFailure.code }
+    }
+    const scan = readIndex(options.db)
+    return scan === null ? null : { kind: 'ok', generation: scan.generation }
+  }
+
   const state = createAppStateSource({
     settings,
     appVersion: options.appVersion,
@@ -147,6 +165,7 @@ export const createComposition = (options: CompositionOptions): Composition => {
         isAvailable: isAgentAvailable(adapter.descriptor, options.home),
       })),
     readScan: () => readIndex(options.db),
+    readScanOutcome,
     readBackups: () => listBackupSummaries(options.backupsRoot),
     readBackupsPruned: () => backupsPruned,
   })
@@ -176,12 +195,17 @@ export const createComposition = (options: CompositionOptions): Composition => {
     selection: () => settings.read().settings.agentSelection,
     onProgress: options.pushProgress,
     onImported: () => {
+      scanFailure = null
       plans.invalidateAll()
       options.push(state.markChanged())
     },
-    onFailed: () => options.push(state.markChanged()),
+    onFailed: (generation, code) => {
+      scanFailure = { generation, code }
+      options.push(state.markChanged())
+    },
     now: options.now,
     turn: options.turn,
+    caps: options.caps,
   })
 
   // Setup is disclosure first: before it has completed, nothing may read a
@@ -190,8 +214,14 @@ export const createComposition = (options: CompositionOptions): Composition => {
   // fourth step). From the second launch onward this is the launch scan that
   // lets the first paint carry the warm index.
   if (settings.read().setupCompleted) {
-    const launch = scans.runNow()
-    if (launch.imported) state.markChanged()
+    try {
+      const launch = scans.runNow()
+      if (launch.imported) state.markChanged()
+    } catch {
+      // The launch pass recorded its closed outcome and kept the last good
+      // index. No window exists yet, so its push has nowhere to land;
+      // `app:state` is what delivers the state.
+    }
   }
 
   /**
@@ -313,6 +343,7 @@ export const createComposition = (options: CompositionOptions): Composition => {
       if (isWriting) throw new IpcRefusal('conflict')
       await scans.cancel()
       clearIndex(options.db)
+      scanFailure = null
       options.push(state.markChanged())
       await scans.start({ supersede: true })
       await scans.whenSettled()

@@ -60,6 +60,7 @@ const fixture: AppState = {
   availability: availabilityOf(scan),
   adapters: [claudeCodeDescriptor],
   scan,
+  lastScanOutcome: { kind: 'ok', generation: 3 },
   backups: [],
   backupsPruned: 0,
 }
@@ -80,7 +81,25 @@ describe('the wire app state', () => {
   })
 
   it('accepts a state before the first scan', () => {
-    expect(AppStateSchema.safeParse({ ...fixture, scan: null }).success).toBe(true)
+    expect(AppStateSchema.safeParse({ ...fixture, scan: null, lastScanOutcome: null }).success).toBe(true)
+  })
+
+  it('names a failed pass with a generation and a closed code', () => {
+    const failed = { ...fixture, lastScanOutcome: { kind: 'failed', generation: 4, code: 'scan-failed' } }
+
+    expect(AppStateSchema.safeParse(failed).success).toBe(true)
+    expect(
+      AppStateSchema.safeParse({
+        ...fixture,
+        lastScanOutcome: { kind: 'failed', generation: 4, code: 'disk-full' },
+      }).success,
+    ).toBe(false)
+    expect(
+      AppStateSchema.safeParse({
+        ...fixture,
+        lastScanOutcome: { kind: 'failed', generation: 4, code: 'scan-failed', message: '/tmp/secret' },
+      }).success,
+    ).toBe(false)
   })
 
   it('rejects an unknown key rather than stripping it', () => {

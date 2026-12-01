@@ -2,6 +2,7 @@ import type { Database } from 'better-sqlite3'
 
 import type { AgentId } from '../../shared/agents'
 import type { ScanProgress } from '../../shared/ipc/events'
+import type { ScanFailureCode } from '../../shared/ipc/state'
 import type { InstallationStatus, ResourceKind, ScanResult } from '../../shared/scan'
 import { INSTALLATION_STATUSES } from '../../shared/scan'
 import { importScan, nextGeneration } from '../db/importer'
@@ -49,10 +50,12 @@ export interface ScanServiceOptions {
   /** An import happened, so the caller composes and pushes the newer state. */
   readonly onImported: () => void
   /**
-   * The pass threw. Progress has no terminal event, so the caller pushes the
-   * unchanged state — the bump is what ends a busy display (`ipc.md`).
+   * The pass threw. Progress has no terminal event, so the caller records the
+   * closed failure and pushes the state — the bump is what ends a busy display
+   * (`ipc.md`). The generation is the attempt's, which a failed import never
+   * stores.
    */
-  readonly onFailed: () => void
+  readonly onFailed: (generation: number, code: ScanFailureCode) => void
   readonly now?: () => Date
   readonly caps?: Caps
   /** The await between checkpoints; a test injects one it can hold open. */
@@ -113,20 +116,43 @@ export const createScanService = (options: ScanServiceOptions): ScanService => {
     })
   }
 
+  /**
+   * The closed failure event names the attempted generation and the phase; the
+   * handler error keeps the technical detail. `scan-failed` carries no message,
+   * path or file content (`diagnostics.md`).
+   */
+  const recordFailure = (generation: number, code: ScanFailureCode, error: unknown): void => {
+    options.log.emit('scan-failed', { generation, code })
+    options.log.emit('handler-error', {
+      channel: SCAN_LOG_SOURCE,
+      code: 'internal',
+      message: error instanceof Error ? error.message : 'unknown',
+      stack: error instanceof Error ? error.stack : undefined,
+    })
+    options.onFailed(generation, code)
+  }
+
   const runNow = (): ScanRunOutcome => {
     const { generation, baseline } = begin()
-    const result = scan({
-      home: options.home,
-      selection: options.selection(),
-      baseline,
-      generation,
-      now: options.now,
-      caps: options.caps,
-    })
-    complete(result)
-    // No window exists at launch, so the caller counts the revision instead of
-    // receiving a push (`composition.ts`).
-    return { result, imported: store(result) }
+    let code: ScanFailureCode = 'scan-failed'
+    try {
+      const result = scan({
+        home: options.home,
+        selection: options.selection(),
+        baseline,
+        generation,
+        now: options.now,
+        caps: options.caps,
+      })
+      complete(result)
+      code = 'import-failed'
+      // No window exists at launch, so the caller counts the revision instead
+      // of receiving a push (`composition.ts`).
+      return { result, imported: store(result) }
+    } catch (error) {
+      recordFailure(generation, code, error)
+      throw error
+    }
   }
 
   const start = (startOptions: StartScanOptions = {}): Promise<void> => {
@@ -147,6 +173,7 @@ export const createScanService = (options: ScanServiceOptions): ScanService => {
     current = { generation, controller, promise }
 
     void (async () => {
+      let code: ScanFailureCode = 'scan-failed'
       try {
         const result = await scanCancellable({
           home: options.home,
@@ -168,15 +195,10 @@ export const createScanService = (options: ScanServiceOptions): ScanService => {
         }
 
         complete(result)
+        code = 'import-failed'
         if (store(result)) options.onImported()
       } catch (error) {
-        options.log.emit('handler-error', {
-          channel: SCAN_LOG_SOURCE,
-          code: 'internal',
-          message: error instanceof Error ? error.message : 'unknown',
-          stack: error instanceof Error ? error.stack : undefined,
-        })
-        options.onFailed()
+        recordFailure(generation, code, error)
       } finally {
         current = null
         settle()

@@ -25,7 +25,7 @@ import { availabilityOf } from '../support/scan-fixtures'
  * The install flow `skills-ux.md` defines, mounted against the store and a
  * stubbed bridge: the agent is chosen first, main returns the plan, the sheet
  * shows it, a conflict has no execute step, progress is the journal's states,
- * a committed install closes on the next push, and an expired plan offers
+ * a committed install closes on the newer successful scan, and an expired plan offers
  * Preview again.
  */
 
@@ -90,6 +90,7 @@ const appState = (scan: ScanResult, revision = 1): AppState => ({
   availability: availabilityOf(scan),
   adapters,
   scan,
+  lastScanOutcome: scan === null ? null : { kind: 'ok', generation: scan.generation },
   backups: [],
   backupsPruned: 0,
 })
@@ -357,7 +358,7 @@ describe('the install flow', () => {
     await flushPromises()
   })
 
-  it('closes a committed install on the next state push, with Done as the fallback', async () => {
+  it('closes a committed install on the newer successful scan, with Done as the fallback', async () => {
     const { wrapper, store } = await mountSkills()
 
     await openTargets(wrapper)
@@ -367,7 +368,17 @@ describe('the install flow', () => {
 
     expect(wrapper.get('[data-testid="install-committed"]').text()).toContain('deploy is now Managed for OpenCode.')
 
-    expect(store.ingest(appState(scanOf(), 2))).toBe(true)
+    expect(
+      store.ingest(
+        appState(
+          scanOf({
+            generation: 2,
+            installations: [installation({ agentId: 'opencode', status: 'managed' })],
+          }),
+          2,
+        ),
+      ),
+    ).toBe(true)
     await flushPromises()
     expect(wrapper.find('[data-testid="write-sheet"]').exists()).toBe(false)
   })

@@ -28,6 +28,7 @@ const BOOT_STATE: AppState = {
   availability: [],
   adapters: [],
   scan: null,
+  lastScanOutcome: null,
   backups: [],
   backupsPruned: 0,
 }

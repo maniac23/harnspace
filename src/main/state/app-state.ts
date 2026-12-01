@@ -2,7 +2,13 @@ import { z } from 'zod'
 
 import type { AdapterDescriptor } from '../../shared/adapters/types'
 import type { BackupSummary } from '../../shared/backups'
-import { AppStateSchema, type AgentAvailability, type AppState, type SettingsPatch } from '../../shared/ipc/state'
+import {
+  AppStateSchema,
+  type AgentAvailability,
+  type AppState,
+  type LastScanOutcome,
+  type SettingsPatch,
+} from '../../shared/ipc/state'
 import type { ScanResult } from '../../shared/scan'
 import { issuePaths } from '../issue-paths'
 import type { SettingsStore } from '../settings/store'
@@ -27,6 +33,8 @@ export interface AppStateSourceOptions {
   readonly readAvailability: () => readonly AgentAvailability[]
   /** The imported index; null before the first import. */
   readonly readScan: () => ScanResult | null
+  /** The last pass, including a failure whose generation never reached the index. */
+  readonly readScanOutcome: () => LastScanOutcome | null
   /** The backups on disk, newest first, read whole because there are at most twenty. */
   readonly readBackups: () => readonly BackupSummary[]
   /** How many backups this launch pruned, so a screen can still say it after the sheet closes. */
@@ -74,6 +82,7 @@ export const createAppStateSource = (options: AppStateSourceOptions): AppStateSo
       availability: options.readAvailability(),
       adapters: options.adapters,
       scan: options.readScan(),
+      lastScanOutcome: options.readScanOutcome(),
       backups: options.readBackups(),
       backupsPruned: options.readBackupsPruned(),
     }

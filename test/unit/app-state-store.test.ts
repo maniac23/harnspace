@@ -19,6 +19,7 @@ const stateAt = (revision: number): AppState => ({
   adapters: [codexDescriptor],
   backups: [],
   backupsPruned: 0,
+  lastScanOutcome: { kind: 'ok', generation: 1 },
   scan: {
     generation: 1,
     startedAt: '2026-11-18T09:00:00.000Z',

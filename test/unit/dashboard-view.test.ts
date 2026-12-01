@@ -62,6 +62,7 @@ const appState = (
   availability,
   adapters,
   scan,
+  lastScanOutcome: scan === null ? null : { kind: 'ok', generation: scan.generation },
   backups: [],
   backupsPruned: 0,
 })

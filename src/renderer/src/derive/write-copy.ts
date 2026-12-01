@@ -8,6 +8,7 @@ import type {
   WriteOperation,
   WriteStep,
 } from '../../../shared/write'
+import type { CommittedScanState } from './committed-scan'
 import { STATUS_LABELS } from './skills'
 
 /**
@@ -19,6 +20,17 @@ import { STATUS_LABELS } from './skills'
 
 export const targetStatusLabel = (status: InstallationStatusOrAbsent): string =>
   status === 'absent' ? 'Not installed' : STATUS_LABELS[status]
+
+/** The committed sheet's one persistent line when the follow-up scan did not agree. */
+export const committedScanNotice = (state: CommittedScanState): string => {
+  if (state.kind === 'failed') return 'Write committed; the inventory refresh failed.'
+  if (state.kind === 'disagrees') {
+    return state.observed === 'absent'
+      ? 'Write committed, but the scan that followed did not find this Installation.'
+      : `Write committed, but the scan that followed found this Installation ${targetStatusLabel(state.observed)}.`
+  }
+  return ''
+}
 
 export const CONFLICT_COPY: Readonly<Record<ConflictCode, string>> = {
   'target-exists': 'A skill with this name already exists in that folder. Agent Hub never overwrites a skill.',
