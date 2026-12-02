@@ -25,3 +25,11 @@ allowBuilds:
 # exactly, so the quarantine only delays a fresh install; restore the default
 # (delete this key) for real dependency work.
 minimumReleaseAge: 0
+
+# tar 7 is flagged by GHSA-p96f-8xj2-g85p (CVE-2026-140237); the fix is 8.x only.
+# electron-builder 26 and node-gyp 12 still declare ^7.5.7 and use tar 7's
+# stream API, so this override is temporary: remove it once both depend on 8.
+# The paths that call tar (native rebuild, tar/7z targets, Linux toolsets) do
+# not run in this repo's macOS DMG build (npmRebuild: false).
+overrides:
+  tar: 8.0.5
