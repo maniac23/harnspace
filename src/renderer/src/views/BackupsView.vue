@@ -37,10 +37,11 @@
             <div v-for="row in store.backups.rows" :key="row.id">
               <FormRow data-testid="backup-row" :data-backup-id="row.id" :data-usable="row.isUsable">
                 <template #label>
-                  <span>
-                    <span data-testid="backup-operation">{{ row.operationLabel ?? 'Unreadable backup' }}</span>
-                    <template v-if="row.resourceName !== undefined"> {{ row.resourceName }}</template>
-                  </span>
+                  <span data-testid="backup-operation">{{
+                    row.resourceName === undefined
+                      ? (row.operationLabel ?? 'Unreadable backup')
+                      : `${row.operationLabel ?? 'Unreadable backup'} ${row.resourceName}`
+                  }}</span>
                 </template>
 
                 <template #hint>
