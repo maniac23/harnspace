@@ -28,6 +28,12 @@ asarUnpack:
 
 mac:
   category: public.app-category.developer-tools
+  # The vector master is build/icon.svg; `pnpm icon` regenerates this .icns.
+  icon: build/icon.icns
   # Unsigned by decision: signing and notarisation are out of scope for the MVP,
   # and an ad-hoc signature on every dir build is build time bought for nothing.
   identity: null
+
+# The mounted volume shows the same icon as the app in Finder.
+dmg:
+  icon: build/icon.icns

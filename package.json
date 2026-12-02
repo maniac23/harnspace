@@ -8,6 +8,7 @@
   "license": "UNLICENSED",
   "scripts": {
     "tokens": "node src/tokens/build.mjs",
+    "icon": "node scripts/icon.mjs",
     "db:generate": "drizzle-kit generate",
     "dev": "pnpm tokens && electron-vite dev",
     "guide": "pnpm tokens && vite --config docs/design/guide/vite.config.mts",

@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!--
+    Harnspace app icon — concept B. Rows, from docs/prototypes/icon/concept-b-rows.svg.
+
+    Committed vector master. `pnpm icon` regenerates every PNG and build/icon.icns
+    from this file without network access; edit this SVG, not the output.
+
+    Geometry: 1024 canvas, 824 body centred, transparent margin. Radius is
+    0.225 x the body width on purpose: macOS does not mask app icons, and Tahoe
+    puts a full-bleed square in a grey box. These numbers are concept B's 480
+    grid scaled by 824 / 480.
+  -->
+  <rect x="100" y="100" width="824" height="824" rx="185.4" fill="#F8F7F3" />
+  <rect
+    x="101.7167"
+    y="101.7167"
+    width="820.5666"
+    height="820.5666"
+    rx="183.6833"
+    fill="none"
+    stroke="#DADBD4"
+    stroke-width="3.4333"
+  />
+  <rect x="340.3333" y="343.7667" width="343.3333" height="89.2667" rx="44.6333" fill="#272625" />
+  <rect x="340.3333" y="467.3667" width="343.3333" height="89.2667" rx="44.6333" fill="#272625" />
+  <rect x="340.3333" y="590.9333" width="240.3333" height="89.2667" rx="44.6333" fill="#475B4B" />
+</svg>

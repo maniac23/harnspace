@@ -352,6 +352,12 @@ test('exposes the bridge and nothing of Electron or Node', async () => {
   })
 })
 
+test('ships the generated app icon in the bundle', () => {
+  const icon = join(appBundle, 'Contents', 'Resources', 'icon.icns')
+  expect(existsSync(icon)).toBe(true)
+  expect(statSync(icon).size).toBeGreaterThan(0)
+})
+
 test('creates the index and the session marker before the first window', () => {
   expect(existsSync(join(dataDir, 'index.sqlite'))).toBe(true)
 

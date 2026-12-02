@@ -1,6 +1,6 @@
 # Icons and marks
 
-Two kinds of picture sit in the interface: interface glyphs from Lucide, which follow the type and the theme, and agent marks, which are other companies' trademarks and follow nothing of ours.
+Two kinds of picture sit in the interface: interface glyphs from Lucide, which follow the type and the theme, and agent marks, which are other companies' trademarks and follow nothing of ours. A third, the app icon, sits outside it.
 
 ## Interface glyphs
 
@@ -41,3 +41,9 @@ Retrieved 2026-11-24. All eight files are the upstream artefacts byte-for-byte; 
 - **A mark is a trademark of its owner, not a licensed asset of this project.** It identifies a product this app reads. It never appears in navigation, never as this app's own icon, and never carries a status or an accent colour.
 - **A mark is measured by its ink, not by its box.** It shares a slot with a glyph but is not one: OpenCode's asset paints a full-bleed chip, which reads heavier than a glyph that leaves whitespace around itself. Draw the OpenCode chip one step below the slot's glyph size — 16 where a glyph would be 20 — centred, and never enlarge it to compensate.
 - Marks are assets, not tokens. They keep their own colour and have no place in `tokens.json`.
+
+## App icon
+
+`build/icon.svg` is the master for the app icon: concept B. Rows, three rounded bars with the shortest in sage. `pnpm icon` rasterises it into `build/icon.iconset/` and assembles `build/icon.icns` with `iconutil`; edit the SVG, not the output. The artwork pre-rounds its squircle — 824 of a 1024 canvas, radius 0.225 of the body — because macOS does not mask app icons and Tahoe boxes a full-bleed square.
+
+Its four colours are the light-appearance `surface`, `border`, `text` and `accent` values copied into the SVG. An asset cannot read `tokens.json`, so this is the documented exception to "every colour lives in `tokens.json`". The throwaway concepts remain in `docs/prototypes/icon/`.
