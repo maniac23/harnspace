@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="620" viewBox="0 0 1200 620">
+  <rect width="1200" height="620" fill="#FFFFFF"/>
+  <!-- light -->
+  <g transform="translate(80,60)">
+    <rect width="480" height="480" rx="108" fill="#F8F7F3"/>
+    <rect x="1" y="1" width="478" height="478" rx="107" fill="none" stroke="#DADBD4" stroke-width="2"/>
+    <path d="M 140 130 V 270 A 100 100 0 0 0 340 270 V 130" fill="none" stroke="#475B4B" stroke-width="64"/>
+    <circle cx="240" cy="250" r="40" fill="#272625"/>
+  </g>
+  <text x="80" y="590" font-family="Helvetica Neue, Helvetica, sans-serif" font-size="28" fill="#49514A">A. Berth — light</text>
+  <!-- dark -->
+  <g transform="translate(640,60)">
+    <rect width="480" height="480" rx="108" fill="#242A27"/>
+    <rect x="1" y="1" width="478" height="478" rx="107" fill="none" stroke="#3B443E" stroke-width="2"/>
+    <path d="M 140 130 V 270 A 100 100 0 0 0 340 270 V 130" fill="none" stroke="#AAB7A8" stroke-width="64"/>
+    <circle cx="240" cy="250" r="40" fill="#E6E3DB"/>
+  </g>
+  <text x="640" y="590" font-family="Helvetica Neue, Helvetica, sans-serif" font-size="28" fill="#49514A">A. Berth — dark</text>
+</svg>

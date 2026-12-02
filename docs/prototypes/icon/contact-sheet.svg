@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1700 1180"><rect width="1700" height="1180" fill="#FFFFFF"/><g transform="translate(40,70)"><rect width="480" height="480" rx="108" fill="#F8F7F3"/><rect x="1" y="1" width="478" height="478" rx="107" fill="none" stroke="#DADBD4" stroke-width="2"/><path d="M 140 130 V 270 A 100 100 0 0 0 340 270 V 130" fill="none" stroke="#475B4B" stroke-width="64"/>
+    <circle cx="240" cy="250" r="40" fill="#272625"/></g>
+<text x="40" y="600" font-family="Helvetica Neue, Helvetica, sans-serif" font-size="26" fill="#49514A">A. Berth — light</text>
+<g transform="translate(40,640)"><rect width="480" height="480" rx="108" fill="#242A27"/><rect x="1" y="1" width="478" height="478" rx="107" fill="none" stroke="#3B443E" stroke-width="2"/><path d="M 140 130 V 270 A 100 100 0 0 0 340 270 V 130" fill="none" stroke="#AAB7A8" stroke-width="64"/>
+    <circle cx="240" cy="250" r="40" fill="#E6E3DB"/></g>
+<text x="40" y="1170" font-family="Helvetica Neue, Helvetica, sans-serif" font-size="26" fill="#49514A">A. Berth — dark</text>
+<g transform="translate(600,70)"><rect width="480" height="480" rx="108" fill="#F8F7F3"/><rect x="1" y="1" width="478" height="478" rx="107" fill="none" stroke="#DADBD4" stroke-width="2"/><rect x="140" y="142" width="200" height="52" rx="26" fill="#272625"/>
+    <rect x="140" y="214" width="200" height="52" rx="26" fill="#272625"/>
+    <rect x="140" y="286" width="140" height="52" rx="26" fill="#475B4B"/></g>
+<text x="600" y="600" font-family="Helvetica Neue, Helvetica, sans-serif" font-size="26" fill="#49514A">B. Rows — light</text>
+<g transform="translate(600,640)"><rect width="480" height="480" rx="108" fill="#242A27"/><rect x="1" y="1" width="478" height="478" rx="107" fill="none" stroke="#3B443E" stroke-width="2"/><rect x="140" y="142" width="200" height="52" rx="26" fill="#E6E3DB"/>
+    <rect x="140" y="214" width="200" height="52" rx="26" fill="#E6E3DB"/>
+    <rect x="140" y="286" width="140" height="52" rx="26" fill="#AAB7A8"/></g>
+<text x="600" y="1170" font-family="Helvetica Neue, Helvetica, sans-serif" font-size="26" fill="#49514A">B. Rows — dark</text>
+<g transform="translate(1160,70)"><rect width="480" height="480" rx="108" fill="#F8F7F3"/><rect x="1" y="1" width="478" height="478" rx="107" fill="none" stroke="#DADBD4" stroke-width="2"/><g transform="translate(240 240) rotate(45)">
+      <rect x="-106" y="-106" width="212" height="212" rx="38" fill="#475B4B"/>
+      <rect x="-40" y="-40" width="80" height="80" rx="16" fill="#F8F7F3"/>
+    </g></g>
+<text x="1160" y="600" font-family="Helvetica Neue, Helvetica, sans-serif" font-size="26" fill="#49514A">C. Keystone — light</text>
+<g transform="translate(1160,640)"><rect width="480" height="480" rx="108" fill="#242A27"/><rect x="1" y="1" width="478" height="478" rx="107" fill="none" stroke="#3B443E" stroke-width="2"/><g transform="translate(240 240) rotate(45)">
+      <rect x="-106" y="-106" width="212" height="212" rx="38" fill="#AAB7A8"/>
+      <rect x="-40" y="-40" width="80" height="80" rx="16" fill="#242A27"/>
+    </g></g>
+<text x="1160" y="1170" font-family="Helvetica Neue, Helvetica, sans-serif" font-size="26" fill="#49514A">C. Keystone — dark</text></svg>
