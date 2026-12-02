@@ -8,8 +8,14 @@
 
       <Card body="list">
         <div class="divide-y divide-border">
-          <FormRow label="Version" hint="Harnspace" data-testid="about-version">
-            <span class="font-mono text-mono text-ink-muted">{{ store.appVersion ?? 'unknown' }}</span>
+          <FormRow label="Version">
+            <template #hint>
+              <span class="block">Harnspace</span>
+              <span class="block" data-testid="about-licence">MIT licence · © 2026 Mikhail Tukai</span>
+            </template>
+            <span class="font-mono text-mono text-ink-muted" data-testid="about-version">
+              {{ store.appVersion ?? 'unknown' }}
+            </span>
           </FormRow>
 
           <FormRow label="Diagnostics">
