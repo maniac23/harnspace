@@ -44,6 +44,7 @@
                 <code class="font-mono text-mono break-all text-ink-subtle">{{ issue.path }}</code>
                 <RevealButton
                   label="Reveal in Finder"
+                  :aria-label="`Reveal the ${RESOURCE_KIND_NOUNS[kind]} source for ${issue.agentName} in Finder`"
                   variant="secondary"
                   size="sm"
                   class="self-start"

@@ -16,6 +16,7 @@
       tabindex="-1"
       data-testid="write-sheet-panel"
       @keydown.esc.stop.prevent="onEscape"
+      @keydown="trapTab"
     >
       <template v-if="sheet.kind === 'preview' && sheet.request.operation === 'remove'">
         <h2 id="write-sheet-title" class="text-title-3 text-ink" data-testid="write-sheet-title">Remove skill</h2>
@@ -55,6 +56,7 @@
           <div
             class="max-h-1/2 overflow-y-auto border border-border bg-surface"
             data-testid="remove-paths"
+            role="group"
             aria-label="Paths to be deleted"
           >
             <div
@@ -409,7 +411,7 @@
 
 <script setup lang="ts">
 import { Check, Info, TriangleAlert } from '@lucide/vue'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 
 import type { AgentId } from '../../../../shared/agents'
 import { BACKUP_LIMIT } from '../../../../shared/backups'
@@ -467,6 +469,42 @@ const emit = defineEmits<{
 const store = useAppStateStore()
 const panel = ref<HTMLElement | null>(null)
 
+/** The control that opened the sheet; focus belongs there again when it closes. */
+const invoker = document.activeElement instanceof HTMLElement ? document.activeElement : null
+
+const focusableInPanel = (): HTMLElement[] => {
+  const root = panel.value
+  if (root === null) return []
+  return [
+    ...root.querySelectorAll<HTMLElement>(
+      'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+    ),
+  ]
+}
+
+/** A modal keeps Tab inside; the sheet is the whole document while it is open. */
+const trapTab = (event: KeyboardEvent): void => {
+  if (event.key !== 'Tab' || panel.value === null) return
+
+  const items = focusableInPanel()
+  const first = items[0]
+  const last = items[items.length - 1]
+  if (first === undefined || last === undefined) {
+    event.preventDefault()
+    panel.value.focus()
+    return
+  }
+
+  const active = document.activeElement
+  if (event.shiftKey && (active === first || active === panel.value)) {
+    event.preventDefault()
+    last.focus()
+  } else if (!event.shiftKey && active === last) {
+    event.preventDefault()
+    first.focus()
+  }
+}
+
 /** Cancel is the default on a remove, so Enter never deletes anything. */
 onMounted(() => {
   if (props.sheet.kind === 'preview' && props.sheet.request.operation === 'remove') {
@@ -474,6 +512,10 @@ onMounted(() => {
     return
   }
   panel.value?.focus()
+})
+
+onBeforeUnmount(() => {
+  if (invoker?.isConnected === true) invoker.focus()
 })
 
 const operation = computed<WriteOperation>(() => props.sheet.request.operation)

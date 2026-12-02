@@ -359,6 +359,18 @@ describe('Settings → Agents', () => {
     expect(wrapper.text()).toContain('never read')
   })
 
+  it('announces the rescan while a selection change is read', async () => {
+    const { wrapper } = await mountAt('/settings/agents')
+    const store = useAppStateStore()
+
+    store.ingestProgress({ generation: 2, agentId: 'codex', sourceId: 'skills-native', index: 1, total: 3 })
+    await flushPromises()
+
+    const status = wrapper.get('[data-testid="settings-agents-scanning"]')
+    expect(status.attributes('role')).toBe('status')
+    expect(status.text()).toContain('Reading the new selection now')
+  })
+
   it('says where an empty selection is fixed', async () => {
     const { wrapper } = await mountAt(
       '/settings/agents',

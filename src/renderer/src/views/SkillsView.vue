@@ -46,15 +46,17 @@
                   v-if="pickerOpen"
                   class="fixed inset-0 z-20"
                   data-testid="install-targets-scrim"
-                  @click="pickerOpen = false"
+                  @click="closePicker()"
                 />
 
                 <div
                   v-if="pickerOpen"
+                  ref="installTargets"
                   class="absolute top-full right-0 z-30 mt-2 w-popover rounded-card border border-border bg-surface-raised p-3 shadow-popover"
                   role="menu"
                   aria-label="Install into an agent"
                   data-testid="install-targets"
+                  @keydown="handleMenuKey"
                 >
                   <p class="ds-overline px-3 pt-2 pb-3 text-ink-subtle">Install into</p>
                   <InstallTargetList :targets="targets" test-id="install-target" @select="chooseTarget" />
@@ -233,7 +235,7 @@
 
 <script setup lang="ts">
 import { ChevronRight, FileText, Search } from '@lucide/vue'
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 
 import { nativeSkillSource } from '../../../shared/adapters/source'
@@ -251,6 +253,7 @@ import SearchField from '../components/ui/SearchField/SearchField.vue'
 import SidebarRestore from '../components/ui/SidebarRestore/SidebarRestore.vue'
 import { useProvidedWriteFlow } from '../composables/useWriteFlow'
 import { handleListKey } from '../composables/useListKeys'
+import { focusFirstMenuItem, handleMenuKey } from '../composables/useMenuKeys'
 import { searchInputIn, useSearchFilter } from '../composables/useSearchFilter'
 import { agentDisplayName } from '../derive/agents'
 import type { InstallTarget } from '../derive/install'
@@ -277,6 +280,8 @@ const router = useRouter()
 const { targets, isInstallEnabled, isOpen, previewInstall } = useProvidedWriteFlow()
 
 const pickerOpen = ref(false)
+const installTargets = ref<HTMLElement | null>(null)
+const pickerTrigger = ref<HTMLElement | null>(null)
 
 const surface = computed(() => store.skills)
 const warnings = computed(() =>
@@ -378,14 +383,26 @@ const rescan = (): void => {
   void store.startScan()
 }
 
-const togglePicker = (): void => {
+/** Closing always hands the keyboard back to the control that opened the menu. */
+const closePicker = (shouldRestoreFocus = true): void => {
+  pickerOpen.value = false
+  if (shouldRestoreFocus && pickerTrigger.value?.isConnected === true) pickerTrigger.value.focus()
+}
+
+const togglePicker = (event?: MouseEvent): void => {
   if (!isInstallEnabled.value) return
-  pickerOpen.value = !pickerOpen.value
+  if (pickerOpen.value) {
+    closePicker()
+    return
+  }
+  pickerTrigger.value = event?.currentTarget instanceof HTMLElement ? event.currentTarget : null
+  pickerOpen.value = true
+  void nextTick(() => focusFirstMenuItem(installTargets.value))
 }
 
 const chooseTarget = (target: InstallTarget): void => {
   if (!target.isAvailable) return
-  pickerOpen.value = false
+  closePicker()
   void previewInstall(target.agentId)
 }
 
@@ -405,9 +422,15 @@ const onKeydown = (event: KeyboardEvent): void => {
   // nothing else.
   if (pickerOpen.value && event.key === 'Escape') {
     event.preventDefault()
-    pickerOpen.value = false
+    closePicker()
     return
   }
+
+  // The picker sits inside the list's focus scope, so its navigation keys must
+  // not also move the list selection and pull focus out of the menu. Other
+  // shortcuts still work; ⌘F closes the picker before it focuses the field.
+  if (pickerOpen.value && ['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return
+  if (pickerOpen.value && (event.metaKey || event.ctrlKey)) closePicker(false)
 
   const isHandled = handleListKey(event, {
     searchInput,

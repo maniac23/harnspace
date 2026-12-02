@@ -1,5 +1,11 @@
 <template>
-  <RevealButton label="Reveal in Finder" :variant="variant" data-testid="skills-reveal" @click="reveal" />
+  <RevealButton
+    label="Reveal in Finder"
+    :aria-label="`Reveal ${source.path} for ${source.agentName} in Finder`"
+    :variant="variant"
+    data-testid="skills-reveal"
+    @click="reveal"
+  />
 </template>
 
 <script setup lang="ts">

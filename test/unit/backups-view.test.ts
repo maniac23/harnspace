@@ -252,6 +252,57 @@ describe('the Backups screen', () => {
     expect(wrapper.get('[data-testid="backup-delete-error"]').text()).toContain('already gone')
   })
 
+  it('names every row action for the backup it acts on', async () => {
+    const { wrapper } = await mountBackups(
+      appState([
+        backup(),
+        backup({ id: 'bkp_2', operation: 'install', resourceName: 'review', agentId: 'claude-code' }),
+      ]),
+    )
+
+    expect(wrapper.get('[data-testid="backup-restore-bkp_1"]').attributes('aria-label')).toBe(
+      'Restore backup of deploy (Remove)',
+    )
+    expect(wrapper.get('[data-testid="backup-reveal-bkp_1"]').attributes('aria-label')).toBe(
+      'Reveal backup of deploy (Remove)',
+    )
+    expect(wrapper.get('[data-testid="backup-delete-bkp_1"]').attributes('aria-label')).toBe(
+      'Delete backup of deploy (Remove)',
+    )
+    expect(wrapper.get('[data-testid="backup-restore-bkp_2"]').attributes('aria-label')).toBe(
+      'Restore backup of review (Install)',
+    )
+  })
+
+  it('moves focus into a delete confirmation and back out again', async () => {
+    const { wrapper } = await mountBackups()
+
+    await wrapper.get('[data-testid="backup-delete-bkp_1"]').trigger('click')
+    await flushPromises()
+    expect(document.activeElement?.getAttribute('data-testid')).toBe('backup-delete-confirm')
+    expect(document.activeElement?.textContent).toContain('Delete the backup of deploy (Remove) permanently')
+    expect(wrapper.get('[data-testid="backup-delete-cancel"]').attributes('aria-label')).toBe(
+      'Cancel deleting backup of deploy (Remove)',
+    )
+    expect(wrapper.get('[data-testid="backup-delete-permanent"]').attributes('aria-label')).toBe(
+      'Delete permanently: backup of deploy (Remove)',
+    )
+
+    await wrapper.get('[data-testid="backup-delete-cancel"]').trigger('click')
+    await flushPromises()
+    expect(document.activeElement?.getAttribute('data-testid')).toBe('backup-delete-bkp_1')
+  })
+
+  it('returns focus to the page after a backup is deleted', async () => {
+    const { wrapper } = await mountBackups()
+
+    await wrapper.get('[data-testid="backup-delete-bkp_1"]').trigger('click')
+    await wrapper.get('[data-testid="backup-delete-permanent"]').trigger('click')
+    await flushPromises()
+
+    expect(document.activeElement?.getAttribute('data-testid')).toBe('backups')
+  })
+
   it('previews a restore with its changed paths in the same sheet', async () => {
     const { wrapper } = await mountBackups()
     bridgeNow().writes.previewRestore.mockResolvedValueOnce({

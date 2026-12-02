@@ -89,6 +89,7 @@ export const restorePlan = (overrides: Partial<WritePlan> = {}): WritePlan => ({
 export const mountWriteSheet = (
   sheet: WriteSheetState,
   state: AppState = writeSheetState(),
+  options: { attachTo?: HTMLElement } = {},
 ): { wrapper: VueWrapper; store: ReturnType<typeof useAppStateStore> } => {
   const pinia = createPinia()
   setActivePinia(pinia)
@@ -98,6 +99,7 @@ export const mountWriteSheet = (
   const wrapper = mount(WriteSheet, {
     props: { sheet },
     global: { plugins: [pinia] },
+    ...(options.attachTo === undefined ? {} : { attachTo: options.attachTo }),
   })
 
   return { wrapper, store }

@@ -1,5 +1,11 @@
 <template>
-  <main class="flex min-h-0 flex-1 flex-col bg-canvas" data-testid="backups">
+  <main
+    ref="page"
+    class="flex min-h-0 flex-1 flex-col bg-canvas"
+    tabindex="-1"
+    aria-label="Backups"
+    data-testid="backups"
+  >
     <div class="flex w-full flex-col gap-6 px-8 pt-8 pb-12">
       <SettingsNav />
       <PageHeader title="Backups" :show-restore="false">
@@ -86,6 +92,7 @@
                     variant="secondary"
                     size="lg"
                     :data-testid="`backup-restore-${row.id}`"
+                    :aria-label="`Restore backup of ${rowName(row)}`"
                     @click="restore(row.id)"
                   >
                     Restore…
@@ -95,12 +102,15 @@
                     variant="ghost"
                     size="lg"
                     :data-testid="`backup-reveal-${row.id}`"
+                    :aria-label="`Reveal backup of ${rowName(row)}`"
                     @click="revealBackup(row.id)"
                   />
                   <Button
+                    :ref="setDeleteTrigger(row.id)"
                     variant="destructive"
                     size="lg"
                     :data-testid="`backup-delete-${row.id}`"
+                    :aria-label="`Delete backup of ${rowName(row)}`"
                     @click="askDelete(row.id)"
                   >
                     Delete…
@@ -108,9 +118,16 @@
                 </div>
               </FormRow>
 
-              <div v-if="confirmingId === row.id" class="pb-4" data-testid="backup-delete-confirm">
+              <div
+                v-if="confirmingId === row.id"
+                :ref="setDeleteConfirm"
+                class="pb-4"
+                tabindex="-1"
+                data-testid="backup-delete-confirm"
+              >
                 <p class="text-small text-ink-muted">
-                  Delete this backup permanently? Its manifest and files go together, and this cannot be undone.
+                  Delete the backup of {{ rowName(row) }} permanently? Its manifest and files go together, and this
+                  cannot be undone.
                 </p>
                 <p
                   v-if="deleteError !== null"
@@ -120,7 +137,13 @@
                   {{ DELETE_BACKUP_ERROR_COPY[deleteError] }}
                 </p>
                 <div class="mt-4 flex justify-end gap-3">
-                  <Button variant="ghost" size="lg" data-testid="backup-delete-cancel" @click="cancelDelete">
+                  <Button
+                    variant="ghost"
+                    size="lg"
+                    data-testid="backup-delete-cancel"
+                    :aria-label="`Cancel deleting backup of ${rowName(row)}`"
+                    @click="cancelDelete"
+                  >
                     Cancel
                   </Button>
                   <Button
@@ -128,6 +151,7 @@
                     size="lg"
                     :disabled="isDeleting"
                     data-testid="backup-delete-permanent"
+                    :aria-label="`Delete permanently: backup of ${rowName(row)}`"
                     @click="confirmDelete(row.id)"
                   >
                     Delete permanently
@@ -154,7 +178,7 @@
 
 <script setup lang="ts">
 import { Archive } from '@lucide/vue'
-import { ref } from 'vue'
+import { nextTick, ref } from 'vue'
 
 import { BACKUP_LIMIT } from '../../../shared/backups'
 import type { IpcErrorCode } from '../../../shared/ipc/envelope'
@@ -168,7 +192,7 @@ import Notice from '../components/ui/Notice/Notice.vue'
 import PageHeader from '../components/ui/PageHeader/PageHeader.vue'
 import StatusLabel from '../components/ui/StatusLabel/StatusLabel.vue'
 import { useProvidedWriteFlow } from '../composables/useWriteFlow'
-import { DELETE_BACKUP_ERROR_COPY } from '../derive/backups'
+import { DELETE_BACKUP_ERROR_COPY, type BackupRow } from '../derive/backups'
 import { useAppStateStore } from '../stores/app-state'
 
 /**
@@ -184,15 +208,47 @@ const { previewRestore, revealBackup } = useProvidedWriteFlow()
 const confirmingId = ref<string | null>(null)
 const isDeleting = ref(false)
 const deleteError = ref<IpcErrorCode | null>(null)
+const page = ref<HTMLElement | null>(null)
+const deleteConfirm = ref<HTMLElement | null>(null)
+const deleteTriggers = new Map<string, HTMLElement>()
+
+const setDeleteConfirm = (element: unknown): void => {
+  deleteConfirm.value = element instanceof HTMLElement ? element : null
+}
+
+const setDeleteTrigger =
+  (id: string) =>
+  (element: unknown): void => {
+    // `Button` forwards its ref to a component instance; the focusable node is `$el`.
+    const node =
+      element instanceof HTMLElement
+        ? element
+        : typeof element === 'object' && element !== null && '$el' in element
+          ? (element.$el as unknown)
+          : null
+    if (node instanceof HTMLElement) deleteTriggers.set(id, node)
+    else deleteTriggers.delete(id)
+  }
+
+/** The row's own facts, so its repeated actions do not all announce the same name. */
+const rowName = (row: BackupRow): string =>
+  row.resourceName === undefined ? 'unreadable manifest' : `${row.resourceName} (${row.operationLabel ?? 'unreadable'})`
 
 const askDelete = (id: string): void => {
   confirmingId.value = id
   deleteError.value = null
+  void nextTick(() => deleteConfirm.value?.focus())
 }
 
 const cancelDelete = (): void => {
+  const id = confirmingId.value
   confirmingId.value = null
   deleteError.value = null
+  // The action row is re-created when the confirmation closes, so read the
+  // trigger's new node after the patch rather than holding the old one.
+  void nextTick(() => {
+    if (id !== null) deleteTriggers.get(id)?.focus()
+  })
 }
 
 const confirmDelete = async (id: string): Promise<void> => {
@@ -206,6 +262,7 @@ const confirmDelete = async (id: string): Promise<void> => {
     return
   }
   confirmingId.value = null
+  void nextTick(() => page.value?.focus())
 }
 
 const restore = (id: string): void => {

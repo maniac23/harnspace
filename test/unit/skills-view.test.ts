@@ -256,6 +256,28 @@ describe('the Skills split view', () => {
     expect(button.attributes('title')).toContain('Select at least one agent')
   })
 
+  it('opens the Install picker on its first target and returns focus to the button on Esc', async () => {
+    const { wrapper } = await mountSkills(baseScan(), '/skills')
+    const trigger = wrapper.get('[data-testid="skills-install"]')
+
+    await trigger.trigger('click')
+    await flushPromises()
+
+    const picker = wrapper.get('[data-testid="install-targets"]')
+    const items = picker.findAll('[role="menuitem"]')
+    expect(items.length).toBeGreaterThan(1)
+    expect(document.activeElement).toBe(items[0]?.element)
+
+    keydown(picker.element, 'ArrowDown')
+    expect(document.activeElement).toBe(items[1]?.element)
+
+    keydown(document, 'Escape')
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="install-targets"]').exists()).toBe(false)
+    expect(document.activeElement).toBe(trigger.element)
+  })
+
   it('says the query is empty rather than the section, and clears the filter from the row', async () => {
     const { wrapper } = await mountSkills(baseScan())
 
@@ -362,7 +384,8 @@ describe('the Skills split view', () => {
     expect(wrapper.get('[data-testid="skills-source-warning"]').text()).toContain(
       'Codex’s skills folder could not be read',
     )
-    expect(wrapper.find('[data-testid="skills-source-warning"] button').exists()).toBe(true)
+    const reveal = wrapper.get('[data-testid="skills-source-warning"] button')
+    expect(reveal.attributes('aria-label')).toMatch(/^Reveal .+ for Codex in Finder$/)
   })
 
   it('renders the header, every Installation with its caption and the Skill details', async () => {
@@ -536,10 +559,72 @@ describe('the Skills split view', () => {
     const { wrapper } = await mountSkills(baseScan(), '/skills/deploy')
 
     const reveal = wrapper.get('[data-testid="installation-reveal-inline"]')
-    expect(reveal.attributes('aria-label')).toBe('Reveal Claude Code in Finder')
-    expect(reveal.attributes('title')).toBe('Reveal Claude Code in Finder')
+    expect(reveal.attributes('aria-label')).toBe('Reveal Claude Code at ~/.claude/skills/deploy in Finder')
+    expect(reveal.attributes('title')).toBe('Reveal Claude Code at ~/.claude/skills/deploy in Finder')
     expect(reveal.get('svg').classes()).toContain('lucide-folder-open')
     expect(wrapper.find('svg.lucide-external-link').exists()).toBe(false)
+  })
+
+  it('names two Installations of one skill apart by their paths', async () => {
+    const scan = baseScan()
+    scan.resources.push(
+      resource({
+        sourceId: 'skills-compat',
+        path: '~/.agents/skills/deploy',
+        files: [{ path: '~/.agents/skills/deploy/SKILL.md', size: 320 }],
+      }),
+    )
+    scan.installations = [
+      installation({
+        sourceId: 'skills-native',
+        resourcePath: '~/.claude/skills/deploy',
+        resolvedPath: '/fixture/.claude/skills/deploy',
+      }),
+      installation({
+        sourceId: 'skills-compat',
+        role: 'compat',
+        resourcePath: '~/.agents/skills/deploy',
+        resolvedPath: '/fixture/.agents/skills/deploy',
+      }),
+    ]
+
+    const { wrapper } = await mountSkills(scan, '/skills/deploy')
+
+    const reveals = wrapper.findAll('[data-testid="installation-reveal-inline"]')
+    const actions = wrapper.findAll('[data-testid="installation-actions"]')
+    expect(reveals.map((reveal) => reveal.attributes('aria-label'))).toEqual([
+      'Reveal Claude Code at ~/.agents/skills/deploy in Finder',
+      'Reveal Claude Code at ~/.claude/skills/deploy in Finder',
+    ])
+    expect(actions.map((action) => action.attributes('aria-label'))).toEqual([
+      'Actions for Claude Code at ~/.agents/skills/deploy',
+      'Actions for Claude Code at ~/.claude/skills/deploy',
+    ])
+  })
+
+  it('moves through the Skill actions menu with the arrow keys and returns focus to its trigger', async () => {
+    const { wrapper } = await mountSkills(baseScan(), '/skills/deploy')
+    const trigger = wrapper.get('[data-testid="skill-actions"]')
+
+    await trigger.trigger('click')
+    await flushPromises()
+
+    const menu = wrapper.get('[data-testid="skill-menu"]')
+    const items = menu.findAll('[role="menuitem"]')
+    expect(items.length).toBeGreaterThan(1)
+    expect(document.activeElement).toBe(items[0]?.element)
+
+    keydown(menu.element, 'ArrowDown')
+    expect(document.activeElement).toBe(items[1]?.element)
+
+    keydown(menu.element, 'End')
+    expect(document.activeElement).toBe(items.at(-1)?.element)
+
+    keydown(menu.element, 'Escape')
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="skill-menu"]').exists()).toBe(false)
+    expect(document.activeElement).toBe(trigger.element)
   })
 
   it('shows the raw SKILL.md and resets the preview tab when the skill changes', async () => {

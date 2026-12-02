@@ -356,6 +356,8 @@ describe('Setup', () => {
 
     expect(calls.startScan).toHaveBeenCalledTimes(2)
     expect(wrapper.find('[data-testid="setup-scan-scanning"]').exists()).toBe(true)
+    expect(wrapper.get('[data-testid="setup-scan-scanning"]').element.closest('[role="status"]')).not.toBeNull()
+    expect(wrapper.get('[data-testid="setup-scan-progress"]').element.closest('[role="status"]')).not.toBeNull()
   })
 
   it('names the unreadable source and the Broken installation in a finished scan', async () => {

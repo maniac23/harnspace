@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { flushPromises } from '@vue/test-utils'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import type { AppState } from '../../src/shared/ipc/state'
@@ -245,6 +246,20 @@ describe('the write ceremony', () => {
     expect(wrapper.get('[data-testid="write-step"][data-current="true"]').text()).toContain('Moving into place')
   })
 
+  it('names the remove plan’s path list as a group', () => {
+    const wrapper = mountSheet({
+      kind: 'preview',
+      request: {
+        operation: 'remove',
+        installation: { agentId: 'claude-code', sourceId: 'skills-native', resourceName: 'deploy' },
+      },
+      planId: 'plan_2',
+      plan: removePlan(),
+    })
+
+    expect(wrapper.get('[data-testid="remove-paths"]').attributes('role')).toBe('group')
+  })
+
   it('draws every remove journal step and marks the current one', async () => {
     const { wrapper, store } = mountWriteSheet({
       kind: 'running',
@@ -312,5 +327,37 @@ describe('the committed write’s verification', () => {
     const absent = mountSheet(committed(restorePlan({ restore: detail({ writesTarget: false, outcome: 'removed' }) })))
     expect(absent.get('[data-testid="write-verified-absence"]').text()).toContain('nothing from this write remains')
     expect(absent.find('[data-testid="write-verified-hash"]').exists()).toBe(false)
+  })
+})
+
+describe('the dialog’s focus', () => {
+  it('traps Tab inside the sheet and returns focus to the control that opened it', async () => {
+    const invoker = document.createElement('button')
+    invoker.textContent = 'Restore…'
+    document.body.append(invoker)
+    invoker.focus()
+
+    const { wrapper } = mountWriteSheet(preview(restorePlan()), writeSheetState(), { attachTo: document.body })
+    await flushPromises()
+
+    const panel = wrapper.get('[data-testid="write-sheet-panel"]')
+    expect(document.activeElement).toBe(panel.element)
+
+    const cancel = wrapper.get('[data-testid="restore-cancel"]')
+    const confirm = wrapper.get('[data-testid="restore-confirm"]')
+
+    const confirmElement = confirm.element as HTMLElement
+    confirmElement.focus()
+    await panel.trigger('keydown', { key: 'Tab' })
+    expect(document.activeElement).toBe(cancel.element)
+
+    const cancelElement = cancel.element as HTMLElement
+    cancelElement.focus()
+    await panel.trigger('keydown', { key: 'Tab', shiftKey: true })
+    expect(document.activeElement).toBe(confirm.element)
+
+    wrapper.unmount()
+    expect(document.activeElement).toBe(invoker)
+    invoker.remove()
   })
 })

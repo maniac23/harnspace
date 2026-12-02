@@ -114,7 +114,7 @@
               variant="ghost"
               size="sm"
               :class="ICON_BUTTON"
-              :accessible-name="`Reveal ${installation.agentName} in Finder`"
+              :accessible-name="`Reveal ${installation.agentName} at ${installation.path} in Finder`"
               data-testid="installation-reveal-inline"
               @click="revealRow(installation)"
             />
@@ -123,7 +123,7 @@
               :class="ICON_BUTTON"
               aria-haspopup="menu"
               :aria-expanded="menuInstallation?.key === installation.key"
-              :aria-label="`Actions for ${installation.agentName}`"
+              :aria-label="`Actions for ${installation.agentName} at ${installation.path}`"
               data-testid="installation-actions"
               @click="openInstallationMenu($event, installation)"
             >
@@ -175,7 +175,7 @@
     </article>
 
     <div ref="menuLayer" class="contents">
-      <div v-if="menu !== null" class="fixed inset-0 z-20" data-testid="installation-menu-scrim" @click="closeMenu" />
+      <div v-if="menu !== null" class="fixed inset-0 z-20" data-testid="installation-menu-scrim" @click="closeMenu()" />
 
       <Menu
         v-if="menu !== null && menu.mode === 'actions'"
@@ -184,7 +184,7 @@
         :aria-label="menu.anchor.scope === 'skill' ? 'Skill actions' : 'Installation actions'"
         :data-testid="menu.anchor.scope === 'skill' ? 'skill-menu' : 'installation-menu'"
         tabindex="-1"
-        @keydown.esc.stop.prevent="closeMenu"
+        @keydown.esc.stop.prevent="closeMenu()"
       >
         <template v-if="menu.anchor.scope === 'skill'">
           <MenuItem data-testid="skill-reveal" @click="revealSkill">Reveal in Finder</MenuItem>
@@ -215,7 +215,7 @@
         :aria-label="menu.anchor.scope === 'skill' ? 'Skill actions' : 'Installation actions'"
         :data-testid="menu.anchor.scope === 'installation' ? 'installation-menu' : 'skill-target-menu'"
         tabindex="-1"
-        @keydown.esc.stop.prevent="closeMenu"
+        @keydown.esc.stop.prevent="closeMenu()"
       >
         <p class="ds-overline px-3 pt-2 pb-2 text-ink-subtle">Install {{ detail.name }} into</p>
         <InstallTargetList :targets="copyTargets" test-id="installation-target" @select="copyTo" />
@@ -260,6 +260,7 @@ import Menu from '../components/ui/Menu/Menu.vue'
 import MenuItem from '../components/ui/MenuItem/MenuItem.vue'
 import Notice from '../components/ui/Notice/Notice.vue'
 import { useHighlight } from '../composables/useHighlight'
+import { focusFirstMenuItem } from '../composables/useMenuKeys'
 import { useProvidedWriteFlow } from '../composables/useWriteFlow'
 import { agentDisplayName } from '../derive/agents'
 import { deriveCopyTargets, type InstallTarget } from '../derive/install'
@@ -412,6 +413,7 @@ interface MenuState {
 const writeFlow = useProvidedWriteFlow()
 const menu = ref<MenuState | null>(null)
 const menuLayer = ref<HTMLElement | null>(null)
+const menuTrigger = ref<HTMLElement | null>(null)
 
 const menuInstallation = computed(() =>
   menu.value?.anchor.scope === 'installation' ? menu.value.anchor.installation : undefined,
@@ -432,21 +434,21 @@ const copyTargets = computed<readonly InstallTarget[]>(() => {
 
 const focusMenu = (): void => {
   void nextTick(() => {
-    const root = menuLayer.value?.querySelector<HTMLElement>('[role="menu"]')
-    if (root === undefined || root === null) return
-    const first = root.querySelector<HTMLElement>('[role="menuitem"]')
-    if (first !== null) first.focus()
-    else root.focus()
+    const root = menuLayer.value?.querySelector<HTMLElement>('[role="menu"]') ?? null
+    if (root !== null && !focusFirstMenuItem(root)) root.focus()
   })
 }
 
-const closeMenu = (): void => {
+/** Closing returns the keyboard to the button that opened the menu. */
+const closeMenu = (shouldRestoreFocus = true): void => {
   menu.value = null
+  if (shouldRestoreFocus && menuTrigger.value?.isConnected === true) menuTrigger.value.focus()
 }
 
 /** The menu hangs from the button's trailing edge, so the last column never overflows. */
 const openAt = (event: MouseEvent, anchor: MenuAnchor, mode: MenuState['mode']): void => {
   if (!(event.currentTarget instanceof HTMLElement)) return
+  menuTrigger.value = event.currentTarget
   const rect = event.currentTarget.getBoundingClientRect()
   menu.value = { anchor, mode, x: rect.right, y: rect.bottom + MENU_OFFSET_Y }
   focusMenu()
@@ -523,7 +525,7 @@ const clearSelection = (): void => {
 // A menu opened against one skill must never act on another, and the preview
 // tab is view state that belongs to the skill it was opened on.
 watch(key, () => {
-  closeMenu()
+  closeMenu(false)
   previewTab.value = 'overview'
 })
 </script>

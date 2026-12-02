@@ -62,3 +62,40 @@ node scripts/sweep.mjs --part all      # or: pnpm sweep
 ```
 
 `--home <path>` measures a fixture instead of the real home. The sweep is a macOS release harness, not part of `pnpm check`: it drives the packaged app, samples `lsof`/`pgrep` and clears the throwaway index's derived row, and it never writes an agent directory. `pnpm check`'s Playwright suite stays the one automated end-to-end seam.
+
+## Accessibility pass on the seven core paths
+
+Audited 2026-12-02 on the packaged build from `23c90b4`, using Chromium's accessibility tree (`Accessibility.getFullAXTree`) plus a Tab walk with the computed `:focus-visible` outline. The fixture home had a skill with two Installations for one agent, a plugin, an MCP entry, and one backup, so the list, detail, menu, confirmation and empty states were all reachable. Paths covered: Dashboard; Skills list and preview; Backups; Settings (General and Agents); Setup; scan progress; and the error and empty states.
+
+No non-ignored control on those paths had an empty accessible name. The findings were the opposite: names that repeated, focus that went nowhere, and states a screen reader was never told about.
+
+| Finding                                                                                                                   | Fix                                                                                                                                 |
+| ------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Every Backups row announced `Restore…`, `Reveal` and `Delete…`, so a button list could not say which backup it acted on.  | Each action names its backup: `Restore backup of deploy (Remove)`, `Reveal backup of …`, `Delete backup of …`.                      |
+| Opening a Backups delete confirmation removed the focused button and dropped focus to the document.                       | Focus moves to the named confirmation; cancelling returns it to that row's `Delete…`; a completed delete focuses the Backups page.  |
+| Two Installations of one skill for one agent both announced `Reveal OpenCode in Finder` and `Actions for OpenCode`.       | Both names include the Installation path, so the row and its actions are distinguishable.                                           |
+| Closing the Skill actions menu with Escape left focus on `BODY`; the menu had no Arrow/Home/End model.                    | Escape and selection return focus to the trigger. Menus move with ArrowUp/ArrowDown/Home/End, wrapping and skipping disabled items. |
+| The Skills install picker was a raw `role="menu"` with no focus move on open, no arrow keys and no focus return.          | It uses the same menu keyboard model, focuses its first target on open, and returns to `Install skill…` on Escape or selection.     |
+| The write sheet (a skill preview, install, remove or restore) had no focus trap and did not restore focus when it closed. | Tab and Shift+Tab stay inside the dialog; closing returns focus to the control that opened it.                                      |
+| Setup's initial scan and the Settings Agents rescan updated text without a live region, so VoiceOver stayed silent.       | Both scanning states are `role="status"`; the ProgressBar remains `aria-hidden` and the status text carries the announcement.       |
+| `Paths to be deleted` was an `aria-label` on a generic `div`, which exposes no role.                                      | The path list is a named `group`.                                                                                                   |
+| The token contrast test measured `accent` but not the `accent-strong` the focus ring actually uses.                       | Seven non-text pairs measure the ring against every background it is drawn over, in both themes; all clear 7:1.                     |
+| Dashboard's degraded-source cards and Skills' unreadable-source cards each announced only `Reveal in Finder`.             | Each names the folder and agent it reveals, so a control list says which source is opened.                                          |
+
+Setup step 1's repeated `Reveal ~/.claude/skills in Finder` names were left alone: several agents share that one physical path, so the identical name is accurate rather than ambiguous.
+
+### Focus ring
+
+`base.css` draws one ring: `2px solid accent-strong`, offset 2px. Measured against `canvas`, `surface`, `surface-raised`, `accent-tint` and the three status tints in both themes, the lowest pair is 7.37:1 (`accent-tint`, dark) against the required 3:1. `src/tokens/contrast.ts` pins all seven pairs, so `pnpm check` fails if any drops below the floor.
+
+### VoiceOver checklist
+
+Walk this on the packaged build with VoiceOver on (`⌘F5`). Expected announcements are the accessible names and roles the app now exposes; verbosity settings may add or omit punctuation. Owner walk: **pending** — tick each step as it is walked.
+
+- [ ] **Dashboard.** Land on `/dashboard`. VoiceOver says "Dashboard, heading", then "Inventory summary, region" and each count's label and value. Tab reaches "Hide sidebar", "Search" and the section links before the page content. A scan started from the sidebar announces "Scanning…".
+- [ ] **Skills list.** Open Skills. VoiceOver says "Skills, group" at the focusable list, then each row as a link with its name, description and status ("deploy, Ship a release., Managed, link"). Arrow Down moves the selection; Enter moves to the detail and says "Skill detail".
+- [ ] **Skills preview and actions.** On a skill, "Skill actions, menu collapsed" opens with Return and announces "Skill actions, menu"; Arrow Down moves through the items and Escape returns to the button. An Installation's Reveal and Actions names include the agent and path. The write sheet announces its title as a dialog, keeps Tab inside, and returns focus to the control that opened it when it closes.
+- [ ] **Backups.** Open Settings → Backups. Each row's buttons announce the backup ("Delete backup of deploy (Remove), button"). Delete opens a confirmation whose text names the backup and takes focus; cancelling returns to that row's Delete button.
+- [ ] **Settings.** General: the theme control announces "Theme, radio group" and each option as a radio. Rescan announces "Scanning…" and the progress line. Agents: each checkbox announces "Scan Claude Code" and its state; changing the selection announces "Reading the new selection now".
+- [ ] **Setup.** Step 1 announces "What Harnspace reads, heading" and "Step 1 of 4". Step 2's labels announce the agent name, availability and path with the checkbox. Step 3 announces "Appearance, radio group". Step 4 announces "Scanning…", then progress and per-agent states, then the finish state.
+- [ ] **Error state.** Show an unreadable source. The Dashboard card announces "Unreadable" and names the source; Skills announces "No skills found" and lists the unreadable source with a named Reveal button. Every control in the state is announced by name, not by its icon.

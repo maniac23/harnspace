@@ -155,24 +155,25 @@ A restore preview names every path the whole-tree swap touches, not only the dif
 
 ## Keyboard
 
-| Key      | Where                    | Effect                                                   |
-| -------- | ------------------------ | -------------------------------------------------------- |
-| `⌘K`     | anywhere                 | open or close the palette                                |
-| `⌘F`     | anywhere                 | focus and select the search field                        |
-| `↑` `↓`  | palette                  | move the highlighted command                             |
-| `↑` `↓`  | list, no field focused   | move the selection; the first `↓` selects the first row  |
-| `Return` | palette                  | run the highlighted command                              |
-| `Return` | list                     | focus the detail pane for scrolling and reading          |
-| `Esc`    | palette open             | close the palette                                        |
-| `Esc`    | popover or `⋯` menu open | close it                                                 |
-| `Esc`    | sheet open, not running  | cancel or close it                                       |
-| `Esc`    | search field focused     | clear the search and the status chip and leave the field |
-| `Esc`    | list or detail focused   | clear the selection, returning to `/skills`              |
+| Key                  | Where                    | Effect                                                   |
+| -------------------- | ------------------------ | -------------------------------------------------------- |
+| `⌘K`                 | anywhere                 | open or close the palette                                |
+| `⌘F`                 | anywhere                 | focus and select the search field                        |
+| `↑` `↓`              | palette                  | move the highlighted command                             |
+| `↑` `↓`              | list, no field focused   | move the selection; the first `↓` selects the first row  |
+| `Return`             | palette                  | run the highlighted command                              |
+| `Return`             | list                     | focus the detail pane for scrolling and reading          |
+| `Esc`                | palette open             | close the palette                                        |
+| `↑` `↓` `Home` `End` | popover or `⋯` menu open | move through its items, wrapping at the edges            |
+| `Esc`                | popover or `⋯` menu open | close it and return focus to the button that opened it   |
+| `Esc`                | sheet open, not running  | cancel or close it                                       |
+| `Esc`                | search field focused     | clear the search and the status chip and leave the field |
+| `Esc`                | list or detail focused   | clear the selection, returning to `/skills`              |
 
 - **Arrow keys replace rather than push history.** The window has no back or forward affordance, so held arrows must not fill a stack nobody can see. Selection is a `replace` navigation.
 - **`Esc` is contextual and does exactly one thing.** It is never a shortcut that both closes a layer and clears a filter.
 - **The status chips are ordinary buttons.** Tab reaches them, and Space or Return toggles one; they are not a second keyboard model.
-- **The `⋯` menus are reachable from the keyboard** and their items are ordinary focusable elements.
+- **The `⋯` menus and the install picker are one keyboard model.** ArrowUp/ArrowDown move with wrap-around, Home/End go to the edges, and Escape closes the menu and returns focus to the button that opened it. The first item takes focus when a menu opens.
 
 ## States
 

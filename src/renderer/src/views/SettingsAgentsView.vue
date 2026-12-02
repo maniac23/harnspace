@@ -59,7 +59,7 @@
         </div>
       </Card>
 
-      <p v-if="store.isScanning" class="text-small text-ink-muted" data-testid="settings-agents-scanning">
+      <p v-if="store.isScanning" role="status" class="text-small text-ink-muted" data-testid="settings-agents-scanning">
         Reading the new selection now. Counts and statuses update when the scan finishes.
       </p>
       <p

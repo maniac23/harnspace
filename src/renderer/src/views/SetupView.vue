@@ -269,7 +269,10 @@
         <Card v-else>
           <div class="flex flex-col gap-4" data-testid="setup-scan" :data-phase="scanPhase">
             <template v-if="scanPhase === 'scanning'">
-              <p class="text-base-medium text-ink" data-testid="setup-scan-scanning">Scanning…</p>
+              <div role="status" class="flex flex-col gap-1">
+                <p class="text-base-medium text-ink" data-testid="setup-scan-scanning">Scanning…</p>
+                <p class="font-mono text-mono text-ink-subtle" data-testid="setup-scan-progress">{{ progressLabel }}</p>
+              </div>
               <ProgressBar class="w-40" />
 
               <ul v-if="agentScanRows.length > 0" class="flex flex-col gap-1.5" data-testid="setup-scan-agents">
@@ -281,7 +284,6 @@
                 </li>
               </ul>
 
-              <p class="font-mono text-mono text-ink-subtle" data-testid="setup-scan-progress">{{ progressLabel }}</p>
               <p class="text-small text-ink-muted">
                 Counts shown are from the last completed scan; a running scan replaces them when it finishes.
               </p>

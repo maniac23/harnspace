@@ -245,6 +245,47 @@ describe('rows and controls', () => {
     expect(wrapper.get('button').attributes('role')).toBe('menuitem')
   })
 
+  it('moves focus through a menu with the arrow keys, Home and End, skipping disabled items', async () => {
+    const wrapper = mountWith(Menu, {
+      attachTo: document.body,
+      slots: {
+        default: {
+          components: { MenuItem },
+          template: '<MenuItem>Reveal</MenuItem><MenuItem disabled>Remove</MenuItem><MenuItem>Install</MenuItem>',
+        },
+      },
+    })
+    const menu = wrapper.get('[role="menu"]')
+    const items = wrapper.findAll('[role="menuitem"]')
+    const first = items[0]
+    const last = items[2]
+    if (first === undefined || last === undefined) throw new Error('the menu lost an item')
+
+    // The menu can open before any item holds focus; the edge depends on direction.
+    await menu.trigger('keydown', { key: 'ArrowUp' })
+    expect(document.activeElement).toBe(last.element)
+    ;(document.activeElement as HTMLElement | null)?.blur()
+    await menu.trigger('keydown', { key: 'ArrowDown' })
+    expect(document.activeElement).toBe(first.element)
+
+    const firstElement = first.element as HTMLElement
+    firstElement.focus()
+    await menu.trigger('keydown', { key: 'ArrowDown' })
+    expect(document.activeElement).toBe(last.element)
+
+    await menu.trigger('keydown', { key: 'ArrowDown' })
+    expect(document.activeElement).toBe(first.element)
+
+    await menu.trigger('keydown', { key: 'End' })
+    expect(document.activeElement).toBe(last.element)
+
+    await menu.trigger('keydown', { key: 'Home' })
+    expect(document.activeElement).toBe(first.element)
+
+    await menu.trigger('keydown', { key: 'ArrowUp' })
+    expect(document.activeElement).toBe(last.element)
+  })
+
   it('ListRow is a plain box until it has a destination, then a RouterLink', async () => {
     const plain = mountWith(ListRow)
     expect(plain.element.tagName).toBe('DIV')
