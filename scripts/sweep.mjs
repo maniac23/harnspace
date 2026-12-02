@@ -92,6 +92,9 @@ const waitForSetupOrDashboard = async (page) => {
 }
 
 const completeSetupBySkip = async (page) => {
+  // firstWindow() resolves when the window exists, not when its document has
+  // rendered. Wait for the shell to say which screen it is before counting.
+  await waitForSetupOrDashboard(page)
   while ((await page.locator('[data-testid="setup"]').count()) > 0) {
     await page.getByTestId('setup-skip').click()
     await page.waitForSelector('[data-testid="dashboard"], [data-testid="setup"]')
@@ -138,6 +141,26 @@ const kindCountsOf = (state) => {
   }
 }
 
+const waitForExit = async (child, timeout = 5_000) => {
+  const until = Date.now() + timeout
+  while (child.exitCode === null && Date.now() < until) {
+    await new Promise((resolve) => setTimeout(resolve, 50))
+  }
+  if (child.exitCode === null) child.kill('SIGKILL')
+}
+
+/**
+ * Quit and close the app. On macOS the app deliberately outlives its windows,
+ * so Playwright's close alone can leave the process holding the session's
+ * single-instance lock; the next launch would then exit without a window.
+ */
+const closeApp = async (app) => {
+  const child = app.process()
+  await app.evaluate(({ app: electronApp }) => electronApp.quit()).catch(() => undefined)
+  await app.close().catch(() => undefined)
+  await waitForExit(child)
+}
+
 const timeLaunch = async (options) => {
   const started = performance.now()
   const app = await launch(options)
@@ -167,7 +190,7 @@ const timeLaunch = async (options) => {
       packaged: session?.isPackaged ?? null,
     }
   } finally {
-    await app.close()
+    await closeApp(app)
   }
 }
 
@@ -195,12 +218,11 @@ const withDashboard = async (options, run) => {
   const app = await launch(options)
   try {
     const page = await app.firstWindow()
-    await waitForSetupOrDashboard(page)
     await completeSetupBySkip(page)
     await waitForDashboard(page)
     return await run(page)
   } finally {
-    await app.close()
+    await closeApp(app)
   }
 }
 
@@ -236,7 +258,16 @@ const buildSyntheticHome = (label, skillCount) => {
   return home
 }
 
-const buildEmptyHome = () => mkdtempSync(join(tmpdir(), 'harnspace-sweep-empty-home-'))
+const buildNoAgentHome = () => mkdtempSync(join(tmpdir(), 'harnspace-sweep-no-agents-home-'))
+
+// A home with one available agent and no resources: setup has something to
+// pre-check, so every section reaches its "scanned, found nothing" state rather
+// than the zero-agent "no agents selected" state.
+const buildEmptyInventoryHome = () => {
+  const home = mkdtempSync(join(tmpdir(), 'harnspace-sweep-empty-inventory-home-'))
+  mkdirSync(join(home, '.codex'), { recursive: true })
+  return home
+}
 
 const buildBrokenHome = () => {
   const home = mkdtempSync(join(tmpdir(), 'harnspace-sweep-broken-home-'))
@@ -266,6 +297,29 @@ const buildBrokenHome = () => {
 const visit = async (page, route) => {
   await page.goto(`app://harnspace${route}`)
   await page.waitForSelector('main')
+}
+
+const withWindow = async (options, run) => {
+  const app = await launch(options)
+  try {
+    return await run(await app.firstWindow())
+  } finally {
+    await closeApp(app)
+  }
+}
+
+/** Visit each route and record the absent-content marker it renders. */
+const sectionsOf = async (page, routes) => {
+  const seen = {}
+  for (const [route, testId] of routes) {
+    await visit(page, route)
+    seen[route] = {
+      testId,
+      seen: (await page.getByTestId(testId).count()) > 0,
+      text: ((await page.getByTestId(testId).first().textContent()) ?? '').trim().slice(0, 200),
+    }
+  }
+  return seen
 }
 
 /** The scan is cancellable: a cancelled pass is discarded, not stored. */
@@ -321,10 +375,10 @@ const measureFilter = async (page) => {
   return page.evaluate(async (list) => {
     const round = (value) => Math.round(value * 10) / 10
     const input = document.querySelector('[data-testid="skills-filter"]')
-    const pane = document.querySelector('[data-testid="skills-list"]')
-    const rowCount = () => pane.querySelectorAll('[data-testid="skill-row"]').length
+    const pane = () => document.querySelector('[data-testid="skills-list"]')
+    const rowCount = () => pane()?.querySelectorAll('[data-testid="skill-row"]').length ?? 0
     const rowsNow = () =>
-      Array.from(pane.querySelectorAll('[data-testid="skill-row"]')).map((row) => ({
+      Array.from(pane()?.querySelectorAll('[data-testid="skill-row"]') ?? []).map((row) => ({
         name: row.querySelector('[data-testid="skill-name"]')?.textContent ?? '',
         description: row.querySelector('[data-testid="skill-description"]')?.textContent ?? '',
       }))
@@ -506,7 +560,7 @@ const partOffline = async () => {
       }
 
       await visit(page, '/settings/general')
-      await page.getByTestId('settings-theme-option').first().click()
+      await page.getByTestId('settings-theme').getByRole('radio', { name: 'Dark' }).click()
       const rescan = await page
         .getByTestId('settings-rescan')
         .click()
@@ -540,7 +594,7 @@ const partOffline = async () => {
         },
       }
     } finally {
-      await app.close()
+      await closeApp(app)
     }
   } finally {
     clearInterval(poller)
@@ -604,11 +658,11 @@ const partKeyboard = async () => {
       const settingsTabs = await tabThrough(page, 30)
 
       // Change the theme with the keyboard alone: focus a radio, Space chooses it.
-      await page.locator('input[name="settings-theme"][value="dark"]').focus()
+      await page.getByTestId('settings-theme').getByRole('radio', { name: 'Dark' }).focus()
       await page.keyboard.press('Space')
       await page.waitForTimeout(150)
       const themeAfterSpace = await page.evaluate(() => document.documentElement.dataset.theme)
-      await page.locator('input[name="settings-theme"][value="system"]').focus()
+      await page.getByTestId('settings-theme').getByRole('radio', { name: 'System' }).focus()
       await page.keyboard.press('Space')
       await page.waitForTimeout(150)
       const themeRestored = (await readAppState(page)).data?.settings?.theme ?? null
@@ -704,93 +758,121 @@ const partKeyboard = async () => {
         },
       }
     } finally {
-      await app.close()
+      await closeApp(app)
     }
   } finally {
     rmSync(dataDir, { recursive: true, force: true })
   }
 }
 
+const NO_AGENT_SECTIONS = [
+  ['/skills', 'skills-no-agents'],
+  ['/plugins', 'plugins-no-agents'],
+  ['/mcp', 'mcp-no-agents'],
+  ['/settings/backups', 'backups-empty'],
+]
+
+const EMPTY_INVENTORY_SECTIONS = [
+  ['/skills', 'skills-empty'],
+  ['/plugins', 'plugins-empty-list'],
+  ['/mcp', 'mcp-empty'],
+  ['/settings/backups', 'backups-empty'],
+]
+
 const partStates = async () => {
-  const emptyHome = buildEmptyHome()
-  const emptyDataDir = freshDataDir('states-empty')
+  const noAgentHome = buildNoAgentHome()
+  const noAgentDataDir = freshDataDir('states-no-agents')
+  const emptyInventoryHome = buildEmptyInventoryHome()
+  const emptyInventoryDataDir = freshDataDir('states-empty-inventory')
   const broken = buildBrokenHome()
   const brokenDataDir = freshDataDir('states-broken')
   try {
-    const empty = await launch({ dataDir: emptyDataDir, home: emptyHome })
-    const emptySeen = {}
-    try {
-      const page = await empty.firstWindow()
+    // A zero-agent machine has no counts to read and no agent to select: Setup
+    // says so, and each section shows its documented "no agents selected" state.
+    const noAgents = await withWindow({ dataDir: noAgentDataDir, home: noAgentHome }, async (page) => {
+      const seen = {}
       const firstRun = await waitForSetupOrDashboard(page)
       if (firstRun) {
         await page.getByTestId('setup-next').click()
         await page.waitForSelector('[data-testid="setup-step-agents"]')
       }
-      emptySeen.setup = {
+      seen.setup = {
         firstRun,
         noAgents: (await page.getByTestId('setup-no-agents').count()) > 0,
         text: ((await page.getByTestId('setup-no-agents').textContent()) ?? '').trim(),
       }
       await completeSetupBySkip(page)
-      await waitForDashboard(page)
-      emptySeen.dashboard = {
+      // A zero-agent machine has no counts to read, so the Dashboard names that
+      // absence with an em dash rather than asserting a zero it never observed.
+      await page.waitForSelector('[data-testid="dashboard"]', { timeout: 30_000 })
+      seen.dashboard = {
         notice: (await page.getByTestId('dashboard-notice').textContent()) ?? null,
         counts: await page.getByTestId('dashboard-count-skill').textContent(),
         agentsAvailable: await page.getByTestId('dashboard-agents-available').textContent(),
         attention: (await page.getByTestId('attention-empty').count()) > 0 ? 'empty' : 'other',
       }
-      for (const [route, testId] of [
-        ['/skills', 'skills-empty'],
-        ['/plugins', 'plugins-empty'],
-        ['/mcp', 'mcp-empty'],
-        ['/settings/backups', 'backups-empty'],
-      ]) {
-        await visit(page, route)
-        emptySeen[route] = {
-          testId,
-          seen: (await page.getByTestId(testId).count()) > 0,
-          text: ((await page.getByTestId(testId).first().textContent()) ?? '').trim().slice(0, 200),
-        }
-      }
+      Object.assign(seen, await sectionsOf(page, NO_AGENT_SECTIONS))
       await visit(page, '/agents')
-      emptySeen.agents = {
+      seen.agents = {
         rows: await page.getByTestId('agent-row').count(),
         availability: await page.getByTestId('agent-availability').allTextContents(),
         zeroExplained: (await page.getByTestId('agents-zero').count()) > 0,
       }
-    } finally {
-      await empty.close()
-    }
+      return seen
+    })
+
+    // One available agent, no resources: the sections reach their own empty
+    // state ("Nothing was found"), which is a different absence from "no agents
+    // selected" above and is documented as such.
+    const emptyInventory = await withWindow(
+      { dataDir: emptyInventoryDataDir, home: emptyInventoryHome },
+      async (page) => {
+        const seen = {}
+        await waitForSetupOrDashboard(page)
+        await completeSetupBySkip(page)
+        await waitForDashboard(page)
+        seen.dashboard = {
+          counts: {
+            skill: await page.getByTestId('dashboard-count-skill').textContent(),
+            plugin: await page.getByTestId('dashboard-count-plugin').textContent(),
+            mcp: await page.getByTestId('dashboard-count-mcp').textContent(),
+          },
+          notice: (await page.getByTestId('dashboard-notice').count())
+            ? ((await page.getByTestId('dashboard-notice').textContent()) ?? null)
+            : null,
+        }
+        Object.assign(seen, await sectionsOf(page, EMPTY_INVENTORY_SECTIONS))
+        return seen
+      },
+    )
 
     // An unreadable skills directory: a per-agent error with Reveal, no dialog.
     for (const path of broken.unreadable) chmodSync(path, 0o000)
-    const brokenApp = await launch({ dataDir: brokenDataDir, home: broken.home })
-    const errorSeen = {}
-    try {
-      const page = await brokenApp.firstWindow()
+    const errorSeen = await withWindow({ dataDir: brokenDataDir, home: broken.home }, async (page) => {
+      const seen = {}
       await waitForSetupOrDashboard(page)
       await completeSetupBySkip(page)
       await waitForDashboard(page)
       await visit(page, '/agents')
-      errorSeen.agents = {
+      seen.agents = {
         errorRows: await page.getByTestId('agent-kind-degraded').count(),
         errorText: await page.getByTestId('agent-kind-degraded').allTextContents(),
         reveal: await page.getByTestId('agent-kind-degraded-reveal').count(),
       }
       await visit(page, '/skills')
-      errorSeen.skills = {
+      seen.skills = {
         emptyOrError: (await page.getByTestId('skills-empty').count()) > 0,
         text: ((await page.getByTestId('skills-empty').textContent()) ?? '').trim().slice(0, 240),
         warnings: await page.getByTestId('skills-source-warning').count(),
       }
       await visit(page, '/plugins')
-      errorSeen.plugins = {
+      seen.plugins = {
         rows: await page.getByTestId('plugin-row').count(),
         warnings: await page.getByTestId('plugins-source-warning').allTextContents(),
         reveal: await page.getByTestId('plugins-source-warning').getByRole('button').count(),
       }
       await visit(page, '/mcp')
-      errorSeen.mcp = {
+      seen.mcp = {
         rows: await page.getByTestId('mcp-row').count(),
         unreadableColumns: await page.getByTestId('mcp-column-unreadable').count(),
         unknownCells: await page.getByTestId('mcp-cell-unknown').count(),
@@ -800,26 +882,34 @@ const partStates = async () => {
           .catch(() => 0),
       }
       await visit(page, '/dashboard')
-      errorSeen.dashboard = {
+      seen.dashboard = {
         attentionRows: await page.getByTestId('attention-link').count(),
         attentionText: await page.getByTestId('dashboard-attention').textContent(),
         unreadable: ((await page.getByTestId('dashboard').textContent()) ?? '').includes('Unreadable'),
       }
-    } finally {
-      await brokenApp.close()
-    }
+      return seen
+    })
 
     report.parts.states = {
-      empty: emptySeen,
+      noAgents,
+      emptyInventory,
       error: errorSeen,
       criteria: {
-        dashboardEmptySeen: emptySeen.dashboard.counts?.trim() === '0',
-        skillsEmptySeen: emptySeen['/skills'].seen,
-        pluginsEmptySeen: emptySeen['/plugins'].seen,
-        mcpEmptySeen: emptySeen['/mcp'].seen,
-        backupsEmptySeen: emptySeen['/settings/backups'].seen,
-        agentsEmptySeen: emptySeen.agents.rows === 5 && emptySeen.agents.zeroExplained,
-        setupNoAgentsSeen: emptySeen.setup.noAgents,
+        dashboardNoAgentsSeen:
+          noAgents.dashboard.counts?.trim() === '—' && /No agents are selected/i.test(noAgents.dashboard.notice ?? ''),
+        dashboardEmptyInventoryZeroSeen:
+          emptyInventory.dashboard.counts.skill?.trim() === '0' &&
+          emptyInventory.dashboard.counts.plugin?.trim() === '0' &&
+          emptyInventory.dashboard.counts.mcp?.trim() === '0',
+        skillsNoAgentsSeen: noAgents['/skills'].seen,
+        pluginsNoAgentsSeen: noAgents['/plugins'].seen,
+        mcpNoAgentsSeen: noAgents['/mcp'].seen,
+        skillsEmptySeen: emptyInventory['/skills'].seen,
+        pluginsEmptySeen: emptyInventory['/plugins'].seen,
+        mcpEmptySeen: emptyInventory['/mcp'].seen,
+        backupsEmptySeen: emptyInventory['/settings/backups'].seen,
+        agentsEmptySeen: noAgents.agents.rows === 5 && noAgents.agents.zeroExplained,
+        setupNoAgentsSeen: noAgents.setup.noAgents,
         skillsErrorSeen: errorSeen.skills.emptyOrError && /incomplete/.test(errorSeen.skills.text),
         agentErrorSeen: errorSeen.agents.errorRows > 0 && errorSeen.agents.reveal > 0,
         pluginsErrorSeen: errorSeen.plugins.warnings.length > 0 && errorSeen.plugins.reveal > 0,
@@ -829,7 +919,14 @@ const partStates = async () => {
     }
   } finally {
     for (const path of broken.unreadable) chmodSync(path, 0o700)
-    for (const directory of [emptyHome, emptyDataDir, broken.home, brokenDataDir]) {
+    for (const directory of [
+      noAgentHome,
+      noAgentDataDir,
+      emptyInventoryHome,
+      emptyInventoryDataDir,
+      broken.home,
+      brokenDataDir,
+    ]) {
       rmSync(directory, { recursive: true, force: true })
     }
   }
@@ -856,7 +953,7 @@ const partIndex = async () => {
       await waitForDashboard(page)
       afterDelete = await snapshotStateOn(page)
     } finally {
-      await afterDeleteApp.close()
+      await closeApp(afterDeleteApp)
     }
 
     const installationKeys = (snapshot) => snapshot.installations.map((row) => installationKey(row))
@@ -919,7 +1016,7 @@ const resetIndexThroughSettings = async (options) => {
     )
     return performance.now() - started
   } finally {
-    await app.close()
+    await closeApp(app)
   }
 }
 
