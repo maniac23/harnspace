@@ -45,7 +45,7 @@ export const CANONICAL_STATES: readonly StateEntry[] = [
   {
     id: 'write-failed',
     label: '8 · Write — N/A',
-    title: 'Canonical 8 — N/A: plugins are read-only. Agent Hub never enables, disables or writes one.',
+    title: 'Canonical 8 — N/A: plugins are read-only. Harnspace never enables, disables or writes one.',
     isNotApplicable: true,
   },
 ]

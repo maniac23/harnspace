@@ -32,10 +32,10 @@
 
           <p class="mb-3 text-small text-ink-muted" data-testid="remove-created-by">
             <template v-if="sheet.plan.origin !== undefined">
-              Created by Agent Hub, from
+              Created by Harnspace, from
               <span class="font-mono text-mono">{{ sheet.plan.origin.path }}</span>.
             </template>
-            <template v-else>Created by another tool or a person — not Agent Hub.</template>
+            <template v-else>Created by another tool or a person — not Harnspace.</template>
           </p>
 
           <p
@@ -760,7 +760,7 @@ const deletionReadersSentence = (verb: string): string => {
   const parts: string[] = []
   if (available.length > 0) {
     parts.push(
-      `${joinNames(available)} also ${available.length === 1 ? 'reads' : 'read'} this folder. ${verb} deletes the files ${available.length === 1 ? 'it loads' : 'they load'} as well, and Agent Hub cannot remove a copy for one agent and keep it for another.`,
+      `${joinNames(available)} also ${available.length === 1 ? 'reads' : 'read'} this folder. ${verb} deletes the files ${available.length === 1 ? 'it loads' : 'they load'} as well, and Harnspace cannot remove a copy for one agent and keep it for another.`,
     )
   }
   if (potential.length > 0) {

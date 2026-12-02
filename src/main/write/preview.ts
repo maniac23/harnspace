@@ -53,8 +53,8 @@ export interface PreviewServiceOptions {
   /**
    * The managed record's Origin for the row being removed, if any. The scan
    * drops a Broken row's record, so the preview asks the baseline rather than
-   * inferring "Agent Hub made this" from the status. Required: a preview that
-   * forgets to look would credit another tool for Agent Hub's own files.
+   * inferring "Harnspace made this" from the status. Required: a preview that
+   * forgets to look would credit another tool for Harnspace's own files.
    */
   readonly readManagedOrigin: (agentId: AgentId, targetPath: string) => PlanOrigin | undefined
 }

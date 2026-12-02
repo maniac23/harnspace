@@ -60,9 +60,9 @@ export const committedScanNotice = (state: CommittedScanState): string => {
 }
 
 export const CONFLICT_COPY: Readonly<Record<ConflictCode, string>> = {
-  'target-exists': 'A skill with this name already exists in that folder. Agent Hub never overwrites a skill.',
+  'target-exists': 'A skill with this name already exists in that folder. Harnspace never overwrites a skill.',
   'target-absent': 'The target folder is gone. Preview again to see what is there now.',
-  'target-outside-home': 'The target is outside this Mac’s home folder, which Agent Hub never writes to.',
+  'target-outside-home': 'The target is outside this Mac’s home folder, which Harnspace never writes to.',
   'target-unreadable': 'The target cannot be read. Check its permissions and preview again.',
   'agent-unavailable': 'That agent’s own folder does not exist on this Mac, so there is nowhere to install.',
   'source-absent': 'The chosen folder is gone. Preview again and choose it once more.',
@@ -70,10 +70,10 @@ export const CONFLICT_COPY: Readonly<Record<ConflictCode, string>> = {
   'source-invalid':
     'That folder is not a skill the target agent accepts. Check its SKILL.md and frontmatter, then preview again.',
   'source-unreadable': 'The chosen folder cannot be read. Check its permissions and preview again.',
-  'escaping-symlink': 'A link inside the chosen folder points outside it, so Agent Hub will not copy it.',
+  'escaping-symlink': 'A link inside the chosen folder points outside it, so Harnspace will not copy it.',
   'backup-absent': 'The backup is gone.',
   'backup-corrupt': 'The backup does not match its manifest, so it is not safe to restore.',
-  'backup-unknown-format': 'This backup was written by a newer version of Agent Hub.',
+  'backup-unknown-format': 'This backup was written by a newer version of Harnspace.',
 }
 
 /** The committed restore's heading: the outcome the plan's facts imply. */
@@ -101,7 +101,7 @@ export const WARNING_COPY: Readonly<Record<WarningCode, string>> = {
   'restore-recreates-path': 'The restore recreates a path that no longer exists.',
   'restore-file-drifted': 'The restore replaces files that changed since the backup.',
   'restore-deletes-path': 'The restore deletes paths that are not in the backup.',
-  'near-cap': 'This folder is larger than Agent Hub’s write cap, so the install may take a while.',
+  'near-cap': 'This folder is larger than Harnspace’s write cap, so the install may take a while.',
 }
 
 export type RestoreCategoryKey = 'create' | 'replace' | 'delete' | 'unchanged'
@@ -133,10 +133,10 @@ export const REFUSED_COPY: Readonly<Record<IpcErrorCode, string>> = {
   'not-permitted': 'That agent cannot be written to.',
   'not-found': 'The Installation to copy from is gone from the last scan. Rescan, or cancel and choose another row.',
   'plan-stale': 'The plan was replaced before it could run. Preview again to rebuild it.',
-  'invalid-request': 'Agent Hub could not prepare this preview. Preview again, and check the log if it keeps failing.',
-  'untrusted-sender': 'Agent Hub refused the request. Preview again from this window.',
-  'contract-violation': 'Agent Hub received an answer it did not understand. Preview again.',
-  internal: 'Agent Hub could not prepare this preview. Preview again, and check the log if it keeps failing.',
+  'invalid-request': 'Harnspace could not prepare this preview. Preview again, and check the log if it keeps failing.',
+  'untrusted-sender': 'Harnspace refused the request. Preview again from this window.',
+  'contract-violation': 'Harnspace received an answer it did not understand. Preview again.',
+  internal: 'Harnspace could not prepare this preview. Preview again, and check the log if it keeps failing.',
 }
 
 export interface WriteStepLabel {

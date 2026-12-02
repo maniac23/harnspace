@@ -23,13 +23,13 @@ Owned elsewhere, and not restated:
 
 ## Terms
 
-- **Renderer origin** — the web-platform origin of the loaded document: `app://agent-hub` in production, the Vite dev server's origin in development. Used only in this document and in code comments. The domain's **Origin** ([`GLOSSARY.md`](../../GLOSSARY.md)) means where a resource came from and is not this.
+- **Renderer origin** — the web-platform origin of the loaded document: `app://harnspace` in production, the Vite dev server's origin in development. Used only in this document and in code comments. The domain's **Origin** ([`GLOSSARY.md`](../../GLOSSARY.md)) means where a resource came from and is not this.
 - **Renderer host** — the scheme, its handler and the directory it serves: the thing that turns a URL into a file.
-- **Trusted sender** — a main-frame IPC event whose renderer origin is on the allowlist and whose `webContents` belongs to a window Agent Hub created.
+- **Trusted sender** — a main-frame IPC event whose renderer origin is on the allowlist and whose `webContents` belongs to a window Harnspace created.
 
 ## The scheme
 
-The renderer is served from `app://agent-hub/` in production, registered before `app` is ready and handled on the default session after it. One window, one session, no partition.
+The renderer is served from `app://harnspace/` in production, registered before `app` is ready and handled on the default session after it. One window, one session, no partition.
 
 | Privilege             | Value | Why                                                                                                                                                           |
 | --------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -43,14 +43,14 @@ The renderer is served from `app://agent-hub/` in production, registered before 
 | `stream`              | false | No `<video>` or `<audio>`                                                                                                                                     |
 | `allowExtensions`     | false | No Chrome extensions                                                                                                                                          |
 
-Production loads `app://agent-hub/<route>`; development loads `ELECTRON_RENDERER_URL` (electron-vite's `http://localhost:5173`) because HMR is worth more than origin parity. No attempt is made to proxy the dev server through `app://`: it would buy a single origin at the cost of a proxy in the startup path.
+Production loads `app://harnspace/<route>`; development loads `ELECTRON_RENDERER_URL` (electron-vite's `http://localhost:5173`) because HMR is worth more than origin parity. No attempt is made to proxy the dev server through `app://`: it would buy a single origin at the cost of a proxy in the startup path.
 
 ## The handler
 
 Nine rules. The first seven decide what is served, the last two what is attached to it; failing any of the first seven is a 404 with an empty body.
 
 1. GET and HEAD only. HEAD is answered by the GET path with the body dropped.
-2. Host must be exactly `agent-hub`.
+2. Host must be exactly `harnspace`.
 3. `request.initiatorOrigin` must be absent (the browser loading the document) or equal to the renderer origin. Anything else is not our window talking.
 4. Percent-decode the pathname, reject NUL, resolve it under the renderer output directory, and reject anything where `path.relative` escapes that directory.
 5. If the resolved path is an existing file, serve it with a MIME type from its extension.
@@ -129,7 +129,7 @@ It passes only when all four hold:
 1. `event.senderFrame` is not null — a frame that has gone away is not a sender.
 2. `event.senderFrame === event.sender.mainFrame` — no subframe talks to main, even though none should exist.
 3. `event.senderFrame.origin` is in the renderer-origin allowlist. The origin is checked, not the URL: `about:blank`, `blob:` and sandboxed documents have URLs that do not identify who controls them.
-4. `event.sender.id` is registered as one of the windows Agent Hub created.
+4. `event.sender.id` is registered as one of the windows Harnspace created.
 
 A failure is logged (via [`diagnostics.md`](diagnostics.md)) and then handled quietly: an `ipcMain.handle` returns the typed rejection, an `ipcMain.on` message is dropped. The guard never throws and never terminates anything — a bug in a channel must not take the app down with it.
 
@@ -176,7 +176,7 @@ Every route whose record carries `meta.hasNavigation` renders the shared `AppSid
 
 ## Startup ordering
 
-Main decides the first URL, before the window is shown: read the setup-completed flag from app metadata, then load `app://agent-hub/setup/1` or `app://agent-hub/dashboard`.
+Main decides the first URL, before the window is shown: read the setup-completed flag from app metadata, then load `app://harnspace/setup/1` or `app://harnspace/dashboard`.
 
 This is deliberately not a router guard. An async guard would have to wait for an IPC round-trip before the first paint, which means a loading surface the visual language does not have and a flash of nothing where a hidden window used to be. The renderer guard handles only the two transitions it can see: Setup completing navigates to `/dashboard`, and About's Run setup again navigates to `/setup/1?restart=1`. Setup is re-runnable and never destructive, so the second transition needs no confirmation beyond the button that starts it.
 
@@ -187,7 +187,7 @@ This is deliberately not a router guard. An async guard would have to wait for a
 | Main-frame `did-fail-load` | load `error.html`           | Electron's own error page |
 | `render-process-gone`      | log, then load `error.html` | log, then reload          |
 
-`error.html` is one hand-written file in the renderer output, served over the same scheme under the same policy: no script, the failure's code, and `<a href="app://agent-hub/">Retry</a>`. A link and not a button, because a link is a same-origin navigation the `will-navigate` rule already permits and a script-free page needs no CSP exception. Without it a crash leaves the last painted pixels on screen — a frozen interface that lies about the app's state, which is worse than an honest failure.
+`error.html` is one hand-written file in the renderer output, served over the same scheme under the same policy: no script, the failure's code, and `<a href="app://harnspace/">Retry</a>`. A link and not a button, because a link is a same-origin navigation the `will-navigate` rule already permits and a script-free page needs no CSP exception. Without it a crash leaves the last painted pixels on screen — a frozen interface that lies about the app's state, which is worse than an honest failure.
 
 Failures _inside_ a screen — an unreadable source, a Broken Installation, a failed write — are those screens' business, not this document's.
 
@@ -198,7 +198,7 @@ Failures _inside_ a screen — an unreadable source, a Broken Installation, a fa
 - **`base` is `/`** in the renderer build, because the document is served from the scheme's root and the fallback serves that same `index.html` from any route.
 - **The renderer cannot read the filesystem.** Everything it shows arrives over IPC; there is no `file://` privilege to leak through an injected `img` tag or stylesheet.
 - **A future remote feature is a documented event.** An update check, a git-URL install fetch or a remote icon would each need an entry in that CSP table. The allowlist is the record of what the app is allowed to reach, so it cannot change quietly.
-- **A future OS deep link inherits this table.** Registering `agent-hub://` later maps onto existing routes and changes no origin; that is why routes carry names rather than ids.
+- **A future OS deep link inherits this table.** Registering `harnspace://` later maps onto existing routes and changes no origin; that is why routes carry names rather than ids.
 
 ## Tests this document requires
 

@@ -41,7 +41,7 @@ interface Harness {
 
 const harnessFor = (home: FixtureHome, picked: string): Harness => {
   const pushes: AppState[] = []
-  const composition = createCompositionFixture('agent-hub-write-invalid-', {
+  const composition = createCompositionFixture('harnspace-write-invalid-', {
     home,
     pickDirectory: async () => home.home.resolve(picked),
   })

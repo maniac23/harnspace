@@ -44,11 +44,11 @@
       <section
         v-if="step === 1"
         class="flex flex-col gap-4"
-        aria-label="What Agent Hub reads"
+        aria-label="What Harnspace reads"
         data-testid="setup-step-disclosure"
       >
         <Notice tone="neutral" data-testid="setup-disclosure-before">
-          Nothing has been read yet. These are the folders Agent Hub will read; the last step is the first pass that
+          Nothing has been read yet. These are the folders Harnspace will read; the last step is the first pass that
           opens them.
         </Notice>
 
@@ -141,8 +141,8 @@
         </div>
 
         <p class="text-small text-ink-muted" data-testid="setup-log-disclosure">
-          Agent Hub keeps one local log at
-          <code class="font-mono text-mono text-ink-subtle">~/Library/Logs/Agent Hub</code>, and nothing leaves this
+          Harnspace keeps one local log at
+          <code class="font-mono text-mono text-ink-subtle">~/Library/Logs/Harnspace</code>, and nothing leaves this
           Mac: no telemetry, no update check, no remote asset. An unreadable folder is reported on the Agents screen
           with Reveal in Finder rather than asked about with a system permission dialog.
         </p>

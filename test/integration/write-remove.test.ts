@@ -42,7 +42,7 @@ const fixtureHome = (): FixtureHome => {
 }
 
 const compositionOver = (home: FixtureHome): CompositionFixture => {
-  const composition = createCompositionFixture('agent-hub-write-remove-', {
+  const composition = createCompositionFixture('harnspace-write-remove-', {
     home,
     now: () => new Date('2026-11-22T12:00:00.000Z'),
   })
@@ -115,7 +115,7 @@ const installationsOf = (scan: ScanResult | null) => scan?.installations ?? []
 const artefacts = (home: FixtureHome, parent: string): string[] => {
   const directory = home.home.resolve(parent)
   if (!existsSync(directory)) return []
-  return readdirSync(directory).filter((name) => name.startsWith('.agent-hub-'))
+  return readdirSync(directory).filter((name) => name.startsWith('.harnspace-'))
 }
 
 afterEach(() => {

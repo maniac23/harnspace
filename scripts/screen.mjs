@@ -16,8 +16,8 @@ import { join } from 'node:path'
 
 import { _electron as electron } from '@playwright/test'
 
-const appBundle = join('dist', `mac${process.arch === 'arm64' ? '-arm64' : ''}`, 'Agent Hub.app')
-const executablePath = join(appBundle, 'Contents', 'MacOS', 'Agent Hub')
+const appBundle = join('dist', `mac${process.arch === 'arm64' ? '-arm64' : ''}`, 'Harnspace.app')
+const executablePath = join(appBundle, 'Contents', 'MacOS', 'Harnspace')
 const outputDir = join('test-results', 'screens')
 const routes = [
   ['dashboard', '/dashboard'],
@@ -33,8 +33,8 @@ if (!existsSync(executablePath)) {
   process.exit(1)
 }
 
-const dataDir = mkdtempSync(join(tmpdir(), 'agent-hub-screens-'))
-const homeRoot = mkdtempSync(join(tmpdir(), 'agent-hub-screens-home-'))
+const dataDir = mkdtempSync(join(tmpdir(), 'harnspace-screens-'))
+const homeRoot = mkdtempSync(join(tmpdir(), 'harnspace-screens-home-'))
 
 const skill = (name, contents) => {
   const directory = join(homeRoot, '.claude', 'skills', name)
@@ -81,7 +81,7 @@ mkdirSync(outputDir, { recursive: true })
 
 const app = await electron.launch({
   executablePath,
-  env: { ...process.env, AGENT_HUB_DATA_DIR: dataDir, AGENT_HUB_HOME: homeRoot },
+  env: { ...process.env, HARNSPACE_DATA_DIR: dataDir, HARNSPACE_HOME: homeRoot },
 })
 
 const themes = ['light', 'dark']
@@ -98,12 +98,12 @@ try {
     // the bridge: emulation would only move `prefers-color-scheme` and leave
     // the vibrancy and traffic lights on the previous scheme.
     await page.evaluate(async (value) => {
-      await globalThis.agentHub.settings.set({ theme: value })
+      await globalThis.harnspace.settings.set({ theme: value })
     }, theme)
     await page.waitForFunction((value) => document.documentElement.dataset.theme === value, theme)
 
     for (const [name, route, ready] of routes) {
-      await page.goto(`app://agent-hub${route}`)
+      await page.goto(`app://harnspace${route}`)
       await page.waitForSelector(ready ?? 'main')
       // Light keeps the plain name; dark adds a suffix, so a single pass still
       // reads as the reference screenshots.

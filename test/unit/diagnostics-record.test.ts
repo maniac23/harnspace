@@ -13,7 +13,7 @@ describe('the diagnostic record union', () => {
         kind: 'csp-violation',
         directive: "script-src 'self'",
         blockedURI: 'https://example.com/x.js',
-        sourceFile: 'app://agent-hub/assets/index.js',
+        sourceFile: 'app://harnspace/assets/index.js',
         line: 12,
         column: 4,
         disposition: 'enforce',

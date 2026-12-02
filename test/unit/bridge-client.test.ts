@@ -51,7 +51,7 @@ describe('the renderer’s bridge client', () => {
   })
 
   it('returns parsed data when the response matches its schema', async () => {
-    vi.stubGlobal('agentHub', bridgeWith())
+    vi.stubGlobal('harnspace', bridgeWith())
 
     await expect(readAppState()).resolves.toEqual({ ok: true, data: state })
   })
@@ -59,7 +59,7 @@ describe('the renderer’s bridge client', () => {
   it('reports a contract violation and returns it when the response does not parse', async () => {
     const report = vi.fn<(record: DiagnosticRecord) => void>()
     vi.stubGlobal(
-      'agentHub',
+      'harnspace',
       bridgeWith({ app: { state: async () => ({ ok: true, data: { revision: 'zero' } }) }, diagnostics: { report } }),
     )
 
@@ -74,7 +74,7 @@ describe('the renderer’s bridge client', () => {
   })
 
   it('passes a typed rejection through unchanged', async () => {
-    vi.stubGlobal('agentHub', bridgeWith({ app: { state: async () => ({ ok: false, error: { code: 'conflict' } }) } }))
+    vi.stubGlobal('harnspace', bridgeWith({ app: { state: async () => ({ ok: false, error: { code: 'conflict' } }) } }))
 
     await expect(readAppState()).resolves.toEqual({ ok: false, error: { code: 'conflict' } })
   })
@@ -82,7 +82,7 @@ describe('the renderer’s bridge client', () => {
   it('resolves internal and reports a renderer error when the call rejects, so nothing reaches the store', async () => {
     const report = vi.fn<(record: DiagnosticRecord) => void>()
     vi.stubGlobal(
-      'agentHub',
+      'harnspace',
       bridgeWith({ app: { state: () => Promise.reject(new Error('no handler')) }, diagnostics: { report } }),
     )
 
@@ -93,14 +93,14 @@ describe('the renderer’s bridge client', () => {
   })
 
   it('resolves internal when the bridge was never exposed', async () => {
-    vi.stubGlobal('agentHub', undefined)
+    vi.stubGlobal('harnspace', undefined)
 
     await expect(readAppState()).resolves.toEqual({ ok: false, error: { code: 'internal' } })
   })
 
   it('sends a Reveal as an identity and parses its null success', async () => {
     const reveal = vi.fn(async () => ({ ok: true, data: null }))
-    vi.stubGlobal('agentHub', bridgeWith({ system: { reveal } }))
+    vi.stubGlobal('harnspace', bridgeWith({ system: { reveal } }))
     const target = { kind: 'source' as const, agentId: 'claude-code' as const, sourceId: 'skills-native' }
 
     await expect(revealInFinder(target)).resolves.toEqual({ ok: true, data: null })
@@ -108,7 +108,7 @@ describe('the renderer’s bridge client', () => {
   })
 
   it('parses a setting write’s success as null', async () => {
-    vi.stubGlobal('agentHub', bridgeWith({ settings: { set: async () => ({ ok: true, data: 'written' }) } }))
+    vi.stubGlobal('harnspace', bridgeWith({ settings: { set: async () => ({ ok: true, data: 'written' }) } }))
 
     await expect(writeSettings({ theme: 'dark' })).resolves.toEqual({
       ok: false,
@@ -119,7 +119,7 @@ describe('the renderer’s bridge client', () => {
   it('starts and cancels a scan through their channels', async () => {
     const start = vi.fn(async () => ({ ok: true, data: null }))
     const cancel = vi.fn(async () => ({ ok: true, data: null }))
-    vi.stubGlobal('agentHub', bridgeWith({ scan: { start, cancel } }))
+    vi.stubGlobal('harnspace', bridgeWith({ scan: { start, cancel } }))
 
     await expect(startScan()).resolves.toEqual({ ok: true, data: null })
     await expect(cancelScan()).resolves.toEqual({ ok: true, data: null })
@@ -131,7 +131,7 @@ describe('the renderer’s bridge client', () => {
     const listener = vi.fn()
     const unsubscribe = vi.fn()
     const onScanProgress = vi.fn(() => unsubscribe)
-    vi.stubGlobal('agentHub', bridgeWith({ onScanProgress }))
+    vi.stubGlobal('harnspace', bridgeWith({ onScanProgress }))
 
     expect(subscribeToScanProgress(listener)).toBe(unsubscribe)
     expect(onScanProgress).toHaveBeenCalledWith(listener)

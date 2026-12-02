@@ -46,8 +46,8 @@ if (homeRoot !== null && !isAbsolute(homeRoot)) {
 }
 const outFile = resolve(args.get('out') ?? join('test-results', 'sweep', `${part}.json`))
 
-const appBundle = join('dist', `mac${process.arch === 'arm64' ? '-arm64' : ''}`, 'Agent Hub.app')
-const executablePath = resolve(join(appBundle, 'Contents', 'MacOS', 'Agent Hub'))
+const appBundle = join('dist', `mac${process.arch === 'arm64' ? '-arm64' : ''}`, 'Harnspace.app')
+const executablePath = resolve(join(appBundle, 'Contents', 'MacOS', 'Harnspace'))
 if (!existsSync(executablePath)) {
   console.error(`No packaged app at ${executablePath}. Run \`pnpm build:dir\` first.`)
   process.exit(1)
@@ -62,15 +62,15 @@ const report = {
 
 const log = (...values) => console.log(...values)
 
-const freshDataDir = (label) => mkdtempSync(join(tmpdir(), `agent-hub-sweep-${label}-`))
+const freshDataDir = (label) => mkdtempSync(join(tmpdir(), `harnspace-sweep-${label}-`))
 
 const launch = async (options) =>
   electron.launch({
     executablePath,
     env: {
       ...process.env,
-      AGENT_HUB_DATA_DIR: options.dataDir,
-      ...(options.home === undefined ? {} : { AGENT_HUB_HOME: options.home }),
+      HARNSPACE_DATA_DIR: options.dataDir,
+      ...(options.home === undefined ? {} : { HARNSPACE_HOME: options.home }),
     },
   })
 
@@ -100,7 +100,7 @@ const completeSetupBySkip = async (page) => {
 
 const readAppState = (page) =>
   page.evaluate(async () => {
-    const api = globalThis.agentHub
+    const api = globalThis.harnspace
     return api.app.state()
   })
 
@@ -220,7 +220,7 @@ const removeIndexFile = (dataDir) => {
 }
 
 const buildSyntheticHome = (label, skillCount) => {
-  const home = mkdtempSync(join(tmpdir(), `agent-hub-sweep-${label}-home-`))
+  const home = mkdtempSync(join(tmpdir(), `harnspace-sweep-${label}-home-`))
   mkdirSync(join(home, '.codex'), { recursive: true })
   for (let index = 0; index < skillCount; index += 1) {
     const directory = join(home, '.agents', 'skills', `skill-${String(index).padStart(4, '0')}`)
@@ -236,10 +236,10 @@ const buildSyntheticHome = (label, skillCount) => {
   return home
 }
 
-const buildEmptyHome = () => mkdtempSync(join(tmpdir(), 'agent-hub-sweep-empty-home-'))
+const buildEmptyHome = () => mkdtempSync(join(tmpdir(), 'harnspace-sweep-empty-home-'))
 
 const buildBrokenHome = () => {
-  const home = mkdtempSync(join(tmpdir(), 'agent-hub-sweep-broken-home-'))
+  const home = mkdtempSync(join(tmpdir(), 'harnspace-sweep-broken-home-'))
   const directory = join(home, '.claude', 'skills', 'deploy')
   mkdirSync(directory, { recursive: true })
   writeFileSync(join(directory, 'SKILL.md'), '---\nname: deploy\ndescription: A readable skill.\n---\n')
@@ -264,14 +264,14 @@ const buildBrokenHome = () => {
 }
 
 const visit = async (page, route) => {
-  await page.goto(`app://agent-hub${route}`)
+  await page.goto(`app://harnspace${route}`)
   await page.waitForSelector('main')
 }
 
 /** The scan is cancellable: a cancelled pass is discarded, not stored. */
 const measureCancel = async (page) => {
   return page.evaluate(async () => {
-    const api = globalThis.agentHub
+    const api = globalThis.harnspace
     const generation = async () => (await api.app.state()).data?.scan?.generation ?? null
     const attempts = []
     for (let index = 0; index < 3; index += 1) {
@@ -296,7 +296,7 @@ const measureCancel = async (page) => {
  */
 const measureUiBlock = async (page) => {
   return page.evaluate(async () => {
-    const api = globalThis.agentHub
+    const api = globalThis.harnspace
     const gaps = []
     let last = performance.now()
     let stopped = false
@@ -450,7 +450,7 @@ const countFiles = (root) =>
   Number(execFileSync('find', [root, '-type', 'f']).toString().trim().split('\n').filter(Boolean).length)
 
 const appPids = () => {
-  const result = spawnSync('pgrep', ['-f', `${executablePath}|Agent Hub Helper`], { encoding: 'utf8' })
+  const result = spawnSync('pgrep', ['-f', `${executablePath}|Harnspace Helper`], { encoding: 'utf8' })
   return result.stdout
     .split('\n')
     .map((line) => line.trim())

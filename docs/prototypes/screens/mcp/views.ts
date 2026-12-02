@@ -349,7 +349,7 @@ export const STATE_FACTS: Readonly<Record<McpState, McpStateFacts>> = {
     empty: {
       title: 'No agents are selected',
       description:
-        'Agent Hub reads only the agents you select, so no MCP configuration was looked at. Select at least one agent, and the next scan fills this table in.',
+        'Harnspace reads only the agents you select, so no MCP configuration was looked at. Select at least one agent, and the next scan fills this table in.',
       icon: 'agents',
       action: { label: 'Settings → Agents', to: '/settings/agents' },
     },

@@ -58,8 +58,8 @@ were found` are four different facts. Showing `0` without the notice makes absen
   step: it links to the screen that explains that Installation (below).
 - **A launch recovery is a Dashboard notice, not a shell band.** When `AppState.recoveries` is
   non-empty, the Dashboard renders one neutral `Notice` per distinct action: rolled back
-  (`Agent Hub restored the previous state from its backup.`), rolled forward
-  (`Agent Hub finished it; the files were already verified.`) with the same `Verified` badge the
+  (`Harnspace restored the previous state from its backup.`), rolled forward
+  (`Harnspace finished it; the files were already verified.`) with the same `Verified` badge the
   write sheet shows, or unresolved (`Its backup is kept; open Backups to restore it.`). The notice
   is dismissible and session-only; the same launch's later state pushes never bring it back, and a
   clean launch renders nothing.

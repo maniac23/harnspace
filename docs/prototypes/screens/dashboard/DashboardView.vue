@@ -90,7 +90,7 @@
             </div>
             <AttentionList :surface="store.facts.attention" />
             <p v-if="hasDrifted" class="text-small text-ink-muted">
-              Drifted means the files on disk changed after Agent Hub wrote them. A backup from before that change can
+              Drifted means the files on disk changed after Harnspace wrote them. A backup from before that change can
               put the installation back.
               <RouterLink :to="backupHref" class="text-accent-strong hover:underline">
                 Review restorable backups

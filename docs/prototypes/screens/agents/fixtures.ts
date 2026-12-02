@@ -75,10 +75,10 @@ export const readOnlyReason = (agent: AgentFixture, kind: ResourceKind): string 
 
   switch (kind) {
     case 'skill':
-      return `Read-only: Agent Hub has no writer for ${agent.name}’s skills, so it lists them and never changes them.`
+      return `Read-only: Harnspace has no writer for ${agent.name}’s skills, so it lists them and never changes them.`
     case 'plugin':
-      return 'Read-only: Agent Hub has no plugin writer, so it lists these and never installs, removes or enables one.'
+      return 'Read-only: Harnspace has no plugin writer, so it lists these and never installs, removes or enables one.'
     case 'mcp':
-      return 'Read-only: Agent Hub has no MCP writer, so it shows these servers and never edits this configuration.'
+      return 'Read-only: Harnspace has no MCP writer, so it shows these servers and never edits this configuration.'
   }
 }

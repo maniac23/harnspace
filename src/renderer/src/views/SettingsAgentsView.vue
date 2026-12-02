@@ -10,7 +10,7 @@
       </PageHeader>
 
       <Notice v-if="store.hasNoSelectedAgents" data-testid="settings-no-agents">
-        <span class="font-medium">No agents are selected.</span> Agent Hub reads only the agents you select. With none
+        <span class="font-medium">No agents are selected.</span> Harnspace reads only the agents you select. With none
         selected nothing is read. Select at least one agent below to start reading it.
       </Notice>
 
@@ -77,7 +77,7 @@
 
       <Notice v-if="readOnlyAgents.length > 0" tone="neutral" data-testid="settings-read-only">
         <span class="font-medium">Read-only agents.</span> {{ joinNames(readOnlyAgents) }}
-        {{ readOnlyAgents.length === 1 ? 'is' : 'are' }} read-only for skills — Agent Hub has no writer for their
+        {{ readOnlyAgents.length === 1 ? 'is' : 'are' }} read-only for skills — Harnspace has no writer for their
         skills, so it lists them and never changes them. Every agent’s plugins and MCP servers are read-only too.
       </Notice>
     </div>

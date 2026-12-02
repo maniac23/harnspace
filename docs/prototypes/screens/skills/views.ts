@@ -46,7 +46,7 @@ export interface SheetScenario {
   readonly warnings?: readonly WarningCode[]
   /** Remove preview and committed: the whole path list, before the sheet's cap. */
   readonly removePaths?: readonly HomePath[]
-  /** Remove preview: the managed origin, present only when Agent Hub wrote the files. */
+  /** Remove preview: the managed origin, present only when Harnspace wrote the files. */
   readonly origin?: HomePath
   readonly failedStep?: WriteStep
   readonly backupId?: string

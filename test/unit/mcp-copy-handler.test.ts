@@ -43,7 +43,7 @@ const claudeHome = (): FixtureHome => {
 describe('mcp:copyJson', () => {
   it('writes one masked entry, keyed by the name the file used, with a trailing newline', async () => {
     const written: string[] = []
-    const fixture = createCompositionFixture('agent-hub-mcp-copy-', {
+    const fixture = createCompositionFixture('harnspace-mcp-copy-', {
       home: claudeHome(),
       writeClipboard: (text) => written.push(text),
     })
@@ -74,7 +74,7 @@ describe('mcp:copyJson', () => {
 
   it('resolves the identity case-insensitively and refuses one that is not in the index', async () => {
     const writeClipboard = vi.fn()
-    const fixture = createCompositionFixture('agent-hub-mcp-copy-', {
+    const fixture = createCompositionFixture('harnspace-mcp-copy-', {
       home: claudeHome(),
       writeClipboard,
     })
@@ -98,7 +98,7 @@ describe('mcp:copyJson', () => {
 
   it('validates the request strictly, so an unknown key never reaches the clipboard', async () => {
     const writeClipboard = vi.fn()
-    const fixture = createCompositionFixture('agent-hub-mcp-copy-', {
+    const fixture = createCompositionFixture('harnspace-mcp-copy-', {
       home: claudeHome(),
       writeClipboard,
     })

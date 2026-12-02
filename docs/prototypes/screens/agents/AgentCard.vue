@@ -48,7 +48,7 @@
               {{ brokenOf(kind.kind)?.count }} Broken
             </StatusLabel>
             <span class="ml-auto text-caption text-ink-subtle">
-              Agent Hub may:
+              Harnspace may:
               <span class="text-ink">{{ CAPABILITY_LABEL[agent.capabilities[kind.kind]] }}</span>
             </span>
           </div>
@@ -130,7 +130,7 @@ import { CAPABILITY_LABEL, readOnlyReason, type AgentFixture } from './fixtures'
 import { useAgentsPrototypeStore } from './store'
 
 /**
- * One agent, whole: what it is, what Agent Hub may do with each kind, and every
+ * One agent, whole: what it is, what Harnspace may do with each kind, and every
  * source it reads. The card is the unit the screen repeats five times, so the
  * three availability labels sit side by side above it and a read-only kind says
  * why in its own row rather than by disabling anything.

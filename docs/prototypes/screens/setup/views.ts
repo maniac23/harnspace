@@ -72,9 +72,9 @@ export interface SetupStateFacts {
 
 /** The reason each step exists, under the page header. */
 export const STEP_REASONS: Readonly<Record<SetupStep, string>> = {
-  1: 'Read what will be read, before anything is read. This step lists every folder and the one log Agent Hub keeps.',
+  1: 'Read what will be read, before anything is read. This step lists every folder and the one log Harnspace keeps.',
   2: 'Choose which agents are read. A deselected agent is never read and contributes nothing to any count.',
-  3: 'Choose how Agent Hub looks. The choice is recorded with the completion flag and remembered.',
+  3: 'Choose how Harnspace looks. The choice is recorded with the completion flag and remembered.',
   4: 'Read the selected folders once so the Dashboard has real counts. It reads files and writes nothing.',
 }
 

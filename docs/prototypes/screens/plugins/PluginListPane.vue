@@ -20,7 +20,7 @@
           <span>Plugins</span>
         </template>
         <template #description>
-          Plugin bundles from your coding agents. Read-only — Agent Hub never writes one.
+          Plugin bundles from your coding agents. Read-only — Harnspace never writes one.
         </template>
       </PageHeader>
 

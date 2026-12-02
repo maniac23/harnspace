@@ -17,7 +17,7 @@ export type SetupStep = (typeof SETUP_STEPS)[number]
 export const SETUP_STEP_COUNT = SETUP_STEPS.length
 
 export const SETUP_STEP_TITLES: Readonly<Record<SetupStep, string>> = {
-  1: 'What Agent Hub reads',
+  1: 'What Harnspace reads',
   2: 'Agents to scan',
   3: 'Theme',
   4: 'Initial scan',
@@ -30,9 +30,9 @@ export const SETUP_STEP_TITLES: Readonly<Record<SetupStep, string>> = {
  * the first pass that reads them.
  */
 export const STEP_REASONS: Readonly<Record<SetupStep, string>> = {
-  1: 'Nothing has been read yet. This step lists every folder Agent Hub will read, and the one log it keeps; checking whether an agent’s folder exists reads no file.',
+  1: 'Nothing has been read yet. This step lists every folder Harnspace will read, and the one log it keeps; checking whether an agent’s folder exists reads no file.',
   2: 'Choose which agents are read. A deselected agent is never read and contributes nothing to any count.',
-  3: 'Choose how Agent Hub looks. The choice is recorded with the completion flag and remembered.',
+  3: 'Choose how Harnspace looks. The choice is recorded with the completion flag and remembered.',
   4: 'Read the selected folders so the Dashboard has counts. This is the first pass that reads files, and it writes nothing.',
 }
 

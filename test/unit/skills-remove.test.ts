@@ -144,7 +144,7 @@ interface BridgeStub {
   readonly system: { readonly reveal: ReturnType<typeof vi.fn> }
 }
 
-const bridgeNow = (): BridgeStub => (globalThis as unknown as { agentHub: BridgeStub }).agentHub
+const bridgeNow = (): BridgeStub => (globalThis as unknown as { harnspace: BridgeStub }).harnspace
 
 const stubBridge = (): BridgeStub => {
   const bridge: BridgeStub = {
@@ -158,7 +158,7 @@ const stubBridge = (): BridgeStub => {
     },
     system: { reveal: vi.fn(async () => ({ ok: true, data: null })) },
   }
-  vi.stubGlobal('agentHub', bridge)
+  vi.stubGlobal('harnspace', bridge)
   return bridge
 }
 
@@ -241,7 +241,7 @@ describe('removing an Installation', () => {
       '~/.claude/skills/deploy/reference.md',
       '~/.claude/skills/deploy/scripts',
     ])
-    expect(wrapper.get('[data-testid="remove-created-by"]').text()).toContain('Agent Hub, from ~/.origins/deploy')
+    expect(wrapper.get('[data-testid="remove-created-by"]').text()).toContain('Harnspace, from ~/.origins/deploy')
 
     const confirm = wrapper.get('[data-testid="remove-confirm"]')
     const cancel = wrapper.get('[data-testid="remove-cancel"]')
@@ -276,7 +276,7 @@ describe('removing an Installation', () => {
 
     const sentence = wrapper.get('[data-testid="remove-readers"]').text()
     expect(sentence).toContain('Copilot in VS Code, Cursor and OpenCode')
-    expect(sentence).toContain('Agent Hub cannot remove a copy for one agent and keep it for another')
+    expect(sentence).toContain('Harnspace cannot remove a copy for one agent and keep it for another')
     expect(wrapper.get('[data-testid="remove-confirm"]').text()).toBe('Remove anyway')
   })
 
@@ -324,7 +324,7 @@ describe('removing an Installation', () => {
     await openRemove(wrapper)
 
     expect(wrapper.get('[data-testid="remove-created-by"]').text()).toBe(
-      'Created by another tool or a person — not Agent Hub.',
+      'Created by another tool or a person — not Harnspace.',
     )
   })
 

@@ -76,8 +76,8 @@ describe('the home root', () => {
   })
 
   it('takes the data directory override only when it names something', () => {
-    expect(resolveDataDirOverride({ AGENT_HUB_DATA_DIR: '/tmp/agent-hub-data' })).toBe('/tmp/agent-hub-data')
-    expect(resolveDataDirOverride({ AGENT_HUB_DATA_DIR: '' })).toBeUndefined()
+    expect(resolveDataDirOverride({ HARNSPACE_DATA_DIR: '/tmp/harnspace-data' })).toBe('/tmp/harnspace-data')
+    expect(resolveDataDirOverride({ HARNSPACE_DATA_DIR: '' })).toBeUndefined()
     expect(resolveDataDirOverride({})).toBeUndefined()
   })
 

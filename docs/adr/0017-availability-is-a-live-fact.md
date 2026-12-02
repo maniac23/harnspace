@@ -2,7 +2,7 @@
 
 Status: accepted
 
-[`scope.md`](../product/scope.md) promises that Setup discloses every folder Agent Hub will read before it reads one. The app broke that promise: composition ran the launch scan before the first window existed, so Setup's opening step described a pass that had already happened. The audit called the dead end F-05. The same defect made the selection step dishonest: the default was all five agents, while Setup disables the checkbox of an agent whose folder is missing, so an unavailable agent could start selected and could not be deselected.
+[`scope.md`](../product/scope.md) promises that Setup discloses every folder Harnspace will read before it reads one. The app broke that promise: composition ran the launch scan before the first window existed, so Setup's opening step described a pass that had already happened. The audit called the dead end F-05. The same defect made the selection step dishonest: the default was all five agents, while Setup disables the checkbox of an agent whose folder is missing, so an unavailable agent could start selected and could not be deselected.
 
 The two symptoms have one cause: availability was treated as something the scan discovers. It is not. Whether an agent's own directory exists is a fact about the filesystem, and it can be answered without reading a file.
 

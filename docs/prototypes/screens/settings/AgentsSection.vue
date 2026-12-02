@@ -16,7 +16,7 @@
          replacing them, because the selection is what the section is for. -->
     <Notice v-if="store.hasNoAgents" data-testid="settings-no-agents">
       <span class="font-medium text-ink">No agents are selected.</span>
-      Agent Hub reads only the agents you select. With none selected nothing is read. Tick an agent below to start
+      Harnspace reads only the agents you select. With none selected nothing is read. Tick an agent below to start
       reading it.
     </Notice>
 
@@ -63,7 +63,7 @@
 
     <Notice tone="neutral" data-testid="settings-read-only">
       <span class="font-medium text-ink">Read-only agents.</span>
-      Cursor and Copilot are read-only for skills — Agent Hub has no writer for their skills, so it lists them and
+      Cursor and Copilot are read-only for skills — Harnspace has no writer for their skills, so it lists them and
       never changes them. Every agent’s plugins and MCP servers are read-only too.
     </Notice>
   </section>

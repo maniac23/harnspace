@@ -53,7 +53,7 @@ interface Harness {
 const harnessFor = (home: FixtureHome): Harness => {
   const pushes: AppState[] = []
   const pickDirectory = vi.fn(async () => home.home.resolve(DECOY_ORIGIN))
-  const composition = createCompositionFixture('agent-hub-write-copy-', { home, pickDirectory })
+  const composition = createCompositionFixture('harnspace-write-copy-', { home, pickDirectory })
   compositions.push(composition)
   const { invoke, writes } = composition.open((state) => pushes.push(state))
   return { composition, invoke, writes, pushes, pickDirectory }

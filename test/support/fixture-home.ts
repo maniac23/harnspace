@@ -21,7 +21,7 @@ export interface FixtureHome {
 }
 
 export const createFixtureHome = (): FixtureHome => {
-  const root = mkdtempSync(join(tmpdir(), 'agent-hub-home-'))
+  const root = mkdtempSync(join(tmpdir(), 'harnspace-home-'))
   const home = createHomeRoot(root)
 
   return {

@@ -46,7 +46,7 @@ interface Harness extends BridgeHarness {
 
 const harnessFor = (home: FixtureHome): Harness => {
   const { composition, harness } = createBridgeHarness({
-    prefix: 'agent-hub-backups-screen-',
+    prefix: 'harnspace-backups-screen-',
     home,
     pickDirectory: async () => home.home.resolve(SOURCE),
     now: () => new Date('2026-11-23T12:00:00.000Z'),

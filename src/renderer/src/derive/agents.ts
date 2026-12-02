@@ -64,7 +64,7 @@ export interface AgentKindBroken {
 export interface AgentKindGroup {
   readonly kind: ResourceKind
   readonly plural: string
-  /** What Agent Hub may do with this kind for this agent. */
+  /** What Harnspace may do with this kind for this agent. */
   readonly capability: AgentCapability
   /** Non-shadowed Installations of this kind, as the scan counted them. */
   readonly count: number
@@ -167,11 +167,11 @@ export const agentVerificationNote = (verification: AdapterVerification): string
 
 const READ_ONLY_REASONS: Readonly<Record<ResourceKind, (agentName: string) => string>> = {
   skill: (agentName) =>
-    `Read-only: Agent Hub has no write path for ${agentName}’s skills. It lists them and never changes them, so ${agentName} is absent from install targets and its Installation cards have no Remove… option.`,
+    `Read-only: Harnspace has no write path for ${agentName}’s skills. It lists them and never changes them, so ${agentName} is absent from install targets and its Installation cards have no Remove… option.`,
   plugin: () =>
-    'Read-only: Agent Hub has no write path for plugins, so it lists these and never installs, removes or enables one.',
+    'Read-only: Harnspace has no write path for plugins, so it lists these and never installs, removes or enables one.',
   mcp: () =>
-    'Read-only: Agent Hub has no write path for MCP, so it shows these servers and never edits this configuration.',
+    'Read-only: Harnspace has no write path for MCP, so it shows these servers and never edits this configuration.',
 }
 
 /** The sentence a read-only kind says in place, so it never looks disabled. */

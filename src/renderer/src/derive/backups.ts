@@ -93,9 +93,9 @@ export const DELETE_BACKUP_ERROR_COPY: Readonly<Record<IpcErrorCode, string>> = 
   'not-found': 'That backup is already gone. The list updates on the next state push.',
   conflict: 'A scan or a write is running. Wait for it to finish and delete again.',
   'not-permitted': 'This backup cannot be deleted.',
-  'invalid-request': 'Agent Hub could not delete this backup. Try again, and check the log if it keeps failing.',
-  'plan-stale': 'Agent Hub could not delete this backup. Try again.',
-  'untrusted-sender': 'Agent Hub refused the request. Try again from this window.',
-  'contract-violation': 'Agent Hub received an answer it did not understand. Try again.',
+  'invalid-request': 'Harnspace could not delete this backup. Try again, and check the log if it keeps failing.',
+  'plan-stale': 'Harnspace could not delete this backup. Try again.',
+  'untrusted-sender': 'Harnspace refused the request. Try again from this window.',
+  'contract-violation': 'Harnspace received an answer it did not understand. Try again.',
   internal: 'The backup could not be deleted. It is still listed; check its permissions and try again.',
 }

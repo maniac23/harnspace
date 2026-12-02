@@ -124,7 +124,7 @@ export const renderDiagnosticsSnapshot = (input: SnapshotInput): string => {
   const field = (label: string, value: string): string => `${label}: ${value}`
 
   const header = [
-    'Agent Hub diagnostics',
+    'Harnspace diagnostics',
     '=====================',
     '',
     'Header',

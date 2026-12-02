@@ -51,7 +51,7 @@ export const CANONICAL_STATES: readonly StateEntry[] = [
   {
     id: 'write',
     label: '8 · Write — N/A',
-    title: 'Canonical 8 — N/A: nothing on this screen is writable. Capability says what Agent Hub may read, never what it can change here.',
+    title: 'Canonical 8 — N/A: nothing on this screen is writable. Capability says what Harnspace may read, never what it can change here.',
     isNotApplicable: true,
   },
 ]

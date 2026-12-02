@@ -12,7 +12,7 @@ import type { SourceDescriptor } from '../../src/shared/adapters/types'
 const temporary: string[] = []
 
 const fixtureFile = (): string => {
-  const directory = mkdtempSync(join(tmpdir(), 'agent-hub-scrub-'))
+  const directory = mkdtempSync(join(tmpdir(), 'harnspace-scrub-'))
   temporary.push(directory)
   return join(directory, 'main.log')
 }

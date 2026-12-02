@@ -31,7 +31,7 @@ const fixtures: FixtureHome[] = []
 const roots: string[] = []
 
 const backupsRoot = (): string => {
-  const root = mkdtempSync(join(tmpdir(), 'agent-hub-backups-'))
+  const root = mkdtempSync(join(tmpdir(), 'harnspace-backups-'))
   roots.push(root)
   return root
 }
@@ -155,7 +155,7 @@ describe('backup retention', () => {
   })
 
   it('reads a reference only from entries whose rollback may still need it', () => {
-    const composition = createCompositionFixture('agent-hub-retention-')
+    const composition = createCompositionFixture('harnspace-retention-')
     try {
       const { db } = composition.open()
       const at = '2026-11-22T12:00:00.000Z'
@@ -186,7 +186,7 @@ describe('backup retention', () => {
     const root = backupsRoot()
     captureMany(home, root, '.config/opencode/skills/deploy', BACKUP_LIMIT + 2)
 
-    const composition = createCompositionFixture('agent-hub-retention-write-')
+    const composition = createCompositionFixture('harnspace-retention-write-')
     try {
       const { db } = composition.open()
       const pruned = pruneBackupsForWrite({ backupsRoot: root, db, home: home.home, scan: null })
@@ -202,7 +202,7 @@ describe('backup retention', () => {
     home.write('.origins/deploy/SKILL.md', '---\nname: deploy\ndescription: Ship a release.\n---\n')
     home.write('.config/opencode/opencode.json', '{}')
 
-    const composition = createCompositionFixture('agent-hub-retention-service-', { home })
+    const composition = createCompositionFixture('harnspace-retention-service-', { home })
     try {
       const { writes } = composition.open()
       const root = join(dirname(composition.file), 'backups')

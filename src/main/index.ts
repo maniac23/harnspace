@@ -196,8 +196,8 @@ const shouldResetIndex = (fileVersion: number): boolean => {
     buttons: ['Quit', 'Reset the index'],
     defaultId: 0,
     cancelId: 0,
-    message: 'Agent Hub cannot open its index',
-    detail: `The index was written by a newer version of Agent Hub (schema ${fileVersion}). Resetting moves it aside and starts a fresh one. Managed installations become Detected; backups and the moved file are kept.`,
+    message: 'Harnspace cannot open its index',
+    detail: `The index was written by a newer version of Harnspace (schema ${fileVersion}). Resetting moves it aside and starts a fresh one. Managed installations become Detected; backups and the moved file are kept.`,
   })
   return choice === 1
 }
@@ -206,7 +206,7 @@ const showQuarantineNotice = (path: string): void => {
   dialog.showMessageBoxSync({
     type: 'warning',
     buttons: ['OK'],
-    message: 'Agent Hub rebuilt its index',
+    message: 'Harnspace rebuilt its index',
     detail: `The index file could not be read and was moved to:\n${path}\n\nManaged installations are now Detected. Backups are unaffected.`,
   })
 }

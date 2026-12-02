@@ -16,7 +16,7 @@ import { createLogSink, type LogSink } from '../../src/main/diagnostics/log'
 const temporary: string[] = []
 
 const fixtureFile = (): string => {
-  const directory = mkdtempSync(join(tmpdir(), 'agent-hub-log-events-'))
+  const directory = mkdtempSync(join(tmpdir(), 'harnspace-log-events-'))
   temporary.push(directory)
   return join(directory, 'logs', 'main.log')
 }

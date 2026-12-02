@@ -1,6 +1,6 @@
 # Agent adapters
 
-The contract every adapter implements: where one agent keeps each kind of Resource, how those files are read, and on which kinds Agent Hub may act. Five first-party adapters are the only implementations — there is no plugin API and no third-party surface.
+The contract every adapter implements: where one agent keeps each kind of Resource, how those files are read, and on which kinds Harnspace may act. Five first-party adapters are the only implementations — there is no plugin API and no third-party surface.
 
 Vocabulary is in [`GLOSSARY.md`](../../GLOSSARY.md). The paths and formats behind every row of the matrix, with their sources, are in [`docs/research/agent-resource-formats.md`](../research/agent-resource-formats.md); that document is evidence, this one is normative.
 
@@ -19,14 +19,14 @@ Owned elsewhere, and not restated:
 | MCP entry shape, per-agent normalisation, masking, snippet and Copy as JSON                                           | [`mcp.md`](mcp.md)                 |
 | Logging of codec problems                                                                                             | [`diagnostics.md`](diagnostics.md) |
 
-Three consequences follow from decisions already made on the [map](https://github.com/maniac23/agent-hub/issues/1) and are not revisited here: adapters are first-party only; there is exactly one registry; an adapter is a descriptor plus codecs, never a class per agent.
+Three consequences follow from decisions already made on the [map](https://github.com/maniac23/harnspace/issues/1) and are not revisited here: adapters are first-party only; there is exactly one registry; an adapter is a descriptor plus codecs, never a class per agent.
 
 ## Terms
 
 - **Adapter descriptor** — the data half: sources, detection roots, capabilities. Portable, inert, inspected by everyone.
 - **Adapter codec** — the code half: reads a source into Resources. A writable skill is written by the shared write path, not by a codec. Runs only in the main process.
 - **Source** — one location an agent reads one kind from, and whether it is the agent's own or a compatibility location.
-- **Capability** — whether Agent Hub may read, or read and write, one kind for one agent.
+- **Capability** — whether Harnspace may read, or read and write, one kind for one agent.
 - **Writable agent** — an agent whose adapter supports skill install and remove.
 
 ## The descriptor
@@ -149,7 +149,7 @@ Three rules on outcomes:
 - **A source read is complete or absent.** `status: 'absent'` yields no resources and no problems. `status: 'unreadable'` yields a `kind-unavailable` problem and no resources, and must not be confused with an empty source. A read truncated by the scan's caps is still `status: 'read'`, with a `kind-partial` problem ([discovery.md](discovery.md)).
 - **A resource Broken is still a resource.** It appears in `problems` with its path and reason and remains visible in the UI, because a Broken Installation the user cannot see is one they cannot remove.
 
-**Skill identity.** The adapter reports both `id` and `name`. `id` exists because OpenCode derives ids from paths, case-sensitively, and treats frontmatter `name` as a label only (research line 56); it is never persisted and never used as a key. `name` is the identity consumers group by, and grouping rules — duplicate names across sources, precedence between them — belong to #4. The glossary's rule that a skill is normally a directory containing `SKILL.md`, and occasionally a single Markdown file, is by design: **installs always write a directory containing `SKILL.md`**, which every writable agent accepts, so the flat form is something Agent Hub reads, removes and restores but never creates. Removing one uses the same write path on that single file ([write-path.md](write-path.md#remove)).
+**Skill identity.** The adapter reports both `id` and `name`. `id` exists because OpenCode derives ids from paths, case-sensitively, and treats frontmatter `name` as a label only (research line 56); it is never persisted and never used as a key. `name` is the identity consumers group by, and grouping rules — duplicate names across sources, precedence between them — belong to #4. The glossary's rule that a skill is normally a directory containing `SKILL.md`, and occasionally a single Markdown file, is by design: **installs always write a directory containing `SKILL.md`**, which every writable agent accepts, so the flat form is something Harnspace reads, removes and restores but never creates. Removing one uses the same write path on that single file ([write-path.md](write-path.md#remove)).
 
 `files` exists so that a preview can report a file count before a write, so that the detail pane can print a path and a size, and so that removing a flat-file skill deletes a file rather than a directory. It is not a recursive listing of the source.
 
@@ -267,7 +267,7 @@ Every path here was verified 2026-11-10 and must be re-verified at implementatio
 
 ## Tests this contract implies
 
-Unit tests run against a fixture home, with `HOME` overridden (`AGENT_HUB_HOME`; [ADR-0007](../adr/0007-fixture-home-is-agent-hub-home.md)), and assert:
+Unit tests run against a fixture home, with `HOME` overridden (`HARNSPACE_HOME`; [ADR-0007](../adr/0007-fixture-home-is-harnspace-home.md)), and assert:
 
 - every descriptor's `rootPath` and source paths resolve inside the fixture — a test cannot touch a real agent directory;
 - a source with one malformed `SKILL.md` yields a `resource-broken` problem and the other skills in that source, not an exception;

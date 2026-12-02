@@ -16,7 +16,7 @@ const fixtureHome = (): FixtureHome => {
 }
 
 const fixtureOver = (home: FixtureHome, options: { reveal?: (path: string) => void } = {}) => {
-  const fixture = createCompositionFixture('agent-hub-skills-', {
+  const fixture = createCompositionFixture('harnspace-skills-', {
     home,
     reveal: options.reveal,
     now: () => new Date('2026-11-21T10:00:00.000Z'),

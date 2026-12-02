@@ -382,7 +382,7 @@ describe('the rail', () => {
       components: { Sidebar, SidebarBrand, SidebarGroup, SidebarItem },
       template: `
         <Sidebar nav-label="Sections">
-          <template #brand><SidebarBrand name="Agent Hub" /></template>
+          <template #brand><SidebarBrand name="Harnspace" /></template>
           <SidebarGroup label="Inventory">
             <SidebarItem to="/skills"><template #icon><span /></template>Skills</SidebarItem>
           </SidebarGroup>
@@ -456,7 +456,7 @@ describe('the rail', () => {
     await nextTick()
 
     expect(wrapper.get('a').text()).toContain('Skills')
-    expect(wrapper.text()).toContain('Agent Hub')
+    expect(wrapper.text()).toContain('Harnspace')
   })
 
   it('turns the footer action into the rail’s circle while keeping its name', async () => {
@@ -577,9 +577,9 @@ describe('the ported set', () => {
     { component: Select, options: { props: { modelValue: 'system' }, slots: { default: '<option>System</option>' } } },
     {
       component: Sidebar,
-      options: { slots: { brand: '<div>Agent Hub</div>', default: '<div>Row</div>', footer: '<div>Rescan</div>' } },
+      options: { slots: { brand: '<div>Harnspace</div>', default: '<div>Row</div>', footer: '<div>Rescan</div>' } },
     },
-    { component: SidebarBrand, options: { props: { name: 'Agent Hub' }, slots: { default: '<span />' } } },
+    { component: SidebarBrand, options: { props: { name: 'Harnspace' }, slots: { default: '<span />' } } },
     { component: SidebarFooter, options: { props: { status: 'Scanned just now', actionLabel: 'Rescan' } } },
     { component: SidebarGroup, options: { props: { label: 'Inventory' }, slots: { default: '<div>Row</div>' } } },
     {

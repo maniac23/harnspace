@@ -1,7 +1,7 @@
 <template>
   <Sidebar nav-label="Sections" data-testid="app-sidebar">
     <template #brand>
-      <SidebarBrand name="Agent Hub">
+      <SidebarBrand name="Harnspace">
         <Waypoints :size="16" :stroke-width="1.5" aria-hidden="true" />
       </SidebarBrand>
     </template>

@@ -307,7 +307,7 @@ describe('a scan of one agent and one kind', () => {
   it('never lists a write staging directory as a skill', () => {
     const fixture = fixtureHome()
     writeSkill(fixture, 'deploy', skill('deploy', 'Ship a release.'))
-    fixture.write('.claude/skills/.agent-hub-stage-jrn_test/SKILL.md', '---\nname: staged\ndescription: x\n---\n')
+    fixture.write('.claude/skills/.harnspace-stage-jrn_test/SKILL.md', '---\nname: staged\ndescription: x\n---\n')
 
     const result = scanFixture(fixture)
 

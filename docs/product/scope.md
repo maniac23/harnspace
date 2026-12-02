@@ -17,7 +17,7 @@ Discovery is wider than writing: all five agents are read, three accept writes.
 | Copilot in VS Code | read-only                                  | read-only | read-only   |
 
 - Scan scope is the user level only: the app reads nothing outside the home directory, and no project or repository directories are ever scanned.
-- `~/.agents/skills` is Codex's own directory but is also read by Cursor, OpenCode and Copilot as a compatibility directory. After Agent Hub installs there, one directory yields four Installations — Managed for Codex, Detected for Cursor, OpenCode and Copilot — so removing the Managed one deletes files the other three were reading. Which agents a neutral directory counts for is #4's decision; the MVP attributes it to every agent that loads it and says so in write previews.
+- `~/.agents/skills` is Codex's own directory but is also read by Cursor, OpenCode and Copilot as a compatibility directory. After Harnspace installs there, one directory yields four Installations — Managed for Codex, Detected for Cursor, OpenCode and Copilot — so removing the Managed one deletes files the other three were reading. Which agents a neutral directory counts for is #4's decision; the MVP attributes it to every agent that loads it and says so in write previews.
 - OpenCode plugins are JavaScript/TypeScript modules rather than bundles, so its plugin inventory is limited to name and location.
 
 ## Feature set
@@ -26,7 +26,7 @@ Discovery is wider than writing: all five agents are read, three accept writes.
 
 Not a navigation section. Four steps, one minute, always skippable, re-runnable from `Settings → About`.
 
-- **In**: disclosure step listing every folder that will be read, per agent, with full paths—before any of them is read—plus each agent's verification fact (an unverified adapter says what is unproven) and one sentence that a local log is kept at `~/Library/Logs/Agent Hub` and nothing leaves the Mac ([`diagnostics.md`](../architecture/diagnostics.md)); agent selection (all available pre-checked, unavailable agents greyed with their resolved path); theme choice; initial scan with per-agent progress and cancel. Availability on the selection step comes from checking whether each agent's folder exists, which reads no file.
+- **In**: disclosure step listing every folder that will be read, per agent, with full paths—before any of them is read—plus each agent's verification fact (an unverified adapter says what is unproven) and one sentence that a local log is kept at `~/Library/Logs/Harnspace` and nothing leaves the Mac ([`diagnostics.md`](../architecture/diagnostics.md)); agent selection (all available pre-checked, unavailable agents greyed with their resolved path); theme choice; initial scan with per-agent progress and cancel. Availability on the selection step comes from checking whether each agent's folder exists, which reads no file.
 - **Out**: any OS permission dialog or Full Disk Access request; onboarding tours, tooltip sequences, sample data; skipping that produces a different end state than finishing; setup ever deleting the index or backups.
 - Completion is recorded in app metadata. Selection is a persisted scan filter — deselected agents are never read, disappear from all counts, and reappear without a restart when re-enabled in `Settings → Agents`. Re-running Setup preserves a completed install's selection, including an agent whose folder is temporarily missing.
 
@@ -91,7 +91,7 @@ Each workflow names what is true when it starts and what is true when it ends.
 ### 4. Remove a skill
 
 **Start**: an Installation exists, Managed or Detected.
-**Steps**: `Remove` → preview listing every path to be deleted, whether Agent Hub created it, and which other agents also read those paths → backup → explicit confirm → delete → verify absence.
+**Steps**: `Remove` → preview listing every path to be deleted, whether Harnspace created it, and which other agents also read those paths → backup → explicit confirm → delete → verify absence.
 **End**: paths gone, Backup retained in Settings, affected skill shows one fewer Installation. A Detected Installation is removable on the same terms; the Backup is what makes deleting files the app did not create acceptable.
 
 ### 5. Compare MCP servers across agents

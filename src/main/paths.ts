@@ -26,13 +26,13 @@ export interface HomeRoot {
  * app: `test/setup.ts` points `HOME` at a throwaway tree and every test that
  * needs the app's own root must set this, because there is no fallback.
  */
-export const HOME_ROOT_OVERRIDE = 'AGENT_HUB_HOME'
+export const HOME_ROOT_OVERRIDE = 'HARNSPACE_HOME'
 
 /** Vitest sets this in the process it runs tests in. */
 export const TEST_RUN_MARKER = 'VITEST'
 
 /** Test harnesses point the whole app's data at a temporary directory. */
-const DATA_DIR_OVERRIDE = 'AGENT_HUB_DATA_DIR'
+const DATA_DIR_OVERRIDE = 'HARNSPACE_DATA_DIR'
 
 /** The launch's data-directory override, or undefined when the real one is used. */
 export const resolveDataDirOverride = (env: NodeJS.ProcessEnv = process.env): string | undefined => {
@@ -73,7 +73,7 @@ export const createHomeRoot = (root: string): HomeRoot => {
  * coincidence.
  */
 export const devUserDataDir = (home: HomeRoot): string =>
-  join(home.root, 'Library', 'Application Support', 'Agent Hub-dev')
+  join(home.root, 'Library', 'Application Support', 'Harnspace-dev')
 
 /**
  * The home root for a launch. Under test the override is required, because a

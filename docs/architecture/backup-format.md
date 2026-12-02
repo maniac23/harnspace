@@ -5,7 +5,7 @@ The on-disk shape of a Backup: one directory per write, a manifest, and a byte-f
 ## Location
 
 ```
-~/Library/Application Support/Agent Hub/backups/
+~/Library/Application Support/Harnspace/backups/
   <backupId>/            # time-sortable id, e.g. bkp_01JAXK9W3M8RZ5YQ2N4C7T
     manifest.json
     files/
@@ -93,7 +93,7 @@ A flat skill is backed up as the file itself: `layout` is `file`, `files` is a r
 
 Not preserved, and said so rather than implied: timestamps (`mtime`, `atime`), extended attributes including macOS quarantine flags and resource forks, ACLs beyond the mode bits, hardlink identity (copies become independent files), and owner/group beyond what the restoring user already has.
 
-Deferred, not dropped: `scope.md` defers _policy_ on symlinks, executable bits, nested `.git` and large assets inside a skill. That defers what Agent Hub refuses to copy — it does not license a lossy backup.
+Deferred, not dropped: `scope.md` defers _policy_ on symlinks, executable bits, nested `.git` and large assets inside a skill. That defers what Harnspace refuses to copy — it does not license a lossy backup.
 
 ## The tree hash
 

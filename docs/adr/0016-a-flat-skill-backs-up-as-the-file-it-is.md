@@ -2,7 +2,7 @@
 
 Status: accepted
 
-OpenCode accepts a skill as a single `<id>.md` at its skills root, and [`adapters.md`](../architecture/adapters.md) promises Agent Hub reads, removes and restores it. The remove path could already hash and copy a tree, but not this case: every non-directory target was refused as `target-not-directory`, and the backup format assumed `files/` was always a directory. The audit called the dead end F-06.
+OpenCode accepts a skill as a single `<id>.md` at its skills root, and [`adapters.md`](../architecture/adapters.md) promises Harnspace reads, removes and restores it. The remove path could already hash and copy a tree, but not this case: every non-directory target was refused as `target-not-directory`, and the backup format assumed `files/` was always a directory. The audit called the dead end F-06.
 
 The flat form is the same operation on one path, so it needs no second sequence. A regular-file target falls through the existing plan, backup, rename-aside, verification, rollback and restore steps; only the shapes that named a tree had to change:
 
@@ -10,7 +10,7 @@ The flat form is the same operation on one path, so it needs no second sequence.
 - **Format 2.** Adding the marker and letting `files/` be a file changes what an existing path means, so [`backup-format.md`](../architecture/backup-format.md) bumps `formatVersion` to 2. A version-1 manifest has no marker and reads as `tree`; a version-2 manifest without a usable one is unreadable, and a newer version stays `format-unknown`. Old backups keep listing and restoring.
 - **The hash is the file's content hash.** `collectTree` already names a regular-file root at `""`, so the flat entry carries `mode`, `size` and the same `sha256` the tree walk would compute. The tree hash is unchanged: its canonical form already describes a one-entry tree.
 
-The remove sequence is otherwise untouched: back up the file, `rename(target, .agent-hub-stage-<id>)`, verify the target is absent, delete the records naming the path, sweep. A `kill -9` at any journal state leaves either the original file or its absence, never a partial write, because a file rename is atomic like a directory rename. Restore stages the backed-up file and renames it into place; a `before` backup of an absent target restores by deleting the file.
+The remove sequence is otherwise untouched: back up the file, `rename(target, .harnspace-stage-<id>)`, verify the target is absent, delete the records naming the path, sweep. A `kill -9` at any journal state leaves either the original file or its absence, never a partial write, because a file rename is atomic like a directory rename. Restore stages the backed-up file and renames it into place; a `before` backup of an absent target restores by deleting the file.
 
 Installs still always write a directory containing `SKILL.md`, so the flat form is read, removed and restored but never created.
 

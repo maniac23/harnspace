@@ -1,5 +1,5 @@
-appId: dev.agenthub.app
-productName: Agent Hub
+appId: dev.harnspace.app
+productName: Harnspace
 directories:
   output: dist
 

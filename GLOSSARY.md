@@ -1,11 +1,11 @@
-# Agent Hub
+# Harnspace
 
-A macOS desktop app for discovering, configuring, and installing the resources AI coding agents use. The filesystem is the source of truth; Agent Hub observes it and, for a narrow set of operations, edits it.
+A macOS desktop app for discovering, configuring, and installing the resources AI coding agents use. The filesystem is the source of truth; Harnspace observes it and, for a narrow set of operations, edits it.
 
 ## Language
 
 **Agent**:
-A coding agent whose resources Agent Hub can discover and, for some, modify.
+A coding agent whose resources Harnspace can discover and, for some, modify.
 _Avoid_: tool, client, target, integration, provider
 
 **Agent availability**:
@@ -13,11 +13,11 @@ Whether an agent's own directory exists on this Mac: available or not available.
 _Avoid_: detected, present, installed (reserve "Detected" for an installation status)
 
 **Adapter**:
-The per-agent descriptor and codecs that tell Agent Hub where an agent keeps each kind of resource and how to read or write it.
+The per-agent descriptor and codecs that tell Harnspace where an agent keeps each kind of resource and how to read or write it.
 _Avoid_: driver, connector, integration
 
 **Adapter descriptor**:
-The data half of an adapter: where one agent keeps each kind of resource, and which kinds Agent Hub may read or write.
+The data half of an adapter: where one agent keeps each kind of resource, and which kinds Harnspace may read or write.
 _Avoid_: config, manifest, metadata
 
 **Adapter codec**:
@@ -29,7 +29,7 @@ An agent whose adapter supports skill install and remove; the others are read-on
 _Avoid_: supported agent, write-enabled, managed agent
 
 **Capability**:
-Whether Agent Hub may read, or read and write, one kind of resource for one agent.
+Whether Harnspace may read, or read and write, one kind of resource for one agent.
 _Avoid_: permission, feature, support
 
 **Resource**:
@@ -41,7 +41,7 @@ One location an agent reads one kind of resource from, and whether it is the age
 _Avoid_: directory, path, root
 
 **Skill**:
-A named unit of agent instructions described by frontmatter; usually a directory containing a `SKILL.md`, and in OpenCode's case sometimes a single Markdown file. Agent Hub installs only the directory form, and removes and restores either form.
+A named unit of agent instructions described by frontmatter; usually a directory containing a `SKILL.md`, and in OpenCode's case sometimes a single Markdown file. Harnspace installs only the directory form, and removes and restores either form.
 _Avoid_: capability, prompt, command
 
 **Skill rules**:
@@ -53,7 +53,7 @@ A distributable bundle of skills, commands, agents, hooks, and MCP servers, desc
 _Avoid_: package, extension, add-on
 
 **MCP server**:
-An external process or endpoint an agent connects to over the Model Context Protocol. Agent Hub never proves that two agents' entries reach the same server, and persists no identity: an entry's name is a label, not an identity.
+An external process or endpoint an agent connects to over the Model Context Protocol. Harnspace never proves that two agents' entries reach the same server, and persists no identity: an entry's name is a label, not an identity.
 _Avoid_: tool server, integration, connector
 
 **MCP entry**:
@@ -69,7 +69,7 @@ The presence of one resource for one agent, found in a source. Agents that share
 _Avoid_: install, copy, entry, record
 
 **Index**:
-The derived scan result Agent Hub keeps between launches, so the Dashboard has real counts before a rescan finishes. Disposable: clearing the derived row costs rebuild time and nothing else. The SQLite file that holds it is not disposable — it also holds settings and Managed records.
+The derived scan result Harnspace keeps between launches, so the Dashboard has real counts before a rescan finishes. Disposable: clearing the derived row costs rebuild time and nothing else. The SQLite file that holds it is not disposable — it also holds settings and Managed records.
 _Avoid_: cache, store, database
 
 **Origin**:
@@ -109,7 +109,7 @@ The plain-text block Copy diagnostics puts on the clipboard: versions, counts, f
 _Avoid_: diagnostic report, crash report, bug bundle, export
 
 **Managed record**:
-What Agent Hub keeps about an Installation it created: where it came from, when, the backup that made it, and the hash its files had. It is what makes an Installation Managed or Drifted, and what resetting the index preserves.
+What Harnspace keeps about an Installation it created: where it came from, when, the backup that made it, and the hash its files had. It is what makes an Installation Managed or Drifted, and what resetting the index preserves.
 _Avoid_: metadata, entry, tracking row
 
 **Restore**:
@@ -151,10 +151,10 @@ _Avoid_: test dir, sandbox, fake home
 ## Installation statuses
 
 **Managed**:
-An installation Agent Hub created and has not seen modified since.
+An installation Harnspace created and has not seen modified since.
 
 **Detected**:
-An installation present on disk that Agent Hub did not create.
+An installation present on disk that Harnspace did not create.
 
 **Drifted**:
 A managed installation whose files changed on disk after the install.
@@ -182,5 +182,5 @@ _Avoid_: mini sidebar, icon bar, collapsed nav, drawer
 ## Rejected terms
 
 **Library**:
-Not a concept in Agent Hub. There is no hub-owned copy of resources; installs copy from an origin into an agent directory.
+Not a concept in Harnspace. There is no hub-owned copy of resources; installs copy from an origin into an agent directory.
 _Avoid_: canonical store, managed repo, registry

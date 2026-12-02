@@ -14,9 +14,9 @@ import type { Theme } from '../../src/shared/ipc/state'
  * `out/main/index.js`: only `app.isPackaged` takes the `app://` branch, and only
  * a packaged build proves that the handler can read its files out of `app.asar`.
  */
-const appBundle = join('dist', `mac${process.arch === 'arm64' ? '-arm64' : ''}`, 'Agent Hub.app')
-const executablePath = join(appBundle, 'Contents', 'MacOS', 'Agent Hub')
-const ORIGIN = 'app://agent-hub'
+const appBundle = join('dist', `mac${process.arch === 'arm64' ? '-arm64' : ''}`, 'Harnspace.app')
+const executablePath = join(appBundle, 'Contents', 'MacOS', 'Harnspace')
+const ORIGIN = 'app://harnspace'
 const DASHBOARD_URL = `${ORIGIN}/dashboard`
 const SKILLS_URL = `${ORIGIN}/skills`
 const SETTINGS_URL = `${ORIGIN}/settings/general`
@@ -26,12 +26,12 @@ const tokenSizes = tokens.size
 
 let app: ElectronApplication
 let page: Page
-const dataDir = mkdtempSync(join(tmpdir(), 'agent-hub-e2e-'))
+const dataDir = mkdtempSync(join(tmpdir(), 'harnspace-e2e-'))
 // The packaged app must not read the developer's agent directories either.
-const homeRoot = mkdtempSync(join(tmpdir(), 'agent-hub-e2e-home-'))
+const homeRoot = mkdtempSync(join(tmpdir(), 'harnspace-e2e-home-'))
 const launchOptions = {
   executablePath,
-  env: { ...(process.env as Record<string, string>), AGENT_HUB_DATA_DIR: dataDir, AGENT_HUB_HOME: homeRoot },
+  env: { ...(process.env as Record<string, string>), HARNSPACE_DATA_DIR: dataDir, HARNSPACE_HOME: homeRoot },
 }
 
 const launchApp = async (): Promise<void> => {
@@ -42,8 +42,8 @@ const launchApp = async (): Promise<void> => {
 
 const setTheme = (theme: Theme): Promise<unknown> =>
   page.evaluate(async (value) => {
-    const api = (globalThis as unknown as { agentHub: { settings: { set(patch: unknown): Promise<unknown> } } })
-      .agentHub
+    const api = (globalThis as unknown as { harnspace: { settings: { set(patch: unknown): Promise<unknown> } } })
+      .harnspace
     return api.settings.set({ theme: value })
   }, theme)
 
@@ -115,10 +115,10 @@ test.afterAll(async () => {
 
 test('boots Setup on a first run from the app scheme', async () => {
   expect(await app.evaluate(({ app: electronApp }) => electronApp.isPackaged)).toBe(true)
-  expect(page.url().startsWith('app://agent-hub/')).toBe(true)
-  expect(page.url()).toBe('app://agent-hub/setup/1')
+  expect(page.url().startsWith('app://harnspace/')).toBe(true)
+  expect(page.url()).toBe('app://harnspace/setup/1')
   await expect(page.getByTestId('setup')).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'What Agent Hub reads' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'What Harnspace reads' })).toBeVisible()
   await expect(page.getByTestId('setup-agent')).toHaveCount(5)
 
   const claude = page.locator('[data-agent-id="claude-code"]')
@@ -128,7 +128,7 @@ test('boots Setup on a first run from the app scheme', async () => {
   await expect(page.locator('[data-agent-id="copilot-vscode"]').getByTestId('setup-agent-availability')).toHaveText(
     'Not available',
   )
-  await expect(page.getByTestId('setup-log-disclosure')).toContainText('~/Library/Logs/Agent Hub')
+  await expect(page.getByTestId('setup-log-disclosure')).toContainText('~/Library/Logs/Harnspace')
 
   // Disclosure comes first: the availability above is a live directory probe,
   // not a scan result, and no agent has read a file yet.
@@ -335,16 +335,16 @@ test('exposes the bridge and nothing of Electron or Node', async () => {
   const globals = await page.evaluate(() => {
     const scope = globalThis as unknown as Record<string, unknown>
     return {
-      agentHub: typeof scope.agentHub,
+      harnspace: typeof scope.harnspace,
       ipcRenderer: typeof scope.ipcRenderer,
       process: typeof scope.process,
       require: typeof scope.require,
-      isFrozen: Object.isFrozen(scope.agentHub),
+      isFrozen: Object.isFrozen(scope.harnspace),
     }
   })
 
   expect(globals).toEqual({
-    agentHub: 'object',
+    harnspace: 'object',
     ipcRenderer: 'undefined',
     process: 'undefined',
     require: 'undefined',
@@ -402,8 +402,8 @@ test('delivers the policy as a response header on the document that painted', as
 
 test('a setting written through the bridge survives a relaunch', async () => {
   const written = await page.evaluate(async () => {
-    const api = (globalThis as unknown as { agentHub: { settings: { set(patch: unknown): Promise<unknown> } } })
-      .agentHub
+    const api = (globalThis as unknown as { harnspace: { settings: { set(patch: unknown): Promise<unknown> } } })
+      .harnspace
     return api.settings.set({ theme: 'dark' })
   })
   expect(written).toEqual({ ok: true, data: null })
@@ -416,7 +416,7 @@ test('a setting written through the bridge survives a relaunch', async () => {
   expect(await nativeThemeSource()).toBe('dark')
 
   const state = await page.evaluate(async () => {
-    const api = (globalThis as unknown as { agentHub: { app: { state(): Promise<unknown> } } }).agentHub
+    const api = (globalThis as unknown as { harnspace: { app: { state(): Promise<unknown> } } }).harnspace
     return api.app.state()
   })
   expect(state).toMatchObject({ ok: true, data: { settings: { theme: 'dark' } } })
@@ -464,7 +464,7 @@ test('the window layer carries the sidebar tint while the content column stays o
 
 test('the Skills list renders the scan’s rows from the pushed state', async () => {
   await app.evaluate(async ({ BrowserWindow }) => {
-    await BrowserWindow.getAllWindows()[0]?.loadURL('app://agent-hub/skills')
+    await BrowserWindow.getAllWindows()[0]?.loadURL('app://harnspace/skills')
   })
 
   await expect(page.getByTestId('skills-list')).toBeVisible()
@@ -477,7 +477,7 @@ test('the Skills list renders the scan’s rows from the pushed state', async ()
 test('the Skills route selects the detail and the filter leaves it mounted', async () => {
   await page.getByTestId('skill-row').click()
 
-  await expect(page).toHaveURL('app://agent-hub/skills/deploy')
+  await expect(page).toHaveURL('app://harnspace/skills/deploy')
   await expect(page.getByTestId('skill-detail')).toBeVisible()
   await expect(page.getByTestId('skill-detail-name')).toHaveText('deploy')
   await expect(page.getByTestId('skill-installation-count')).toHaveText('1 installation')
@@ -492,7 +492,7 @@ test('the Skills route selects the detail and the filter leaves it mounted', asy
   await expect(page.getByTestId('skill-preview')).toContainText('description: Ship a release.')
 
   await page.getByTestId('skills-filter').fill('no-such-skill')
-  await expect(page).toHaveURL('app://agent-hub/skills/deploy')
+  await expect(page).toHaveURL('app://harnspace/skills/deploy')
   await expect(page.getByTestId('skill-detail')).toBeVisible()
   await expect(page.getByTestId('skills-no-match')).toBeVisible()
   await page.getByTestId('skills-clear-filter').click()
@@ -501,7 +501,7 @@ test('the Skills route selects the detail and the filter leaves it mounted', asy
 
 test('the Agents screen renders every registry agent with paths, counts, availability and Reveal', async () => {
   await app.evaluate(async ({ BrowserWindow }) => {
-    await BrowserWindow.getAllWindows()[0]?.loadURL('app://agent-hub/agents')
+    await BrowserWindow.getAllWindows()[0]?.loadURL('app://harnspace/agents')
   })
 
   await expect(page.getByTestId('agents')).toBeVisible()
@@ -523,7 +523,7 @@ test('the Agents screen renders every registry agent with paths, counts, availab
 
 test('the Plugins screen lists the bundle and opens its detail', async () => {
   await app.evaluate(async ({ BrowserWindow }) => {
-    await BrowserWindow.getAllWindows()[0]?.loadURL('app://agent-hub/plugins')
+    await BrowserWindow.getAllWindows()[0]?.loadURL('app://harnspace/plugins')
   })
 
   await expect(page.getByTestId('plugins')).toBeVisible()
@@ -540,7 +540,7 @@ test('the Plugins screen lists the bundle and opens its detail', async () => {
 
   await row.getByTestId('plugin-row-link').click()
 
-  await expect(page).toHaveURL('app://agent-hub/plugins/claude-code/build-tools/1.2.0')
+  await expect(page).toHaveURL('app://harnspace/plugins/claude-code/build-tools/1.2.0')
   await expect(page.getByTestId('plugin-detail-name')).toHaveText('build-tools')
   await expect(page.getByTestId('plugin-detail-description')).toHaveText('Lint and bundle a release.')
   await expect(page.getByTestId('plugin-detail-path')).toHaveText('~/.claude/plugins/build-tools')
@@ -560,7 +560,7 @@ test('the Plugins screen lists the bundle and opens its detail', async () => {
 
 test('the MCP table and drill-down render masked entries from the pushed state', async () => {
   await app.evaluate(async ({ BrowserWindow }) => {
-    await BrowserWindow.getAllWindows()[0]?.loadURL('app://agent-hub/mcp')
+    await BrowserWindow.getAllWindows()[0]?.loadURL('app://harnspace/mcp')
   })
 
   await expect(page.getByTestId('mcp')).toBeVisible()
@@ -570,7 +570,7 @@ test('the MCP table and drill-down render masked entries from the pushed state',
 
   await page.getByTestId('mcp-name').click()
 
-  await expect(page).toHaveURL('app://agent-hub/mcp/github')
+  await expect(page).toHaveURL('app://harnspace/mcp/github')
   await expect(page.getByTestId('mcp-detail-name')).toHaveText('github')
   await expect(page.getByTestId('mcp-entry')).toHaveCount(1)
   await expect(page.getByTestId('mcp-snippet')).toContainText('"kind": "masked"')
@@ -580,7 +580,7 @@ test('the MCP table and drill-down render masked entries from the pushed state',
 
 test('About runs Setup again without touching the index', async () => {
   await app.evaluate(async ({ BrowserWindow }) => {
-    await BrowserWindow.getAllWindows()[0]?.loadURL('app://agent-hub/settings/about')
+    await BrowserWindow.getAllWindows()[0]?.loadURL('app://harnspace/settings/about')
   })
   const indexBefore = indexFiles()
 
@@ -588,7 +588,7 @@ test('About runs Setup again without touching the index', async () => {
   await expect(page.getByTestId('about-version')).toContainText('Version')
   await page.getByTestId('about-run-setup').click()
 
-  await expect(page).toHaveURL('app://agent-hub/setup/1?restart=1')
+  await expect(page).toHaveURL('app://harnspace/setup/1?restart=1')
   await expect(page.getByTestId('setup')).toBeVisible()
 
   await page.getByTestId('setup-skip').click()
@@ -598,14 +598,14 @@ test('About runs Setup again without touching the index', async () => {
 
 test('About copies diagnostics from main with no secret in the snapshot', async () => {
   await app.evaluate(async ({ BrowserWindow }) => {
-    await BrowserWindow.getAllWindows()[0]?.loadURL('app://agent-hub/settings/about')
+    await BrowserWindow.getAllWindows()[0]?.loadURL('app://harnspace/settings/about')
   })
 
   await page.getByTestId('about-copy-diagnostics').click()
   await expect(page.getByTestId('about-copy-feedback')).toBeVisible()
 
   const snapshot = await app.evaluate(({ clipboard }) => clipboard.readText())
-  expect(snapshot).toContain('Agent Hub diagnostics')
+  expect(snapshot).toContain('Harnspace diagnostics')
   expect(snapshot).toContain('Log tail')
   expect(snapshot).toContain('Session: ses_')
   expect(snapshot).not.toContain('literal-e2e-secret')
@@ -623,7 +623,7 @@ test('a second instance exits without acquiring the lock or touching the index',
 })
 
 test('renders one NotFound screen for a path with no route, and never redirects', async () => {
-  const requested = 'app://agent-hub/no-such-route'
+  const requested = 'app://harnspace/no-such-route'
   await app.evaluate(async ({ BrowserWindow }, url) => {
     await BrowserWindow.getAllWindows()[0]?.loadURL(url)
   }, requested)
@@ -643,8 +643,8 @@ test('loads the script-free error page rather than a blank window for an unresol
     }
   })
 
-  await expect(page.getByRole('heading', { name: 'Agent Hub did not load' })).toBeVisible()
-  await expect(page.locator('a', { hasText: 'Retry' })).toHaveAttribute('href', 'app://agent-hub/')
+  await expect(page.getByRole('heading', { name: 'Harnspace did not load' })).toBeVisible()
+  await expect(page.locator('a', { hasText: 'Retry' })).toHaveAttribute('href', 'app://harnspace/')
   await expect(page.locator('script')).toHaveCount(0)
   await expect(page.locator('code')).toHaveText('404')
 })

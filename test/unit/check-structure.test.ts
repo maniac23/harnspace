@@ -24,7 +24,7 @@ const REPO_ROOT = fileURLToPath(new URL('../..', import.meta.url))
 const roots: string[] = []
 
 const writeTree = (files: Record<string, string>): string => {
-  const root = mkdtempSync(join(tmpdir(), 'agent-hub-structure-'))
+  const root = mkdtempSync(join(tmpdir(), 'harnspace-structure-'))
   roots.push(root)
 
   for (const [path, source] of Object.entries(files)) {

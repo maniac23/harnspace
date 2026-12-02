@@ -8,7 +8,7 @@ import { channelContracts } from '../../src/shared/ipc/channels'
 import { invokeChannels } from '../../src/shared/ipc/names'
 import { AppStateSchema, type AppState } from '../../src/shared/ipc/state'
 
-const trusted: SenderFacts = { isTrusted: true, origin: 'app://agent-hub', senderId: 1 }
+const trusted: SenderFacts = { isTrusted: true, origin: 'app://harnspace', senderId: 1 }
 const untrusted: SenderFacts = { isTrusted: false, origin: 'https://example.com', senderId: 2 }
 
 const fakeLog = (): LogSink => ({
@@ -17,7 +17,7 @@ const fakeLog = (): LogSink => ({
   rendererGone: vi.fn(),
   end: vi.fn(),
   sessionId: 'ses_test',
-  file: '/tmp/agent-hub/main.log',
+  file: '/tmp/harnspace/main.log',
 })
 
 const BOOT_STATE: AppState = {

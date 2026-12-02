@@ -16,12 +16,12 @@ const temporary: string[] = []
 const storeOver = (db: Database, defaultSelection: () => readonly AgentId[]): SettingsStore =>
   createSettingsStore({
     db,
-    log: createLogSink({ file: join(tmpdir(), 'agent-hub-settings-test.log'), sessionId: 'ses_test' }),
+    log: createLogSink({ file: join(tmpdir(), 'harnspace-settings-test.log'), sessionId: 'ses_test' }),
     defaultSelection,
   })
 
 const openDatabase = (): { db: Database; file: string } => {
-  const directory = mkdtempSync(join(tmpdir(), 'agent-hub-settings-'))
+  const directory = mkdtempSync(join(tmpdir(), 'harnspace-settings-'))
   temporary.push(directory)
   const file = join(directory, 'index.sqlite')
   const opened = openIndexDatabase({ file, migrationsFolder })

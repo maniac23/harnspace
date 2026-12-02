@@ -8,7 +8,7 @@ const untrusted: SenderFacts = { isTrusted: false, origin: 'https://example.com'
 
 describe('the settings bridge', () => {
   it('a setting written through the channel survives a relaunch', async () => {
-    const fixture = createCompositionFixture('agent-hub-bridge-')
+    const fixture = createCompositionFixture('harnspace-bridge-')
     const pushes: AppState[] = []
 
     try {
@@ -43,7 +43,7 @@ describe('the settings bridge', () => {
   })
 
   it('rejects a malformed patch without writing a settings row', async () => {
-    const fixture = createCompositionFixture('agent-hub-bridge-')
+    const fixture = createCompositionFixture('harnspace-bridge-')
 
     try {
       const { db, invoke } = fixture.open()
@@ -62,7 +62,7 @@ describe('the settings bridge', () => {
   })
 
   it('refuses an untrusted sender before it touches the database', async () => {
-    const fixture = createCompositionFixture('agent-hub-bridge-')
+    const fixture = createCompositionFixture('harnspace-bridge-')
 
     try {
       const { db, invoke } = fixture.open()
@@ -78,7 +78,7 @@ describe('the settings bridge', () => {
   })
 
   it('answers the boot state call before a setting exists', async () => {
-    const fixture = createCompositionFixture('agent-hub-bridge-')
+    const fixture = createCompositionFixture('harnspace-bridge-')
 
     try {
       const { invoke } = fixture.open()

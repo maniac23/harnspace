@@ -51,7 +51,7 @@ type WritePlan = {
   expectedTargetHash?: string // remove, restore: the tree being replaced or deleted
   backupId?: string // restore: the backup being restored
   // install: where the copy came from; remove: the managed record's Origin,
-  // present only when Agent Hub created the files
+  // present only when Harnspace created the files
   origin?: { kind: 'local-path' | 'git-url'; path: string }
 }
 
@@ -93,7 +93,7 @@ All three operations are the same primitive: **a rename of the target**, plus wh
 3. Free-space estimate for the backup and the staged tree. Insufficient → abort, nothing touched.
 4. Re-check the source hash, then capture the source into a backup with `phase: after` — the state the install creates — carrying the record the install will write. A stale source or a Detected skill in the way aborts; neither is captured.
 5. Journal → `backed-up`.
-6. Create the target's parent directory if it is absent (the plan's `source-parent-absent` warning), then copy the source into `.agent-hub-stage-<id>` beside the target.
+6. Create the target's parent directory if it is absent (the plan's `source-parent-absent` warning), then copy the source into `.harnspace-stage-<id>` beside the target.
 7. Journal → `staged`.
 8. Re-check the source hash. Mismatch → abort and delete the stage directory.
 9. `rename(stage, target)`. This is the commit point; the filesystem refuses to overwrite a non-empty directory.
@@ -103,9 +103,9 @@ All three operations are the same primitive: **a rename of the target**, plus wh
 
 ### Remove
 
-1. Plan: hash the target, collect readers, and mark whether Agent Hub created it by carrying the managed record's `origin` when one names the path.
+1. Plan: hash the target, collect readers, and mark whether Harnspace created it by carrying the managed record's `origin` when one names the path.
 2. Journal → `planned`; free-space check; backup the target; `backed-up`.
-3. `rename(target, .agent-hub-stage-<id>)` — a directory tree or a flat `.md` file is never deleted in place, so its disappearance is one atomic rename.
+3. `rename(target, .harnspace-stage-<id>)` — a directory tree or a flat `.md` file is never deleted in place, so its disappearance is one atomic rename.
 4. Journal → `swapped`. Verify the target is absent.
 5. Delete every managed record that names the deleted path — the path is gone for each agent that shared it — and the baseline.
 6. Journal → `verified` → `committed`; delete the stage path — a directory, or one file for a flat skill.
@@ -146,9 +146,9 @@ One write at a time, globally. A second request is **rejected** with "a write is
 
 ## Staging
 
-Staging is a sibling of the target — `<target parent>/.agent-hub-stage-<id>` — because `rename` is only atomic within a filesystem, and an external or split volume would silently turn the commit into a copy. The path holds a directory for a tree and is itself the staged file for a flat skill. The cost is a temporary entry inside an agent's own directory, so two rules follow:
+Staging is a sibling of the target — `<target parent>/.harnspace-stage-<id>` — because `rename` is only atomic within a filesystem, and an external or split volume would silently turn the commit into a copy. The path holds a directory for a tree and is itself the staged file for a flat skill. The cost is a temporary entry inside an agent's own directory, so two rules follow:
 
-- the scan ignores any path containing `.agent-hub-` — staged paths never appear as Installations;
+- the scan ignores any path containing `.harnspace-` — staged paths never appear as Installations;
 - a backup never includes one, and rollback sweeps leftovers.
 
 ## The journal
@@ -226,7 +226,7 @@ Against a fixture home, no real agent directory reachable:
 - a launch recovery writes one `journal-recovery` per row it settles, and a prune writes one `backup-pruned` per deleted id;
 - a launch exposes one recovery summary per settled journal, renders one notice per distinct action with that action's copy, reports no summary on the next launch, and an unresolved result also adds an attention row naming its kept backup;
 - a hand-edited Managed Installation is Drifted at the next scan, and restoring the install's own backup names the changed file and returns it to Managed;
-- `kill -9` simulated at every journal state leaves either the old tree or the verified new tree, and the next launch reconciles to one of them. The harness names a state in `AGENT_HUB_ABORT_AT`; the write writes a marker and stops itself there, and the test kills it with `SIGKILL`. Nothing in a shipped launch sets the variable.
+- `kill -9` simulated at every journal state leaves either the old tree or the verified new tree, and the next launch reconciles to one of them. The harness names a state in `HARNSPACE_ABORT_AT`; the write writes a marker and stops itself there, and the test kills it with `SIGKILL`. Nothing in a shipped launch sets the variable.
 - a source modified between plan and commit aborts with the target untouched;
 - a source whose `SKILL.md` fails the target agent's rules is a blocking `source-invalid` plan, and no backup, journal entry, stage directory or managed record is created;
 - an install into an absent native skill source warns `source-parent-absent`, creates the directory, and the follow-up scan reports the target as Managed;

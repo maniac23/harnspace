@@ -125,7 +125,7 @@ describe('installing a skill into OpenCode', () => {
     const home = fixtureHome()
     writeSourceSkill(home)
     home.write(`${TARGET}/SKILL.md`, '---\nname: deploy\ndescription: Someone else.\n---\n')
-    const composition = createCompositionFixture('agent-hub-write-install-', { home })
+    const composition = createCompositionFixture('harnspace-write-install-', { home })
     compositions.push(composition)
 
     const { writes } = composition.open()
@@ -167,7 +167,7 @@ describe('installing a skill into OpenCode', () => {
     const home = fixtureHome()
     writeSourceSkill(home)
     home.write('.config/opencode/opencode.json', '{}')
-    const composition = createCompositionFixture('agent-hub-write-install-', {
+    const composition = createCompositionFixture('harnspace-write-install-', {
       home,
       now: () => new Date('2026-11-22T10:00:00.000Z'),
     })
@@ -208,7 +208,7 @@ describe('installing a skill into OpenCode', () => {
     const home = fixtureHome()
     writeSourceSkill(home)
     home.write('.config/opencode/opencode.json', '{}')
-    const composition = createCompositionFixture('agent-hub-write-install-', { home })
+    const composition = createCompositionFixture('harnspace-write-install-', { home })
     compositions.push(composition)
 
     const { db, writes } = composition.open()

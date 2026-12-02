@@ -27,7 +27,7 @@ const fixtureHome = (): FixtureHome => {
 }
 
 const backupsRoot = (): string => {
-  const root = mkdtempSync(join(tmpdir(), 'agent-hub-verify-'))
+  const root = mkdtempSync(join(tmpdir(), 'harnspace-verify-'))
   roots.push(root)
   return root
 }

@@ -42,7 +42,7 @@ interface Harness {
 const harnessFor = (home: FixtureHome, options: { readonly now?: () => Date } = {}): Harness => {
   const pushes: AppState[] = []
   const progress: WriteProgress[] = []
-  const composition = createCompositionFixture('agent-hub-write-preview-', {
+  const composition = createCompositionFixture('harnspace-write-preview-', {
     home,
     pickDirectory: async () => home.home.resolve(SOURCE),
     pushWriteProgress: (entry) => progress.push(entry),
@@ -105,7 +105,7 @@ describe('the install preview', () => {
 
   it('reports a dismissed picker as cancelled rather than as an error', async () => {
     const home = fixtureHome()
-    const composition = createCompositionFixture('agent-hub-write-preview-', {
+    const composition = createCompositionFixture('harnspace-write-preview-', {
       home,
       pickDirectory: async () => null,
     })
@@ -122,7 +122,7 @@ describe('the install preview', () => {
     const home = fixtureHome()
     home.write(`${TARGET}/SKILL.md`, '---\nname: deploy\ndescription: Already here.\n---\n')
     const picker = vi.fn(async () => home.home.resolve(SOURCE))
-    const composition = createCompositionFixture('agent-hub-write-preview-', {
+    const composition = createCompositionFixture('harnspace-write-preview-', {
       home,
       pickDirectory: picker,
     })

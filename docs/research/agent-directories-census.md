@@ -1,6 +1,6 @@
 # Agent directory census
 
-What the five agents actually keep on this Mac on **2026-11-20**, read-only, compared line by line with [`agent-resource-formats.md`](agent-resource-formats.md). This is S4's evidence for [#20](https://github.com/maniac23/agent-hub/issues/20): it settles whether R4 (three writable agents can be exercised against real agents) and R6 (the documented shapes match reality) are true, and it lists every place the documents are wrong.
+What the five agents actually keep on this Mac on **2026-11-20**, read-only, compared line by line with [`agent-resource-formats.md`](agent-resource-formats.md). This is S4's evidence for [#20](https://github.com/maniac23/harnspace/issues/20): it settles whether R4 (three writable agents can be exercised against real agents) and R6 (the documented shapes match reality) are true, and it lists every place the documents are wrong.
 
 The map is not the territory. The research document was written from vendor docs; this is the first time either has been held against a real home directory.
 

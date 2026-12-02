@@ -42,7 +42,7 @@ interface Harness {
 }
 
 const harnessFor = (home: FixtureHome, options: { readonly now?: () => Date } = {}): Harness => {
-  const composition = createCompositionFixture('agent-hub-write-log-', {
+  const composition = createCompositionFixture('harnspace-write-log-', {
     home,
     pickDirectory: async () => home.home.resolve(SOURCE),
     ...(options.now === undefined ? {} : { now: options.now }),
@@ -153,7 +153,7 @@ describe('the write log lines', () => {
 
   it('records one recovery line for an interrupted journal at launch', () => {
     const home = fixtureHome()
-    const composition = createCompositionFixture('agent-hub-write-log-', { home, setupCompleted: false })
+    const composition = createCompositionFixture('harnspace-write-log-', { home, setupCompleted: false })
     compositions.push(composition)
 
     const opened = openIndexDatabase({ file: composition.file, migrationsFolder: join(process.cwd(), 'drizzle') })
@@ -182,7 +182,7 @@ describe('the write log lines', () => {
 
   it('records each backup pruned at launch', () => {
     const home = fixtureHome()
-    const directory = mkdtempSync(join(tmpdir(), 'agent-hub-write-log-data-'))
+    const directory = mkdtempSync(join(tmpdir(), 'harnspace-write-log-data-'))
     directories.push(directory)
     const backupsRoot = join(directory, 'backups')
     const plan: WritePlan = {
@@ -211,7 +211,7 @@ describe('the write log lines', () => {
     }
     const oldest = listBackups(backupsRoot).at(-1)
 
-    const composition = createCompositionFixture('agent-hub-write-log-', { home, dataDir: directory })
+    const composition = createCompositionFixture('harnspace-write-log-', { home, dataDir: directory })
     compositions.push(composition)
     composition.open()
 

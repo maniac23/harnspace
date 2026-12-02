@@ -199,7 +199,7 @@ afterEach(() => {
   for (const wrapper of mounted.splice(0)) wrapper.unmount()
   copyJson.mockClear()
   revealSource.mockClear()
-  delete (globalThis as { agentHub?: unknown }).agentHub
+  delete (globalThis as { harnspace?: unknown }).harnspace
 })
 
 const rowKeys = (wrapper: VueWrapper): (string | undefined)[] =>
@@ -380,7 +380,7 @@ describe('the MCP drill-down', () => {
   })
 
   it('copies one agent’s entry by identity and reports the mask', async () => {
-    ;(globalThis as { agentHub?: unknown }).agentHub = { mcp: { copyJson } }
+    ;(globalThis as { harnspace?: unknown }).harnspace = { mcp: { copyJson } }
     const { wrapper } = await mountMcp(scanOf({}), '/mcp/github')
 
     await wrapper.get('[data-mcp-entry="codex"] [data-testid="mcp-copy"]').trigger('click')
@@ -393,7 +393,7 @@ describe('the MCP drill-down', () => {
 
   it('reports a refused copy inline and never shows the success sentence', async () => {
     copyJson.mockResolvedValueOnce({ ok: false, error: { code: 'not-found' } })
-    ;(globalThis as { agentHub?: unknown }).agentHub = { mcp: { copyJson } }
+    ;(globalThis as { harnspace?: unknown }).harnspace = { mcp: { copyJson } }
     const { wrapper } = await mountMcp(scanOf({}), '/mcp/github')
 
     await wrapper.get('[data-mcp-entry="codex"] [data-testid="mcp-copy"]').trigger('click')
@@ -425,7 +425,7 @@ describe('the MCP drill-down', () => {
   })
 
   it('reveals the source file each panel came from', async () => {
-    ;(globalThis as { agentHub?: unknown }).agentHub = { system: { reveal: revealSource } }
+    ;(globalThis as { harnspace?: unknown }).harnspace = { system: { reveal: revealSource } }
     const { wrapper } = await mountMcp(scanOf({}), '/mcp/github')
 
     await wrapper.get('[data-mcp-entry="claude-code"] [data-testid="mcp-reveal"]').trigger('click')

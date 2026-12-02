@@ -2,7 +2,7 @@ import { statSync } from 'node:fs'
 import { isAbsolute, join, relative, resolve } from 'node:path'
 
 /** The only host the scheme answers on. */
-export const RENDERER_HOST = 'agent-hub'
+export const RENDERER_HOST = 'harnspace'
 
 /** The document every route is served from. */
 export const DOCUMENT_FILE = 'index.html'
@@ -26,7 +26,7 @@ const NOT_FOUND = { kind: 'not-found' } as const
 export interface RendererHost {
   /** The directory the scheme serves: the renderer build's output. */
   readonly outputRoot: string
-  /** The origin the renderer runs under, e.g. `app://agent-hub`. */
+  /** The origin the renderer runs under, e.g. `app://harnspace`. */
   readonly origin: string
 }
 

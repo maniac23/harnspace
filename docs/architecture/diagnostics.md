@@ -1,6 +1,6 @@
 # Diagnostics
 
-What Agent Hub writes down about itself: the one log file, what a line may contain, how a secret stays out of it, what Copy diagnostics puts on the clipboard, and what a crash leaves behind. No telemetry, no crash upload, no OS log.
+What Harnspace writes down about itself: the one log file, what a line may contain, how a secret stays out of it, what Copy diagnostics puts on the clipboard, and what a crash leaves behind. No telemetry, no crash upload, no OS log.
 
 The code obligations live elsewhere: the renderer's duty to report CSP violations and crashes is [`renderer-host.md`](renderer-host.md)'s, the two `diagnostics` channels are [`ipc.md`](ipc.md)'s, quarantined paths and launch failures are [`data.md`](data.md)'s, journal states are [`write-path.md`](write-path.md)'s, and the masking that keeps a literal MCP value out of every model is [`mcp.md`](mcp.md)'s and [ADR-0004](../adr/0004-secrets-never-enter-the-view-model.md)'s. The decision to have no other diagnostic channel is [ADR-0005](../adr/0005-diagnose-from-a-local-log-file.md). Vocabulary is in [`GLOSSARY.md`](../../GLOSSARY.md).
 
@@ -30,12 +30,12 @@ Owned elsewhere, and not restated:
 ## The file
 
 ```
-~/Library/Logs/Agent Hub/main.log
+~/Library/Logs/Harnspace/main.log
 ```
 
 | Build       | Path                                                                                 |
 | ----------- | ------------------------------------------------------------------------------------ |
-| Packaged    | `app.getPath('logs')` → `~/Library/Logs/Agent Hub/main.log`                          |
+| Packaged    | `app.getPath('logs')` → `~/Library/Logs/Harnspace/main.log`                          |
 | Development | `app.setPath('logs', join(userData, 'logs'))` → the dev `userData`'s `logs/main.log` |
 
 - **Both resolve once, early, before `ready`.** `getPath('logs')` is callable there, and the resolved string is cached by the app rather than re-derived per write.
@@ -159,7 +159,7 @@ Two layers, in this order.
 
 - **All three levels are written in a packaged build.** Volume is bounded by rotation, not by filtering: a session produces dozens of lines, and the `info` lines are the ones that make a snapshot readable.
 - **The console mirror is development-only**, for every level, in main only. The renderer never writes a file and never gets a second transport; it reports through `ipc.md`'s channel.
-- **No level setting and no environment override.** `AGENT_HUB_LOG_LEVEL` is not read in a packaged app — a debug switch that survives packaging is the same mistake production ignoring `ELECTRON_RENDERER_URL` already avoids.
+- **No level setting and no environment override.** `HARNSPACE_LOG_LEVEL` is not read in a packaged app — a debug switch that survives packaging is the same mistake production ignoring `ELECTRON_RENDERER_URL` already avoids.
 - **At most 20 `scan-problem` lines per scan**, then one `scan-problems-truncated` with the omitted count. The real count still reaches `scan-complete` and the snapshot, so only the per-problem detail is dropped. Without the cap, one unreadable external tree is thousands of lines and a rotation per scan.
 - **A stored scan that fails its schema is not rendered.** `last_scan.payload` is validated on read; an invalid row is cleared, `state-invalid` names its issue paths (`payload` when it does not parse), and the state reports no scan until the next import. No partial scan and no invented empty result.
 - **Suppression is reported once.** `ipc.md`'s rate limiter (100 reports per kind per window per 10 seconds) writes a single `diagnostic-suppressed {kind, count}` when it next accepts a report for that kind, so a violation storm fills no file. A window starts at that kind's first report and rolls over on the next report after ten seconds; there is no timer.
@@ -197,7 +197,7 @@ Two layers, in this order.
 
 **One action, in `Settings → About`, beside the version.** Copy diagnostics is not a screen, a setting, or a log viewer; `scope.md` records that the app has no diagnostics surface beyond it.
 
-- **The About copy names the packaged path literally** — `~/Library/Logs/Agent Hub/main.log` — and no `logPath` field is added to `AppState`. The snapshot header carries the resolved path instead, which is where an exact path matters.
+- **The About copy names the packaged path literally** — `~/Library/Logs/Harnspace/main.log` — and no `logPath` field is added to `AppState`. The snapshot header carries the resolved path instead, which is where an exact path matters.
 - **The clipboard is the only destination.** The snapshot is never written to a file, never attached, never sent; `diagnostics:copySnapshot` composes and copies, and resolves `internal` if the clipboard write fails.
 - **No Reveal for the log folder.** `RevealTarget` keeps its three kinds; a path the user can read in the snapshot needs no bridge addition.
 

@@ -11,7 +11,7 @@ import { TRUSTED_SENDER, createCompositionFixture, type CompositionFixture } fro
 const fixtures: CompositionFixture[] = []
 
 const fixture = (): CompositionFixture => {
-  const created = createCompositionFixture('agent-hub-baseline-', {
+  const created = createCompositionFixture('harnspace-baseline-', {
     now: () => new Date('2026-11-21T10:00:00.000Z'),
   })
   fixtures.push(created)

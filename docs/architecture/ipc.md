@@ -24,7 +24,7 @@ Owned elsewhere, and not restated:
 
 ## Terms
 
-- **Bridge** — the frozen object preload exposes as `window.agentHub`: the only thing the renderer can do.
+- **Bridge** — the frozen object preload exposes as `window.harnspace`: the only thing the renderer can do.
 - **Channel** — one named operation or event, `domain:verb`. Names never cross the bridge as data.
 - **Wire value** — a value that crosses the bridge, in the restricted shape below.
 - **App state** — the single whole-state value the renderer renders from, ordered by `revision`.
@@ -72,7 +72,7 @@ type Bridge = {
 Five rules:
 
 1. **No generic `invoke`.** A bridge that forwards a channel name from the renderer makes every handler reachable from any injected script by guessing a string, and turns a compile-time contract into a runtime one. The groups here are the whole surface, and a test asserts they equal the channel registry.
-2. **No `ipcRenderer`, no `webFrame`, no `process`.** The renderer gets this object and nothing else. `contextBridge.exposeInMainWorld('agentHub', …)` with every group frozen.
+2. **No `ipcRenderer`, no `webFrame`, no `process`.** The renderer gets this object and nothing else. `contextBridge.exposeInMainWorld('harnspace', …)` with every group frozen.
 3. **Everything is a `Result`.** No function rejects; the one exception is `diagnostics.report`, which is fire-and-forget and returns nothing.
 4. **Subscriptions are registered once**, at preload module scope, and return an unsubscribe. A listener per call would leak one IPC listener per component mount.
 5. **The preload holds no logic beyond its shape.** It wraps, forwards and fans out, and builds its groups by walking the invoke list; it does not validate, derive a payload, cache or retry.

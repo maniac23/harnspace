@@ -594,8 +594,8 @@ export const rollbackFromBackup = (options: {
   }
 
   const parent = dirname(options.targetPath)
-  const stage = join(parent, `.agent-hub-${RESTORE_STAGE}-${options.id}`)
-  const replaced = join(parent, `.agent-hub-${REPLACED_STAGE}-${options.id}`)
+  const stage = join(parent, `.harnspace-${RESTORE_STAGE}-${options.id}`)
+  const replaced = join(parent, `.harnspace-${REPLACED_STAGE}-${options.id}`)
 
   removeTree(stage)
   copyTree(backupFilesPath(options.backupsRoot, options.id), stage)

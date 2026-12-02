@@ -281,7 +281,7 @@ export interface RemovePlanOptions {
   readonly otherReaders: readonly WriteReader[]
   /**
    * The managed record's Origin when the path has one. A Detected Installation
-   * has none, which is what lets the sheet say Agent Hub did not create it.
+   * has none, which is what lets the sheet say Harnspace did not create it.
    */
   readonly origin?: PlanOrigin
 }

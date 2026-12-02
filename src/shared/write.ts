@@ -214,7 +214,7 @@ export const WritePlanSchema = z
     backupId: z.string().min(1).optional(),
     /**
      * Install: where the copy came from. Remove: the managed record's Origin,
-     * present only when Agent Hub created the files.
+     * present only when Harnspace created the files.
      */
     origin: PlanOriginSchema.optional(),
     restore: RestoreDetailSchema.optional(),

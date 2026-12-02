@@ -106,7 +106,7 @@ const mountDashboard = async (state: AppState): Promise<Mounted> => {
 
 beforeEach(() => {
   calls.reveal.mockReset().mockResolvedValue({ ok: true, data: null })
-  vi.stubGlobal('agentHub', { system: { reveal: calls.reveal } })
+  vi.stubGlobal('harnspace', { system: { reveal: calls.reveal } })
 })
 
 afterEach(() => {
@@ -388,8 +388,8 @@ describe('the Dashboard', () => {
     expect(notices.map((notice) => notice.attributes('data-action'))).toEqual(['unresolved', 'failed', 'committed'])
     expect(notices.map((notice) => notice.text().replace(/\s+/g, ' ').trim())).toEqual([
       'An interrupted write could not be rolled back. Its backup is kept; open Backups to restore it. Open Backups',
-      'An interrupted write was found. Agent Hub restored the previous state from its backup.',
-      'An interrupted write was found. Agent Hub finished it; the files were already verified. Verified',
+      'An interrupted write was found. Harnspace restored the previous state from its backup.',
+      'An interrupted write was found. Harnspace finished it; the files were already verified. Verified',
     ])
     expect(notices[2]?.find('[data-testid="dashboard-recovery-verified"]').exists()).toBe(true)
     expect(notices[0]?.find('[data-testid="dashboard-recovery-verified"]').exists()).toBe(false)

@@ -318,7 +318,7 @@ describe('the install flow', () => {
     expect(wrapper.find('[data-testid="install-confirm"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="install-cancel"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="install-contents"]').exists()).toBe(false)
-    expect(wrapper.get('[data-testid="write-sheet"]').text()).toContain('Agent Hub never overwrites a skill.')
+    expect(wrapper.get('[data-testid="write-sheet"]').text()).toContain('Harnspace never overwrites a skill.')
 
     await wrapper.get('[data-testid="install-reveal"]').trigger('click')
     await flushPromises()

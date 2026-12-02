@@ -6,8 +6,8 @@ import type { RecoveryAction, RecoverySummary } from '../../../shared/journal'
  * names a path or a journal step they cannot act on.
  */
 export const RECOVERY_NOTICE_COPY: Readonly<Record<RecoveryAction, string>> = {
-  failed: 'An interrupted write was found. Agent Hub restored the previous state from its backup.',
-  committed: 'An interrupted write was found. Agent Hub finished it; the files were already verified.',
+  failed: 'An interrupted write was found. Harnspace restored the previous state from its backup.',
+  committed: 'An interrupted write was found. Harnspace finished it; the files were already verified.',
   unresolved: 'An interrupted write could not be rolled back. Its backup is kept; open Backups to restore it.',
 }
 

@@ -2,7 +2,7 @@
 
 Status: accepted
 
-Agent Hub claims to show every skill across five agents, but Cursor, OpenCode and Copilot load skills from other agents' directories as well as their own — `~/.claude/skills` and `~/.agents/skills` among them. A source model listing only native directories would misreport three of the five agents, so every location an agent actually reads is a Source, tagged `native` or `compat`, and an Installation is per agent rather than per directory. See [`docs/architecture/adapters.md`](../architecture/adapters.md).
+Harnspace claims to show every skill across five agents, but Cursor, OpenCode and Copilot load skills from other agents' directories as well as their own — `~/.claude/skills` and `~/.agents/skills` among them. A source model listing only native directories would misreport three of the five agents, so every location an agent actually reads is a Source, tagged `native` or `compat`, and an Installation is per agent rather than per directory. See [`docs/architecture/adapters.md`](../architecture/adapters.md).
 
 ## Considered options
 

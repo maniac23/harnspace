@@ -27,7 +27,7 @@ const seeded = (action: RecoveryAction, operation: WriteOperation = 'install'): 
   home.write('.config/opencode/opencode.json', '{}')
   fixtures.push(home)
 
-  const composition = createCompositionFixture('agent-hub-recovery-surface-', {
+  const composition = createCompositionFixture('harnspace-recovery-surface-', {
     home,
     setupCompleted: false,
   })
@@ -140,7 +140,7 @@ describe('the launch recovery surface', () => {
   )
 
   it('says nothing on a clean launch', async () => {
-    const clean = createCompositionFixture('agent-hub-recovery-surface-', { setupCompleted: false })
+    const clean = createCompositionFixture('harnspace-recovery-surface-', { setupCompleted: false })
     compositions.push(clean)
 
     const opened = clean.open()

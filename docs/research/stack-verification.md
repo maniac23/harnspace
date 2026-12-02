@@ -1,6 +1,6 @@
 # Stack verification
 
-The version matrix and the twelve traps, moved here from [#10](https://github.com/maniac23/agent-hub/issues/10) so it is in the repository rather than in an issue comment. Normative for what the build pins; [`renderer-host.md`](../architecture/renderer-host.md) and [`data.md`](../architecture/data.md) point at it instead of at the issue.
+The version matrix and the twelve traps, moved here from [#10](https://github.com/maniac23/harnspace/issues/10) so it is in the repository rather than in an issue comment. Normative for what the build pins; [`renderer-host.md`](../architecture/renderer-host.md) and [`data.md`](../architecture/data.md) point at it instead of at the issue.
 
 The S1 verdict from #16 — which traps bit, and which are still open — is on that issue. Exact versions installed are `package.json`'s; this table records the line that was verified against them, not a second pin.
 

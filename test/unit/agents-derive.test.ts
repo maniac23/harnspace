@@ -322,7 +322,7 @@ describe('the Agents surface', () => {
 
   it('explains a read-only kind without making it look disabled', () => {
     expect(agentReadOnlyReason('Cursor', 'skill')).toBe(
-      'Read-only: Agent Hub has no write path for Cursor’s skills. It lists them and never changes them, so Cursor is absent from install targets and its Installation cards have no Remove… option.',
+      'Read-only: Harnspace has no write path for Cursor’s skills. It lists them and never changes them, so Cursor is absent from install targets and its Installation cards have no Remove… option.',
     )
     expect(agentReadOnlyReason('Claude Code', 'plugin')).toContain('no write path for plugins')
     expect(agentReadOnlyReason('Claude Code', 'mcp')).toContain('no write path for MCP')

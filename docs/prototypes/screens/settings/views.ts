@@ -200,7 +200,7 @@ export const STATE_FACTS: Readonly<Record<SettingsState, SettingsStateFacts>> = 
   },
   'read-only': {
     ...ORDINARY,
-    description: 'Only the two read-only agents are selected. The section says why Agent Hub cannot write their skills.',
+    description: 'Only the two read-only agents are selected. The section says why Harnspace cannot write their skills.',
     availability: ALL_AVAILABLE,
     selection: ['cursor', 'copilot-vscode'],
   },

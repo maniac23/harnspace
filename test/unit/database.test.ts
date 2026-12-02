@@ -12,7 +12,7 @@ const migrationsFolder = join(process.cwd(), 'drizzle')
 const temporary: string[] = []
 
 const fixtureDirectory = (): string => {
-  const directory = mkdtempSync(join(tmpdir(), 'agent-hub-db-'))
+  const directory = mkdtempSync(join(tmpdir(), 'harnspace-db-'))
   temporary.push(directory)
   return directory
 }

@@ -111,7 +111,7 @@ beforeEach(() => {
   calls.copySnapshot.mockReset().mockResolvedValue({ ok: true, data: null })
   calls.reveal.mockReset().mockResolvedValue({ ok: true, data: null })
 
-  vi.stubGlobal('agentHub', {
+  vi.stubGlobal('harnspace', {
     app: { resetIndex: calls.resetIndex },
     settings: { set: calls.setSettings },
     scan: { start: calls.startScan },

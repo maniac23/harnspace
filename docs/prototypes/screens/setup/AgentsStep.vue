@@ -64,7 +64,7 @@ import { useSetupPrototypeStore } from './store'
 
 /**
  * Selection is a checkbox and a resolved path, never a disabled control with no
- * explanation. An unavailable agent is unchecked and says where Agent Hub
+ * explanation. An unavailable agent is unchecked and says where Harnspace
  * looked; a selected one is read, and clearing them all blocks Continue in the
  * footer with the reason beside the button.
  */

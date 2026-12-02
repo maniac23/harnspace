@@ -15,4 +15,4 @@ const bridge = createBridge({
   },
 })
 
-contextBridge.exposeInMainWorld('agentHub', bridge)
+contextBridge.exposeInMainWorld('harnspace', bridge)

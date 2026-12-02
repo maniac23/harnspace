@@ -32,7 +32,7 @@ const compositionOver = (
   home: FixtureHome,
   options: { turn?: () => Promise<void>; setupCompleted?: boolean; caps?: Caps } = {},
 ) => {
-  const fixture = createCompositionFixture('agent-hub-lifecycle-', {
+  const fixture = createCompositionFixture('harnspace-lifecycle-', {
     home,
     now: () => new Date('2026-11-21T10:00:00.000Z'),
     ...options,

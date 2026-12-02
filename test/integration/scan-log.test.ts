@@ -62,7 +62,7 @@ afterEach(() => {
 describe('the scan log lines', () => {
   it('names a source error, caps the problem detail and reports the omission', () => {
     const home = fixtureHome()
-    const composition = createCompositionFixture('agent-hub-scan-log-', {
+    const composition = createCompositionFixture('harnspace-scan-log-', {
       home,
       caps: { maxEntries: 20, maxFiles: 5_000, maxFileBytes: 1024 * 1024 },
     })

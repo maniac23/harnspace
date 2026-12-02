@@ -128,7 +128,7 @@ describe('the wire app state', () => {
 
     for (const target of targets) expect(RevealTargetSchema.safeParse(target).success).toBe(true)
     expect(RevealTargetSchema.safeParse({ kind: 'path', path: '/etc/passwd' }).success).toBe(false)
-    expect(RevealTargetSchema.safeParse({ kind: 'log', path: '~/Library/Logs/Agent Hub/main.log' }).success).toBe(false)
+    expect(RevealTargetSchema.safeParse({ kind: 'log', path: '~/Library/Logs/Harnspace/main.log' }).success).toBe(false)
   })
 
   it('carries no log path in the state', () => {

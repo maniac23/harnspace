@@ -13,7 +13,7 @@ export const isFinderJunk = (name: string): boolean => FINDER_JUNK.has(name)
  * backup both ignore any name carrying it, so a staged or swept tree can never
  * become an Installation or enter a backup.
  */
-export const WRITE_ARTEFACT = '.agent-hub-'
+export const WRITE_ARTEFACT = '.harnspace-'
 
 export const isWriteArtefact = (name: string): boolean => name.includes(WRITE_ARTEFACT)
 

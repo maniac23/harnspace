@@ -237,7 +237,7 @@
         </template>
         <template #title>No agents are selected</template>
         <template #description>
-          Agent Hub reads only the agents you select, so no MCP configuration was looked at.
+          Harnspace reads only the agents you select, so no MCP configuration was looked at.
         </template>
         <template #action>
           <Button as-child variant="secondary" size="sm">

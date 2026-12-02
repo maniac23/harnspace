@@ -131,7 +131,7 @@ export const STATE_FACTS: Readonly<Record<AgentsState, AgentsStateFacts>> = {
   ordinary: {
     freshness: 'Scanned 2 minutes ago',
     description:
-      'Five agents in registry order. Cursor was selected after the last scan, so it is Not scanned yet. Availability is what the last scan observed; capability is what Agent Hub may read or write.',
+      'Five agents in registry order. Cursor was selected after the last scan, so it is Not scanned yet. Availability is what the last scan observed; capability is what Harnspace may read or write.',
     selection: AGENT_IDS,
     observations: OBSERVED,
   },
@@ -162,7 +162,7 @@ export const STATE_FACTS: Readonly<Record<AgentsState, AgentsStateFacts>> = {
     empty: {
       title: 'None of the selected agents were found',
       description:
-        'Agent Hub looked for all five agents at their usual user-level folders on this Mac. Launch one once, then rescan; the paths below are where it will look.',
+        'Harnspace looked for all five agents at their usual user-level folders on this Mac. Launch one once, then rescan; the paths below are where it will look.',
       folders: AGENT_ROOTS,
       action: RESCAN,
     },
@@ -175,7 +175,7 @@ export const STATE_FACTS: Readonly<Record<AgentsState, AgentsStateFacts>> = {
     empty: {
       title: 'No agents are selected',
       description:
-        'Agent Hub reads only the agents you select. With none selected nothing is read; the cards keep the last scan’s counts and say Not selected.',
+        'Harnspace reads only the agents you select. With none selected nothing is read; the cards keep the last scan’s counts and say Not selected.',
       action: { label: 'Settings → Agents', to: '/settings/agents' },
     },
   },

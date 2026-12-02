@@ -10,7 +10,7 @@ const temporary: string[] = []
 const fixedNow = (): Date => new Date('2026-11-18T09:30:11.482Z')
 
 const fixtureFile = (): string => {
-  const directory = mkdtempSync(join(tmpdir(), 'agent-hub-log-'))
+  const directory = mkdtempSync(join(tmpdir(), 'harnspace-log-'))
   temporary.push(directory)
   return join(directory, 'logs', 'main.log')
 }

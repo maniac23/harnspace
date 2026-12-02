@@ -3,14 +3,14 @@ import { writeFileSync } from 'node:fs'
 import type { FreezeState } from './journal'
 
 /**
- * The kill harness's one door into a write. `AGENT_HUB_ABORT_AT` names a journal
+ * The kill harness's one door into a write. `HARNSPACE_ABORT_AT` names a journal
  * state; reaching it writes a marker and sends `SIGSTOP` to the process so the
  * test can kill it with `SIGKILL` at a point it chose, rather than racing a
  * sleep. Nothing in a shipped launch sets either variable.
  */
 
-export const ABORT_AT_ENV = 'AGENT_HUB_ABORT_AT'
-export const ABORT_MARKER_ENV = 'AGENT_HUB_ABORT_MARKER'
+export const ABORT_AT_ENV = 'HARNSPACE_ABORT_AT'
+export const ABORT_MARKER_ENV = 'HARNSPACE_ABORT_MARKER'
 
 export interface WriteAbortHook {
   freezeAt(state: FreezeState, journalId: string): void

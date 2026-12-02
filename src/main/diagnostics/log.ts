@@ -89,7 +89,7 @@ export const createLogSink = (options: LogSinkOptions): LogSink => {
   const warn = (message: string): void => {
     if (!shouldMirror || hasWarned) return
     hasWarned = true
-    console.warn(`[agent-hub log] ${message}`)
+    console.warn(`[harnspace log] ${message}`)
   }
 
   return {

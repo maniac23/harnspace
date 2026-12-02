@@ -43,7 +43,7 @@ interface StateFacts {
   readonly zeroPanel?: ZeroPanel
 }
 
-const NORMAL_DESCRIPTION = 'Every skill, plugin and MCP entry Agent Hub can see, counted across the agents you selected.'
+const NORMAL_DESCRIPTION = 'Every skill, plugin and MCP entry Harnspace can see, counted across the agents you selected.'
 
 const ACROSS_SELECTED: Readonly<Record<ResourceKind, string>> = {
   skill: `across ${SELECTED} selected agents`,
@@ -118,7 +118,7 @@ export const STATE_FACTS: Readonly<Record<DashboardState, StateFacts>> = {
     zeroPanel: {
       icon: FolderSearch,
       title: 'Nothing found',
-      description: 'No skills, plugins or MCP entries were found. Agent Hub read:',
+      description: 'No skills, plugins or MCP entries were found. Harnspace read:',
       folders: FOLDERS,
       action: { label: 'Rescan' },
     },
@@ -214,7 +214,7 @@ export const STATE_FACTS: Readonly<Record<DashboardState, StateFacts>> = {
     zeroPanel: {
       icon: FolderX,
       title: 'None of the selected agents were found',
-      description: 'Agent Hub looked in these folders and found none of them:',
+      description: 'Harnspace looked in these folders and found none of them:',
       folders: FOLDERS,
       action: { label: 'Rescan' },
     },

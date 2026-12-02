@@ -114,7 +114,7 @@ beforeEach(() => {
   calls.cancelScan.mockReset().mockResolvedValue({ ok: true, data: null })
   calls.reveal.mockReset().mockResolvedValue({ ok: true, data: null })
 
-  vi.stubGlobal('agentHub', {
+  vi.stubGlobal('harnspace', {
     app: { completeSetup: calls.completeSetup },
     settings: { set: calls.setSettings },
     scan: { start: calls.startScan, cancel: calls.cancelScan },
@@ -131,9 +131,9 @@ describe('Setup', () => {
   it('discloses every folder before reading, with the log sentence and no permission prompt', async () => {
     const { wrapper } = await mountSetup()
 
-    expect(wrapper.get('[data-testid="setup-title"]').text()).toBe('What Agent Hub reads')
+    expect(wrapper.get('[data-testid="setup-title"]').text()).toBe('What Harnspace reads')
     expect(wrapper.findAll('[data-testid="setup-agent"]')).toHaveLength(5)
-    expect(wrapper.get('[data-testid="setup-log-disclosure"]').text()).toContain('~/Library/Logs/Agent Hub')
+    expect(wrapper.get('[data-testid="setup-log-disclosure"]').text()).toContain('~/Library/Logs/Harnspace')
     expect(wrapper.get('[data-testid="setup-log-disclosure"]').text()).toContain('nothing leaves this Mac')
 
     const claude = wrapper.get('[data-agent-id="claude-code"]')
@@ -546,6 +546,6 @@ describe('Setup', () => {
     await flushPromises()
 
     expect(router.currentRoute.value.fullPath).toBe('/setup/1')
-    expect(wrapper.get('[data-testid="setup-title"]').text()).toBe('What Agent Hub reads')
+    expect(wrapper.get('[data-testid="setup-title"]').text()).toBe('What Harnspace reads')
   })
 })

@@ -54,7 +54,7 @@ const fixtureHome = (): FixtureHome => {
 }
 
 const compositionOver = (home: FixtureHome): CompositionFixture => {
-  const composition = createCompositionFixture('agent-hub-write-restore-', {
+  const composition = createCompositionFixture('harnspace-write-restore-', {
     home,
     now: () => new Date('2026-11-22T12:00:00.000Z'),
   })
@@ -718,7 +718,7 @@ describe('restoring a backup', () => {
     expect(readJournal(db, journalId)?.state).toBe('failed')
     expect(treeHash(home.home.resolve(TARGET))).toBe(before)
     const parent = dirname(home.home.resolve(TARGET))
-    expect(readdirSync(parent).filter((name) => name.startsWith('.agent-hub-'))).toEqual([])
+    expect(readdirSync(parent).filter((name) => name.startsWith('.harnspace-'))).toEqual([])
     expect(existsSync(home.home.resolve(TARGET))).toBe(true)
   })
 
@@ -727,7 +727,7 @@ describe('restoring a backup', () => {
     writeSourceSkill(home)
     home.write('.config/opencode/opencode.json', '{}')
     const dataDir = join(home.root, 'harness-data')
-    const composition = createCompositionFixture('agent-hub-write-restore-', {
+    const composition = createCompositionFixture('harnspace-write-restore-', {
       home,
       dataDir,
       now: () => new Date('2026-11-22T12:00:00.000Z'),

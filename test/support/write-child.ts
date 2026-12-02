@@ -12,7 +12,7 @@ import { executeRestore } from '../../src/main/write/restore'
  * The kill harness's child process. It is a plain Node entry run through `tsx`
  * so the write path executes outside Vitest and can be stopped by a signal
  * rather than by mocking. One operation per launch, named by the environment.
- * Every path comes from `AGENT_HUB_HOME`, so the child can only touch the
+ * Every path comes from `HARNSPACE_HOME`, so the child can only touch the
  * throwaway tree.
  */
 
@@ -21,11 +21,11 @@ const required = (value: string | undefined, name: string): string => {
   return value
 }
 
-const home = createHomeRoot(required(process.env.AGENT_HUB_HOME, 'AGENT_HUB_HOME'))
-const dataDir = required(process.env.AGENT_HUB_DATA_DIR, 'AGENT_HUB_DATA_DIR')
-const mode = required(process.env.AGENT_HUB_CHILD_MODE, 'AGENT_HUB_CHILD_MODE')
-const resource = required(process.env.AGENT_HUB_RESOURCE, 'AGENT_HUB_RESOURCE')
-const targetPath = home.resolve(required(process.env.AGENT_HUB_TARGET, 'AGENT_HUB_TARGET'))
+const home = createHomeRoot(required(process.env.HARNSPACE_HOME, 'HARNSPACE_HOME'))
+const dataDir = required(process.env.HARNSPACE_DATA_DIR, 'HARNSPACE_DATA_DIR')
+const mode = required(process.env.HARNSPACE_CHILD_MODE, 'HARNSPACE_CHILD_MODE')
+const resource = required(process.env.HARNSPACE_RESOURCE, 'HARNSPACE_RESOURCE')
+const targetPath = home.resolve(required(process.env.HARNSPACE_TARGET, 'HARNSPACE_TARGET'))
 
 const opened = openIndexDatabase({
   file: join(dataDir, 'index.sqlite'),
@@ -45,7 +45,7 @@ try {
     const restore = planRestore({
       home,
       backupsRoot: options.backupsRoot,
-      backupId: required(process.env.AGENT_HUB_BACKUP, 'AGENT_HUB_BACKUP'),
+      backupId: required(process.env.HARNSPACE_BACKUP, 'HARNSPACE_BACKUP'),
       targetStatus: 'absent',
     })
     if (restore.kind !== 'plan') throw new Error(`the fixture backup was unusable: ${restore.conflicts[0]?.code}`)
@@ -67,7 +67,7 @@ try {
       agentId: 'opencode',
       sourceId: 'skills-native',
       resourceName: resource,
-      sourcePath: home.resolve(required(process.env.AGENT_HUB_SOURCE, 'AGENT_HUB_SOURCE')),
+      sourcePath: home.resolve(required(process.env.HARNSPACE_SOURCE, 'HARNSPACE_SOURCE')),
       targetPath,
       targetStatus: 'absent',
     })

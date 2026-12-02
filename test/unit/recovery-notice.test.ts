@@ -17,13 +17,13 @@ describe('the launch recovery notice', () => {
     expect(deriveRecoveryNotices([recovery('failed')])).toEqual([
       {
         action: 'failed',
-        message: 'An interrupted write was found. Agent Hub restored the previous state from its backup.',
+        message: 'An interrupted write was found. Harnspace restored the previous state from its backup.',
       },
     ])
     expect(deriveRecoveryNotices([recovery('committed')])).toEqual([
       {
         action: 'committed',
-        message: 'An interrupted write was found. Agent Hub finished it; the files were already verified.',
+        message: 'An interrupted write was found. Harnspace finished it; the files were already verified.',
       },
     ])
     expect(deriveRecoveryNotices([recovery('unresolved')])).toEqual([

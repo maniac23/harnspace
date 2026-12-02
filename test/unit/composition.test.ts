@@ -7,7 +7,7 @@ import { TRUSTED_SENDER, createCompositionFixture } from '../support/composition
 describe('the app composition', () => {
   it('pushes the patched state once, with a revision above the boot state', async () => {
     const push = vi.fn<(state: AppState) => void>()
-    const fixture = createCompositionFixture('agent-hub-composition-')
+    const fixture = createCompositionFixture('harnspace-composition-')
 
     try {
       const { invoke } = fixture.open(push)
@@ -35,7 +35,7 @@ describe('the app composition', () => {
 
   it('applies the saved theme to native appearance at launch and only when it changes', async () => {
     const applied = vi.fn<(theme: Theme) => void>()
-    const fixture = createCompositionFixture('agent-hub-composition-', { applyThemeSource: applied })
+    const fixture = createCompositionFixture('harnspace-composition-', { applyThemeSource: applied })
 
     try {
       const { invoke } = fixture.open()

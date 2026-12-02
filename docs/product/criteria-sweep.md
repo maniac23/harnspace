@@ -2,13 +2,15 @@
 
 The release gate's numbers (`plan.md`, M6): every `scope.md` acceptance criterion measured on the packaged app against the real home, with the misses turned into issues or, for #67, an amended criterion. Measured 2026-11-23 on a working tree based on `main` at `1811e3a`, with `scripts/sweep.mjs` as the harness.
 
+Build paths and environment names below are shown under the product's current names; the sweep itself ran before the rename.
+
 ## What was measured
 
 |           |                                                                                                                                                                                                                         |
 | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Build     | `pnpm build:dir`; packaged `dist/mac-arm64/Agent Hub.app`, app version `0.0.0`, `isPackaged: true`                                                                                                                      |
-| Home      | the real `/Users/maniac`, no `AGENT_HUB_HOME`                                                                                                                                                                           |
-| App data  | one throwaway `AGENT_HUB_DATA_DIR` per part, so the developer's own index, settings and backups were never opened                                                                                                       |
+| Build     | `pnpm build:dir`; packaged `dist/mac-arm64/Harnspace.app`, app version `0.0.0`, `isPackaged: true`                                                                                                                      |
+| Home      | the real `/Users/maniac`, no `HARNSPACE_HOME`                                                                                                                                                                           |
+| App data  | one throwaway `HARNSPACE_DATA_DIR` per part, so the developer's own index, settings and backups were never opened                                                                                                       |
 | Harness   | `scripts/sweep.mjs` (`pnpm sweep`, or `node scripts/sweep.mjs --part <name>`); JSON reports land in `test-results/sweep/`, which is gitignored; the script exits non-zero on a miss, so a gate run cannot pass silently |
 | Inventory | 5 agents available, 244 installations (61 skills, 17 plugins, 7 MCP entries in 6 named rows), 243 Detected + 1 Broken, 1 problem; the scan read 403 files from 20 sources and shadowed 11 installations                 |
 

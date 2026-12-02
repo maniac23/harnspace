@@ -31,7 +31,7 @@ const fixtureHome = (): FixtureHome => {
 }
 
 const logDirectory = (): string => {
-  const directory = mkdtempSync(join(tmpdir(), 'agent-hub-snapshot-'))
+  const directory = mkdtempSync(join(tmpdir(), 'harnspace-snapshot-'))
   directories.push(directory)
   return directory
 }

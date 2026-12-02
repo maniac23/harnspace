@@ -21,12 +21,12 @@ import { createFixtureHome, type FixtureHome } from '../support/fixture-home'
 
 /**
  * The kill matrix (`write-path.md`, R5). A child process runs one real write
- * with `AGENT_HUB_ABORT_AT` naming a journal state; the abort hook writes a
+ * with `HARNSPACE_ABORT_AT` naming a journal state; the abort hook writes a
  * marker and stops the process, and the test kills it with `SIGKILL`. What is
  * on disk is then asserted twice: once as the kill left it, and once after the
  * launch recovery the app runs before its first scan.
  *
- * Every path is inside a fixture home. The child gets `AGENT_HUB_HOME`, and
+ * Every path is inside a fixture home. The child gets `HARNSPACE_HOME`, and
  * `paths.ts` refuses to fall back to the real home under test.
  */
 
@@ -75,7 +75,7 @@ const writeSourceSkill = (home: FixtureHome): void => {
 
 const createInstallFixture = (): KillFixture & { readonly sourceHash: string } => {
   const home = createFixtureHome()
-  const dataDir = mkdtempSync(join(tmpdir(), 'agent-hub-kill-'))
+  const dataDir = mkdtempSync(join(tmpdir(), 'harnspace-kill-'))
   fixtures.push({ home, dataDir })
 
   writeSourceSkill(home)
@@ -87,7 +87,7 @@ const createInstallFixture = (): KillFixture & { readonly sourceHash: string } =
 
 const createRemoveFixture = (): KillFixture & { readonly targetHash: string } => {
   const home = createFixtureHome()
-  const dataDir = mkdtempSync(join(tmpdir(), 'agent-hub-kill-'))
+  const dataDir = mkdtempSync(join(tmpdir(), 'harnspace-kill-'))
   fixtures.push({ home, dataDir })
   writeSourceSkill(home)
   for (const file of ['SKILL.md', 'reference.md', 'scripts/run.sh']) {
@@ -113,7 +113,7 @@ const createRemoveFixture = (): KillFixture & { readonly targetHash: string } =>
 
 const createFlatRemoveFixture = (): KillFixture & { readonly targetHash: string } => {
   const home = createFixtureHome()
-  const dataDir = mkdtempSync(join(tmpdir(), 'agent-hub-kill-'))
+  const dataDir = mkdtempSync(join(tmpdir(), 'harnspace-kill-'))
   fixtures.push({ home, dataDir })
   home.write(FLAT_TARGET, '---\nname: changelog\ndescription: Keep a changelog.\n---\n\n# changelog\n')
 
@@ -190,15 +190,15 @@ const spawnWrite = (
   const child = spawn(TSX, [CHILD], {
     env: {
       ...process.env,
-      AGENT_HUB_HOME: fixture.home.root,
-      AGENT_HUB_DATA_DIR: fixture.dataDir,
-      AGENT_HUB_CHILD_MODE: mode,
-      AGENT_HUB_SOURCE: SOURCE,
-      AGENT_HUB_TARGET: target,
-      AGENT_HUB_RESOURCE: resource,
-      ...(backup === undefined ? {} : { AGENT_HUB_BACKUP: backup }),
-      AGENT_HUB_ABORT_AT: state,
-      AGENT_HUB_ABORT_MARKER: marker,
+      HARNSPACE_HOME: fixture.home.root,
+      HARNSPACE_DATA_DIR: fixture.dataDir,
+      HARNSPACE_CHILD_MODE: mode,
+      HARNSPACE_SOURCE: SOURCE,
+      HARNSPACE_TARGET: target,
+      HARNSPACE_RESOURCE: resource,
+      ...(backup === undefined ? {} : { HARNSPACE_BACKUP: backup }),
+      HARNSPACE_ABORT_AT: state,
+      HARNSPACE_ABORT_MARKER: marker,
     },
     stdio: ['ignore', 'ignore', 'pipe'],
   })
@@ -237,7 +237,7 @@ const killAndWait = async (child: ChildProcess): Promise<void> => {
 const artifacts = (fixture: KillFixture): string[] => {
   const parent = dirname(fixture.target)
   if (!existsSync(parent)) return []
-  return readdirSync(parent).filter((name) => name.startsWith('.agent-hub-'))
+  return readdirSync(parent).filter((name) => name.startsWith('.harnspace-'))
 }
 
 const backupCount = (dataDir: string): { readonly complete: number; readonly temporary: number } => {
@@ -501,7 +501,7 @@ describe('a write killed at every journal state', () => {
     await waitForMarker(child, marker, stderr)
     await killAndWait(child)
 
-    const composition = createCompositionFixture('agent-hub-kill-launch-', {
+    const composition = createCompositionFixture('harnspace-kill-launch-', {
       home: fixture.home,
       dataDir: fixture.dataDir,
     })
@@ -540,7 +540,7 @@ describe('a write killed at every journal state', () => {
             freezeAt: (state, id) => {
               if (state !== 'staged') return
               journalId = id
-              renameSync(join(dirname(fixture.target), `.agent-hub-stage-${id}`), fixture.target)
+              renameSync(join(dirname(fixture.target), `.harnspace-stage-${id}`), fixture.target)
               throw new Error('crash after rename')
             },
           },
@@ -585,7 +585,7 @@ describe('a write killed at every journal state', () => {
             freezeAt: (state, id) => {
               if (state !== 'backed-up') return
               journalId = id
-              renameSync(fixture.target, join(dirname(fixture.target), `.agent-hub-stage-${id}`))
+              renameSync(fixture.target, join(dirname(fixture.target), `.harnspace-stage-${id}`))
               throw new Error('crash after rename')
             },
           },

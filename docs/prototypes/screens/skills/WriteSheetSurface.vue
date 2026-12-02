@@ -32,10 +32,10 @@
 
         <p v-if="isRemove" class="mt-3 text-small text-ink-muted" data-testid="remove-created-by">
           <template v-if="scenario.origin !== undefined">
-            Created by Agent Hub, from <span class="font-mono text-mono">{{ scenario.origin }}</span
+            Created by Harnspace, from <span class="font-mono text-mono">{{ scenario.origin }}</span
             >.
           </template>
-          <template v-else>Created by another tool or a person — not Agent Hub.</template>
+          <template v-else>Created by another tool or a person — not Harnspace.</template>
         </p>
 
         <p
@@ -338,7 +338,7 @@ const readersSentence = computed(() => {
 const removeReadersSentence = computed(() => {
   const names = readerNames.value
   if (names.length === 0) return ''
-  return `${joinNames(names)} also ${names.length === 1 ? 'reads' : 'read'} this folder. Removing it deletes the files ${names.length === 1 ? 'it loads' : 'they load'} as well, and Agent Hub cannot remove a copy for one agent and keep it for another.`
+  return `${joinNames(names)} also ${names.length === 1 ? 'reads' : 'read'} this folder. Removing it deletes the files ${names.length === 1 ? 'it loads' : 'they load'} as well, and Harnspace cannot remove a copy for one agent and keep it for another.`
 })
 
 const removeConfirmLabel = computed(() => (readerNames.value.length > 0 ? 'Remove anyway' : 'Remove'))

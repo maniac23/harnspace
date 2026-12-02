@@ -23,10 +23,10 @@
             </li>
           </ul>
           <p v-if="hasPreviousCounts" class="text-small text-ink-muted">
-            Agent Hub is reading the selected folders. The counts below are from the last completed scan.
+            Harnspace is reading the selected folders. The counts below are from the last completed scan.
           </p>
           <p v-else class="text-small text-ink-muted">
-            Agent Hub is reading the selected folders. Nothing has been counted yet; each dash becomes a count when
+            Harnspace is reading the selected folders. Nothing has been counted yet; each dash becomes a count when
             the scan finishes.
           </p>
           <ScanCounts :counts="scan.counts" />

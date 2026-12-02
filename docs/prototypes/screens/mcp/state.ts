@@ -47,7 +47,7 @@ export const CANONICAL_STATES: readonly StateEntry[] = [
   {
     id: 'write-failed',
     label: '8 · Write — N/A',
-    title: 'Canonical 8 — N/A: MCP is read-only. Agent Hub never enables, disables or writes an entry.',
+    title: 'Canonical 8 — N/A: MCP is read-only. Harnspace never enables, disables or writes an entry.',
     isNotApplicable: true,
   },
 ]

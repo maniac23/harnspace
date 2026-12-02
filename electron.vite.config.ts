@@ -19,7 +19,7 @@ const NODE_TARGET = 'node24'
  * Enforced after electron-vite's preset, which is what the order buys.
  */
 const absoluteRendererBase = {
-  name: 'agent-hub:absolute-renderer-base',
+  name: 'harnspace:absolute-renderer-base',
   enforce: 'post' as const,
   config: () => ({ base: '/' }),
 }

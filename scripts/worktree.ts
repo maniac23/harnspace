@@ -8,7 +8,7 @@ import { join, resolve } from 'node:path'
  *
  *   pnpm worktree issue/123-thing
  *
- * The checkout lands beside the repo as `agent-hub-<branch>` rather than
+ * The checkout lands beside the repo as `harnspace-<branch>` rather than
  * inside it: vitest, eslint and the structure check walk the tree from here,
  * and a nested checkout would be walked as a second copy of the source.
  */
@@ -29,7 +29,7 @@ const run = (): number => {
     return 1
   }
 
-  const target = resolve(source, '..', `agent-hub-${branch.replaceAll('/', '-')}`)
+  const target = resolve(source, '..', `harnspace-${branch.replaceAll('/', '-')}`)
   if (existsSync(target)) {
     process.stderr.write(`${target} already exists\n`)
     return 1

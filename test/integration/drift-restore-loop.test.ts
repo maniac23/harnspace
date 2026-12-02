@@ -41,7 +41,7 @@ const fixtureHome = (): FixtureHome => {
 
 const harnessFor = (home: FixtureHome): BridgeHarness => {
   const { composition, harness } = createBridgeHarness({
-    prefix: 'agent-hub-drift-restore-',
+    prefix: 'harnspace-drift-restore-',
     home,
     pickDirectory: async () => home.home.resolve(SOURCE),
     now: () => new Date('2026-11-23T12:00:00.000Z'),

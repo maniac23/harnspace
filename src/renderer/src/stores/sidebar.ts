@@ -9,7 +9,7 @@ import { computed, ref, watch } from 'vue'
  * Persistence is local to the renderer: the rail changes no fact on disk and
  * belongs to this window, so it is not app state and not an IPC setting.
  */
-export const SIDEBAR_RAIL_STORAGE_KEY = 'agent-hub.sidebar-collapsed'
+export const SIDEBAR_RAIL_STORAGE_KEY = 'harnspace.sidebar-collapsed'
 
 type SidebarPhase = 'open' | 'collapsing' | 'collapsed' | 'expanding'
 

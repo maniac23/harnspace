@@ -23,7 +23,7 @@ const compositionOver = (
   home: FixtureHome,
   options: Parameters<typeof createCompositionFixture>[1] = {},
 ): CompositionFixture => {
-  const fixture = createCompositionFixture('agent-hub-settings-', { home, ...options })
+  const fixture = createCompositionFixture('harnspace-settings-', { home, ...options })
   fixtures.push(fixture)
   return fixture
 }
@@ -137,7 +137,7 @@ describe('Settings', () => {
 
     expect(clipboard).toHaveLength(1)
     const text = clipboard[0] ?? ''
-    expect(text).toContain('Agent Hub diagnostics')
+    expect(text).toContain('Harnspace diagnostics')
     expect(text).toContain('App version: 1.2.3')
     expect(text).toContain('Electron: 45.3.3')
     expect(text).toContain('Setup completed: yes')
@@ -173,7 +173,7 @@ describe('Settings', () => {
     })
 
     expect(clipboard).toHaveLength(1)
-    expect(clipboard[0]).toContain('Agent Hub diagnostics')
+    expect(clipboard[0]).toContain('Harnspace diagnostics')
     expect(clipboard[0]).not.toContain(secret)
   })
 

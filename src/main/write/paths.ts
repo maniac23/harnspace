@@ -17,7 +17,7 @@ export const resolveStoredPath = (home: HomeRoot, stored: string): string =>
   isAbsolute(stored) ? stored : home.resolve(stored)
 
 /** The sibling a write stages beside its target (`write-path.md`, Staging). */
-export const STAGE_PREFIX = '.agent-hub-stage-'
+export const STAGE_PREFIX = '.harnspace-stage-'
 
 /** Where a restore parks the target it is replacing until verification. */
 const STAGE_REPLACED_SUFFIX = '-replaced'

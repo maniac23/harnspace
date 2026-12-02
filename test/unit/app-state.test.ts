@@ -50,7 +50,7 @@ const thrownBy = (action: () => unknown): unknown => {
 }
 
 const openSource = (): { db: Database; source: ReturnType<typeof createAppStateSource> } => {
-  const directory = mkdtempSync(join(tmpdir(), 'agent-hub-state-'))
+  const directory = mkdtempSync(join(tmpdir(), 'harnspace-state-'))
   temporary.push(directory)
   const file = join(directory, 'index.sqlite')
 

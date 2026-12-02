@@ -51,7 +51,7 @@ export const readManagedRecord = (
   )
 
 /**
- * Whether Agent Hub created the files at a path, whichever pair installed them.
+ * Whether Harnspace created the files at a path, whichever pair installed them.
  * A neutral directory has one tree and several readers; removing it through a
  * compat row must not claim it was made by "another tool" merely because the
  * record lives under the agent that installed it. The pair's own record wins;

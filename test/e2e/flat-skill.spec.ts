@@ -11,13 +11,13 @@ import { _electron as electron, expect, test, type ElectronApplication, type Pag
  * by the integration suite; this proves the packaged scan produces the row.
  */
 
-const appBundle = join('dist', `mac${process.arch === 'arm64' ? '-arm64' : ''}`, 'Agent Hub.app')
-const executablePath = join(appBundle, 'Contents', 'MacOS', 'Agent Hub')
+const appBundle = join('dist', `mac${process.arch === 'arm64' ? '-arm64' : ''}`, 'Harnspace.app')
+const executablePath = join(appBundle, 'Contents', 'MacOS', 'Harnspace')
 
 let app: ElectronApplication
 let page: Page
-const dataDir = mkdtempSync(join(tmpdir(), 'agent-hub-e2e-flat-'))
-const homeRoot = mkdtempSync(join(tmpdir(), 'agent-hub-e2e-flat-home-'))
+const dataDir = mkdtempSync(join(tmpdir(), 'harnspace-e2e-flat-'))
+const homeRoot = mkdtempSync(join(tmpdir(), 'harnspace-e2e-flat-home-'))
 
 test.beforeAll(async () => {
   if (!existsSync(executablePath)) {
@@ -33,7 +33,7 @@ test.beforeAll(async () => {
 
   app = await electron.launch({
     executablePath,
-    env: { ...(process.env as Record<string, string>), AGENT_HUB_DATA_DIR: dataDir, AGENT_HUB_HOME: homeRoot },
+    env: { ...(process.env as Record<string, string>), HARNSPACE_DATA_DIR: dataDir, HARNSPACE_HOME: homeRoot },
   })
   page = await app.firstWindow()
   await page.waitForLoadState('domcontentloaded')
@@ -50,7 +50,7 @@ test.afterAll(async () => {
 test('discovers a flat OpenCode skill and opens its one-file detail', async () => {
   await app.evaluate(async ({ BrowserWindow }, url) => {
     await BrowserWindow.getAllWindows()[0]?.loadURL(url)
-  }, 'app://agent-hub/skills')
+  }, 'app://harnspace/skills')
   await expect(page.getByTestId('skills')).toBeVisible()
 
   const row = page.getByTestId('skill-row').filter({ hasText: 'changelog' })

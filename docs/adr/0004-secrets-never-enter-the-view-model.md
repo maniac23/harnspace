@@ -15,5 +15,5 @@ The read-only MCP view compares five agents' configuration files, and those file
 
 - Changing the masking rule requires a rescan and cannot be undone from the index: the persisted scan result holds masks, not originals. This is the cost that makes the decision hard to reverse, and it is the reason it is an ADR rather than a paragraph.
 - Copy as JSON mirrors the screen, emitting `<hidden>` for a masked value. There is no full-fidelity copy anywhere, and `Reveal in Finder` on the config file is the only route to a real value.
-- Three gaps are accepted and stated in [`mcp.md`](../architecture/mcp.md): a secret passed as a CLI flag in `command`/`args`, a credential embedded in a `url`, and the contents of an `envFile` — which Agent Hub shows as a path and does not read.
+- Three gaps are accepted and stated in [`mcp.md`](../architecture/mcp.md): a secret passed as a CLI flag in `command`/`args`, a credential embedded in a `url`, and the contents of an `envFile` — which Harnspace shows as a path and does not read.
 - The digest is a comparison aid, not a confidentiality proof: a value short enough to guess is a value whose digest confirms the guess. A secret long enough to matter cannot be recovered from four hex characters.

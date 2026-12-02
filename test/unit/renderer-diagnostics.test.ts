@@ -67,7 +67,7 @@ describe('the renderer diagnostic listeners', () => {
     const event = {
       violatedDirective: "script-src 'self'",
       blockedURI: 'https://example.com/x.js',
-      sourceFile: 'app://agent-hub/assets/index.js',
+      sourceFile: 'app://harnspace/assets/index.js',
       lineNumber: 12,
       columnNumber: 4,
       disposition: 'enforce',
@@ -80,7 +80,7 @@ describe('the renderer diagnostic listeners', () => {
       kind: 'csp-violation',
       directive: "script-src 'self'",
       blockedURI: 'https://example.com/x.js',
-      sourceFile: 'app://agent-hub/assets/index.js',
+      sourceFile: 'app://harnspace/assets/index.js',
       line: 12,
       column: 4,
       disposition: 'enforce',

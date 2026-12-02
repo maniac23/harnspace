@@ -47,7 +47,7 @@ interface Harness {
 
 const harnessFor = (home: FixtureHome): Harness => {
   const pushes: AppState[] = []
-  const composition = createCompositionFixture('agent-hub-write-preview-remove-', {
+  const composition = createCompositionFixture('harnspace-write-preview-remove-', {
     home,
     pickDirectory: async () => home.home.resolve(SOURCE),
     now: () => new Date('2026-11-23T12:00:00.000Z'),
@@ -90,7 +90,7 @@ afterEach(() => {
 })
 
 describe('the remove preview', () => {
-  it('names every path and the managed origin of an Installation Agent Hub installed', async () => {
+  it('names every path and the managed origin of an Installation Harnspace installed', async () => {
     const home = fixtureHome()
     const harness = harnessFor(home)
     const install = plannedOf(await previewInstall(harness))
@@ -125,7 +125,7 @@ describe('the remove preview', () => {
     expect(outcome.plan.expectedTargetHash).toBeTypeOf('string')
   })
 
-  it('leaves the created-by fact empty for an Installation Agent Hub did not make', async () => {
+  it('leaves the created-by fact empty for an Installation Harnspace did not make', async () => {
     const home = fixtureHome()
     home.write(`${NEUTRAL}/SKILL.md`, '---\nname: deploy\ndescription: Not ours.\n---\n')
     const harness = harnessFor(home)
@@ -147,7 +147,7 @@ describe('the remove preview', () => {
     expect(outcome.plan.origin).toBeUndefined()
   })
 
-  it('names Agent Hub as the creator when another reader holds the record for a shared path', async () => {
+  it('names Harnspace as the creator when another reader holds the record for a shared path', async () => {
     const home = fixtureHome()
     home.write(`${NEUTRAL}/SKILL.md`, '---\nname: deploy\ndescription: Ship a release.\n---\n')
     const harness = harnessFor(home)
@@ -173,7 +173,7 @@ describe('the remove preview', () => {
     )
 
     // The removal names OpenCode's compat row, whose pair has no record; the
-    // path is still Agent Hub's, so the sheet must not credit another tool.
+    // path is still Harnspace's, so the sheet must not credit another tool.
     expect(outcome.plan.targetStatus).toBe('detected')
     expect(outcome.plan.origin).toEqual({ kind: 'local-path', path: '~/.origins/deploy' })
 

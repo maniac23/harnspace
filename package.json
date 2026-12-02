@@ -1,6 +1,6 @@
 {
-  "name": "agent-hub",
-  "productName": "Agent Hub",
+  "name": "harnspace",
+  "productName": "Harnspace",
   "version": "0.0.0",
   "private": true,
   "description": "Inventory of skills, plugins and MCP servers across the coding agents on one Mac.",

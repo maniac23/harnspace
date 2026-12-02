@@ -524,7 +524,7 @@ const setupShots = async (outputDir, theme) => {
 
   // The shipping PageHeader offers "Show sidebar" whenever the rail is
   // collapsed in local storage. Setup has no rail, so the page must not draw it.
-  await page.evaluate(() => localStorage.setItem('agent-hub.sidebar-collapsed', 'true'))
+  await page.evaluate(() => localStorage.setItem('harnspace.sidebar-collapsed', 'true'))
   await page.reload({ waitUntil: 'networkidle' })
   await page.waitForSelector('[data-state]')
   if ((await page.locator('button[aria-label="Show sidebar"]').count()) > 0) {

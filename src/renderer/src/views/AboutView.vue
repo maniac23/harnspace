@@ -8,7 +8,7 @@
 
       <Card body="list">
         <div class="divide-y divide-border">
-          <FormRow label="Version" hint="Agent Hub" data-testid="about-version">
+          <FormRow label="Version" hint="Harnspace" data-testid="about-version">
             <span class="font-mono text-mono text-ink-muted">{{ store.appVersion ?? 'unknown' }}</span>
           </FormRow>
 
@@ -16,7 +16,7 @@
             <template #hint>
               Copy diagnostics puts the app's versions, this session's state and scan summary, failed writes and the
               last 500 lines of the local log on the clipboard. The log lives at
-              <code class="font-mono text-mono text-ink-subtle">~/Library/Logs/Agent Hub/main.log</code>, is bounded and
+              <code class="font-mono text-mono text-ink-subtle">~/Library/Logs/Harnspace/main.log</code>, is bounded and
               rotated, and nothing leaves this Mac. There is no diagnostics screen and no setting to change any of this.
             </template>
 
@@ -45,7 +45,7 @@
 
           <FormRow
             label="Setup"
-            hint="The first-run disclosure: the folders Agent Hub reads, which agents are scanned, the theme, and one scan. Running it again changes nothing on disk."
+            hint="The first-run disclosure: the folders Harnspace reads, which agents are scanned, the theme, and one scan. Running it again changes nothing on disk."
           >
             <Button as-child variant="secondary" size="lg" data-testid="about-run-setup">
               <RouterLink to="/setup/1?restart=1">Run setup again</RouterLink>

@@ -131,7 +131,7 @@
             </p>
 
             <div class="flex flex-col gap-3">
-              <!-- The capability matrix states, per kind, what Agent Hub may do,
+              <!-- The capability matrix states, per kind, what Harnspace may do,
                    including a kind the adapter does not read. -->
               <dl
                 class="grid grid-cols-3 gap-px overflow-hidden rounded-md border border-border bg-border"
@@ -350,7 +350,7 @@ const description = computed(() => {
     case 'none-available':
       return 'None of the selected agents’ folders were found on this Mac.'
     case 'some':
-      return 'One card per agent in registry order. Availability is the live folder check; capability is what Agent Hub may read or write.'
+      return 'One card per agent in registry order. Availability is the live folder check; capability is what Harnspace may read or write.'
   }
 })
 
@@ -368,7 +368,7 @@ const zeroState = computed<ZeroState | undefined>(() => {
       return {
         title: 'No agents are selected',
         description:
-          'Agent Hub reads only the agents you select, so nothing is read while the cards keep the last scan’s counts and say Not selected.',
+          'Harnspace reads only the agents you select, so nothing is read while the cards keep the last scan’s counts and say Not selected.',
         folders: [],
         action: { label: 'Settings → Agents', to: SHIPPED_ROUTE_PATHS.settingsAgents },
       }
@@ -384,7 +384,7 @@ const zeroState = computed<ZeroState | undefined>(() => {
       return {
         title: 'None of the selected agents were found',
         description:
-          'Agent Hub looked for the selected agents at their usual user-level folders on this Mac, so launch one once and rescan; the paths below are where it will look.',
+          'Harnspace looked for the selected agents at their usual user-level folders on this Mac, so launch one once and rescan; the paths below are where it will look.',
         folders: selectedFolders.value,
         action: { label: 'Rescan' },
       }

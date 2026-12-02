@@ -104,13 +104,13 @@ Everything else goes to `extra` verbatim, one key at a time: `headersHelper` and
 
 **Three deliberate losses, each stated rather than hidden.**
 
-- **OpenCode's argv is split.** `command` is an array holding the executable and its arguments, so `command[0]` becomes `command` and the rest become `args`. The split is what makes the comparison column meaningful, and it loses nothing the file was expressing — Agent Hub never writes the entry back.
+- **OpenCode's argv is split.** `command` is an array holding the executable and its arguments, so `command[0]` becomes `command` and the rest become `args`. The split is what makes the comparison column meaningful, and it loses nothing the file was expressing — Harnspace never writes the entry back.
 - **Codex's `env_http_headers` names variables, not values.** It stays in `extra` under the variable-reference allowance, so the view shows that `Authorization` comes from `MY_TOKEN` rather than pretending `MY_TOKEN` is the header value.
 - **VS Code's file-level `inputs` section is not an entry.** It is not shown; the `${input:…}` reference that points at it stays visible verbatim in whichever value used it.
 
 ## Enablement
 
-A server can be configured and switched off, and three of the five agents keep that fact outside the entry — or outside the file Agent Hub reads. So the field is three-valued, and `unknown` is a real answer rather than a bug:
+A server can be configured and switched off, and three of the five agents keep that fact outside the entry — or outside the file Harnspace reads. So the field is three-valued, and `unknown` is a real answer rather than a bug:
 
 | Agent                      | Where the flag lives                       | Maps to      |
 | -------------------------- | ------------------------------------------ | ------------ |
@@ -139,7 +139,7 @@ The model holds no literal secret. That is a structural rule, not a cosmetic one
 
 - A secret passed as a CLI flag inside `command` or `args` is displayed. Masking the command would defeat the screen.
 - A credential embedded in a `url` — userinfo or a query parameter — is displayed. The rule masks values that live under a key, and a URL's parts have none; parsing URLs per agent, with `unix://` and `pipe://` exceptions, is not worth three lines of the screen.
-- An `envFile` is shown as the path it is. Agent Hub does not read it, so it does not mask what is inside it — and does not pretend to.
+- An `envFile` is shown as the path it is. Harnspace does not read it, so it does not mask what is inside it — and does not pretend to.
 
 **Interpolation is never resolved**, in any field, for any agent. This is a viewing surface; resolving `${VAR}` would mean reading the environment and turning a name into a secret for no reason the screen needs.
 
@@ -191,7 +191,7 @@ A row is a name, not a server: [`scope.md`](../product/scope.md) settles that en
 
 ## Tests this model implies
 
-Against a fixture home, `HOME` overridden (`AGENT_HUB_HOME`; [ADR-0007](../adr/0007-fixture-home-is-agent-hub-home.md)), one config file per agent:
+Against a fixture home, `HOME` overridden (`HARNSPACE_HOME`; [ADR-0007](../adr/0007-fixture-home-is-harnspace-home.md)), one config file per agent:
 
 - each agent's file normalises to the entries and fields in the label table, including `environment`→`env`, `command[0]`→`command`, `http_headers`→`headers` and `envFile`;
 - every unrecognised key survives in `extra`, and no test can produce an entry that lost a key;

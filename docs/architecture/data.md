@@ -22,7 +22,7 @@ Owned elsewhere, and not restated:
 ## The file
 
 ```
-~/Library/Application Support/Agent Hub/index.sqlite
+~/Library/Application Support/Harnspace/index.sqlite
 ```
 
 One file, plus the `-wal` and `-shm` siblings SQLite creates in WAL mode. Every connection sets `journal_mode = WAL`, `foreign_keys = ON` and a `busy_timeout`; `foreign_keys` is on even though this schema declares no relation, so a future one cannot be born unenforced.
@@ -33,7 +33,7 @@ One file, plus the `-wal` and `-shm` siblings SQLite creates in WAL mode. Every 
 
 ## Durable and derived
 
-The rule the whole design hangs on: **the index is disposable, the database is not.** Anything restated as "the database is disposable" is now false and would license losing the one thing Agent Hub cannot rebuild.
+The rule the whole design hangs on: **the index is disposable, the database is not.** Anything restated as "the database is disposable" is now false and would license losing the one thing Harnspace cannot rebuild.
 
 | Table                  | Kind    | Rebuilt by                          | What deleting the file costs                                                    |
 | ---------------------- | ------- | ----------------------------------- | ------------------------------------------------------------------------------- |
@@ -139,7 +139,7 @@ The presence of `manifest.json` is the definition of a complete backup, and `App
 
 `drizzle-kit generate` is the only thing that writes migration SQL. `drizzle-kit push` is never run — not on a developer's machine either, because a schema that exists in one database and not in the migration history is exactly how a packaged app opens a schema it cannot migrate.
 
-**Shipping.** `generate` emits `drizzle/<tag>.sql` plus `drizzle/meta/_journal.json`, and the runtime migrator reads exactly those two things; snapshots are `drizzle-kit`'s own. Vite does not bundle them ([#10](https://github.com/maniac23/agent-hub/issues/10)), so the folder ships through electron-builder's `extraResources` and resolves from `process.resourcesPath` in a packaged app, from the module's own directory in development.
+**Shipping.** `generate` emits `drizzle/<tag>.sql` plus `drizzle/meta/_journal.json`, and the runtime migrator reads exactly those two things; snapshots are `drizzle-kit`'s own. Vite does not bundle them ([#10](https://github.com/maniac23/harnspace/issues/10)), so the folder ships through electron-builder's `extraResources` and resolves from `process.resourcesPath` in a packaged app, from the module's own directory in development.
 
 **The launch sequence**, in main, synchronous, before the window:
 

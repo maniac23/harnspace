@@ -2,7 +2,7 @@
 
 Status: accepted
 
-`createWebHistory()` does not work under `file://`, because `file` is not a standard scheme. The renderer is therefore served from `app://agent-hub`, registered `standard` and `secure` and handled by `protocol.handle` with `index.html` as the fallback for unknown paths, which lets the app keep `createWebHistory()` and its real paths. `file://` was rejected rather than worked around: it gives the renderer read access to every file on the machine — an injected `img` or stylesheet becomes a file read — and Electron cannot deliver a Content-Security-Policy header for it, which would leave the offline policy as a meta tag that no response enforces. The full host contract is in [`docs/architecture/renderer-host.md`](../architecture/renderer-host.md).
+`createWebHistory()` does not work under `file://`, because `file` is not a standard scheme. The renderer is therefore served from `app://harnspace`, registered `standard` and `secure` and handled by `protocol.handle` with `index.html` as the fallback for unknown paths, which lets the app keep `createWebHistory()` and its real paths. `file://` was rejected rather than worked around: it gives the renderer read access to every file on the machine — an injected `img` or stylesheet becomes a file read — and Electron cannot deliver a Content-Security-Policy header for it, which would leave the offline policy as a meta tag that no response enforces. The full host contract is in [`docs/architecture/renderer-host.md`](../architecture/renderer-host.md).
 
 ## Considered options
 
@@ -13,7 +13,7 @@ Status: accepted
 
 ## Consequences
 
-- The renderer has a real origin, `app://agent-hub`, so IPC can be validated by `frame.origin` and navigation can be restricted by origin comparison rather than string prefix.
+- The renderer has a real origin, `app://harnspace`, so IPC can be validated by `frame.origin` and navigation can be restricted by origin comparison rather than string prefix.
 - Production and development have different origins — the Vite dev server keeps HMR — so the allowlist and the policy have exactly two branches, and production ignores `ELECTRON_RENDERER_URL`.
 - The protocol handler is now security-relevant code: it decides what the renderer can read, and it is guarded by an existence check, a directory-escape check, an initiator check and a method allowlist.
 - The Vite build must disable the inline `modulePreload` polyfill and pin `build.target` to Chromium 156, because `script-src 'self'` admits no inline script.

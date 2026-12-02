@@ -1,5 +1,5 @@
 /**
- * The three writes Agent Hub performs, in one dependency-free place. The plan,
+ * The three writes Harnspace performs, in one dependency-free place. The plan,
  * the backup manifest and the renderer's copy all name the same operations; a
  * leaf module is what lets each parse them without importing the others.
  */

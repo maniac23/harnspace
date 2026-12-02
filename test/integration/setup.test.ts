@@ -21,7 +21,7 @@ const settle = async (push: { mock: { calls: unknown[][] } }, predicate: (state:
 }
 
 const fresh = (home: ReturnType<typeof createFixtureHome>) =>
-  createCompositionFixture('agent-hub-setup-', { home, setupCompleted: false })
+  createCompositionFixture('harnspace-setup-', { home, setupCompleted: false })
 
 describe('setup completion', () => {
   it('reads nothing before disclosure, but knows which agents exist', async () => {
@@ -83,7 +83,7 @@ describe('setup completion', () => {
 
   it('keeps the launch scan for an established install and completion does not repeat it', async () => {
     const home = createFixtureHome()
-    const fixture = createCompositionFixture('agent-hub-setup-', { home })
+    const fixture = createCompositionFixture('harnspace-setup-', { home })
     const push = vi.fn<(state: AppState) => void>()
 
     try {
@@ -164,7 +164,7 @@ describe('setup completion', () => {
     })
     const home = createFixtureHome()
     home.write('.claude/skills/deploy/SKILL.md', '---\nname: deploy\ndescription: Ship it.\n---\n')
-    const fixture = createCompositionFixture('agent-hub-setup-', {
+    const fixture = createCompositionFixture('harnspace-setup-', {
       home,
       setupCompleted: false,
       turn: () => held,

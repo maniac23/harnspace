@@ -89,7 +89,7 @@ describe('the renderer store', () => {
   it('reports a contract violation and leaves the store untouched', () => {
     const store = useAppStateStore()
     const report = vi.fn<(record: DiagnosticRecord) => void>()
-    vi.stubGlobal('agentHub', { diagnostics: { report } })
+    vi.stubGlobal('harnspace', { diagnostics: { report } })
     store.ingest(stateAt(1))
 
     expect(store.ingest({ revision: 2, appVersion: '1.2.3' })).toBe(false)
@@ -174,7 +174,7 @@ describe('the renderer store', () => {
     const report = vi.fn<(record: DiagnosticRecord) => void>()
     let stateReads = 0
 
-    vi.stubGlobal('agentHub', {
+    vi.stubGlobal('harnspace', {
       app: {
         state: async () => {
           stateReads += 1
@@ -206,7 +206,7 @@ describe('the renderer store', () => {
     const store = useAppStateStore()
     const report = vi.fn<(record: DiagnosticRecord) => void>()
 
-    vi.stubGlobal('agentHub', {
+    vi.stubGlobal('harnspace', {
       app: { state: async () => ({ ok: true, data: { revision: 2, appVersion: '1.2.3' } }) },
       settings: { set: async () => ({ ok: true, data: null }) },
       diagnostics: { report },
@@ -261,7 +261,7 @@ describe('the renderer store’s write progress', () => {
   it('refuses a malformed event and reports it', () => {
     const store = useAppStateStore()
     const report = vi.fn<(record: DiagnosticRecord) => void>()
-    vi.stubGlobal('agentHub', { diagnostics: { report } })
+    vi.stubGlobal('harnspace', { diagnostics: { report } })
 
     expect(store.ingestWriteProgress({ planId: 'plan_1', operation: 'install', state: 'halfway' })).toBe(false)
     expect(store.writeProgress).toBeNull()
@@ -326,7 +326,7 @@ describe('the renderer store’s scan progress', () => {
   it('refuses malformed progress and reports it', () => {
     const store = useAppStateStore()
     const report = vi.fn<(record: DiagnosticRecord) => void>()
-    vi.stubGlobal('agentHub', { diagnostics: { report } })
+    vi.stubGlobal('harnspace', { diagnostics: { report } })
 
     expect(store.ingestProgress({ generation: 2, agentId: 'codex' })).toBe(false)
     expect(store.scanProgress).toBeNull()
@@ -344,7 +344,7 @@ describe('the renderer store’s scan progress', () => {
     store.ingest(stateAt(1))
     store.ingestProgress(progress())
 
-    vi.stubGlobal('agentHub', {
+    vi.stubGlobal('harnspace', {
       scan: { cancel: async () => ({ ok: true, data: null }) },
       onScanProgress: () => () => {},
       onWriteProgress: () => () => {},
@@ -357,7 +357,7 @@ describe('the renderer store’s scan progress', () => {
   it('passes a conflict from startScan through unchanged', async () => {
     const store = useAppStateStore()
 
-    vi.stubGlobal('agentHub', {
+    vi.stubGlobal('harnspace', {
       scan: { start: async () => ({ ok: false, error: { code: 'conflict' } }) },
       onScanProgress: () => () => {},
       onWriteProgress: () => () => {},

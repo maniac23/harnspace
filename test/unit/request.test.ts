@@ -6,13 +6,13 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { resolveRequest, type RequestFacts, type RendererHost } from '../../src/main/renderer-host/request'
 
-const RENDERER_ORIGIN = 'app://agent-hub'
+const RENDERER_ORIGIN = 'app://harnspace'
 
 let host: RendererHost
 
 beforeAll(() => {
-  const outputRoot = mkdtempSync(join(tmpdir(), 'agent-hub-request-'))
-  writeFileSync(join(outputRoot, 'index.html'), '<!doctype html><title>Agent Hub</title>')
+  const outputRoot = mkdtempSync(join(tmpdir(), 'harnspace-request-'))
+  writeFileSync(join(outputRoot, 'index.html'), '<!doctype html><title>Harnspace</title>')
   writeFileSync(join(outputRoot, 'error.html'), '<!doctype html><title>Failed</title>')
   writeFileSync(join(outputRoot, 'foo.bar'), 'a skill name is not ours to constrain')
   mkdirSync(join(outputRoot, 'assets'))
@@ -27,7 +27,7 @@ afterAll(() => {
 
 const request = (overrides: Partial<RequestFacts> = {}): RequestFacts => ({
   method: 'GET',
-  host: 'agent-hub',
+  host: 'harnspace',
   accept: 'text/html,application/xhtml+xml',
   initiatorOrigin: null,
   pathname: '/dashboard',

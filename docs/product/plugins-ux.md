@@ -47,7 +47,7 @@ sidebar (280px) │ list (600px, max 50%)              │ detail (fills)
 
 ## The list header
 
-Top to bottom: the breadcrumb `Inventory › Plugins`; the title `Plugins` and the `N plugins` count; the sentence `Plugin bundles from your coding agents. Read-only — Agent Hub never writes one.`; the search field; the agent chips.
+Top to bottom: the breadcrumb `Inventory › Plugins`; the title `Plugins` and the `N plugins` count; the sentence `Plugin bundles from your coding agents. Read-only — Harnspace never writes one.`; the search field; the agent chips.
 
 - **The count sits beside the title**, not in a toolbar action cluster. It is the scan's row count, including a Shadowed row; the detail says when a copy is not loaded.
 - **Freshness is said once, in the shell's sidebar footer.** `Scanned 2 minutes ago` is recomputed from `scan.completedAt`. Every row and every detail is as of that scan.
@@ -60,7 +60,7 @@ A row is a card: a square neutral glyph tile; the bundle's name in `base-medium`
 
 - **The icon and the text are the link; Reveal is its sibling.** A link cannot contain a second control. The link opens the detail; the `Reveal` button opens the bundle's folder in Finder and never changes the route.
 - **There is no chevron.** The row is the destination, and a chevron beside a second action would suggest two ways in.
-- **A status chip appears only when something is wrong.** Detected is the ordinary state and shows no chip; Broken shows `Broken` with the warning triangle. Drifted cannot arise for a plugin, because no managed baseline exists for a kind Agent Hub never writes. Healthy is not a plugin status and is never drawn.
+- **A status chip appears only when something is wrong.** Detected is the ordinary state and shows no chip; Broken shows `Broken` with the warning triangle. Drifted cannot arise for a plugin, because no managed baseline exists for a kind Harnspace never writes. Healthy is not a plugin status and is never drawn.
 - **A Shadowed bundle is a row with a caption.** `Not loaded — the copy at <path> takes precedence` sits under the name when the scan holds the source that takes precedence; otherwise the caption falls back to `Not loaded — a later source holds this name`. It keeps its status and stays revealable: the cache really holds it, and its path is real.
 - **The description is what the search also searches**, so it belongs in the row. A bundle with no description shows no description line — no placeholder, no dash.
 - **Long descriptions clamp in the row and wrap whole in the detail.** The row keeps a stable height; the detail never truncates what the user opened it to read.
@@ -89,7 +89,7 @@ Order, top to bottom:
 4. **Plugin details** — a two-column block: `Source` (the agent's mark and name), `Path` (the whole path in `mono`, with a Reveal icon button beside it), `Last modified`, and `Version` when the manifest has one. The version is the same fact as the header's meta line; the block is where a reader looks for fields.
 5. **Content preview** — an `Overview | plugin.json` toggle and a monospaced block with line numbers. `Overview` shows the bundle's name as a heading line and its description; `plugin.json` shows the three manifest fields the scan carries as JSON. The tab is view state and resets to `Overview` when the bundle changes.
 
-- **No Healthy chip.** A plugin has no health summary of its own: there is one bundle, not several copies to reduce to a worst status, and Agent Hub does not manage it. The only chip is the condition that needs a person.
+- **No Healthy chip.** A plugin has no health summary of its own: there is one bundle, not several copies to reduce to a worst status, and Harnspace does not manage it. The only chip is the condition that needs a person.
 - **No `⋯` menu.** Reveal is the one action and it is on the pane; a menu with one item would hide it.
 - **No install, remove, enable or disable.** The read-only fact is stated in the section's sentence, not through disabled-looking controls.
 - **`Source` is the agent's mark and name, not the source id.** The real app draws the vendored trademark; the prototype stands in one Lucide glyph per agent. A mark is measured by its ink, never recoloured, and carries the agent's name in its accessible label ([`icons.md`](../design/icons.md)).

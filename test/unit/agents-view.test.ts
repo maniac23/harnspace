@@ -18,7 +18,7 @@ import { availabilityOf, installation, observation, scanOf } from '../support/sc
 
 /**
  * The Agents screen against the renderer store: availability never turns
- * unknown into unavailable, every kind says what Agent Hub may do, and a
+ * unknown into unavailable, every kind says what Harnspace may do, and a
  * read-only kind explains itself without disabling its paths or Reveal.
  */
 
@@ -69,7 +69,7 @@ const mountAgents = async (state: AppState): Promise<Mounted> => {
 beforeEach(() => {
   calls.reveal.mockReset().mockResolvedValue({ ok: true, data: null })
   calls.startScan.mockReset().mockResolvedValue({ ok: true, data: null })
-  vi.stubGlobal('agentHub', { system: { reveal: calls.reveal }, scan: { start: calls.startScan } })
+  vi.stubGlobal('harnspace', { system: { reveal: calls.reveal }, scan: { start: calls.startScan } })
 })
 
 afterEach(() => {

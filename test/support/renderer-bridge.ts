@@ -36,7 +36,7 @@ export interface RendererBridgeStub {
 }
 
 export const rendererBridge = (): RendererBridgeStub =>
-  (globalThis as unknown as { agentHub: RendererBridgeStub }).agentHub
+  (globalThis as unknown as { harnspace: RendererBridgeStub }).harnspace
 
 export const stubRendererBridge = (): RendererBridgeStub => {
   const bridge: RendererBridgeStub = {
@@ -50,6 +50,6 @@ export const stubRendererBridge = (): RendererBridgeStub => {
     system: { reveal: vi.fn(async () => ({ ok: true, data: null })) },
     scan: { start: vi.fn(async () => ({ ok: true, data: null })) },
   }
-  vi.stubGlobal('agentHub', bridge)
+  vi.stubGlobal('harnspace', bridge)
   return bridge
 }

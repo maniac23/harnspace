@@ -106,7 +106,7 @@ interface BridgeStub {
   readonly system: { readonly reveal: ReturnType<typeof vi.fn> }
 }
 
-const bridgeNow = (): BridgeStub => (globalThis as unknown as { agentHub: BridgeStub }).agentHub
+const bridgeNow = (): BridgeStub => (globalThis as unknown as { harnspace: BridgeStub }).harnspace
 
 const stubBridge = (): BridgeStub => {
   const bridge: BridgeStub = {
@@ -120,7 +120,7 @@ const stubBridge = (): BridgeStub => {
     backups: { delete: vi.fn(async () => ({ ok: true, data: null })) },
     system: { reveal: vi.fn(async () => ({ ok: true, data: null })) },
   }
-  vi.stubGlobal('agentHub', bridge)
+  vi.stubGlobal('harnspace', bridge)
   return bridge
 }
 

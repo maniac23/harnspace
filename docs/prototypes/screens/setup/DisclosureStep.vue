@@ -1,11 +1,11 @@
 <template>
-  <section class="flex flex-col gap-4" aria-label="What Agent Hub reads" data-testid="setup-step-disclosure">
+  <section class="flex flex-col gap-4" aria-label="What Harnspace reads" data-testid="setup-step-disclosure">
     <Notice tone="neutral" data-testid="setup-disclosure-before">
       Nothing below has been read yet. The scan runs only after you reach the last step.
     </Notice>
 
     <p class="text-small text-ink-muted">
-      Availability is the only thing checked before this step: Agent Hub has looked for each agent’s own folder and
+      Availability is the only thing checked before this step: Harnspace has looked for each agent’s own folder and
       opened no file. Every source is listed, including the folders one agent shares with another.
     </p>
 
@@ -64,8 +64,8 @@
     </div>
 
     <p class="text-small text-ink-muted" data-testid="setup-log-disclosure">
-      Agent Hub keeps one local log at
-      <code class="font-mono text-mono text-ink-subtle">~/Library/Logs/Agent Hub</code>, and nothing leaves this Mac:
+      Harnspace keeps one local log at
+      <code class="font-mono text-mono text-ink-subtle">~/Library/Logs/Harnspace</code>, and nothing leaves this Mac:
       no telemetry, no update check, no remote asset. An unreadable folder is reported with Reveal in Finder rather
       than asked about with a system permission dialog.
     </p>

@@ -2,7 +2,7 @@
 
 ### Issue tracker
 
-Issues live as GitHub issues in `maniac23/agent-hub`, managed with the `gh` CLI. See `docs/agents/issue-tracker.md`.
+Issues live as GitHub issues in `maniac23/harnspace`, managed with the `gh` CLI. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 
@@ -26,4 +26,4 @@ Every `components/ui` component comes from the shadcn-vue registry and is patche
 
 ### Parallel work
 
-`pnpm worktree <branch>` creates `../agent-hub-<branch>` on a new branch from `main` and links this checkout's `node_modules` into it, so a second agent can run its own tests without a second install. It stays outside the repo because the test and lint walks start at the repo root.
+`pnpm worktree <branch>` creates `../harnspace-<branch>` on a new branch from `main` and links this checkout's `node_modules` into it, so a second agent can run its own tests without a second install. It stays outside the repo because the test and lint walks start at the repo root.

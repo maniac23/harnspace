@@ -11,7 +11,7 @@ const fakeLog = (): LogSink => ({
   rendererGone: vi.fn(),
   end: vi.fn(),
   sessionId: 'ses_test',
-  file: '/tmp/agent-hub/main.log',
+  file: '/tmp/harnspace/main.log',
 })
 
 /** The guard's four conditions: a live main frame on the allowlisted origin of a registered window. */
@@ -19,7 +19,7 @@ const eventOf = (isTrusted = true): IpcMainEvent =>
   ({
     sender: { id: 1, mainFrame: { frameTreeNodeId: 7, processId: 3 } },
     senderFrame: isTrusted
-      ? { origin: 'app://agent-hub', frameTreeNodeId: 7, processId: 3 }
+      ? { origin: 'app://harnspace', frameTreeNodeId: 7, processId: 3 }
       : { origin: 'https://example.com', frameTreeNodeId: 7, processId: 3 },
   }) as unknown as IpcMainEvent
 
@@ -36,7 +36,7 @@ const createHarness = () => {
   registerDiagnosticReports({
     ipcMain,
     log,
-    allowedOrigins: ['app://agent-hub'],
+    allowedOrigins: ['app://harnspace'],
     isRegisteredWindow: (id) => id === 1,
     now: () => at,
   })
@@ -92,7 +92,7 @@ describe('the renderer diagnostics report channel', () => {
         kind: 'csp-violation',
         directive: "script-src 'self'",
         blockedURI: 'https://example.com/x.js',
-        sourceFile: 'app://agent-hub/assets/index.js',
+        sourceFile: 'app://harnspace/assets/index.js',
         line: 12,
         column: 4,
         disposition: 'enforce',
@@ -105,7 +105,7 @@ describe('the renderer diagnostics report channel', () => {
         {
           directive: "script-src 'self'",
           blockedURI: 'https://example.com/x.js',
-          sourceFile: 'app://agent-hub/assets/index.js',
+          sourceFile: 'app://harnspace/assets/index.js',
           line: 12,
           column: 4,
           disposition: 'enforce',

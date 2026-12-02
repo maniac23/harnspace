@@ -20,7 +20,7 @@ import { createFixtureHome, type FixtureHome } from './fixture-home'
 export const APP_VERSION = '1.2.3'
 
 /** The trusted sender the app's own window presents. */
-export const TRUSTED_SENDER: SenderFacts = { isTrusted: true, origin: 'app://agent-hub', senderId: 1 }
+export const TRUSTED_SENDER: SenderFacts = { isTrusted: true, origin: 'app://harnspace', senderId: 1 }
 
 export interface CompositionHarness {
   readonly db: Database

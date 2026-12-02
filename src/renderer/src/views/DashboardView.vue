@@ -197,7 +197,7 @@ const UNKNOWN_COUNT = '—'
 const NO_AGENTS_DESCRIPTION = 'No agents are selected, so nothing is being read.'
 const NOTHING_FOUND_DESCRIPTION = 'The scan finished and found nothing in the selected agents’ folders.'
 const NORMAL_DESCRIPTION =
-  'Every skill, plugin and MCP entry Agent Hub can see, counted across the agents you selected.'
+  'Every skill, plugin and MCP entry Harnspace can see, counted across the agents you selected.'
 
 // The cards count Installations, not resources, so they cannot reuse
 // `RESOURCE_KIND_PLURALS`: "Skills" would read as a count of skills.
@@ -354,7 +354,7 @@ const presentation = computed<Presentation>(() => {
           variant: 'none-available',
           icon: FolderX,
           title: 'None of the selected agents were found',
-          message: 'Agent Hub looked in these folders and found none of them:',
+          message: 'Harnspace looked in these folders and found none of them:',
           folders: selectedFolders.value,
           action: { label: 'Rescan' },
         },
@@ -376,7 +376,7 @@ const presentation = computed<Presentation>(() => {
           variant: 'nothing-found',
           icon: FolderSearch,
           title: 'Nothing found',
-          message: 'No skills, plugins or MCP entries were found. Agent Hub read:',
+          message: 'No skills, plugins or MCP entries were found. Harnspace read:',
           folders: selectedFolders.value,
           action: { label: 'Rescan' },
         },

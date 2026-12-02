@@ -52,7 +52,7 @@ export const registerAppSchemePrivileges = (): void => {
 }
 
 /**
- * Serves the built renderer over `app://agent-hub`. Every decision that can
+ * Serves the built renderer over `app://harnspace`. Every decision that can
  * leak the output directory is made in `resolveRequest`; this function reads
  * bytes, fills the document's placeholders, attaches the policy, and drops the
  * body for a HEAD.

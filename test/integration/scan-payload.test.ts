@@ -33,7 +33,7 @@ afterEach(() => {
 describe('a corrupted stored scan', () => {
   it('refuses an unparseable payload, logs its path and reads as no scan', async () => {
     const home = fixtureHome()
-    const composition = createCompositionFixture('agent-hub-scan-payload-', {
+    const composition = createCompositionFixture('harnspace-scan-payload-', {
       home,
       setupCompleted: false,
     })
@@ -71,7 +71,7 @@ describe('a corrupted stored scan', () => {
 
   it('refuses a payload that parses but fails the scan schema', async () => {
     const home = fixtureHome()
-    const composition = createCompositionFixture('agent-hub-scan-payload-', {
+    const composition = createCompositionFixture('harnspace-scan-payload-', {
       home,
       setupCompleted: false,
     })
