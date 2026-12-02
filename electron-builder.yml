@@ -41,11 +41,15 @@ mac:
   extendInfo:
     # Must match --app-icon in scripts/icon.mjs.
     CFBundleIconName: AppIcon
-  # Unsigned by decision (ADR-0018): no Developer ID, hardened runtime or
-  # notarisation for 1.0. An ad-hoc signature on every dir build is build time
-  # bought for nothing.
+  # Unsigned by decision: see docs/adr/0018-ship-1-0-unsigned.md. `identity:
+  # null` skips signing, so hardened runtime and entitlements have nothing to
+  # attach to; there is no Developer ID and no notarisation for 1.0. An ad-hoc
+  # signature on every dir build is build time bought for nothing.
   identity: null
 
 # The mounted volume shows the same icon as the app in Finder.
 dmg:
   icon: build/icon.icns
+  # The release workflow attaches this file and its .sha256, so the version and
+  # architecture in the name are facts about the download, not decoration.
+  artifactName: ${productName}-${version}-${arch}.${ext}
