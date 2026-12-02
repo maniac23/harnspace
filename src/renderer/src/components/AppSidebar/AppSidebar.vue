@@ -1,8 +1,8 @@
 <template>
   <Sidebar nav-label="Sections" data-testid="app-sidebar">
     <template #brand>
-      <SidebarBrand name="Harnspace">
-        <Waypoints :size="16" :stroke-width="1.5" aria-hidden="true" />
+      <SidebarBrand name="Harnspace" is-bare>
+        <AppLogo data-testid="app-logo" />
       </SidebarBrand>
     </template>
 
@@ -61,13 +61,14 @@
 </template>
 
 <script setup lang="ts">
-import { Bot, Box, FileText, LayoutGrid, Network, RefreshCw, Search, SlidersHorizontal, Waypoints } from '@lucide/vue'
+import { Bot, Box, FileText, LayoutGrid, Network, RefreshCw, Search, SlidersHorizontal } from '@lucide/vue'
 import type { Component } from 'vue'
 
 import { useScanFreshness } from '../../composables/useScanFreshness'
 import { SHIPPED_ROUTE_PATHS } from '../../routes'
 import { useAppStateStore } from '../../stores/app-state'
 import { useCommandPaletteStore } from '../../stores/command-palette'
+import AppLogo from '../AppLogo/AppLogo.vue'
 import Sidebar from '../ui/Sidebar/Sidebar.vue'
 import SidebarBrand from '../ui/SidebarBrand/SidebarBrand.vue'
 import SidebarFooter from '../ui/SidebarFooter/SidebarFooter.vue'

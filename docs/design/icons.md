@@ -1,6 +1,6 @@
 # Icons and marks
 
-Two kinds of picture sit in the interface: interface glyphs from Lucide, which follow the type and the theme, and agent marks, which are other companies' trademarks and follow nothing of ours. A third, the app icon, sits outside it.
+Two kinds of picture sit in the interface: interface glyphs from Lucide, which follow the type and the theme, and agent marks, which are other companies' trademarks and follow nothing of ours. The app icon is a third kind, artwork rather than an interface glyph; its mark also appears in the sidebar brand (see [App icon](#app-icon)).
 
 ## Interface glyphs
 
@@ -54,3 +54,5 @@ The app icon has two sources, because macOS reads it two ways:
 `actool` embeds identifiers, so a regeneration rewrites `build/Assets.car` even when the artwork is unchanged. Review the renditions, not just the binary diff.
 
 The legacy icon's four colours are the light-appearance `surface`, `border`, `text` and `accent` values copied into the SVG. The catalog's glyphs use the same `text` and `accent` values for light, their dark-appearance counterparts for dark, and a white/grey pair for tinted. An asset cannot read `tokens.json`, so this is the documented exception to "every colour lives in `tokens.json`". The throwaway concepts remain in `docs/prototypes/icon/`.
+
+The interface shows the same mark in the sidebar brand. The bar geometry in `AppLogo` comes from the appearance-aware `glyph-*` masters; the plate belongs to the brand slot, so its padding is tighter than the Dock icon's. The plate uses `surface` and `border`, the bars `text` and `accent`, so `data-theme` swaps light and dark without a second asset or a runtime theme check, and the dark plate stands in for the one macOS supplies. Change the mark in `build/icon.svg` and the `glyph-*` files together with `AppLogo` so the Dock, Finder and sidebar stay one drawing.

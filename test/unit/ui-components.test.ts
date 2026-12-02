@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { defineComponent, nextTick } from 'vue'
 import { createMemoryHistory, createRouter, RouterLink, type Router } from 'vue-router'
 
+import AppLogo from '../../src/renderer/src/components/AppLogo/AppLogo.vue'
 import ScanFailureBanner from '../../src/renderer/src/components/ScanFailureBanner/ScanFailureBanner.vue'
 import SkillStatus from '../../src/renderer/src/components/SkillStatus/SkillStatus.vue'
 import Button from '../../src/renderer/src/components/ui/Button/Button.vue'
@@ -543,6 +544,7 @@ describe('the rail', () => {
 
 describe('the ported set', () => {
   const renderCases = [
+    { component: AppLogo, options: {} },
     { component: Button, options: { slots: { default: 'Install' } } },
     { component: Card, options: { props: { title: 'Card' }, slots: { default: 'Body' } } },
     {

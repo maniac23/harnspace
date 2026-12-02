@@ -25,6 +25,8 @@ A component added straight from the registry breaks the build or lands in review
 - **Dismissal is opt-in and caller-owned.** `Notice` renders no close control unless `is-dismissible` is set; then it exposes a named `Dismiss notice` button and one `dismiss` event. The component holds no hidden state, so the caller decides whether dismissal lasts a launch or a route.
 - **The one infinite animation is `ProgressBar`.** It is decorative (`aria-hidden`) because the caller's status text says what is happening; its pulse uses `motion.indeterminate` and reduced motion paints the full rule without movement.
 
+`SidebarBrand` opens the column: a mark and the wordmark, with the mark alone in the rail. The default mark is a glyph on the dark tile; `is-bare` hands the slot a mark that carries its own plate, which is how the shell shows the app icon ([icons.md](icons.md), App icon).
+
 ## Shell surfaces
 
 `components/ScanFailureBanner` is shell-owned, not `ui`: it is the pinned whole-scan failure banner above the content column ([ADR 0014](../adr/0014-shell-chrome-rail-header-drag.md)), so it keeps the flat props, token and `data-testid` contracts but lives outside `ui`. Its `ds-no-drag` root keeps `Rescan` clickable inside the window's drag region.

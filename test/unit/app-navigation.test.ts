@@ -107,6 +107,15 @@ describe('the navigation column', () => {
     }
   })
 
+  it('shows the app mark in the brand, under the wordmark that names it', async () => {
+    const wrapper = await mountAt('/dashboard')
+    const brand = wrapper.get('[data-testid="app-sidebar"] [data-testid="app-logo"]')
+
+    expect(brand.attributes('aria-hidden')).toBe('true')
+    expect(brand.findAll('rect')).toHaveLength(3)
+    expect(wrapper.get('[data-testid="app-sidebar"]').text()).toContain('Harnspace')
+  })
+
   it('paints no background of its own, so the window’s vibrancy stays visible', async () => {
     const wrapper = await mountAt('/dashboard')
     const sidebar = wrapper.get('[data-testid="app-sidebar"]')

@@ -1,6 +1,6 @@
 <template>
   <div class="flex items-center" :class="isContentShown ? 'gap-2.5 px-1.5' : 'justify-center'">
-    <div class="grid size-9 shrink-0 place-items-center rounded-row bg-ink text-canvas">
+    <div class="grid size-9 shrink-0 place-items-center" :class="isBare ? '' : 'rounded-row bg-ink text-canvas'">
       <slot />
     </div>
     <span
@@ -23,9 +23,11 @@ import { useSidebarStore } from '../../../stores/sidebar'
 
 interface Props {
   name: string
+  /** The shell supplies a mark that carries its own plate; the tile wraps a glyph. */
+  isBare?: boolean
 }
 
-defineProps<Props>()
+withDefaults(defineProps<Props>(), { isBare: false })
 
 const { isContentShown, isLabelPainted, isLabelTruncated } = storeToRefs(useSidebarStore())
 </script>
