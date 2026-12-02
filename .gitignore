@@ -9,5 +9,6 @@ playwright-report/
 src/renderer/src/styles/tokens.css
 src/renderer/public/tokens.css
 
-# Generated from build/icon.svg by scripts/icon.mjs; build/icon.icns is committed.
+# Generated from build/icon.svg and build/AppIcon.icon by scripts/icon.mjs;
+# build/icon.icns and build/Assets.car are committed.
 build/icon.iconset/

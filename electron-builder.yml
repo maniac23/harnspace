@@ -15,9 +15,14 @@ asar: true
 # The generated migrations are SQL files: Vite bundles JS only, so they ride
 # outside the asar and are read from `process.resourcesPath` when packaged
 # (issue #10, trap 1).
+#
+# macOS 26 reads the asset catalog for the light, dark and tinted icon.
+# electron-builder has no option for one, so it is copied in and named below.
 extraResources:
   - from: drizzle
     to: drizzle
+  - from: build/Assets.car
+    to: Assets.car
 
 # better-sqlite3 is N-API and ships its prebuild inside the tarball, so the
 # rebuild step is pure build-time cost (issue #10, trap 2). A `.node` inside
@@ -28,8 +33,14 @@ asarUnpack:
 
 mac:
   category: public.app-category.developer-tools
-  # The vector master is build/icon.svg; `pnpm icon` regenerates this .icns.
+  # The legacy .icns is load-bearing twice: macOS 13–15 ignore the asset
+  # catalog, and the DMG volume icon comes from the same file.
   icon: build/icon.icns
+  # macOS 26+ resolves the appearance-aware icon through the catalog, which
+  # extraResources copies into Contents/Resources.
+  extendInfo:
+    # Must match --app-icon in scripts/icon.mjs.
+    CFBundleIconName: AppIcon
   # Unsigned by decision: signing and notarisation are out of scope for the MVP,
   # and an ad-hoc signature on every dir build is build time bought for nothing.
   identity: null

@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -53,6 +53,12 @@ const nativeThemeSource = (): Promise<string> => app.evaluate(({ nativeTheme }) 
 const rgb = (hex: string): string => {
   const value = hex.replace('#', '')
   return `rgb(${parseInt(value.slice(0, 2), 16)}, ${parseInt(value.slice(2, 4), 16)}, ${parseInt(value.slice(4, 6), 16)})`
+}
+
+/** A shipped asset the bundle must carry and that must not be a zero-byte stub. */
+const expectNonEmpty = (path: string): void => {
+  expect(existsSync(path)).toBe(true)
+  expect(statSync(path).size).toBeGreaterThan(0)
 }
 
 const logRecords = (): { event: string; session: string }[] =>
@@ -353,9 +359,31 @@ test('exposes the bridge and nothing of Electron or Node', async () => {
 })
 
 test('ships the generated app icon in the bundle', () => {
-  const icon = join(appBundle, 'Contents', 'Resources', 'icon.icns')
-  expect(existsSync(icon)).toBe(true)
-  expect(statSync(icon).size).toBeGreaterThan(0)
+  const resources = join(appBundle, 'Contents', 'Resources')
+  // The legacy .icns carries macOS 13–15 and the DMG; the catalog is macOS
+  // 26's source for the light, dark and tinted variants.
+  expectNonEmpty(join(resources, 'icon.icns'))
+  const catalog = join(resources, 'Assets.car')
+  expectNonEmpty(catalog)
+
+  const infoPlist = join(appBundle, 'Contents', 'Info.plist')
+  const iconName = execFileSync('plutil', ['-extract', 'CFBundleIconName', 'raw', '-o', '-', infoPlist], {
+    encoding: 'utf8',
+  }).trim()
+  expect(iconName).toBe('AppIcon')
+
+  // A catalog that lost its appearance variants would still pass the checks
+  // above, so read the three the Dock and Finder switch between.
+  const entries = JSON.parse(execFileSync('assetutil', ['--info', catalog], { encoding: 'utf8' })) as {
+    Appearance?: string
+    AssetType?: string
+    Name?: string
+  }[]
+  const appearances = entries
+    .filter((entry) => entry.Name === 'AppIcon' && entry.AssetType === 'IconImageStack')
+    .map((entry) => entry.Appearance)
+    .sort()
+  expect(appearances).toEqual(['ISAppearanceTintable', 'NSAppearanceNameAqua', 'NSAppearanceNameDarkAqua'])
 })
 
 test('creates the index and the session marker before the first window', () => {

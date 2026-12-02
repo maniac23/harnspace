@@ -44,6 +44,13 @@ Retrieved 2026-11-24. All eight files are the upstream artefacts byte-for-byte; 
 
 ## App icon
 
-`build/icon.svg` is the master for the app icon: concept B. Rows, three rounded bars with the shortest in sage. `pnpm icon` rasterises it into `build/icon.iconset/` and assembles `build/icon.icns` with `iconutil`; edit the SVG, not the output. The artwork pre-rounds its squircle — 824 of a 1024 canvas, radius 0.225 of the body — because macOS does not mask app icons and Tahoe boxes a full-bleed square.
+The app icon has two sources, because macOS reads it two ways:
 
-Its four colours are the light-appearance `surface`, `border`, `text` and `accent` values copied into the SVG. An asset cannot read `tokens.json`, so this is the documented exception to "every colour lives in `tokens.json`". The throwaway concepts remain in `docs/prototypes/icon/`.
+- **`build/icon.svg` is the legacy master**: concept B. Rows, three rounded bars with the shortest in sage. `pnpm icon` rasterises it into `build/icon.iconset/` and assembles `build/icon.icns` with `iconutil`. The artwork pre-rounds its own squircle — 824 of a 1024 canvas, radius 0.225 of the body — because macOS does not mask app icons and Tahoe boxes a full-bleed square. macOS 13–15 use this file (the app's floor is macOS 13), and so does the mounted DMG.
+- **`build/AppIcon.icon/` is the appearance-aware master**: a hand-authored Icon Composer bundle. `Assets/glyph-light.svg`, `glyph-dark.svg` and `glyph-tinted.svg` are a transparent glyph — three rounded bars, no body plate — and `icon.json` picks one per appearance. macOS supplies the plate: light gets the pale square, dark the near-black one, and tinted takes the user's tint. `pnpm icon` compiles the bundle with `xcrun actool` into `build/Assets.car`.
+
+`build/Assets.car` is committed. It is the only new artefact `electron-builder` needs beyond the legacy `.icns`: the catalog is copied into `Contents/Resources` through `extraResources` and named by `mac.extendInfo.CFBundleIconName: AppIcon`, while `mac.icon` still supplies `icon.icns` for macOS 13–15. A normal build and CI therefore need no Xcode. Regenerating the catalog needs an Xcode with `.icon` support (Xcode 26 or later); Icon Composer itself is not a dependency — the bundle is plain JSON and SVG. To preview the six renditions while editing, use `ictool` from Xcode's Icon Composer application.
+
+`actool` embeds identifiers, so a regeneration rewrites `build/Assets.car` even when the artwork is unchanged. Review the renditions, not just the binary diff.
+
+The legacy icon's four colours are the light-appearance `surface`, `border`, `text` and `accent` values copied into the SVG. The catalog's glyphs use the same `text` and `accent` values for light, their dark-appearance counterparts for dark, and a white/grey pair for tinted. An asset cannot read `tokens.json`, so this is the documented exception to "every colour lives in `tokens.json`". The throwaway concepts remain in `docs/prototypes/icon/`.

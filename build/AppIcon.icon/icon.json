@@ -1,0 +1,18 @@
+{
+  "groups": [
+    {
+      "layers": [
+        {
+          "glass": true,
+          "image-name-specializations": [
+            { "value": "glyph-light.svg" },
+            { "appearance": "dark", "value": "glyph-dark.svg" },
+            { "appearance": "tinted", "value": "glyph-tinted.svg" }
+          ],
+          "name": "rows"
+        }
+      ]
+    }
+  ],
+  "supported-platforms": { "squares": ["macOS"] }
+}

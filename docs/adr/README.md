@@ -21,3 +21,4 @@ Each record captures one decision and the reasoning behind it. Read the records 
 - [0017 — Availability is a live fact, not a scan result](0017-availability-is-a-live-fact.md)
 - 0018 — Release signing trade-off (reserved; lands with the packaging change)
 - [0019 — The app is Harnspace and the identifier sweep is total](0019-the-app-is-harnspace.md)
+- [0020 — The app icon follows the system appearance](0020-the-app-icon-follows-system-appearance.md)
