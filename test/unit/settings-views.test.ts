@@ -381,11 +381,11 @@ describe('Settings → Agents', () => {
 })
 
 describe('Settings → About', () => {
-  it('shows the version, Run setup again and Copy diagnostics', async () => {
+  it('shows the version and licence beside Run setup again and Copy diagnostics', async () => {
     const { wrapper } = await mountAt('/settings/about')
 
-    expect(wrapper.get('[data-testid="about-version"]').text()).toContain('Version')
-    expect(wrapper.get('[data-testid="about-version"]').text()).toContain('1.2.3')
+    expect(wrapper.get('[data-testid="about-version"]').text()).toBe('1.2.3')
+    expect(wrapper.get('[data-testid="about-licence"]').text()).toBe('MIT licence · © 2026 Mikhail Tukai')
     expect(wrapper.get('[data-testid="about-run-setup"]').text()).toContain('Run setup again')
     expect(wrapper.get('[data-testid="about-copy-diagnostics"]').text()).toContain('Copy diagnostics')
   })

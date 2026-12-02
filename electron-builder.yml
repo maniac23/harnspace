@@ -41,8 +41,9 @@ mac:
   extendInfo:
     # Must match --app-icon in scripts/icon.mjs.
     CFBundleIconName: AppIcon
-  # Unsigned by decision: signing and notarisation are out of scope for the MVP,
-  # and an ad-hoc signature on every dir build is build time bought for nothing.
+  # Unsigned by decision (ADR-0018): no Developer ID, hardened runtime or
+  # notarisation for 1.0. An ad-hoc signature on every dir build is build time
+  # bought for nothing.
   identity: null
 
 # The mounted volume shows the same icon as the app in Finder.

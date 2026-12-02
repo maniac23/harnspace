@@ -612,6 +612,29 @@ test('the MCP table and drill-down render masked entries from the pushed state',
   await expect(page.getByRole('button', { name: 'Copy as JSON' })).toBeVisible()
 })
 
+test('About renders the running version and licence', async () => {
+  await app.evaluate(async ({ BrowserWindow }) => {
+    await BrowserWindow.getAllWindows()[0]?.loadURL('app://harnspace/settings/about')
+  })
+
+  // The packaged app reports the manifest's version, and About reads the same
+  // state field, so one value cannot drift from the other.
+  const packageJson: unknown = JSON.parse(readFileSync('package.json', 'utf8'))
+  if (
+    typeof packageJson !== 'object' ||
+    packageJson === null ||
+    !('version' in packageJson) ||
+    typeof packageJson.version !== 'string'
+  ) {
+    throw new Error('package.json has no string version')
+  }
+  const packagedVersion = await app.evaluate(({ app: electronApp }) => electronApp.getVersion())
+
+  expect(packagedVersion).toBe(packageJson.version)
+  await expect(page.getByTestId('about-version')).toHaveText(packagedVersion)
+  await expect(page.getByTestId('about-licence')).toHaveText('MIT licence · © 2026 Mikhail Tukai')
+})
+
 test('About runs Setup again without touching the index', async () => {
   await app.evaluate(async ({ BrowserWindow }) => {
     await BrowserWindow.getAllWindows()[0]?.loadURL('app://harnspace/settings/about')
@@ -619,7 +642,6 @@ test('About runs Setup again without touching the index', async () => {
   const indexBefore = indexFiles()
 
   await expect(page.getByTestId('about')).toBeVisible()
-  await expect(page.getByTestId('about-version')).toContainText('Version')
   await page.getByTestId('about-run-setup').click()
 
   await expect(page).toHaveURL('app://harnspace/setup/1?restart=1')
