@@ -198,7 +198,7 @@ Icons, their sizes and the agent marks are [`icons.md`](icons.md)'s.
 Written as rules, not preferences:
 
 - No decorative gradients. Fades and masks only.
-- No webfonts and no remote assets. The app makes no outbound request.
+- No webfonts and no remote assets. The app makes no network request of its own; its one outbound action is the menu handing the releases URL to the default browser.
 - One accent. Status colours never decorate.
 - No glass on glass, and no glass on content.
 - No glow, no text shadow, no neon.

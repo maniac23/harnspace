@@ -24,7 +24,7 @@ Rules:
 
 ## Agent marks
 
-Five agents have marks: Claude Code, Codex, OpenCode, Cursor and GitHub Copilot. The files under `src/renderer/src/assets/agents/` are upstream artefacts, vendored byte-for-byte so the app makes no outbound request.
+Five agents have marks: Claude Code, Codex, OpenCode, Cursor and GitHub Copilot. The files under `src/renderer/src/assets/agents/` are upstream artefacts, vendored byte-for-byte so the app never fetches them.
 
 | Mark           | Files                                         | Upstream source                                                                   | Terms                                                                                                                           |
 | -------------- | --------------------------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |

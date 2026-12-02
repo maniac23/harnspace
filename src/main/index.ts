@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 
-import { app, BrowserWindow, clipboard, dialog, ipcMain, session, shell } from 'electron'
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, session, shell } from 'electron'
 
 import { resolveAppPaths, type AppPaths } from './app-paths'
 import { createComposition } from './composition'
@@ -11,6 +11,7 @@ import { createLogSink, type LogSink } from './diagnostics/log'
 import { logPath } from './diagnostics/paths'
 import { applyThemeSource, resolveTheme } from './design-tokens'
 import { pushScanProgress, pushState, pushWriteProgress, registerChannels } from './ipc/channels'
+import { buildMenuTemplate } from './menu'
 import { handleAppScheme, registerAppSchemePrivileges, RENDERER_ORIGIN } from './renderer-host/scheme'
 import { createMainWindow, START_ROUTES, type MainWindowOptions, type StartRoute } from './window'
 
@@ -48,6 +49,7 @@ const main = (): void => {
 
   app.whenReady().then(() => {
     log.start(sessionStartFields())
+    installApplicationMenu(log)
     startApplication(paths, log)
   })
 
@@ -56,6 +58,34 @@ const main = (): void => {
   app.on('window-all-closed', () => {
     if (process.platform !== 'darwin') app.quit()
   })
+}
+
+/**
+ * The default Electron menu ships Reload and Toggle Developer Tools; this
+ * replaces it with the template in `menu.ts`. The only outbound action is
+ * Check for Updates handing the releases URL to the default browser. A failed
+ * handoff is logged rather than left to `unhandled-rejection`, which exits.
+ */
+const installApplicationMenu = (log: LogSink): void => {
+  Menu.setApplicationMenu(
+    Menu.buildFromTemplate(
+      buildMenuTemplate(
+        {
+          showAboutPanel: () => app.showAboutPanel(),
+          openExternal: (url) => {
+            void shell.openExternal(url).catch((error: unknown) => {
+              log.emit('handler-error', {
+                channel: 'menu',
+                code: 'internal',
+                message: error instanceof Error ? error.message : 'openExternal failed',
+              })
+            })
+          },
+        },
+        app.getName(),
+      ),
+    ),
+  )
 }
 
 /**

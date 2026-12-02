@@ -75,17 +75,17 @@ frame-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none';
 frame-ancestors 'none'
 ```
 
-| Directive                                                   | Reason                                                                                                                                                                            |
-| ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `default-src 'none'`                                        | Deny by default; every allowance below is a deliberate admission                                                                                                                  |
-| `script-src 'self'`                                         | Bundled chunks only. No inline script, therefore `build.modulePreload.polyfill` is false — Chromium 156 supports `modulepreload` natively and Vite's polyfill is an inline script |
-| `style-src 'self'`                                          | Bundled CSS only. Vue writes styles through the CSSOM, so no `style` attribute is rendered and `'unsafe-inline'` is not needed                                                    |
-| `img-src 'self' data:`                                      | Bundled images and Vite's small-asset data URIs. Icons are inline SVG components, not images                                                                                      |
-| `font-src 'none'`                                           | System families only, per the visual language                                                                                                                                     |
-| `connect-src 'none'`                                        | The machine-checkable form of "no outbound request anywhere". Every piece of data arrives over IPC                                                                                |
-| `media-src`, `object-src`, `frame-src`, `worker-src 'none'` | None of these surfaces exist in the app                                                                                                                                           |
-| `base-uri 'none'`, `form-action 'none'`                     | No `<base>` and no form submission, so a would-be injection has nothing to redirect                                                                                               |
-| `frame-ancestors 'none'`                                    | Nothing embeds this document                                                                                                                                                      |
+| Directive                                                   | Reason                                                                                                                                                                                 |
+| ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `default-src 'none'`                                        | Deny by default; every allowance below is a deliberate admission                                                                                                                       |
+| `script-src 'self'`                                         | Bundled chunks only. No inline script, therefore `build.modulePreload.polyfill` is false — Chromium 156 supports `modulepreload` natively and Vite's polyfill is an inline script      |
+| `style-src 'self'`                                          | Bundled CSS only. Vue writes styles through the CSSOM, so no `style` attribute is rendered and `'unsafe-inline'` is not needed                                                         |
+| `img-src 'self' data:`                                      | Bundled images and Vite's small-asset data URIs. Icons are inline SVG components, not images                                                                                           |
+| `font-src 'none'`                                           | System families only, per the visual language                                                                                                                                          |
+| `connect-src 'none'`                                        | The renderer makes no outbound request: every piece of data arrives over IPC. The app's one outbound action is main handing the releases URL to the default browser, from the app menu |
+| `media-src`, `object-src`, `frame-src`, `worker-src 'none'` | None of these surfaces exist in the app                                                                                                                                                |
+| `base-uri 'none'`, `form-action 'none'`                     | No `<base>` and no form submission, so a would-be injection has nothing to redirect                                                                                                    |
+| `frame-ancestors 'none'`                                    | Nothing embeds this document                                                                                                                                                           |
 
 Two rules sit outside the string:
 
@@ -107,7 +107,7 @@ One `BrowserWindow`. No child windows, no `<webview>`, no iframes, no `WebConten
 | `webPreferences.devTools`         | `!app.isPackaged`             |
 | `show`                            | `false` until `ready-to-show` |
 
-- `setWindowOpenHandler` returns `{ action: 'deny' }` for every URL. The MVP has no feature that opens a browser or a second window, so there is no `shell.openExternal` call to get wrong.
+- `setWindowOpenHandler` returns `{ action: 'deny' }` for every URL, and the renderer cannot open a browser. The app's one outbound action is the app menu's **Check for Updates…**, which hands the releases URL to the default browser through `shell.openExternal`; there is no in-app update check.
 - `will-navigate` allows navigation only within the current renderer origin and cancels everything else, compared on the parsed URL's `origin`, not on a string prefix.
 - `will-attach-webview` is cancelled outright, so the no-webview rule survives a future template mistake.
 - Permission requests are all denied. There is no camera, microphone, notification or clipboard-read need.
@@ -162,7 +162,7 @@ Rules that keep the table honest:
 - **Params are human-readable.** A skill's identity is its normalised name, and an Installation is `(agent, source, path)`, so the detail query is `?agent=<agentId>&source=<sourceId>` — unique for one name, and readable in a log. No opaque id, and never a filesystem path: a path in a URL is an invitation to deep-link to something that has moved. A plugin is one bundle rather than a name across agents, so its route carries the agent, the normalised name and, when the cache holds more than one, the manifest version. When two rows share an agent and normalised name, `?source=<sourceId>` names the folder, making a same-name copy at another source addressable — including the Shadowed copy whose detail names the one that takes precedence. Unique links omit the query.
 - **Names must round-trip.** Skill, MCP and plugin names may contain spaces, `%` or `/`. Each is tested against its param; if vue-router cannot carry a name, those routes switch to `?name=` rather than growing an id.
 - **NotFound is a screen, not a redirect.** An unknown path lands on NotFound, which offers the way back to Dashboard. A skill name the last scan no longer contains stays in the Skills detail as the section's stale pane, because something _was_ open and the list is the evidence ([`skills-ux.md`](../product/skills-ux.md)). A redirect would erase the evidence that a link was stale.
-- **Detail routes exist for addressability, not for history chrome.** There is no back/forward affordance in the UI; the window has no such buttons and the app menu is post-MVP. History mode buys reload, logs and the attention list's links, and nothing else.
+- **Detail routes exist for addressability, not for history chrome.** There is no back/forward affordance in the UI; the window has no such buttons and the app menu carries no navigation. History mode buys reload, logs and the attention list's links, and nothing else.
 - **Nothing is persisted.** No last-route restore, no route in app metadata, no OS-registered URL scheme. A relaunch starts where every launch starts.
 
 ## The navigation column
@@ -177,6 +177,8 @@ Every route whose record carries `meta.hasNavigation` renders the shared `AppSid
 ## Startup ordering
 
 Main decides the first URL, before the window is shown: read the setup-completed flag from app metadata, then load `app://harnspace/setup/1` or `app://harnspace/dashboard`.
+
+Before any window, main also installs the application menu from the pure template in `src/main/menu.ts`. It replaces Electron's default menu — there is no View menu, so no Reload, Force Reload or Toggle Developer Tools — and its explicit Edit roles are what keep ⌘C, ⌘V and ⌘Z working.
 
 This is deliberately not a router guard. An async guard would have to wait for an IPC round-trip before the first paint, which means a loading surface the visual language does not have and a flash of nothing where a hidden window used to be. The renderer guard handles only the two transitions it can see: Setup completing navigates to `/dashboard`, and About's Run setup again navigates to `/setup/1?restart=1`. Setup is re-runnable and never destructive, so the second transition needs no confirmation beyond the button that starts it.
 
@@ -197,7 +199,7 @@ Failures _inside_ a screen — an unreadable source, a Broken Installation, a fa
 - **`build.target` is pinned** to `chrome156` / `node24`. electron-vite 6 does not know Electron 45 and falls back to its oldest target, and this document depends on Chromium 156 behaviour: native `modulepreload`, `request.initiatorOrigin`, `frame.origin`.
 - **`base` is `/`** in the renderer build, because the document is served from the scheme's root and the fallback serves that same `index.html` from any route.
 - **The renderer cannot read the filesystem.** Everything it shows arrives over IPC; there is no `file://` privilege to leak through an injected `img` tag or stylesheet.
-- **A future remote feature is a documented event.** An update check, a git-URL install fetch or a remote icon would each need an entry in that CSP table. The allowlist is the record of what the app is allowed to reach, so it cannot change quietly.
+- **A future remote feature is a documented event.** An in-app update check (as opposed to handing the releases URL to the default browser), a git-URL install fetch or a remote icon would each need an entry in that CSP table. The allowlist is the record of what the app is allowed to reach, so it cannot change quietly.
 - **A future OS deep link inherits this table.** Registering `harnspace://` later maps onto existing routes and changes no origin; that is why routes carry names rather than ids.
 
 ## Tests this document requires
@@ -210,3 +212,4 @@ Written when application code exists; #13 owns when.
 4. **Derived links resolve** — every href the renderer's derive layer emits matches a path in this table or a pending entry in `src/renderer/src/routes.ts`. A dead link fails a test instead of waiting for a review opinion.
 5. **Navigation column** — a mounted test asserts the six links, their order and the current section on every section route, and that Setup and NotFound render without it. The packaged boot suite proves Tab reaches the column and Enter opens each section.
 6. **Violation report** — a synthetic `securitypolicyviolation` event yields exactly one `csp-violation` record over `diagnostics:report`, carrying the directive, blocked URI, source, line, column and disposition, and no page URL.
+7. **Application menu** — a unit test on the pure template asserts App, Edit and Window only, no `reload`, `forceReload` or `toggleDevTools`, the Edit roles, and that About and Check for Updates reach the injected handlers, with `openExternal` receiving the releases URL.

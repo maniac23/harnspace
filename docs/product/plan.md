@@ -205,7 +205,7 @@ Each milestone names what it is for, what it needs first, what is demoable, whic
 
 1. Packaged build, real home: cold start ≤5s, warm ≤2s, scan ≤3s, filter under 100ms — numbers recorded in this register, not impressions.
 2. `pnpm test`, `pnpm lint`, `pnpm typecheck` green.
-3. A whole session with no outbound connection observed.
+3. A whole session with no outbound connection from the app observed.
 4. The round-trip checklist, per agent: install, confirm the real agent sees it with the exact command, remove, restore. Claude Code, Codex and OpenCode pass; Cursor's status is recorded as unverified if S4 could not install it.
 5. Keyboard-only pass over the seven workflows; every section's empty and error state seen.
 6. `Settings → Reset index` on the packaged build: same Installations, statuses and settings, only rebuild time lost. Deleting the whole SQLite file is the lossy last resort — it also takes settings and Managed status — and the app only ever moves a file aside and names it.
@@ -216,7 +216,7 @@ Each milestone names what it is for, what it needs first, what is demoable, whic
 
 **Gate.** Every criterion in `scope.md` either passes with a number or has an open issue naming the gap. The MVP is not "done"; it is "usable", with its deviations written down.
 
-**Numbers.** [`criteria-sweep.md`](criteria-sweep.md), measured on the packaged build against the real home on 2026-11-23 (`scripts/sweep.mjs`, `pnpm sweep`): cold start p50 578.7 ms / max 585.1 ms over 5 launches, warm p50 576.3 ms / max 615 ms over 10, scan 35–40 ms over 15 launches (403 files, 20 sources), 5,000-file scan 148 ms, a cancelled scan discarded 3 of 3 times and settled within 137 ms, longest animation-frame gap during a rescan 18.7 ms, filter DOM update max 0.9 ms real / 3.5 ms at 1,000 skills (paint 8.6 / 21.6 ms), Reset index 93.2 ms with 244 installations, their statuses and the settings unchanged, and no outbound connection in a session over all nine routes. Two misses became issues — **#66** (Skills has no navigation entry point, so the keyboard criterion fails at its first step, since fixed by `29ca5a7`) and **#68** (the Dashboard has no unreadable-kind error state, since added by `4c895c0`) — and **#67** amended the Index criterion to name `Reset index` rather than the file, with deleting the file recorded as the lossy last resort.
+**Numbers.** [`criteria-sweep.md`](criteria-sweep.md), measured on the packaged build against the real home on 2026-11-23 (`scripts/sweep.mjs`, `pnpm sweep`): cold start p50 578.7 ms / max 585.1 ms over 5 launches, warm p50 576.3 ms / max 615 ms over 10, scan 35–40 ms over 15 launches (403 files, 20 sources), 5,000-file scan 148 ms, a cancelled scan discarded 3 of 3 times and settled within 137 ms, longest animation-frame gap during a rescan 18.7 ms, filter DOM update max 0.9 ms real / 3.5 ms at 1,000 skills (paint 8.6 / 21.6 ms), Reset index 93.2 ms with 244 installations, their statuses and the settings unchanged, and no outbound connection from the app in a session over all nine routes (Check for Updates… was not chosen). Two misses became issues — **#66** (Skills has no navigation entry point, so the keyboard criterion fails at its first step, since fixed by `29ca5a7`) and **#68** (the Dashboard has no unreadable-kind error state, since added by `4c895c0`) — and **#67** amended the Index criterion to name `Reset index` rather than the file, with deleting the file recorded as the lossy last resort.
 
 ## Acceptance criteria × milestone
 
