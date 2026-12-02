@@ -1,0 +1,175 @@
+name: release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+# A release in flight is not superseded by a second push to the same tag. A
+# re-run is a deliberate act.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+# `contents: write` is needed for the draft release on the tag path. A job is
+# the finest scope GitHub Actions offers, so every step in it carries the grant.
+permissions:
+  contents: write
+
+jobs:
+  release:
+    # The packaged build and the Playwright `_electron` run are part of the
+    # definition of green, so the job runs where the app runs: macOS.
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      # All three actions run on Node 24; their v4 predecessors ran on Node 20,
+      # which GitHub Actions no longer ships and warns about on every run.
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12.18.0
+
+      # Node 24 is what Electron 45 bundles and what `NODE_TARGET` compiles
+      # for; testing on 22 was a second runtime nothing ships with.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      # The tag is the release's label. Reading it before install and check
+      # makes a mislabelled tag fail in seconds, not after a full green run.
+      # A dispatch never publishes, even when started from a tag: only a push
+      # creates the draft release.
+      - name: Guard the tag
+        id: version
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          VERSION="$(node -p "require('./package.json').version")"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+          if [[ "$REF_TYPE" == "tag" && "$REF_NAME" != "v$VERSION" ]]; then
+            echo "::error::Tag $REF_NAME does not match package.json version $VERSION"
+            exit 1
+          fi
+
+          if [[ "$EVENT_NAME" != "push" ]]; then
+            echo "Dry run: no release will be created."
+          fi
+
+      - run: pnpm install --frozen-lockfile
+
+      # The same gate as main. A release can never be greener than the branch
+      # it came from.
+      - run: pnpm check
+
+      # `dmg.artifactName` in electron-builder.yml names the file. Read the one
+      # name it produced rather than spelling that name a second time here.
+      - name: Build the arm64 DMG
+        id: build
+        run: |
+          pnpm build
+          pnpm exec electron-builder --mac dmg --arm64 --publish never
+
+          shopt -s nullglob
+          dmgs=(dist/*.dmg)
+          if [[ ${#dmgs[@]} -ne 1 ]]; then
+            echo "::error::Expected exactly one DMG in dist/, found ${#dmgs[@]}"
+            exit 1
+          fi
+
+          DMG="${dmgs[0]#dist/}"
+          echo "DMG=$DMG" >> "$GITHUB_ENV"
+          echo "dmg=$DMG" >> "$GITHUB_OUTPUT"
+
+      - name: Write the checksum
+        run: |
+          cd dist
+          shasum -a 256 "$DMG" > "$DMG.sha256"
+
+      # The install step, the arm64-only note and the checksum command come
+      # from ADR-0018; the release page is where an unsigned build earns trust.
+      # It is written on a dispatch too, so the dry-run artifact can prove the
+      # body without publishing a release.
+      - name: Write the release body
+        run: |
+          cat > release-notes.md <<'EOF'
+          Harnspace __VERSION__ for Apple silicon. Unsigned, arm64 only.
+
+          ## Install
+
+          Harnspace is not signed with an Apple Developer ID, and macOS refuses
+          the first launch with "Apple could not verify “Harnspace” is free of
+          malware".
+
+          1. Open the downloaded DMG and drag **Harnspace** into **Applications**.
+          2. Open **System Settings → Privacy & Security**.
+          3. Scroll to **Security**, click **Open Anyway** beside Harnspace,
+             authenticate, then confirm **Open**.
+
+          The step is needed once per downloaded copy, not once per launch.
+          Every later launch opens normally.
+
+          ## Verify the download
+
+          This build is **arm64 only**, for Apple silicon Macs. Compare the DMG
+          with the published checksum:
+
+          ```sh
+          shasum -a 256 __DMG__
+          ```
+
+          The first column must match the hash in `__DMG__.sha256`, which is
+          attached to this release. The source is public; that checksum is the
+          trust path.
+          EOF
+
+          sed -i '' "s/__VERSION__/${VERSION}/g; s/__DMG__/${DMG}/g" release-notes.md
+
+      # A re-run on the same tag updates the draft it made last time; it never
+      # replaces a release a human has already published.
+      - name: Create the draft release
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if IS_DRAFT="$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft 2>/dev/null)"; then
+            if [[ "$IS_DRAFT" != "true" ]]; then
+              echo "::error::Release $GITHUB_REF_NAME is already published; refusing to replace it."
+              exit 1
+            fi
+
+            gh release upload "$GITHUB_REF_NAME" \
+              "dist/$DMG" \
+              "dist/$DMG.sha256" \
+              --clobber
+            gh release edit "$GITHUB_REF_NAME" \
+              --title "Harnspace $VERSION" \
+              --notes-file release-notes.md
+            exit 0
+          fi
+
+          gh release create "$GITHUB_REF_NAME" \
+            "dist/$DMG" \
+            "dist/$DMG.sha256" \
+            --draft \
+            --title "Harnspace $VERSION" \
+            --notes-file release-notes.md
+
+      # This is what makes the workflow verifiable without publishing
+      # anything: a dispatch builds the same DMG and stops here.
+      - name: Upload the dry-run artifact
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v7
+        with:
+          name: Harnspace-${{ steps.version.outputs.version }}-arm64
+          path: |
+            dist/${{ steps.build.outputs.dmg }}
+            dist/${{ steps.build.outputs.dmg }}.sha256
+            release-notes.md
+          if-no-files-found: error
