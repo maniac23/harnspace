@@ -3,18 +3,15 @@ import type { AdapterDescriptor } from '../../../shared/adapters/types'
 /**
  * Cursor's descriptor. Its own skills directory is `~/.cursor/skills`, which a
  * first launch does not create; `skills-cursor` is a vendor-synced pack and is
- * deliberately not a source (ADR-0009). Compatibility order is the matrix's
- * guess, because Cursor does not document it (`adapters.md`, footnote 8), and
- * the read path stays `unverified` until the release-gate round-trip observes
- * Cursor's loaded-skill list and a real `~/.cursor/mcp.json`.
+ * deliberately not a source (ADR-0009). The release-gate round-trip observed
+ * Cursor 3.32.25 load a fixture from each skill source and a `~/.cursor/mcp.json`
+ * entry (`adapters.md`, footnote 10). Compatibility order remains the matrix's
+ * guess, because Cursor does not document it (footnote 8).
  */
 export const cursorDescriptor: AdapterDescriptor = {
   agentId: 'cursor',
   displayName: 'Cursor',
-  verification: {
-    status: 'unverified',
-    note: 'Cursor’s own loaded-skill list and a real ~/.cursor/mcp.json have not been observed, and its compatibility order is a guess, so what Cursor reads is unproven.',
-  },
+  verification: { status: 'verified' },
   rootPath: ['~/.cursor'],
   capabilities: {
     skill: 'read',

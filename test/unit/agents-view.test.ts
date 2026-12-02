@@ -8,6 +8,7 @@ import { claudeCodeDescriptor } from '../../src/main/adapters/claude-code/descri
 import { codexDescriptor } from '../../src/main/adapters/codex/descriptor'
 import { cursorDescriptor } from '../../src/main/adapters/cursor/descriptor'
 import { opencodeDescriptor } from '../../src/main/adapters/opencode/descriptor'
+import type { AdapterDescriptor } from '../../src/shared/adapters/types'
 import type { AgentId } from '../../src/shared/agents'
 import type { AppState } from '../../src/shared/ipc/state'
 import type { ScanResult } from '../../src/shared/scan'
@@ -24,6 +25,12 @@ import { availabilityOf, installation, observation, scanOf } from '../support/sc
 
 const adapters = [claudeCodeDescriptor, codexDescriptor, opencodeDescriptor, cursorDescriptor]
 
+const unverifiedAdapters: readonly AdapterDescriptor[] = adapters.map((adapter) =>
+  adapter.agentId === 'cursor'
+    ? { ...adapter, verification: { status: 'unverified', note: 'Cursor’s loaded list has not been observed.' } }
+    : adapter,
+)
+
 const appState = (
   scan: ScanResult | null,
   agentSelection: readonly AgentId[] = adapters.map((adapter) => adapter.agentId),
@@ -39,6 +46,11 @@ const appState = (
   backups: [],
   backupsPruned: 0,
   recoveries: [],
+})
+
+const appStateWith = (scanState: ScanResult | null, agentAdapters: readonly AdapterDescriptor[]): AppState => ({
+  ...appState(scanState),
+  adapters: agentAdapters,
 })
 
 const calls = { reveal: vi.fn(), startScan: vi.fn() }
@@ -142,7 +154,7 @@ describe('the Agents screen', () => {
     expect(cursorSkill.find('[data-testid="agent-reveal"]').exists()).toBe(true)
   })
 
-  it('marks Cursor unverified with what is unproven, and leaves verified agents unlabelled', async () => {
+  it('leaves every verified agent unlabelled, including Cursor', async () => {
     const { wrapper } = await mountAgents(
       appState(
         scanOf({
@@ -158,13 +170,21 @@ describe('the Agents screen', () => {
 
     const cursor = wrapper.get('[data-agent-id="cursor"]')
     expect(cursor.get('[data-testid="agent-availability"]').text()).toBe('Not available')
-    expect(cursor.get('[data-testid="agent-verification"]').text()).toBe('Unverified')
-    expect(cursor.get('[data-testid="agent-verification"]').attributes('data-verification')).toBe('unverified')
-    expect(cursor.get('[data-testid="agent-verification-note"]').text()).toContain('~/.cursor/mcp.json')
+    expect(cursor.find('[data-testid="agent-verification"]').exists()).toBe(false)
+    expect(cursor.find('[data-testid="agent-verification-note"]').exists()).toBe(false)
 
     const claude = wrapper.get('[data-agent-id="claude-code"]')
     expect(claude.find('[data-testid="agent-verification"]').exists()).toBe(false)
     expect(claude.find('[data-testid="agent-verification-note"]').exists()).toBe(false)
+  })
+
+  it('marks an unverified adapter with its note', async () => {
+    const { wrapper } = await mountAgents(appStateWith(scanOf(), unverifiedAdapters))
+
+    const cursor = wrapper.get('[data-agent-id="cursor"]')
+    expect(cursor.get('[data-testid="agent-verification"]').text()).toBe('Unverified')
+    expect(cursor.get('[data-testid="agent-verification"]').attributes('data-verification')).toBe('unverified')
+    expect(cursor.get('[data-testid="agent-verification-note"]').text()).toContain('loaded list has not been observed')
   })
 
   it('lists compatibility sources beside the native one with their roles', async () => {

@@ -293,15 +293,12 @@ describe('the Agents surface', () => {
     ])
   })
 
-  it('carries the descriptor verification fact, and Cursor says what is unproven', () => {
+  it('carries the descriptor verification fact for every agent', () => {
     const claude = surfaceOf(null, adapters, ['claude-code']).agents.find((agent) => agent.agentId === 'claude-code')
     expect(claude?.verification).toEqual({ status: 'verified' })
 
     const cursor = surfaceOf(null, [cursorDescriptor], ['cursor']).agents[0]
-    expect(cursor?.verification).toEqual({
-      status: 'unverified',
-      note: expect.stringContaining('~/.cursor/mcp.json'),
-    })
+    expect(cursor?.verification).toEqual({ status: 'verified' })
   })
 
   it('reports the descriptor capability for every kind', () => {

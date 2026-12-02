@@ -9,6 +9,7 @@ import { codexDescriptor } from '../../src/main/adapters/codex/descriptor'
 import { copilotVscodeDescriptor } from '../../src/main/adapters/copilot-vscode/descriptor'
 import { cursorDescriptor } from '../../src/main/adapters/cursor/descriptor'
 import { opencodeDescriptor } from '../../src/main/adapters/opencode/descriptor'
+import type { AdapterDescriptor } from '../../src/shared/adapters/types'
 import { AGENT_IDS, type AgentId } from '../../src/shared/agents'
 import type { AppState } from '../../src/shared/ipc/state'
 import type { AgentObservation, Problem, ScanResult } from '../../src/shared/scan'
@@ -24,6 +25,12 @@ import { installation } from '../support/scan-fixtures'
  */
 
 const adapters = [claudeCodeDescriptor, codexDescriptor, opencodeDescriptor, cursorDescriptor, copilotVscodeDescriptor]
+
+const unverifiedAdapters: readonly AdapterDescriptor[] = adapters.map((adapter) =>
+  adapter.agentId === 'cursor'
+    ? { ...adapter, verification: { status: 'unverified', note: 'Cursor’s loaded list has not been observed.' } }
+    : adapter,
+)
 
 const observation = (agentId: AgentId, isAvailable: boolean): AgentObservation => ({
   agentId,
@@ -147,12 +154,11 @@ describe('Setup', () => {
     expect(copilot.get('[data-testid="setup-agent-availability"]').text()).toBe('Not available')
   })
 
-  it('marks Cursor unverified in both agent lists and leaves verified agents unlabelled', async () => {
+  it('leaves Cursor and the other verified agents unlabelled in both agent lists', async () => {
     const { wrapper: disclosure } = await mountSetup('/setup/1')
     const cursor = disclosure.get('[data-agent-id="cursor"]')
-    expect(cursor.get('[data-testid="setup-agent-verification"]').text()).toBe('Unverified')
-    expect(cursor.get('[data-testid="setup-agent-verification"]').attributes('data-verification')).toBe('unverified')
-    expect(cursor.get('[data-testid="setup-agent-verification-note"]').text()).toContain('~/.cursor/mcp.json')
+    expect(cursor.find('[data-testid="setup-agent-verification"]').exists()).toBe(false)
+    expect(cursor.find('[data-testid="setup-agent-verification-note"]').exists()).toBe(false)
 
     const claude = disclosure.get('[data-agent-id="claude-code"]')
     expect(claude.find('[data-testid="setup-agent-verification"]').exists()).toBe(false)
@@ -160,13 +166,31 @@ describe('Setup', () => {
 
     const { wrapper: choices } = await mountSetup('/setup/2')
     const cursorChoice = choices.get('[data-agent-id="cursor"]')
-    expect(cursorChoice.get('[data-testid="setup-agent-choice-verification"]').text()).toBe('Unverified')
-    expect(cursorChoice.get('[data-testid="setup-agent-choice-verification-note"]').text()).toContain(
-      '~/.cursor/mcp.json',
-    )
+    expect(cursorChoice.find('[data-testid="setup-agent-choice-verification"]').exists()).toBe(false)
+    expect(cursorChoice.find('[data-testid="setup-agent-choice-verification-note"]').exists()).toBe(false)
 
     const claudeChoice = choices.get('[data-agent-id="claude-code"]')
     expect(claudeChoice.find('[data-testid="setup-agent-choice-verification"]').exists()).toBe(false)
+  })
+
+  it('marks an unverified adapter with its note in both agent lists', async () => {
+    const { wrapper: disclosure } = await mountSetup('/setup/1', appState({ adapters: unverifiedAdapters }))
+    const cursor = disclosure.get('[data-agent-id="cursor"]')
+    expect(cursor.get('[data-testid="setup-agent-verification"]').text()).toBe('Unverified')
+    expect(cursor.get('[data-testid="setup-agent-verification"]').attributes('data-verification')).toBe('unverified')
+    expect(cursor.get('[data-testid="setup-agent-verification-note"]').text()).toContain(
+      'loaded list has not been observed',
+    )
+
+    const { wrapper: choices } = await mountSetup('/setup/2', appState({ adapters: unverifiedAdapters }))
+    const cursorChoice = choices.get('[data-agent-id="cursor"]')
+    expect(cursorChoice.get('[data-testid="setup-agent-choice-verification"]').text()).toBe('Unverified')
+    expect(cursorChoice.get('[data-testid="setup-agent-choice-verification"]').attributes('data-verification')).toBe(
+      'unverified',
+    )
+    expect(cursorChoice.get('[data-testid="setup-agent-choice-verification-note"]').text()).toContain(
+      'loaded list has not been observed',
+    )
   })
 
   it('shows live availability before any scan and checks only the available agents', async () => {

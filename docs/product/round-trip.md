@@ -1,6 +1,6 @@
 # Manual round-trip release checklist
 
-The one release gate no automation replaces (`scope.md`, Round-trip; `plan.md`, M6). For each writable agent: install one fixture skill through the packaged app, make the real agent list it with its own command, remove it through the app, restore it from the Backup the removal took, and make the agent list it again. First measured 2026-11-23 on a working tree at `3b4715b`; re-walked 2026-11-23 on the packaged build at `76f9762`, after the sidebar in #66 landed.
+The one release gate that needs the real agents, not fixtures (`scope.md`, Round-trip; `plan.md`, M6). For each writable agent: install one fixture skill through the packaged app, make the real agent list it with its own command, remove it through the app, restore it from the Backup the removal took, and make the agent list it again. First measured 2026-11-23 on a working tree at `3b4715b`; re-walked 2026-11-23 on the packaged build at `76f9762`, after the sidebar in #66 landed. Re-walked again 2026-12-02 on the packaged 1.0.0 build at `7c20e16`, adding Cursor's own GUI to the gate.
 
 This is a checklist, not a test suite. The write path, the Backup and the restore are already covered by `pnpm check` against fixture homes; this is the only place they are exercised against the real agents that read the real directories.
 
@@ -9,19 +9,19 @@ This is a checklist, not a test suite. The write path, the Backup and the restor
 - The packaged app's install, remove and restore reach the real agent directories, not a fixture.
 - The real agent, not Harnspace, reports the skill: every confirmation below is the agent's own listing.
 - The Backup a removal takes is complete enough to put the Installation back, and a restored Installation returns to Managed.
-- Claude Code, Codex and OpenCode pass. Cursor is read-only and is recorded as unverified; see [Cursor](#cursor-read-path-unverified).
+- Claude Code, Codex and OpenCode pass the writable round trip. Cursor is read-only; a pass means its own GUI lists the fixture from each skill source and its own MCP list shows a real `~/.cursor/mcp.json` entry. See [Cursor](#cursor-read-path-verified).
 
 ## Preconditions
 
-|          |                                                                                                                                                                                |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Build    | The packaged app under test. `pnpm build:dir` produces `dist/mac-arm64/Harnspace.app`; this run used app version `0.0.0`, Electron 45.3.3, `isPackaged: true` on macOS 27.2.1. |
-| Home     | The real home (`/Users/<you>`), so the agents see the writes. Do not set `HARNSPACE_HOME`.                                                                                     |
-| App data | A throwaway directory, so the gate never opens your own index, settings or Backups.                                                                                            |
-| Tools    | `jq`. Claude Code 2.1.323, Codex CLI 0.171.0-alpha.13 (inside ChatGPT.app) and OpenCode 2.4.0 were used for this run; a missing agent is a precondition failure, not a skip.   |
-| Fixture  | One folder with one `SKILL.md`, created below. Its name is unique and its description says it is safe to delete.                                                               |
+|          |                                                                                                                                                                                                                                                                                             |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Build    | The packaged app under test. `pnpm build:dir` produces `dist/mac-arm64/Harnspace.app`; this run used app version `1.0.0`, Electron 45.3.3, `isPackaged: true` on macOS 27.2.1.                                                                                                              |
+| Home     | The real home (`/Users/<you>`), so the agents see the writes. Do not set `HARNSPACE_HOME`.                                                                                                                                                                                                  |
+| App data | A throwaway directory, so the gate never opens your own index, settings or Backups.                                                                                                                                                                                                         |
+| Tools    | `jq`. Claude Code 2.1.331, Codex CLI 0.171.0-alpha.13.2 (inside ChatGPT.app), OpenCode 2.4.3 and Cursor 3.32.25 (the Grok Build bundle, whose `CFBundleName` is Cursor) were used; a missing agent is a precondition failure, not a skip. Cursor's GUI was driven with `cua-driver` 0.72.0. |
+| Fixture  | One folder with one `SKILL.md`, created below. Its name is unique and its description says it is safe to delete.                                                                                                                                                                            |
 
-**Navigation.** Walked on the packaged build at `76f9762`, where #66 is closed: the sidebar reaches Dashboard, Skills, Settings → Backups, and a toolbar link returns to Settings. The one harness input was the folder picker, answered by returning `/tmp/harnspace-roundtrip/harnspace-roundtrip` through Electron's dialog seam because this host has not granted Accessibility keystrokes to `osascript`; the picker itself is native and choosing that folder is the only value supplied. Every other step — preview, install, remove, restore and the Backups list — was clicked in the packaged app, so a person can complete the checklist on this build.
+**Navigation.** Walked on the packaged 1.0.0 build at `7c20e16`: the sidebar reaches Dashboard, Skills, Settings → Backups, and a toolbar link returns to Settings. The writable agents' app actions were driven through Playwright against the packaged app, and the one harness input was the folder picker, answered by returning `/tmp/harnspace-roundtrip/harnspace-roundtrip` through Electron's dialog seam. Every app step — preview, install, remove, restore and the Backups list — was the same UI path a person clicks on this build. Cursor was driven through its own GUI with `cua-driver` 0.72.0, which had Accessibility and Screen Recording permission; every Cursor result below is its own rendered Customize list, not a filesystem check.
 
 ### Create the fixture
 
@@ -122,32 +122,133 @@ The background server notices a new or removed skill a second or two after the f
 
 ## Evidence
 
-Run 2026-11-23, re-walked in-app on the packaged build at `76f9762` (app version `0.0.0`, Electron 45.3.3, `isPackaged: true`). The home was the real one, app data went to a throwaway directory, and each agent was installed, confirmed, removed, confirmed, restored and confirmed in that order. All nine writes committed; each round trip left three Backups (install, remove, restore).
+Run 2026-12-02 on the packaged 1.0.0 build at `7c20e16` (Electron 45.3.3, `isPackaged: true`, macOS 27.2.1). The home was the real one and app data went to a throwaway directory. For each writable agent the app installed, the agent confirmed, the app removed, the agent confirmed absence, the app restored, and the agent confirmed again; all nine app writes committed and every Installation read **Managed** after install and after restore. Each round trip left three Backups (install, remove, restore).
 
-The command names, paths and captured output below are shown under the product's current names. This run predates the rename, so its literal fixture name and bundle path used the earlier identity; nothing else about the run changed.
+### Claude Code 2.1.331
 
-The confirmation commands' captured output:
+Target `~/.claude/skills/harnspace-roundtrip`. Install preview: `1 file · 221 B`, target status `Not installed`, and the reader note that Copilot in VS Code, Cursor and OpenCode also read the folder. Remove preview listed the one `SKILL.md`, said Harnspace created it from `/tmp/harnspace-roundtrip/harnspace-roundtrip`, and because of those other readers its confirm button read `Remove anyway`.
 
-```text
-Claude Code  harnspace-roundtrip
-Codex        - harnspace-roundtrip: Release-gate fixture. Installed, confirmed, removed and restored by hand; safe to delete. (file: r1/harnspace-roundtrip/SKILL.md)
-OpenCode     /Users/maniac/.config/opencode/skills/harnspace-roundtrip/SKILL.md
+Command, run after install, after remove and after restore:
+
+```sh
+claude -p --verbose --output-format stream-json --max-budget-usd 0.01 '.' 2>/dev/null \
+  | head -1 \
+  | jq -r '.skills[]?' \
+  | grep -Fx harnspace-roundtrip
 ```
 
-After each removal the same commands printed nothing and exited 1. OpenCode needed a second check about two seconds later after install, remove and restore: its server notices the file change after the write, exactly as its watch note says.
+Evidence:
 
-| Agent       | Version          | Install | Confirm after install   | Remove | Confirm after remove | Restore | Confirm after restore   |
-| ----------- | ---------------- | ------- | ----------------------- | ------ | -------------------- | ------- | ----------------------- |
-| Claude Code | 2.1.323          | Managed | `harnspace-roundtrip`   | absent | empty, exit 1        | Managed | `harnspace-roundtrip`   |
-| Codex       | 0.171.0-alpha.13 | Managed | `- harnspace-roundtrip` | absent | empty, exit 1        | Managed | `- harnspace-roundtrip` |
-| OpenCode    | 2.4.0            | Managed | native `SKILL.md` path  | absent | empty, exit 1        | Managed | native `SKILL.md` path  |
-| Cursor      | 3.31.15          | —       | unverified              | —      | —                    | —       | unverified              |
+```text
+after install   exit 0  harnspace-roundtrip
+after remove    exit 1  (no output)
+after restore   exit 0  harnspace-roundtrip
+```
 
-After the last restore the fixture was removed from all three targets and the throwaway data directory and fixture folder were deleted, so the machine was left as it was found.
+### Codex 0.171.0-alpha.13.2
 
-## Cursor: read path unverified
+Target `~/.agents/skills/harnspace-roundtrip`; the same 221-byte fixture and reader note. Remove preview also read `Remove anyway`.
 
-Cursor's adapter is read-only, so there is no install, remove or restore to run. Its read path is also unproven: no command reports what Cursor loads, `~/.cursor/mcp.json` does not exist, and the skills under `~/.cursor/skills-cursor` are a vendor-managed pack rather than a user source ([ADR-0009](../adr/0009-vendor-managed-packs-are-not-sources.md), [census](../research/agent-directories-census.md)). It is recorded as unverified rather than as a pass or a failure. Copilot in VS Code is read-only on the same terms and is outside this gate.
+```sh
+CODEX="/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex"
+"$CODEX" debug prompt-input 2>/dev/null \
+  | jq -r '[.[] | .content[]?.text // empty] | join("\n")' \
+  | grep -E '^- harnspace-roundtrip:'
+```
+
+Evidence:
+
+```text
+after install   exit 0  - harnspace-roundtrip: Release-gate fixture. Installed, confirmed, removed and restored by hand; safe to delete. (file: r1/harnspace-roundtrip/SKILL.md)
+after remove    exit 1  (no output)
+after restore   exit 0  - harnspace-roundtrip: Release-gate fixture. Installed, confirmed, removed and restored by hand; safe to delete. (file: r1/harnspace-roundtrip/SKILL.md)
+```
+
+### OpenCode 2.4.3
+
+Target `~/.config/opencode/skills/harnspace-roundtrip`; install preview `1 file · 221 B` and no other-reader note. Remove preview listed the one `SKILL.md` and its confirm button read `Remove`, not `Remove anyway`.
+
+```sh
+opencode api GET /api/skill 2>/dev/null \
+  | jq -r '.data[] | select(.name == "harnspace-roundtrip") | .path' \
+  | grep -Fx "$HOME/.config/opencode/skills/harnspace-roundtrip/SKILL.md"
+```
+
+Evidence:
+
+```text
+after install   exit 0  /Users/maniac/.config/opencode/skills/harnspace-roundtrip/SKILL.md
+after remove    exit 1  (no output)
+after restore   exit 0  /Users/maniac/.config/opencode/skills/harnspace-roundtrip/SKILL.md
+```
+
+OpenCode's background server noticed each change about two seconds after the write; the first check immediately after install, remove and restore was empty, and the second check returned the result above.
+
+### Cursor 3.32.25
+
+Cursor is read-only, so there is no install, remove or restore to run. The pass is its own Customize list showing the fixture from each skill source and its MCP list showing a temporary `~/.cursor/mcp.json` entry.
+
+GUI steps, repeated from a fresh Cursor launch:
+
+1. Open the sidebar's `Customize`, leave the scope on `User`, and select the `Skills` filter.
+2. Clear the search. With no fixture in any source the list read `User 53`; searching `harnspace-roundtrip` read `No matches` and `No results match "harnspace-roundtrip".`
+3. Copy the fixture into exactly one source, restart Cursor, and repeat steps 1–2.
+4. Remove the fixture before testing the next source. One source at a time:
+
+```sh
+for source in ~/.agents/skills ~/.claude/skills ~/.cursor/skills; do
+  cp -R /tmp/harnspace-roundtrip/harnspace-roundtrip "$source/harnspace-roundtrip"
+  # restart Cursor, search harnspace-roundtrip, read the result, then:
+  rm -rf "$source/harnspace-roundtrip"
+done
+```
+
+Each run produced the same rendered result, with the fixture present in one source only:
+
+```text
+~/.agents/skills only   Skills 1   harnspace-roundtrip   Release-gate fixture. Installed, confirmed, removed and restored by hand; safe to delete.
+~/.claude/skills only   Skills 1   harnspace-roundtrip   Release-gate fixture. Installed, confirmed, removed and restored by hand; safe to delete.
+~/.cursor/skills only   Skills 1   harnspace-roundtrip   Release-gate fixture. Installed, confirmed, removed and restored by hand; safe to delete.
+```
+
+5. With no `~/.cursor/mcp.json`, create this temporary file, restart Cursor, select `Customize` → `MCPs`, then delete the file:
+
+```json
+{
+  "mcpServers": {
+    "harnspace-roundtrip": {
+      "command": "/usr/bin/true",
+      "args": []
+    }
+  }
+}
+```
+
+The MCP list rendered:
+
+```text
+Customize → MCPs
+Needs Attention 1
+harnspace-roundtrip   User   Error - Show Output
+Connected 2
+```
+
+The error is expected: `/usr/bin/true` is an inert command that exits instead of speaking MCP, so Cursor listed the configured server and reported the failed connection. That is the MCP path reading the entry.
+
+The text above is Cursor's rendered accessibility tree, read on 2026-12-02; it is not a log or a filesystem probe. The compatibility order between the three skill sources remains a guess (`adapters.md`, footnote 8); this run proves each source is read, not which duplicate wins.
+
+| Agent       | Version            | Install | Confirm after install                         | Remove | Confirm after remove | Restore | Confirm after restore   | Descriptor |
+| ----------- | ------------------ | ------- | --------------------------------------------- | ------ | -------------------- | ------- | ----------------------- | ---------- |
+| Claude Code | 2.1.331            | Managed | `harnspace-roundtrip`                         | absent | empty, exit 1        | Managed | `harnspace-roundtrip`   | verified   |
+| Codex       | 0.171.0-alpha.13.2 | Managed | `- harnspace-roundtrip`                       | absent | empty, exit 1        | Managed | `- harnspace-roundtrip` | verified   |
+| OpenCode    | 2.4.3              | Managed | native `SKILL.md` path                        | absent | empty, exit 1        | Managed | native `SKILL.md` path  | verified   |
+| Cursor      | 3.32.25            | —       | `Skills 1` from each source; MCP entry listed | —      | —                    | —       | —                       | verified   |
+
+After the last restore the fixture was removed from all three writable targets and from `~/.cursor/skills`; the temporary `~/.cursor/mcp.json`, the throwaway data directory and the fixture folder were deleted, so the machine was left as it was found.
+
+## Cursor: read path verified
+
+Cursor's adapter is read-only, so there is no install, remove or restore to run. Its own Customize list is the evidence: with the fixture in exactly one of `~/.agents/skills`, `~/.claude/skills` or `~/.cursor/skills`, the `Skills` filter showed one `harnspace-roundtrip` row with the fixture's description; with none present it showed 53 user skills and no match. A temporary `~/.cursor/mcp.json` entry appeared in `MCPs`, which proves the MCP source is read. The skills under `~/.cursor/skills-cursor` remain a vendor-managed pack rather than a user source ([ADR-0009](../adr/0009-vendor-managed-packs-are-not-sources.md), [census](../research/agent-directories-census.md)); they were not touched. Copilot in VS Code is read-only on the same terms and is outside this gate.
 
 ## If a step deviates
 
@@ -162,12 +263,14 @@ Then re-run the gate on a build that includes the fix. A round trip that needs a
 
 ## Cleanup
 
-The gate ends with the fixture restored in all three agents. Quit the app, then remove the fixture from each target and delete the throwaway directories:
+The gate ends with the fixture restored in all three writable agents. Quit the app and Cursor, then remove the fixture from each target, including the Cursor source used for its read-path check, and delete the throwaway directories:
 
 ```sh
 rm -rf ~/.claude/skills/harnspace-roundtrip \
        ~/.agents/skills/harnspace-roundtrip \
-       ~/.config/opencode/skills/harnspace-roundtrip
+       ~/.config/opencode/skills/harnspace-roundtrip \
+       ~/.cursor/skills/harnspace-roundtrip
+rm -f ~/.cursor/mcp.json   # only if the gate created it
 rm -rf "$HARNSPACE_DATA_DIR" /tmp/harnspace-roundtrip
 ```
 
