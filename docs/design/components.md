@@ -39,7 +39,7 @@ The shell mounts it only while `AppState.lastScanOutcome` is a failure; the comp
 pnpm dlx shadcn-vue@2.9.0 add <name> --yes --overwrite
 ```
 
-Then hold it to the contracts above — folder and file names, template first, flat props, token mapping, no `dark:`, no ring classes, `cn` checked — and run `pnpm check`. When the change is visible, `pnpm screens` writes one PNG per route to `test-results/screens/` from the packaged app, plus a `-dark` copy from the same pass.
+Then hold it to the contracts above — folder and file names, template first, flat props, token mapping, no `dark:`, no ring classes, `cn` checked — and run `pnpm check`. When the change is visible, `pnpm screens` completes first-run Setup by skipping it, writes one PNG per route to `test-results/screens/` from the packaged app, plus a `-dark` copy from the same pass, and copies the Dashboard, Skills, Backups and About images the README will use to `docs/screenshots/`. The script asserts the packaged app's version matches `package.json` before it captures, and `pnpm screens` rebuilds first, so the images come from the current source.
 
 ## Why not run `init`
 
