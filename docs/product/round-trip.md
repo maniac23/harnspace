@@ -177,9 +177,9 @@ opencode api GET /api/skill 2>/dev/null \
 Evidence:
 
 ```text
-after install   exit 0  /Users/maniac/.config/opencode/skills/harnspace-roundtrip/SKILL.md
+after install   exit 0  $HOME/.config/opencode/skills/harnspace-roundtrip/SKILL.md
 after remove    exit 1  (no output)
-after restore   exit 0  /Users/maniac/.config/opencode/skills/harnspace-roundtrip/SKILL.md
+after restore   exit 0  $HOME/.config/opencode/skills/harnspace-roundtrip/SKILL.md
 ```
 
 OpenCode's background server noticed each change about two seconds after the write; the first check immediately after install, remove and restore was empty, and the second check returned the result above.

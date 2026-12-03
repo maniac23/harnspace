@@ -107,7 +107,7 @@ pnpm dev
 ## Project
 
 - Architecture: [`docs/architecture`](docs/architecture) — [write path](docs/architecture/write-path.md), [discovery](docs/architecture/discovery.md), [adapters](docs/architecture/adapters.md), [data](docs/architecture/data.md), [diagnostics](docs/architecture/diagnostics.md), [IPC](docs/architecture/ipc.md), [MCP](docs/architecture/mcp.md), [renderer host](docs/architecture/renderer-host.md)
-- Product evidence: [criteria sweep](docs/product/criteria-sweep.md), [round-trip](docs/product/round-trip.md), [scope](docs/product/scope.md)
+- Product evidence: [criteria sweep](docs/product/criteria-sweep.md), [round-trip](docs/product/round-trip.md), [release 1.0.0](docs/product/release-1.0.0.md), [scope](docs/product/scope.md)
 - Decisions: [ADRs](docs/adr/README.md)
 - Vocabulary: [GLOSSARY.md](GLOSSARY.md)
 

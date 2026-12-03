@@ -1,7 +1,7 @@
 # Agent Hub — Technical audit
 
 **Date:** 2026-11-23
-**Scope:** repository `/Users/maniac/Developer/Projects/agent-hub`, read-only. No file was modified.
+**Scope:** repository root, read-only. No file was modified.
 **Labels:** **Fact** (verified in code or documentation), **Inference** (reasoned from facts), **Hypothesis** (needs runtime or team confirmation), **Unknown**.
 
 ---

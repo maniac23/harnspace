@@ -268,6 +268,8 @@ If a spike returns bad, the first answer is a stop rule; the second is a cut. In
 
 ## Open questions
 
-- **The `servers` source.** Copilot's deprecated format has an expected removal in February 2027. R10 owns the re-check; whether removal needs a follow-up issue or just a codec deletion is M6's call.
-- **Screens no ticket owns** — Dashboard composition, the MCP view's columns, About. Each gets a throwaway mock inside its milestone; none has a written agreement yet, and a mock agreed in conversation is thinner evidence than the documents #8 and #9 produced.
-- **The plan creates no implementation tickets.** The next workflow turns these seven milestones into them; if that workflow disagrees with a boundary here, the boundary moves and this document follows.
+Resolved at 1.0.0 (2026-12-03):
+
+- **The `servers` source.** Copilot's VS Code `servers` format is a second MCP source with its own slice, not an architectural assumption. When upstream removes it in February 2027, delete that source and its fixtures; nothing in `mcp.md`'s normalisation or the descriptor model changes, so no follow-up issue or ADR is needed. R10's re-check decides only whether the file still exists.
+- **Screens no ticket owns.** Dashboard composition, the MCP view's columns and About were built from the throwaway mocks inside M1, M2 and M5 and are now pinned by `dashboard-ux.md`, `mcp-ux.md`, their view tests and the packaged end-to-end run, so a later reader has more than a conversation to rely on.
+- **The plan creates no implementation tickets.** The seven milestones became the #128 sub-issue train (#129–#140), each with acceptance and dependency edges; the tracker now carries the sequence the plan described.
