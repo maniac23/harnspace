@@ -93,13 +93,13 @@ jobs:
           shasum -a 256 "$DMG" > "$DMG.sha256"
 
       # The install step, the arm64-only note and the checksum command come
-      # from ADR-0018; the release page is where an unsigned build earns trust.
-      # It is written on a dispatch too, so the dry-run artifact can prove the
-      # body without publishing a release.
+      # from ADR-0018; the release page is where a build without a Developer ID
+      # earns trust. It is written on a dispatch too, so the dry-run artifact
+      # can prove the body without publishing a release.
       - name: Write the release body
         run: |
           cat > release-notes.md <<'EOF'
-          Harnspace __VERSION__ for Apple silicon. Unsigned, arm64 only.
+          Harnspace __VERSION__ for Apple silicon. No Apple Developer ID, arm64 only.
 
           ## Install
 

@@ -11,10 +11,10 @@ acceptance criteria depend on one.
 
 The decision:
 
-- **1.0 ships unsigned.** `mac.identity` stays `null`. There is no Developer
-  ID, no hardened runtime, no entitlements file and no notarisation. Whatever
-  ad-hoc signature the toolchain leaves is not a trust signal and is never
-  presented as one.
+- **1.0 ships without a Developer ID.** There is no Developer ID, no hardened
+  runtime, no entitlements file and no notarisation. The build is ad-hoc signed
+  so the bundle is valid (see the amendment); an ad-hoc signature is not a
+  trust signal and is never presented as one.
 - **Gatekeeper's block is an expected step, documented once.** A DMG
   downloaded through a browser carries the quarantine attribute, so the first
   launch is refused with "Apple could not verify “Harnspace” is free of
@@ -43,8 +43,9 @@ The decision:
   release before 1.0 exists at all. None of the app's product criteria require
   it, so it is deferred rather than pretended to be done.
 - **Ad-hoc sign only and tell people to right-click Open.** macOS 15 removed
-  that bypass for unsigned apps, so the document would describe a step that no
-  longer works.
+  that bypass. Ad-hoc signing is still part of the chosen build so the bundle
+  is valid, but it does not replace the System Settings → Open Anyway step and
+  is not a substitute for notarisation.
 - **Homebrew as the distribution channel.** A cask still downloads a
   quarantined unsigned bundle, and a second channel is out of scope for 1.0.
 - **Hold 1.0 until an identity is available.** It delays a working release for
@@ -54,8 +55,8 @@ The decision:
 ## Consequences
 
 - A downloaded build is rejected by `spctl` and carries no Developer ID
-  signature. That is expected; it is not a damaged file and must not be
-  described as one.
+  signature. Its ad-hoc signature makes the bundle valid, so macOS offers the
+  documented Open Anyway step instead of reporting it as damaged.
 - Reversing the decision is one coordinated change: enrol in the Apple
   Developer Program, create a Developer ID Application certificate, set
   `mac.identity`, enable the hardened runtime, add the minimum entitlements
@@ -70,3 +71,17 @@ The decision:
   app stays offline ([ADR-0005](0005-diagnose-from-a-local-log-file.md)).
 - The repository's public flip and naming are [#140](https://github.com/maniac23/harnspace/issues/140);
   this record does not change them.
+
+## Amendment — 2026-12-03: ad-hoc sign so the bundle is valid
+
+The clean-account gate found that `identity: null` leaves Electron's linker
+signature without a resource seal. `codesign --verify` fails with "code has no
+resources but signature indicates they must be present", and macOS reports the
+downloaded copy as **damaged** rather than offering the documented Open Anyway
+step.
+
+The build now sets `identity: '-'` and `hardenedRuntime: false`. This binds
+`Info.plist` and seals the bundle's resources, so `codesign --verify --deep
+--strict` passes and Gatekeeper offers the expected "Apple could not verify"
+step. The trust model is unchanged: an ad-hoc signature is not a Developer ID,
+not a trust signal and not notarisation.

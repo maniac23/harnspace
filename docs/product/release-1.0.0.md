@@ -52,6 +52,19 @@ A locally built DMG has no quarantine attribute and proves nothing. The gate nee
 2. Download the draft's `Harnspace-1.0.0-arm64.dmg` and its `.sha256`, then follow the Install and Verify steps in the release body (also in [ADR-0018](../adr/0018-ship-1-0-unsigned.md)).
 3. Record the result here and in [#126](https://github.com/maniac23/harnspace/issues/126).
 
+### Finding: the first draft was reported as damaged
+
+The first draft was built with `mac.identity: null`. That leaves Electron's
+linker signature on the executable without binding `Info.plist` or sealing the
+bundle's resources, so the downloaded app failed `codesign --verify` with
+"code has no resources but signature indicates they must be present" and macOS
+reported it as **damaged** instead of offering Open Anyway.
+
+The build now uses `identity: '-'` and `hardenedRuntime: false`. A local
+quarantine-simulated copy passes `codesign --verify --deep --strict` and
+satisfies its designated requirement. The clean-account proof must use the
+rebuilt draft.
+
 ## Publish
 
 ```sh

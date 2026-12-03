@@ -41,11 +41,14 @@ mac:
   extendInfo:
     # Must match --app-icon in scripts/icon.mjs.
     CFBundleIconName: AppIcon
-  # Unsigned by decision: see docs/adr/0018-ship-1-0-unsigned.md. `identity:
-  # null` skips signing, so hardened runtime and entitlements have nothing to
-  # attach to; there is no Developer ID and no notarisation for 1.0. An ad-hoc
-  # signature on every dir build is build time bought for nothing.
-  identity: null
+  # Unsigned by decision: see docs/adr/0018-ship-1-0-unsigned.md. There is no
+  # Developer ID and no notarisation for 1.0. The ad-hoc signature is still
+  # required: skipping signing leaves Electron's linker signature without a
+  # resource seal, and macOS reports a downloaded copy as damaged. `identity:
+  # "-"` re-signs the bundle ad-hoc; hardened runtime has nothing to protect
+  # without a Developer ID, so it stays off.
+  identity: '-'
+  hardenedRuntime: false
 
 # The mounted volume shows the same icon as the app in Finder.
 dmg:

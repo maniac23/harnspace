@@ -80,7 +80,7 @@ Copilot in VS Code is read-only and outside this gate; the table covers the four
 
 ## Install
 
-Harnspace 1.0 is an **unsigned, arm64-only DMG**. It is not notarised, so macOS refuses the first launch. That is the expected step, not a warning about one particular download.
+Harnspace 1.0 is an **arm64-only DMG with no Apple Developer ID signature**. It is not notarised, so macOS refuses the first launch. That is the expected step, not a warning about one particular download.
 
 1. Download `Harnspace-1.0.0-arm64.dmg` and its published `.sha256` from [Releases](https://github.com/maniac23/harnspace/releases/latest), then check the DMG against that digest:
 
