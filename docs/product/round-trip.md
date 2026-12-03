@@ -174,7 +174,7 @@ opencode api GET /api/skill 2>/dev/null \
   | grep -Fx "$HOME/.config/opencode/skills/harnspace-roundtrip/SKILL.md"
 ```
 
-Evidence:
+Evidence (the paths below use `$HOME` for the maintainer's home directory):
 
 ```text
 after install   exit 0  $HOME/.config/opencode/skills/harnspace-roundtrip/SKILL.md
