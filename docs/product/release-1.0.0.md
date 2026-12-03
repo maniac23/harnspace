@@ -62,8 +62,16 @@ reported it as **damaged** instead of offering Open Anyway.
 
 The build now uses `identity: '-'` and `hardenedRuntime: false`. A local
 quarantine-simulated copy passes `codesign --verify --deep --strict` and
-satisfies its designated requirement. The clean-account proof must use the
-rebuilt draft.
+satisfies its designated requirement. The rebuild was the asset used for the
+clean-account proof.
+
+### Result
+
+On 2026-12-03 a throwaway standard user on a Mac that had never seen the app
+downloaded the rebuilt draft through a browser. The `.sha256` matched
+(`Harnspace-1.0.0-arm64.dmg: OK`), the documented Open Anyway step cleared
+macOS's first-launch block, and the app opened. The first draft's "damaged"
+report did not recur.
 
 ## Publish
 
@@ -81,3 +89,12 @@ shasum -a 256 /tmp/Harnspace-1.0.0-arm64.dmg
 ```
 
 The output must equal the `Harnspace-1.0.0-arm64.dmg.sha256` asset. Only then does the release gate close: post the evidence links on #126, mark #128 done, and close #140.
+
+### Published
+
+Published on 2026-12-03: [v1.0.0](https://github.com/maniac23/harnspace/releases/tag/v1.0.0).
+A fresh download of the published pair verified
+`Harnspace-1.0.0-arm64.dmg: OK`; the asset is 143,266,560 bytes with digest
+`sha256:f9925e007c56f0323d84e532ba3112837e4b6f90cc2e4f93b81670b2547b55bc`.
+The release workflow is [run 47071749248](https://github.com/maniac23/harnspace/actions/runs/47071749248);
+main's check is [run 47071743971](https://github.com/maniac23/harnspace/actions/runs/47071743971).
