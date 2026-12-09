@@ -5,23 +5,15 @@
 // without this, a spacing or contrast mistake is only found by a reviewer
 // reading class attributes. `pnpm screens` builds and runs it. The full set
 // lands in test-results/screens/ (ignored by git); the README's own images are
-// copied to docs/screenshots/ so they ship with the repository.
+// composed into a macOS window frame and written to docs/screenshots/ so they
+// ship with the repository.
 //
 // The app reads a throwaway fixture home, never the developer's own agent
 // directories (`docs/product/plan.md`, R3). Setup is completed and a scan
 // settled before the first capture: a screenshot of the first-run screen or of
 // empty counts is not a screenshot of the app.
 
-import {
-  copyFileSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  readdirSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -59,6 +51,111 @@ if (!existsSync(executablePath)) {
 }
 
 const packageVersion = JSON.parse(readFileSync('package.json', 'utf8')).version
+const tokens = JSON.parse(readFileSync(join('src', 'tokens', 'tokens.json'), 'utf8'))
+
+// The README images sit in a macOS window: Tahoe's rounded corner, the three
+// traffic lights over the sidebar's reserved row, and a soft drop shadow. The
+// page capture cannot include native chrome, so it is composited here rather
+// than left as a browser-like rectangle. The light/dark pair stays raw in
+// test-results/screens; the README uses the dark one, matching the cover.
+const framePadding = 44
+const frameRadius = 14
+const pngSize = (file) => {
+  const header = readFileSync(file)
+  return { width: header.readUInt32BE(16), height: header.readUInt32BE(20) }
+}
+
+const composeWindowFrame = async (runningApp, source, target) => {
+  const { width, height } = pngSize(source)
+  const image = readFileSync(source).toString('base64')
+  const lights = [tokens.color.chrome.close, tokens.color.chrome.minimize, tokens.color.chrome.zoom]
+    .map((colour) => `<span class="light" style="background:${colour}"></span>`)
+    .join('')
+  const html = `<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      html,
+      body {
+        margin: 0;
+        width: 100%;
+        height: 100%;
+        background: transparent;
+        overflow: hidden;
+      }
+      .window {
+        position: absolute;
+        left: ${framePadding}px;
+        top: ${framePadding}px;
+        width: ${width}px;
+        height: ${height}px;
+        border-radius: ${frameRadius}px;
+        overflow: hidden;
+        background: ${tokens.color.dark.canvas};
+        box-shadow:
+          0 18px 44px rgba(0, 0, 0, 0.45),
+          0 2px 8px rgba(0, 0, 0, 0.3);
+      }
+      .window::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        border-radius: ${frameRadius}px;
+        box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.13);
+        pointer-events: none;
+      }
+      img {
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+      .lights {
+        position: absolute;
+        left: 16px;
+        top: 18px;
+        display: flex;
+        gap: 8px;
+      }
+      .light {
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.25);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="window">
+      <img src="data:image/png;base64,${image}" alt="" />
+      <div class="lights">${lights}</div>
+    </div>
+  </body>
+</html>`
+
+  const png = await runningApp.evaluate(
+    async ({ BrowserWindow }, { html, width, height }) => {
+      const window = new BrowserWindow({
+        width,
+        height,
+        useContentSize: true,
+        show: false,
+        frame: false,
+        transparent: true,
+        webPreferences: { backgroundThrottling: false },
+      })
+      await window.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`)
+      await window.webContents.executeJavaScript('document.images[0].decode()')
+      await new Promise((resolve) => setTimeout(resolve, 250))
+      const image = await window.webContents.capturePage()
+      window.destroy()
+      return image.toPNG().toString('base64')
+    },
+    { html, width: width + framePadding * 2, height: height + framePadding * 2 },
+  )
+
+  writeFileSync(target, Buffer.from(png, 'base64'))
+}
 
 const dataDir = mkdtempSync(join(tmpdir(), 'harnspace-screens-'))
 const homeRoot = mkdtempSync(join(tmpdir(), 'harnspace-screens-home-'))
@@ -328,11 +425,27 @@ try {
       // reads as the reference screenshots.
       const file = screenshotPath(outputDir, name, theme)
       await page.screenshot({ path: file, fullPage: true })
-      if (readmeRoutes.has(name)) {
-        copyFileSync(file, screenshotPath(readmeDir, name, theme))
-      }
       console.log(`${route} (${theme}) -> ${file}`)
     }
+  }
+
+  // The README gets its own pass at the app's default window size, after the
+  // wide review captures: at GitHub's column width 1200 x 800 keeps the type
+  // and the traffic lights legible. The frame is drawn from the dark page
+  // capture, so the README shows the window rather than the bare document.
+  await page.evaluate(async () => {
+    await globalThis.harnspace.settings.set({ theme: 'dark' })
+  })
+  await page.waitForFunction(() => document.documentElement.dataset.theme === 'dark')
+  await page.setViewportSize({ width: 1200, height: 800 })
+  for (const [name, route, ready] of routes) {
+    if (!readmeRoutes.has(name)) continue
+    await page.goto(`app://harnspace${route}`)
+    await page.waitForSelector(ready)
+    const file = join(outputDir, `readme-${name}.png`)
+    await page.screenshot({ path: file })
+    await composeWindowFrame(app, file, join(readmeDir, `${name}.png`))
+    console.log(`README ${name} -> ${join(readmeDir, `${name}.png`)}`)
   }
 } finally {
   await closeApp(app)
