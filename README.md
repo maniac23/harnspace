@@ -1,5 +1,7 @@
 # Harnspace
 
+![The Harnspace app icon and name beside a glass window listing Skills, MCP Servers, Plugins and Agents.](docs/social/harnspace-cover.png)
+
 **See every skill, plugin and MCP server across the coding agents on your Mac — and never be surprised by a write.**
 
 Three guarantees never get cut: preview → backup → atomic write → verify, the disposable index, and offline. They are the product's claim; without them the rest is a file browser. ([plan](docs/product/plan.md))

@@ -1,0 +1,457 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Harnspace social preview</title>
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        width: 1280px;
+        height: 640px;
+        overflow: hidden;
+        background: #121513;
+      }
+
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue', Arial, sans-serif;
+        -webkit-font-smoothing: antialiased;
+        text-rendering: geometricPrecision;
+      }
+
+      .stage {
+        position: relative;
+        width: 1280px;
+        height: 640px;
+        background:
+          radial-gradient(100% 100% at 92% 0%, rgba(126, 150, 122, 0.28) 0%, rgba(126, 150, 122, 0) 48%),
+          radial-gradient(80% 110% at 6% 100%, rgba(71, 91, 75, 0.32) 0%, rgba(71, 91, 75, 0) 58%),
+          linear-gradient(135deg, #181d19 0%, #101312 55%, #151a16 100%);
+      }
+
+      /* Glass panel inset from the edge. */
+      .panel {
+        position: absolute;
+        inset: 18px;
+        border-radius: 26px;
+        border: 1px solid rgba(230, 227, 219, 0.13);
+        background:
+          linear-gradient(160deg, rgba(230, 227, 219, 0.045) 0%, rgba(230, 227, 219, 0) 38%),
+          radial-gradient(80% 120% at 100% 0%, rgba(147, 169, 143, 0.08) 0%, rgba(147, 169, 143, 0) 60%);
+        box-shadow:
+          inset 0 1px 0 rgba(255, 255, 255, 0.06),
+          0 40px 80px rgba(0, 0, 0, 0.35);
+        overflow: hidden;
+      }
+
+      .arc {
+        position: absolute;
+        border-radius: 50%;
+        border: 1px solid rgba(230, 227, 219, 0.07);
+      }
+
+      .arc-1 {
+        width: 1500px;
+        height: 1500px;
+        right: -700px;
+        top: -760px;
+      }
+
+      .arc-2 {
+        width: 1180px;
+        height: 1180px;
+        right: -520px;
+        top: -590px;
+        border-color: rgba(230, 227, 219, 0.05);
+      }
+
+      .arc-3 {
+        width: 1700px;
+        height: 1700px;
+        left: -1120px;
+        bottom: -1380px;
+        border-color: rgba(230, 227, 219, 0.045);
+      }
+
+      .glow {
+        position: absolute;
+        width: 860px;
+        height: 860px;
+        right: -240px;
+        top: -330px;
+        border-radius: 50%;
+        background: radial-gradient(circle, rgba(176, 193, 170, 0.22) 0%, rgba(176, 193, 170, 0) 60%);
+        filter: blur(16px);
+      }
+
+      .sweep {
+        position: absolute;
+        width: 980px;
+        height: 620px;
+        right: -180px;
+        top: -120px;
+        transform: rotate(-24deg);
+        background: linear-gradient(
+          180deg,
+          rgba(184, 203, 176, 0) 0%,
+          rgba(184, 203, 176, 0.065) 46%,
+          rgba(184, 203, 176, 0) 100%
+        );
+        filter: blur(64px);
+      }
+
+      .grain {
+        position: absolute;
+        inset: 0;
+        opacity: 0.05;
+        mix-blend-mode: overlay;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)' opacity='0.6'/%3E%3C/svg%3E");
+      }
+
+      .content {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        padding: 0 64px 0 78px;
+        gap: 40px;
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 34px;
+        flex: 0 0 auto;
+      }
+
+      .app-icon {
+        width: 182px;
+        height: 182px;
+        flex: 0 0 auto;
+        display: block;
+        filter: drop-shadow(0 22px 40px rgba(0, 0, 0, 0.5));
+      }
+
+      .rule {
+        width: 1px;
+        height: 158px;
+        background: linear-gradient(
+          180deg,
+          rgba(230, 227, 219, 0) 0%,
+          rgba(230, 227, 219, 0.34) 20%,
+          rgba(230, 227, 219, 0.34) 80%,
+          rgba(230, 227, 219, 0) 100%
+        );
+      }
+
+      .copy {
+        padding-top: 2px;
+      }
+
+      .title {
+        font-size: 78px;
+        line-height: 0.98;
+        font-weight: 700;
+        letter-spacing: -0.035em;
+        color: #f4f2ec;
+        text-shadow: 0 2px 24px rgba(0, 0, 0, 0.35);
+      }
+
+      .tagline {
+        margin-top: 15px;
+        font-size: 25px;
+        line-height: 1.2;
+        font-weight: 400;
+        letter-spacing: -0.012em;
+        color: #aab7a8;
+      }
+
+      .features {
+        margin-top: 24px;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        font-size: 17px;
+        font-weight: 450;
+        letter-spacing: 0.012em;
+        color: rgba(230, 227, 219, 0.71);
+      }
+
+      .dot {
+        width: 4px;
+        height: 4px;
+        border-radius: 50%;
+        background: #7f927f;
+      }
+
+      /* ---------- Right-hand glass window ---------- */
+
+      .visual {
+        position: relative;
+        flex: 1 1 auto;
+        align-self: stretch;
+      }
+
+      .card {
+        position: absolute;
+        border-radius: 20px;
+        border: 1px solid rgba(230, 227, 219, 0.14);
+        background: linear-gradient(
+          158deg,
+          rgba(58, 70, 60, 0.62) 0%,
+          rgba(32, 39, 34, 0.58) 46%,
+          rgba(24, 29, 26, 0.66) 100%
+        );
+        box-shadow:
+          inset 0 1px 0 rgba(255, 255, 255, 0.13),
+          inset 0 -1px 0 rgba(0, 0, 0, 0.25),
+          0 34px 60px rgba(0, 0, 0, 0.46);
+        backdrop-filter: blur(14px) saturate(120%);
+      }
+
+      .card-back-1 {
+        width: 372px;
+        height: 268px;
+        right: -20px;
+        top: 96px;
+        transform: rotate(7.5deg);
+        opacity: 0.5;
+        background: linear-gradient(158deg, rgba(58, 70, 60, 0.4) 0%, rgba(30, 36, 32, 0.36) 100%);
+      }
+
+      .card-back-2 {
+        width: 356px;
+        height: 252px;
+        right: 58px;
+        top: 128px;
+        transform: rotate(3.4deg);
+        opacity: 0.7;
+      }
+
+      .card-front {
+        width: 420px;
+        height: 308px;
+        right: 18px;
+        top: 168px;
+        transform: rotate(-2.6deg);
+        padding: 0;
+        overflow: hidden;
+      }
+
+      .titlebar {
+        height: 38px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 0 14px;
+        border-bottom: 1px solid rgba(230, 227, 219, 0.1);
+        background: rgba(255, 255, 255, 0.025);
+      }
+
+      .light {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.25);
+      }
+
+      .light-close {
+        background: #ff5f57;
+      }
+
+      .light-min {
+        background: #febc2e;
+      }
+
+      .light-zoom {
+        background: #28c840;
+      }
+
+      .titlebar-label {
+        margin-left: 8px;
+        font-size: 11px;
+        font-weight: 500;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: rgba(230, 227, 219, 0.42);
+      }
+
+      .grid {
+        padding: 16px;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+      }
+
+      .tile {
+        height: 104px;
+        border-radius: 13px;
+        border: 1px solid rgba(230, 227, 219, 0.1);
+        background: linear-gradient(155deg, rgba(230, 227, 219, 0.075) 0%, rgba(230, 227, 219, 0.02) 100%);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 10px;
+        padding: 0 16px;
+      }
+
+      .tile svg {
+        width: 27px;
+        height: 27px;
+        color: #b6c4b3;
+        filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.35));
+      }
+
+      .tile-name {
+        font-size: 13.5px;
+        font-weight: 500;
+        letter-spacing: 0.005em;
+        color: rgba(240, 238, 231, 0.86);
+      }
+
+      .tile.active {
+        border-color: rgba(170, 183, 168, 0.28);
+        background: linear-gradient(155deg, rgba(122, 146, 120, 0.28) 0%, rgba(90, 110, 90, 0.12) 100%);
+      }
+
+      .tile.active svg {
+        color: #d3ddcf;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="stage">
+      <div class="panel">
+        <div class="glow"></div>
+        <div class="sweep"></div>
+        <div class="arc arc-1"></div>
+        <div class="arc arc-2"></div>
+        <div class="arc arc-3"></div>
+        <div class="grain"></div>
+
+        <div class="content">
+          <div class="brand">
+            <!-- The shipped app icon, straight from the icon master. -->
+            <img class="app-icon" src="../../build/icon.svg" alt="" />
+
+            <div class="rule"></div>
+
+            <div class="copy">
+              <div class="title">Harnspace</div>
+              <div class="tagline">Your AI harness, organized.</div>
+              <div class="features">
+                <span>Skills</span><span class="dot"></span><span>MCP Servers</span><span class="dot"></span
+                ><span>Plugins</span><span class="dot"></span><span>Agents</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="visual">
+            <div class="card card-back-1"></div>
+            <div class="card card-back-2"></div>
+
+            <div class="card card-front">
+              <div class="titlebar">
+                <span class="light light-close"></span>
+                <span class="light light-min"></span>
+                <span class="light light-zoom"></span>
+                <span class="titlebar-label">Inventory</span>
+              </div>
+
+              <div class="grid">
+                <div class="tile active">
+                  <!-- lucide file-text: SkillsView -->
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"
+                    />
+                    <path d="M14 2v5a1 1 0 0 0 1 1h5" />
+                    <path d="M10 9H8" />
+                    <path d="M16 13H8" />
+                    <path d="M16 17H8" />
+                  </svg>
+                  <span class="tile-name">Skills</span>
+                </div>
+
+                <div class="tile">
+                  <!-- lucide box: PluginsView -->
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"
+                    />
+                    <path d="m3.3 7 8.7 5 8.7-5" />
+                    <path d="M12 22V12" />
+                  </svg>
+                  <span class="tile-name">Plugins</span>
+                </div>
+
+                <div class="tile">
+                  <!-- lucide network: DashboardView MCP entries -->
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <rect x="16" y="16" width="6" height="6" rx="1" />
+                    <rect x="2" y="16" width="6" height="6" rx="1" />
+                    <rect x="9" y="2" width="6" height="6" rx="1" />
+                    <path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3" />
+                    <path d="M12 12V8" />
+                  </svg>
+                  <span class="tile-name">MCP Servers</span>
+                </div>
+
+                <div class="tile">
+                  <!-- lucide bot: AgentsView -->
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M12 8V4H8" />
+                    <rect width="16" height="12" x="4" y="8" rx="2" />
+                    <path d="M2 14h2" />
+                    <path d="M20 14h2" />
+                    <path d="M15 13v2" />
+                    <path d="M9 13v2" />
+                  </svg>
+                  <span class="tile-name">Agents</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>
