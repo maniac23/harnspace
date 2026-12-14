@@ -8,7 +8,7 @@ import type { SourceDescriptor, SourceReadResult } from '../../shared/adapters/t
 import type { HomePath, ParsedResource, Problem, ProblemCode, ResourceFile } from '../../shared/scan'
 import { compareBytes, isFinderJunk, isWriteArtefact } from '../fs/naming'
 import { errorCode, messageOf } from '../fs/errors'
-import { displayHomePath, displayPath, resolveHomePath } from './home-path'
+import { displayHomePath, displayPath, displayRealPath, resolveHomePath } from './home-path'
 import { truncatedListing } from './problems'
 import { readTextFile, type TextRead } from './read-text'
 import type { CodecEnvironment } from './types'
@@ -55,11 +55,30 @@ const isWithinDirectory = (candidate: string, root: string): boolean =>
  * (a temp home reached through `/private/var` stays `~/…`), and it is also
  * what lets a dead link say where it was meant to go (`discovery.md`).
  */
-const linkTargetPath = (path: string): string => {
+const linkTargetFromText = (path: string): string => {
   try {
     return resolve(dirname(path), readlinkSync(path))
   } catch {
     return path
+  }
+}
+
+/**
+ * One stat and, for a directory, the path it really sits at. Callers decide
+ * what a failure means; a broken link and a vanished entry differ (`adapters.md`).
+ */
+interface TargetFacts {
+  readonly isFile: boolean
+  readonly isDirectory: boolean
+  readonly realPath: string
+}
+
+const targetFacts = (path: string): TargetFacts => {
+  const stat = statSync(path)
+  return {
+    isFile: stat.isFile(),
+    isDirectory: stat.isDirectory(),
+    realPath: stat.isDirectory() ? realpathSync(path) : path,
   }
 }
 
@@ -406,15 +425,20 @@ const readManifestAt = (
   }
 }
 
+interface SkillFacts {
+  readonly files: readonly ResourceFile[]
+  readonly description?: string
+  readonly frontmatter?: Readonly<Record<string, string>>
+  /** Where the link points, already in its display form (`skills-ux.md`). */
+  readonly linkTarget?: string
+}
+
 const skillResource = (
   context: SkillContext,
   id: string,
   name: string,
   path: HomePath,
-  files: readonly ResourceFile[],
-  description?: string,
-  frontmatter?: Readonly<Record<string, string>>,
-  linkTarget?: string,
+  facts: SkillFacts,
 ): ParsedResource => {
   const resource: ParsedResource = {
     agentId: context.environment.agentId,
@@ -423,13 +447,13 @@ const skillResource = (
     id,
     name,
     path,
-    files: [...files],
+    files: [...facts.files],
   }
   return {
     ...resource,
-    ...(description === undefined ? {} : { description }),
-    ...(frontmatter === undefined ? {} : { frontmatter }),
-    ...(linkTarget === undefined ? {} : { linkTarget }),
+    ...(facts.description === undefined ? {} : { description: facts.description }),
+    ...(facts.frontmatter === undefined ? {} : { frontmatter: facts.frontmatter }),
+    ...(facts.linkTarget === undefined ? {} : { linkTarget: facts.linkTarget }),
   }
 }
 
@@ -479,10 +503,13 @@ const readSkillDirectorySource = (context: SkillContext): SourceReadResult => {
     const directoryHome = displayHomePath(environment.home, directory)
     let linkTarget: string | undefined
     let isDirectory = entry.isDirectory()
+    let realDirectory = directory
     if (entry.isSymbolicLink()) {
-      linkTarget = displayPath(environment.home, linkTargetPath(directory))
+      linkTarget = displayPath(environment.home, linkTargetFromText(directory))
       try {
-        isDirectory = statSync(directory).isDirectory()
+        const target = targetFacts(directory)
+        isDirectory = target.isDirectory
+        realDirectory = target.realPath
       } catch (error) {
         // A linked entry that resolves nowhere is a row of its own, so the dead
         // link can be found and removed (`discovery.md`).
@@ -492,36 +519,30 @@ const readSkillDirectorySource = (context: SkillContext): SourceReadResult => {
           path: directoryHome,
           message: messageOf(error),
         })
-        resources.push(
-          skillResource(context, entry.name, entry.name, directoryHome, [], undefined, undefined, linkTarget),
-        )
+        resources.push(skillResource(context, entry.name, entry.name, directoryHome, { files: [], linkTarget }))
         continue
+      }
+    } else if (isDirectory) {
+      try {
+        realDirectory = targetFacts(directory).realPath
+      } catch {
+        // The listing saw it; the manifest read below reports a vanished entry.
       }
     }
     if (!isDirectory) continue
 
-    let realDirectory = directory
-    try {
-      realDirectory = realpathSync(directory)
-    } catch {
-      // The stat above proved the entry is reachable; keep the display path.
-    }
     const manifest = readManifestAt(join(directory, SKILL_MANIFEST), entry.name, context)
     const walk = walkFiles(directory, directoryHome, realDirectory, environment)
     problems.push(...walk.problems)
     if (manifest.problem !== undefined) problems.push(manifest.problem)
 
     resources.push(
-      skillResource(
-        context,
-        entry.name,
-        manifest.name,
-        directoryHome,
-        walk.files,
-        manifest.description,
-        manifest.frontmatter,
+      skillResource(context, entry.name, manifest.name, directoryHome, {
+        files: walk.files,
+        description: manifest.description,
+        frontmatter: manifest.frontmatter,
         linkTarget,
-      ),
+      }),
     )
   }
 
@@ -549,7 +570,6 @@ const readFlatOrNestedSkillSource = (context: SkillContext): SourceReadResult =>
   const resources: ParsedResource[] = []
   const problems: Problem[] = []
   const budget: Budget = { entries: 0, isTruncated: false }
-  const visitedDirectories = new Set<string>()
   const visitingDirectories = new Set<string>()
   let realSourceRoot = sourceRoot
   try {
@@ -557,7 +577,6 @@ const readFlatOrNestedSkillSource = (context: SkillContext): SourceReadResult =>
   } catch {
     // The listing above proved the source is reachable.
   }
-  visitedDirectories.add(realSourceRoot)
   visitingDirectories.add(realSourceRoot)
 
   const take = <T>(items: T[]): T[] => {
@@ -570,7 +589,12 @@ const readFlatOrNestedSkillSource = (context: SkillContext): SourceReadResult =>
     return items
   }
 
-  const visitSkillDirectory = (directory: string, depth: number, realDirectory: string): void => {
+  const visitSkillDirectory = (
+    directory: string,
+    depth: number,
+    realDirectory: string,
+    isThroughLink: boolean,
+  ): void => {
     const directoryHome = displayHomePath(environment.home, directory)
 
     if (visitingDirectories.has(realDirectory)) {
@@ -582,8 +606,6 @@ const readFlatOrNestedSkillSource = (context: SkillContext): SourceReadResult =>
       })
       return
     }
-    if (visitedDirectories.has(realDirectory)) return
-    visitedDirectories.add(realDirectory)
     visitingDirectories.add(realDirectory)
 
     let manifestStat
@@ -600,15 +622,12 @@ const readFlatOrNestedSkillSource = (context: SkillContext): SourceReadResult =>
       problems.push(...walk.problems)
       if (manifest.problem !== undefined) problems.push(manifest.problem)
       resources.push(
-        skillResource(
-          context,
-          entryName,
-          manifest.name,
-          directoryHome,
-          walk.files,
-          manifest.description,
-          manifest.frontmatter,
-        ),
+        skillResource(context, entryName, manifest.name, directoryHome, {
+          files: walk.files,
+          description: manifest.description,
+          frontmatter: manifest.frontmatter,
+          linkTarget: isThroughLink ? displayRealPath(environment.home, realDirectory) : undefined,
+        }),
       )
       visitingDirectories.delete(realDirectory)
       return
@@ -641,9 +660,9 @@ const readFlatOrNestedSkillSource = (context: SkillContext): SourceReadResult =>
       let childReal = child
       if (entry.isSymbolicLink()) {
         try {
-          const stat = statSync(child)
-          isDirectory = stat.isDirectory()
-          childReal = realpathSync(child)
+          const target = targetFacts(child)
+          isDirectory = target.isDirectory
+          childReal = target.realPath
         } catch (error) {
           problems.push({
             code: 'unresolvable-symlink',
@@ -655,14 +674,14 @@ const readFlatOrNestedSkillSource = (context: SkillContext): SourceReadResult =>
         }
       } else if (isDirectory) {
         try {
-          childReal = realpathSync(child)
+          childReal = targetFacts(child).realPath
         } catch {
           continue
         }
       }
       if (!isDirectory) continue
 
-      visitSkillDirectory(child, depth + 1, childReal)
+      visitSkillDirectory(child, depth + 1, childReal, isThroughLink || entry.isSymbolicLink())
     }
 
     visitingDirectories.delete(realDirectory)
@@ -680,26 +699,37 @@ const readFlatOrNestedSkillSource = (context: SkillContext): SourceReadResult =>
     let isDirectory = entry.isDirectory()
     let linkTarget: string | undefined
     let realPath = path
-    if (entry.isSymbolicLink()) {
-      linkTarget = displayPath(environment.home, linkTargetPath(path))
+    if (entry.isSymbolicLink()) linkTarget = displayPath(environment.home, linkTargetFromText(path))
+    if (entry.isSymbolicLink() || isDirectory) {
       try {
-        const stat = statSync(path)
-        isFile = stat.isFile()
-        isDirectory = stat.isDirectory()
-        realPath = realpathSync(path)
+        const target = targetFacts(path)
+        isFile = target.isFile
+        isDirectory = target.isDirectory
+        realPath = target.realPath
       } catch (error) {
+        if (!entry.isSymbolicLink()) continue
         problems.push({
           code: 'unresolvable-symlink',
           severity: 'resource-broken',
           path: pathHome,
           message: messageOf(error),
         })
-        if (entry.name.endsWith(FLAT)) {
-          const id = entry.name.slice(0, -FLAT.length)
-          resources.push(skillResource(context, id, id, pathHome, [], undefined, undefined, linkTarget))
-        }
+        const id = entry.name.endsWith(FLAT) ? entry.name.slice(0, -FLAT.length) : entry.name
+        resources.push(skillResource(context, id, id, pathHome, { files: [], linkTarget }))
         continue
       }
+    }
+
+    if (isDirectory && visitingDirectories.has(realPath)) {
+      problems.push({
+        code: 'unresolvable-symlink',
+        severity: 'resource-broken',
+        path: pathHome,
+        message: 'the link loops back into a folder the walk is inside',
+      })
+      const id = entry.name.endsWith(FLAT) ? entry.name.slice(0, -FLAT.length) : entry.name
+      resources.push(skillResource(context, id, id, pathHome, { files: [], linkTarget }))
+      continue
     }
 
     if (isFile && entry.name.endsWith(FLAT)) {
@@ -713,21 +743,17 @@ const readFlatOrNestedSkillSource = (context: SkillContext): SourceReadResult =>
         // The listing saw it; a vanished file contributes a zero-size entry.
       }
       resources.push(
-        skillResource(
-          context,
-          id,
-          manifest.name,
-          pathHome,
-          [{ path: pathHome, size }],
-          manifest.description,
-          manifest.frontmatter,
+        skillResource(context, id, manifest.name, pathHome, {
+          files: [{ path: pathHome, size }],
+          description: manifest.description,
+          frontmatter: manifest.frontmatter,
           linkTarget,
-        ),
+        }),
       )
       continue
     }
 
-    if (isDirectory) visitSkillDirectory(path, 1, realPath)
+    if (isDirectory) visitSkillDirectory(path, 1, realPath, entry.isSymbolicLink())
   }
 
   if (budget.isTruncated) problems.push(truncatedListing(source.path, environment.caps.maxEntries))

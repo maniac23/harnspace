@@ -1,5 +1,5 @@
 import { lstatSync, readlinkSync, realpathSync, statSync } from 'node:fs'
-import { basename, dirname, isAbsolute, join, relative } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 
 import { AGENT_SHORT_NAMES, type AgentId } from '../../shared/agents'
 import type { InstallationStatus } from '../../shared/scan'
@@ -16,7 +16,7 @@ import {
   type WriteReader,
   type WriteWarning,
 } from '../../shared/write'
-import { displayHomePath } from '../adapters/home-path'
+import { displayPath, realPathInHome } from '../adapters/home-path'
 import { readTextFile } from '../adapters/read-text'
 import { SKILL_RULES } from '../adapters/skill-rules'
 import { inspectSkillManifest, SKILL_MANIFEST, type ManifestProblem } from '../adapters/skill-source'
@@ -109,21 +109,6 @@ const invalidSource = (agentId: AgentId, problem: ManifestProblem): WriteConflic
     default:
       return { code: 'source-invalid', message: `${agent} cannot read this SKILL.md: ${problem.message}.` }
   }
-}
-
-const originPath = (home: HomeRoot, absolute: string): string =>
-  home.isWithin(absolute) ? displayHomePath(home, absolute) : absolute
-
-/**
- * The referent of a linked source, kept in the home's own lexical world. A
- * realpath also resolves the ancestors of the home itself (`/var` on macOS is
- * reached through `/private/var`), which would turn `~/…` into an absolute
- * path; re-rooting under the home restores it (`write-path.md`).
- */
-const referentPath = (home: HomeRoot, absolute: string): string => {
-  const referent = realpathSync(absolute)
-  const inside = relative(realpathSync(home.root), referent)
-  return inside === '' || (!inside.startsWith('..') && !isAbsolute(inside)) ? join(home.root, inside) : referent
 }
 
 export interface InstallPlanOptions {
@@ -251,7 +236,7 @@ export const planInstall = (options: InstallPlanOptions): WritePlan => {
   // own folder name (`write-path.md`).
   let sourcePath: string
   try {
-    sourcePath = referentPath(options.home, options.sourcePath)
+    sourcePath = realPathInHome(options.home, realpathSync(options.sourcePath))
   } catch (error) {
     return blocked(base, unreadable(options.sourcePath, error))
   }
@@ -285,7 +270,7 @@ export const planInstall = (options: InstallPlanOptions): WritePlan => {
       ...capWarnings(entries, files.length, options.caps ?? DEFAULT_CAPS),
     ],
     expectedSourceHash: hash,
-    origin: { kind: 'local-path', path: originPath(options.home, sourcePath) },
+    origin: { kind: 'local-path', path: displayPath(options.home, sourcePath) },
   }
 }
 

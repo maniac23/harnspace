@@ -176,9 +176,10 @@ export const ParsedResourceSchema = z
     description: z.string().optional(),
     path: HomePathSchema,
     /**
-     * For a linked entry, the absolute path the link resolves to, or would
-     * resolve to when it is dead. A plain path: the referent may sit outside the
-     * home root (`discovery.md`).
+     * For a linked entry, where the link points in its display form (`~/…`
+     * inside the home root, absolute outside it), or where it would point when
+     * dead. A plain path: the referent may sit outside the home root
+     * (`discovery.md`).
      */
     linkTarget: z.string().min(1).optional(),
     files: z.array(ResourceFileSchema).optional(),
@@ -218,7 +219,11 @@ export const InstallationSchema = z
     /** The `ParsedResource.path` this row points at. */
     resourcePath: HomePathSchema,
     resolvedPath: z.string().min(1),
-    /** For a linked installation, where the link points (`skills-ux.md`). */
+    /**
+     * For a linked installation, where it points (`~/…` inside the home root,
+     * absolute otherwise); a skill reached through a linked folder carries the
+     * referent path it really sits at (`skills-ux.md`).
+     */
     linkTarget: z.string().min(1).optional(),
     status: z.enum(INSTALLATION_STATUSES),
     shadowedBy: z.string().optional(),

@@ -144,19 +144,34 @@ describe('a linked skill entry', () => {
     })
   })
 
-  it('reports a folder link that loops back into OpenCode’s source as unresolvable', () => {
+  it('reports missing and looping folder links in OpenCode’s source as Broken rows', () => {
     const fixture = fixtureHome()
     fixture.write('.config/opencode/.keep', '')
     relativeLink(fixture, '.config/opencode/skills/loop', '.')
+    link(fixture, '.config/opencode/skills/gone', '.agents/missing')
 
     const result = scanFixture(fixture, ['opencode'])
+    const row = (name: string) =>
+      result.installations.find(
+        (installation) =>
+          installation.agentId === 'opencode' &&
+          installation.sourceId === 'skills-native' &&
+          installation.name === name,
+      )
 
-    expect(result.problems).toContainEqual({
-      code: 'unresolvable-symlink',
-      severity: 'resource-broken',
-      path: '~/.config/opencode/skills/loop',
-      message: expect.any(String),
+    expect(row('loop')).toMatchObject({
+      status: 'broken',
+      resourcePath: '~/.config/opencode/skills/loop',
+      linkTarget: '~/.config/opencode/skills',
+      problem: { code: 'unresolvable-symlink', severity: 'resource-broken' },
     })
+    expect(row('gone')).toMatchObject({
+      status: 'broken',
+      resourcePath: '~/.config/opencode/skills/gone',
+      linkTarget: '~/.agents/missing',
+      problem: { code: 'unresolvable-symlink', severity: 'resource-broken' },
+    })
+    expect(result.resources.map((resource) => resource.files)).toEqual([[], []])
   })
 
   it('reads a nested folder link and a linked flat file in OpenCode’s own folder', () => {
@@ -166,6 +181,7 @@ describe('a linked skill entry', () => {
     fixture.write('.agents/flat/tool.md', skillMd('tool'))
     link(fixture, '.config/opencode/skills/group', '.agents/groups/team')
     link(fixture, '.config/opencode/skills/tool.md', '.agents/flat/tool.md')
+    link(fixture, '.agents/groups/team/broken', '.agents/missing')
 
     const result = scanFixture(fixture, ['opencode'])
     const nested = result.installations.find(
@@ -184,12 +200,40 @@ describe('a linked skill entry', () => {
     expect(nested).toMatchObject({
       status: 'detected',
       resourcePath: '~/.config/opencode/skills/group/deploy',
+      linkTarget: '~/.agents/groups/team/deploy',
     })
     expect(flat).toMatchObject({
       status: 'detected',
       resourcePath: '~/.config/opencode/skills/tool.md',
       linkTarget: '~/.agents/flat/tool.md',
     })
-    expect(result.problems).toEqual([])
+    expect(result.problems).toEqual([
+      expect.objectContaining({
+        code: 'unresolvable-symlink',
+        path: '~/.config/opencode/skills/group/broken',
+      }),
+    ])
+  })
+
+  it('keeps every link to one folder as its own OpenCode Installation', () => {
+    const fixture = fixtureHome()
+    fixture.write('.config/opencode/.keep', '')
+    fixture.write('.agents/shared/SKILL.md', skillMd('deploy'))
+    link(fixture, '.config/opencode/skills/a', '.agents/shared')
+    link(fixture, '.config/opencode/skills/b', '.agents/shared')
+
+    const result = scanFixture(fixture, ['opencode'])
+    const rows = result.installations.filter(
+      (installation) =>
+        installation.agentId === 'opencode' &&
+        installation.sourceId === 'skills-native' &&
+        installation.name === 'deploy',
+    )
+
+    expect(rows.map((installation) => installation.resourcePath).sort()).toEqual([
+      '~/.config/opencode/skills/a',
+      '~/.config/opencode/skills/b',
+    ])
+    expect(rows.map((installation) => installation.linkTarget)).toEqual(['~/.agents/shared', '~/.agents/shared'])
   })
 })
