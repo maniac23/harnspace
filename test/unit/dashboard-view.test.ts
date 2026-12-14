@@ -183,6 +183,27 @@ describe('the Dashboard', () => {
     expect(error.text()).toContain('Some entries in this folder were not read.')
   })
 
+  it('names the configuration file a whole source failed to parse, not a plugin manifest', async () => {
+    const scan = scanOf({
+      agents: [observation({ kinds: { skill: 'ok', plugin: 'ok', mcp: 'unreadable' } })],
+      problems: [
+        {
+          code: 'source-unreadable',
+          severity: 'kind-unavailable',
+          path: '~/.claude.json',
+          message: 'EACCES: permission denied',
+        },
+      ],
+    })
+    const { wrapper } = await mountDashboard(appState(scan, ['claude-code']))
+    const error = wrapper.get(
+      '[data-testid="dashboard-kind-card"][data-kind="mcp"] [data-testid="dashboard-kind-error"]',
+    )
+
+    expect(error.text()).toContain('This configuration file could not be read.')
+    expect(error.text()).toContain('unknown, not empty')
+  })
+
   it('reveals the degraded kind’s own source, not the agent’s first path', async () => {
     const { wrapper } = await mountDashboard(appState(degradedScan()))
 

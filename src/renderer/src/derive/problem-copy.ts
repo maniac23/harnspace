@@ -48,8 +48,28 @@ const KIND_COPY: Readonly<Record<ResourceKind, Partial<Record<ProblemCode, strin
   },
 }
 
+const SOURCE_UNAVAILABLE_COPY: Readonly<Record<ResourceKind, Partial<Record<ProblemCode, string>>>> = {
+  skill: {},
+  plugin: {
+    'parse-error': 'The file that lists these plugins could not be parsed.',
+  },
+  mcp: {
+    'source-unreadable': 'This configuration file could not be read.',
+    'parse-error': 'This configuration file could not be parsed.',
+    'too-large': 'This configuration file is larger than the app will read.',
+  },
+}
+
 export const problemCodeCopy = (code: ProblemCode, kind: ResourceKind = 'skill'): string =>
   KIND_COPY[kind][code] ?? GENERIC_COPY[code]
+
+/**
+ * The copy for a `kind-unavailable` or `kind-partial` problem on a source. A
+ * plugin source that fails to parse as a whole is an `opencode.json` plugin
+ * list, not a plugin bundle's manifest; an MCP source is always a file.
+ */
+export const sourceProblemCodeCopy = (code: ProblemCode, kind: ResourceKind): string =>
+  SOURCE_UNAVAILABLE_COPY[kind][code] ?? problemCodeCopy(code, kind)
 
 export const problemCopy = (problem: Problem, kind: ResourceKind = 'skill'): string =>
   problemCodeCopy(problem.code, kind)

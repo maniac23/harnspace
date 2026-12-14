@@ -446,6 +446,38 @@ describe('five agents, three kinds', () => {
     expect(result.problems).toEqual([])
   })
 
+  it('reads opencode.json the way OpenCode does, with a comment and a trailing comma', () => {
+    const fixture = fixtureHome()
+    makeAvailable(fixture, '.config/opencode')
+    fixture.write(
+      '.config/opencode/opencode.json',
+      // OpenCode parses both file names with a JSONC parser, so a file with a
+      // comment and a trailing comma still loads its plugins and servers.
+      '{\n  // my own server\n  "plugins": ["@scope/from-config"],\n  "mcp": { "servers": { "mine": { "type": "local", "command": ["run"] } } },\n}\n',
+    )
+
+    const result = scanFixture(fixture, { selection: ['opencode'] })
+
+    expect(result.agents[0]).toMatchObject({ kinds: { plugin: 'ok', mcp: 'ok' }, counts: { plugin: 1, mcp: 1 } })
+    expect(result.problems).toEqual([])
+  })
+
+  it('still calls opencode.json unreadable when JSONC cannot parse it either', () => {
+    const fixture = fixtureHome()
+    makeAvailable(fixture, '.config/opencode')
+    fixture.write('.config/opencode/opencode.json', '{ "plugins": [},')
+
+    const result = scanFixture(fixture, { selection: ['opencode'] })
+
+    expect(result.agents[0]).toMatchObject({
+      kinds: { plugin: 'unreadable', mcp: 'unreadable' },
+      counts: { plugin: 0, mcp: 0 },
+    })
+    // One per source over that file: the plugin list, the deprecated `mcp`
+    // shape and the current `mcp.servers`.
+    expect(result.problems.map((problem) => problem.code)).toEqual(['parse-error', 'parse-error', 'parse-error'])
+  })
+
   it('reads OpenCode plugins named in the config list as well as its module directory', () => {
     const fixture = fixtureHome()
     makeAvailable(fixture, '.config/opencode')

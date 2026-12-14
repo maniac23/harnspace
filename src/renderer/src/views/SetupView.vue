@@ -473,7 +473,7 @@ import {
   type AgentRow,
   type KindDegradation,
 } from '../derive/agents'
-import { problemCodeCopy } from '../derive/problem-copy'
+import { sourceProblemCodeCopy } from '../derive/problem-copy'
 import { RESOURCE_KIND_NOUNS } from '../derive/resource-kinds'
 import {
   FIRST_SETUP_STEP,
@@ -677,7 +677,7 @@ const degradation = computed<ScanDegradation | null>(() => {
 })
 
 const degradationMessage = (row: ScanDegradation): string =>
-  row.problemCode === undefined ? 'This source could not be read.' : problemCodeCopy(row.problemCode, row.kind)
+  row.problemCode === undefined ? 'This source could not be read.' : sourceProblemCodeCopy(row.problemCode, row.kind)
 
 const revealDegradation = (): void => {
   const row = degradation.value

@@ -172,7 +172,7 @@ import {
   kindDegradations,
   selectedAgentRootFolders,
 } from '../derive/agents'
-import { problemCodeCopy } from '../derive/problem-copy'
+import { sourceProblemCodeCopy } from '../derive/problem-copy'
 import { RESOURCE_KIND_NOUNS } from '../derive/resource-kinds'
 import { VERIFIED_LABEL } from '../derive/write-copy'
 import { SHIPPED_ROUTE_PATHS } from '../routes'
@@ -397,11 +397,11 @@ const panel = computed(() => presentation.value.panel)
 
 const degradationMessage = (issue: KindDegradation, kind: ResourceKind): string => {
   const noun = RESOURCE_KIND_NOUNS[kind]
+  const reason = issue.problemCode === undefined ? '' : ` ${sourceProblemCodeCopy(issue.problemCode, kind)}`
   if (issue.state === 'unreadable') {
-    return `Could not read ${issue.agentName}’s ${noun} source. That kind is unknown, not empty, and the count is only what was read.`
+    return `Could not read ${issue.agentName}’s ${noun} source.${reason} That kind is unknown, not empty, and the count is only what was read.`
   }
 
-  const reason = issue.problemCode === undefined ? '' : ` ${problemCodeCopy(issue.problemCode, kind)}`
   return `Only part of ${issue.agentName}’s ${noun} source was read, so the count may be incomplete.${reason}`
 }
 

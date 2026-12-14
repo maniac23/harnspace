@@ -8,6 +8,9 @@ import type { AdapterDescriptor } from '../../../shared/adapters/types'
  * MCP is four sources over two files: the deprecated `mcp` shape before the
  * current `mcp.servers`, and `.json` before `.jsonc`, so a current entry
  * outranks a deprecated one of the same name (`adapters.md`, footnote 9).
+ * Every `opencode.json` source is JSONC: OpenCode accepts JSONC in either file
+ * name, so a trailing comma or a comment there is still a config it loads
+ * (`adapters.md`, footnote 5).
  * Plugins are JS/TS modules, so their detail stops at name and location.
  */
 export const opencodeDescriptor: AdapterDescriptor = {
@@ -64,7 +67,7 @@ export const opencodeDescriptor: AdapterDescriptor = {
       path: '~/.config/opencode/opencode.json',
       role: 'native',
       shape: 'file',
-      format: 'json',
+      format: 'jsonc',
       pluginList: 'plugins',
     },
     {
@@ -73,7 +76,7 @@ export const opencodeDescriptor: AdapterDescriptor = {
       path: '~/.config/opencode/opencode.json',
       role: 'native',
       shape: 'file',
-      format: 'json',
+      format: 'jsonc',
       slice: 'mcp',
       exclude: ['servers'],
     },
@@ -93,7 +96,7 @@ export const opencodeDescriptor: AdapterDescriptor = {
       path: '~/.config/opencode/opencode.json',
       role: 'native',
       shape: 'file',
-      format: 'json',
+      format: 'jsonc',
       slice: 'mcp.servers',
     },
     {

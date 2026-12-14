@@ -295,6 +295,7 @@ import {
   AGENT_VERIFICATION_LABELS,
   selectedAgentRootFolders,
 } from '../derive/agents'
+import { sourceProblemCodeCopy } from '../derive/problem-copy'
 import { RESOURCE_KIND_PLURALS } from '../derive/resource-kinds'
 import { SHIPPED_ROUTE_PATHS } from '../routes'
 import { useAppStateStore } from '../stores/app-state'
@@ -415,17 +416,18 @@ const countSuffix = (agent: AgentRow, group: AgentKindGroup): string => {
 }
 
 const degradationCopy = (agent: AgentRow, group: AgentKindGroup): string => {
-  const path = group.degradedSource?.path
+  const source = group.degradedSource
   const count = countText(agent, group)
+  const reason = source === undefined ? '' : ` ${sourceProblemCodeCopy(source.problemCode, group.kind)}`
 
   if (group.state === 'unreadable') {
-    return path === undefined
+    return source === undefined
       ? `This kind could not be read, so it is unknown, not empty: ${count} is what the scan could read.`
-      : `Could not read ${path}. This kind is unknown, not empty: ${count} is what the scan could read.`
+      : `Could not read ${source.path}.${reason} This kind is unknown, not empty: ${count} is what the scan could read.`
   }
-  return path === undefined
+  return source === undefined
     ? 'Only part of this kind could be read, so this count may be missing resources.'
-    : `Only part of ${path} could be read, so this count may be missing resources.`
+    : `Only part of ${source.path} could be read, so this count may be missing resources.${reason}`
 }
 
 const isUnreadablePath = (group: AgentKindGroup, path: AgentSourcePath): boolean =>
