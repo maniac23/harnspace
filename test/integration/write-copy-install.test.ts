@@ -1,5 +1,5 @@
-import { existsSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { existsSync, lstatSync, mkdirSync, readFileSync, rmSync, symlinkSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -206,5 +206,46 @@ describe('installing from another agent’s Installation', () => {
         installation.name === 'deploy',
     )
     expect(copy).toMatchObject({ status: 'managed', resolvedPath: home.home.resolve(TARGET) })
+  })
+
+  it('installs a linked Installation as a real folder named after the link', async () => {
+    const home = fixtureHome()
+    const referent = '.agents/skills/deploy-referent'
+    rmSync(home.home.resolve(SOURCE), { recursive: true })
+    home.write(`${referent}/SKILL.md`, '---\nname: deploy\ndescription: Ship a release.\n---\n')
+    home.write(`${referent}/reference.md`, '# Reference\n')
+    const linkPath = home.home.resolve(SOURCE)
+    mkdirSync(dirname(linkPath), { recursive: true })
+    symlinkSync(home.home.resolve(referent), linkPath)
+
+    const harness = harnessFor(home)
+    const outcome = plannedOf(await previewCopy(harness))
+
+    expect(outcome.plan).toMatchObject({
+      targetPath: home.home.resolve(TARGET),
+      sourcePath: home.home.resolve(referent),
+      resourceName: 'deploy',
+      fileCount: 2,
+      conflicts: [],
+    })
+    expect(outcome.plan.origin).toEqual({ kind: 'local-path', path: `~/${referent}` })
+
+    await expect(harness.invoke('writes:execute', { planId: outcome.planId }, TRUSTED_SENDER)).resolves.toEqual({
+      ok: true,
+      data: { status: 'committed', pruned: 0 },
+    })
+
+    expect(lstatSync(home.home.resolve(TARGET)).isSymbolicLink()).toBe(false)
+    expect(readFileSync(home.home.resolve(`${TARGET}/SKILL.md`), 'utf8')).toContain('Ship a release.')
+    expect(existsSync(home.home.resolve(`${TARGET}/reference.md`))).toBe(true)
+    expect(lstatSync(linkPath).isSymbolicLink()).toBe(true)
+
+    const pushed = harness.pushes.at(-1)
+    if (pushed === undefined) throw new Error('the install pushed no state')
+    expect(installationsOf(pushed, 'opencode').find((installation) => !installation.shadowedBy)).toMatchObject({
+      resolvedPath: home.home.resolve(TARGET),
+      status: 'managed',
+      managed: { origin: `~/${referent}` },
+    })
   })
 })

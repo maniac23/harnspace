@@ -68,6 +68,10 @@ _Avoid_: protocol, type, connection mode
 The presence of one resource for one agent, found in a source. Agents that share a source report the same files as separate Installations.
 _Avoid_: install, copy, entry, record
 
+**Linked installation**:
+An Installation whose entry is a symlink to a folder. Harnspace reads it wherever it points and reports the files it reaches, but keeps the link's own path and hashes the link text, so a link and its referent are separate Installations rather than one merged copy.
+_Avoid_: alias, shortcut, symlinked skill, follow-through
+
 **Index**:
 The derived scan result Harnspace keeps between launches, so the Dashboard has real counts before a rescan finishes. Disposable: clearing the derived row costs rebuild time and nothing else. The SQLite file that holds it is not disposable — it also holds settings and Managed records.
 _Avoid_: cache, store, database

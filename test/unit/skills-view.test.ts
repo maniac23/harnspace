@@ -602,6 +602,17 @@ describe('the Skills split view', () => {
     ])
   })
 
+  it('shows a linked Installation’s path with an arrow to its target', async () => {
+    const scan = baseScan()
+    scan.installations = [installation({ linkTarget: '~/.agents/skills/deploy' })]
+
+    const { wrapper } = await mountSkills(scan, '/skills/deploy')
+
+    expect(wrapper.get('[data-testid="installation-path"]').text()).toBe(
+      '~/.claude/skills/deploy → ~/.agents/skills/deploy',
+    )
+  })
+
   it('moves through the Skill actions menu with the arrow keys and returns focus to its trigger', async () => {
     const { wrapper } = await mountSkills(baseScan(), '/skills/deploy')
     const trigger = wrapper.get('[data-testid="skill-actions"]')

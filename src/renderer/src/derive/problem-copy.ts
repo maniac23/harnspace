@@ -21,6 +21,7 @@ const GENERIC_COPY: Readonly<Record<ProblemCode, string>> = {
   'entry-invalid': 'This entry is not valid for this agent.',
   'encoding-invalid': 'The file is not valid UTF-8.',
   'escaping-symlink': 'A symlink resolves outside the folder.',
+  'unresolvable-symlink': 'A symlink could not be resolved.',
   'too-large': 'This resource is larger than the app will read.',
   'truncated-listing': 'Some entries in this folder were not read.',
   unclassified: 'This resource could not be read.',

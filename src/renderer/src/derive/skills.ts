@@ -223,6 +223,8 @@ export interface SkillInstallationView {
   readonly sourceId: string
   readonly role: SourceRole
   readonly path: HomePath
+  /** For a linked installation, where the link points (`skills-ux.md`). */
+  readonly linkTarget?: string
   readonly status: InstallationStatus
   readonly isShadowed: boolean
   /** The path of the copy that takes precedence, for a Shadowed Installation. */
@@ -312,6 +314,7 @@ export const deriveSkillDetail = (
       sourceId: installation.sourceId,
       role: installation.role,
       path: installation.resourcePath,
+      ...(installation.linkTarget === undefined ? {} : { linkTarget: installation.linkTarget }),
       status: installation.status,
       isShadowed: installation.shadowedBy !== undefined,
       ...(precedencePath === undefined ? {} : { precedencePath }),

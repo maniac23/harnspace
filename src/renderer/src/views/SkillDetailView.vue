@@ -82,7 +82,8 @@
           <div class="flex min-w-0 flex-1 flex-col gap-0.5">
             <p class="text-title-3 text-ink">{{ installation.agentName }}</p>
             <p class="break-words font-mono text-mono text-ink-subtle" data-testid="installation-path">
-              {{ installation.path }}
+              {{ installation.path
+              }}<template v-if="installation.linkTarget !== undefined"> → {{ installation.linkTarget }}</template>
             </p>
             <p
               class="flex items-center gap-1.5 text-small text-ink-muted"

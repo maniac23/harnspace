@@ -71,6 +71,7 @@ export const PROBLEM_CODES = [
   'entry-invalid',
   'encoding-invalid',
   'escaping-symlink',
+  'unresolvable-symlink',
   'too-large',
   'truncated-listing',
   'unclassified',
@@ -174,6 +175,12 @@ export const ParsedResourceSchema = z
     name: z.string().min(1),
     description: z.string().optional(),
     path: HomePathSchema,
+    /**
+     * For a linked entry, the absolute path the link resolves to, or would
+     * resolve to when it is dead. A plain path: the referent may sit outside the
+     * home root (`discovery.md`).
+     */
+    linkTarget: z.string().min(1).optional(),
     files: z.array(ResourceFileSchema).optional(),
     /** Top-level keys and their display values, in file order. */
     frontmatter: z.record(z.string(), z.string()).optional(),
@@ -211,6 +218,8 @@ export const InstallationSchema = z
     /** The `ParsedResource.path` this row points at. */
     resourcePath: HomePathSchema,
     resolvedPath: z.string().min(1),
+    /** For a linked installation, where the link points (`skills-ux.md`). */
+    linkTarget: z.string().min(1).optional(),
     status: z.enum(INSTALLATION_STATUSES),
     shadowedBy: z.string().optional(),
     problem: ProblemSchema.optional(),

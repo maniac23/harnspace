@@ -1,5 +1,5 @@
-import { lstatSync, readlinkSync, statSync } from 'node:fs'
-import { basename, dirname, join } from 'node:path'
+import { lstatSync, readlinkSync, realpathSync, statSync } from 'node:fs'
+import { basename, dirname, isAbsolute, join, relative } from 'node:path'
 
 import { AGENT_SHORT_NAMES, type AgentId } from '../../shared/agents'
 import type { InstallationStatus } from '../../shared/scan'
@@ -113,6 +113,18 @@ const invalidSource = (agentId: AgentId, problem: ManifestProblem): WriteConflic
 
 const originPath = (home: HomeRoot, absolute: string): string =>
   home.isWithin(absolute) ? displayHomePath(home, absolute) : absolute
+
+/**
+ * The referent of a linked source, kept in the home's own lexical world. A
+ * realpath also resolves the ancestors of the home itself (`/var` on macOS is
+ * reached through `/private/var`), which would turn `~/…` into an absolute
+ * path; re-rooting under the home restores it (`write-path.md`).
+ */
+const referentPath = (home: HomeRoot, absolute: string): string => {
+  const referent = realpathSync(absolute)
+  const inside = relative(realpathSync(home.root), referent)
+  return inside === '' || (!inside.startsWith('..') && !isAbsolute(inside)) ? join(home.root, inside) : referent
+}
 
 export interface InstallPlanOptions {
   readonly home: HomeRoot
@@ -234,18 +246,28 @@ export const planInstall = (options: InstallPlanOptions): WritePlan => {
     return blocked(base, invalidSource(options.agentId, manifest.problem))
   }
 
-  let entries: TreeEntry[]
+  // A source that is itself a link is read through: the copy, the hash and the
+  // named origin are the referent's, while the target keeps the linked entry's
+  // own folder name (`write-path.md`).
+  let sourcePath: string
   try {
-    entries = collectTree(options.sourcePath)
+    sourcePath = referentPath(options.home, options.sourcePath)
   } catch (error) {
     return blocked(base, unreadable(options.sourcePath, error))
   }
 
-  const hash = treeHash(options.sourcePath)
+  let entries: TreeEntry[]
+  try {
+    entries = collectTree(sourcePath)
+  } catch (error) {
+    return blocked(base, unreadable(sourcePath, error))
+  }
+
+  const hash = treeHash(sourcePath)
   if (hash === null) {
     return blocked(base, {
       code: 'source-unreadable',
-      message: `the source tree could not be hashed: ${options.sourcePath}`,
+      message: `the source tree could not be hashed: ${sourcePath}`,
     })
   }
 
@@ -253,6 +275,7 @@ export const planInstall = (options: InstallPlanOptions): WritePlan => {
 
   return {
     ...base,
+    sourcePath,
     entries: entries.map((entry) => ({ ...entry, action: 'create' as const })),
     fileCount: files.length,
     totalBytes: files.reduce((total, entry) => total + (entry.size ?? 0), 0),
@@ -262,7 +285,7 @@ export const planInstall = (options: InstallPlanOptions): WritePlan => {
       ...capWarnings(entries, files.length, options.caps ?? DEFAULT_CAPS),
     ],
     expectedSourceHash: hash,
-    origin: { kind: 'local-path', path: originPath(options.home, options.sourcePath) },
+    origin: { kind: 'local-path', path: originPath(options.home, sourcePath) },
   }
 }
 

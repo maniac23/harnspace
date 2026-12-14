@@ -74,6 +74,8 @@ Attribution is also why the read memo cannot be a result cache: the same parsed 
 
 **Name normalisation** is the grouping key used by Skills and by the install preview: the name is NFC-normalised, trimmed, and casefolded before comparison, because macOS stores decomposed Unicode and agents disagree about case. The display spelling is the winner's, per agent, and the first agent in registry order wins across agents. Adapter-specific ids — OpenCode's path-derived ones — are never keys.
 
+**A linked entry is read through.** A skill entry that is a link to a folder — a `skill-dir` top-level entry, or a folder link or linked `.md` file in OpenCode's `flat-or-nested` source — is read wherever it points, at any depth. Its Installation keeps the link's own path and its tree hash is the link text, but its status comes from the files at the referent, and its card shows `path → target`. A link that resolves nowhere is Broken under `unresolvable-symlink`, with the intended target as its text; a dead link inside a skill breaks that skill. Following links _inside_ a skill stops at the directory the skill really sits in: a link that leaves it is `escaping-symlink`, so the same skill read directly and read through a link agrees. There is no new status, no new filter, and a link is never merged with its referent.
+
 The only hashing the scan performs is for managed baselines and for a name that has more than one copy on disk. A content-equality hint is computed for that handful of Installations, never across a whole scan, because the renderer cannot read the filesystem and the detail pane still has to compare them.
 
 ## Managed state and drift
@@ -177,6 +179,9 @@ Against a fixture home, `HOME` overridden (`HARNSPACE_HOME`; [ADR-0007](../adr/0
 - the shadowed copy is recorded with `shadowedBy`, excluded from skill and MCP counts, still removable when it is a skill, and its owning detail names the path of the copy that takes precedence;
 - a plugin list keeps a shadowed bundle as its own counted row, captioned with the path of the copy that takes precedence;
 - a managed install whose file changes is Drifted; whose `SKILL.md` breaks is Broken; whose directory is deleted produces no installation;
+- a top-level link to a folder outside the source yields an Installation with the referent's files, Detected, keeping the link's path and reporting its target;
+- a top-level link whose target is missing, and one that loops, are Broken under `unresolvable-symlink` and carry no files; a dead link inside a skill breaks that skill;
+- a skill fetched through a link and the same skill read directly report `escaping-symlink` for an inner link that leaves the referent, and a nested folder link and linked flat `.md` file are read by OpenCode's own source;
 - a plugin bundle's contents come from the folders and MCP declaration on disk, not from its manifest; a bundle over the file cap carries no `bundle`, and two scans of an unchanged bundle report the same counts and modified time;
 - resetting the index preserves statuses; deleting the database degrades them to Detected;
 - a `.DS_Store` written into a Managed skill after the scan, and no other change, leaves it Managed on the next scan, and a `.DS_Store` created before the scan never appears in the resource's file list;

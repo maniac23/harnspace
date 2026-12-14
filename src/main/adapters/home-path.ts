@@ -18,3 +18,10 @@ export const displayHomePath = (home: HomeRoot, absolute: string): HomePath => {
   }
   return `${HOME_PREFIX}${inside.split(sep).join('/')}`
 }
+
+/**
+ * A path's one display form: home-relative inside the root, absolute outside.
+ * A link's target is the case that needs the second half (`skills-ux.md`).
+ */
+export const displayPath = (home: HomeRoot, absolute: string): string =>
+  home.isWithin(absolute) ? displayHomePath(home, absolute) : absolute

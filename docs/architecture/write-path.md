@@ -112,6 +112,8 @@ All three operations are the same primitive: **a rename of the target**, plus wh
 
 A symlinked Installation is the same sequence on the link: the plan names one `symlink` entry at the tree root, the backup holds the link text, and the rename moves and then deletes the link alone. The referent is never copied, renamed or deleted, so removing a link that shares a directory with three other agents leaves their copy exactly where it was.
 
+Installing _from_ a linked Installation is the mirror case: the plan resolves the source link, so the copy, staleness check, backup and verification use the referent's tree and tree hash, while the target keeps the linked entry's own folder name. The new target is a real folder holding the referent's files, never a link. A link inside the referent that leaves its tree still blocks the plan with `escaping-symlink`, and the managed record's origin is the referent path.
+
 A flat skill is the same sequence on one file. OpenCode's `<id>.md` has no directory, so the plan names one `file` entry at the tree root, the backup's `files/` is that file carrying its bytes and mode, and the rename moves and then deletes that one path. Nothing is staged inside a directory that never existed, and restore writes the same `.md` back byte for byte.
 
 ### Restore
@@ -237,6 +239,7 @@ Against a fixture home, no real agent directory reachable:
 - restore over a Drifted Installation names the drifted files in `warnings` and, once confirmed, returns the Installation to Managed;
 - a Broken Installation with a path removed restores from its backup, recreating that path;
 - a remove of a symlinked skill deletes the link and leaves the target directory intact;
+- installing from a linked Installation writes a real folder named after the link, holding the referent's files, and records the referent as the origin; the link itself remains;
 - a remove of a flat OpenCode `.md` skill backs up that one file, and restore returns its exact bytes and mode;
 - `kill -9` at every remove journal state leaves either the flat file or its absence, never a partial file;
 - a restore of an absent-pre-state backup removes a flat file, and re-removing a restored file produces a fresh restorable backup;

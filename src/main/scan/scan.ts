@@ -149,6 +149,7 @@ const assemble = (collected: SourceCollection, options: AssemblyOptions): ScanRe
         name: resource.name,
         resourcePath: resource.path,
         resolvedPath,
+        ...(resource.linkTarget === undefined ? {} : { linkTarget: resource.linkTarget }),
         status: 'detected',
       }
 
